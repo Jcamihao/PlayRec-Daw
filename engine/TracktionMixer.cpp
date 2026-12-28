@@ -5,17 +5,6 @@
 
 namespace daw {
 namespace {
-// O fader do Tracktion termina em +6 dB, abaixo do limite do GainDb.
-constexpr double kMaximumFaderDb = 6.0;
-
-Status checkFaderRange(GainDb gain)
-{
-    if (gain.value() > kMaximumFaderDb) {
-        return Error{"ganho máximo é +6 dB"};
-    }
-    return success();
-}
-
 float toSliderPosition(GainDb gain)
 {
     return tracktion::decibelsToVolumeFaderPosition(static_cast<float>(gain.value()));
@@ -38,10 +27,6 @@ Status TracktionMixer::setGain(Id track, GainDb gain)
 {
     return withVolumePlugin(context_, track,
                             [this, gain](tracktion::Edit& edit, tracktion::VolumeAndPanPlugin& plugin) {
-        const auto inRange = checkFaderRange(gain);
-        if (!inRange.ok()) {
-            return inRange;
-        }
         context_.beginChange(edit);
         writeVolume(plugin, toSliderPosition(gain));
         return success();
@@ -71,10 +56,6 @@ Status TracktionMixer::setSolo(Id track, bool soloed)
 Status TracktionMixer::setMasterGain(GainDb gain)
 {
     return context_.withEdit([this, gain](tracktion::Edit& edit) -> Status {
-        const auto inRange = checkFaderRange(gain);
-        if (!inRange.ok()) {
-            return inRange;
-        }
         const auto master = edit.getMasterVolumePlugin();
         if (master == nullptr) {
             return Error{"projeto sem volume master"};

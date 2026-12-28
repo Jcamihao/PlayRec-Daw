@@ -42,11 +42,11 @@ public:
 
     void addListener(IChangeListener& listener);
     void removeListener(IChangeListener& listener);
+    void notifyListeners();  // só para alteração fora do UndoManager
 
 private:
     void changeListenerCallback(juce::ChangeBroadcaster*) override;
     void closeEdit();
-    void notifyListeners();
 
     std::string warning_;
     bool changed_ = false;  // o flag do Tracktion é zerado por timer logo após carregar

@@ -18,7 +18,7 @@ public:
 
 private:
     static constexpr double kMin = -100.0;
-    static constexpr double kMax = 12.0;
+    static constexpr double kMax = 6.0;  // limite do fader do Tracktion
 
     explicit GainDb(double value) : value_{value} {}
 

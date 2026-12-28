@@ -21,7 +21,7 @@ GainDb gainOf(tracktion::AudioTrack& track)
 {
     auto* plugin = track.getVolumePlugin();
     const double db = plugin != nullptr ? plugin->getVolumeDb() : 0.0;
-    return GainDb::from(std::clamp(db, -100.0, 12.0)).value_or(*GainDb::from(0.0));
+    return GainDb::from(std::clamp(db, -100.0, 6.0)).value_or(*GainDb::from(0.0));
 }
 
 Pan panOf(tracktion::AudioTrack& track)
@@ -122,6 +122,7 @@ Status TracktionTracks::arm(Id id, bool armed)
     return withTrack(context_, id, [this, armed](tracktion::Edit&, tracktion::AudioTrack& track) {
         context_.markChanged();  // armar não entra no undo
         track.state.setProperty(armedProperty, armed, nullptr);
+        context_.notifyListeners();  // sem UndoManager não há aviso automático
         return success();
     });
 }

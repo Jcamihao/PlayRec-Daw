@@ -35,7 +35,7 @@ struct Seconds { double value; };  struct Beats { double value; };
 
 // Só se constroem válidos: static std::optional<X> from(valor)
 class Bpm;      // 20..300
-class GainDb;   // -100..+12
+class GainDb;   // -100..+6
 class Pan;      // -1..+1
 class Pitch;    // 0..127
 class Velocity; // 1..127
