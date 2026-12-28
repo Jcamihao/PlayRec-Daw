@@ -7,6 +7,10 @@ namespace daw {
 Status TracktionHistory::undo()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
         if (!edit.getUndoManager().canUndo()) {
             return Error{"nada para desfazer"};
         }
@@ -20,6 +24,10 @@ Status TracktionHistory::undo()
 Status TracktionHistory::redo()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
         if (!edit.getUndoManager().canRedo()) {
             return Error{"nada para refazer"};
         }

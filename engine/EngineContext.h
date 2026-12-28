@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Status.h"
 #include "core/ports/IChangeListener.h"
 #include "engine/Conversions.h"
 
@@ -10,6 +11,15 @@
 
 // Interno ao engine/: não incluir de app/.
 namespace daw {
+// Operações que perderiam os clipes em gravação (criados só no stop) chamam antes.
+inline Status checkNotRecording(tracktion::Edit& edit)
+{
+    if (edit.getTransport().isRecording()) {
+        return Error{"pare a gravação antes (stop)"};
+    }
+    return success();
+}
+
 // Dono do motor e do Edit atual, compartilhado pelos adaptadores.
 class EngineContext : private juce::ChangeListener {
 public:

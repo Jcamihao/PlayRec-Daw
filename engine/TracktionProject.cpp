@@ -60,7 +60,11 @@ Status TracktionProject::open(const std::filesystem::path& path)
 
 Status TracktionProject::save()
 {
-    return context_.withEdit([this](tracktion::Edit& edit) {
+    return context_.withEdit([this](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
         const auto saved = writeToDisk(edit);
         if (saved.ok()) {
             context_.markSaved();

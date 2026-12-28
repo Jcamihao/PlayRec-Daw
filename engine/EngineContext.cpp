@@ -84,7 +84,8 @@ bool EngineContext::hasUnsavedChanges() const
         return false;
     }
     edit_->getUndoManager().dispatchPendingMessages();
-    return changed_ || edit_->hasChangedSinceSaved();
+    // Gravando, os clipes ainda não estão no Edit: há o que perder mesmo que nada mais mudou.
+    return changed_ || edit_->getTransport().isRecording() || edit_->hasChangedSinceSaved();
 }
 
 std::string EngineContext::takeWarning()
