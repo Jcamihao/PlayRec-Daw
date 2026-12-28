@@ -20,4 +20,4 @@ add_library(daw_engine STATIC engine/Engine.cpp)
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine)
 
 add_executable(daw_console app/main.cpp)
-target_link_libraries(daw_console PRIVATE daw_engine)
+target_link_libraries(daw_console PRIVATE daw_engine tracktion::tracktion_engine)
