@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-Tarefas 1 a 6 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3). Próximo: tarefa 7 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
+Tarefas 1 a 7 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view). Próximo: tarefa 8 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
 
 ## Branch de trabalho
 
@@ -21,7 +21,12 @@ Tarefas 1 a 6 escritas (esqueleto, contrato, projeto/transporte/histórico/dispo
 - `click` e `countin` não têm undo.
 - Gravação: `track arm` e `rec` ligam a entrada padrão (áudio) e todas as entradas MIDI ativas às faixas armadas. `midiin` e mudança na lista de dispositivos religam as faixas armadas. Conferir no Windows com a UMC2, inclusive MIDI ao vivo e o arquivo gravado na pasta do projeto.
 - Várias faixas de áudio armadas gravam a mesma entrada (não há escolha de entrada por faixa).
-- `clip ls` e comandos de clipe cobrem a timeline; slots da Session view ficam para a tarefa 7.
+- Session view (tarefa 7) nunca rodou: lançamento, quantização, loop de slot, notas em slot, desfazer de cenas.
+- Áudio em slot usa SoundTouch (LGPL, ligado no CMake) para seguir o andamento; qualidade e compilação no MSVC não conferidas.
+- `stop` do transporte para os slots e devolve as faixas à timeline. `stop track|all` só para os clipes: a timeline da faixa fica muda até o `stop`.
+- `launch scene` para as faixas com slot vazio (como no Ableton). Faixa lançada e gravada antes do `stop` grava num slot livre (comportamento do Tracktion).
+- Quantização "beat" é calculada no motor; no arquivo aparece como `quarter` do Tracktion.
+- `clip mv` e `clip split` recusam clipe de slot.
 - Nota gravada ganha id no `stop` (e ao abrir o projeto). Se o motor parar a gravação sozinho, `note ls` mostra id 0 até um `stop`.
 - Volume máximo +6 dB (limite do fader do Tracktion); `GainDb` mudou de +12 para +6.
 - VST3 (tarefa 6): scan, carga e janela nunca rodaram. O scan usa processo filho (o próprio executável) com limite de 300 s por arquivo. Arquivos recém-bloqueados saem no log (stderr).
