@@ -5,14 +5,13 @@
 namespace daw {
 bool runPluginScanWorker(const std::string& commandLine)
 {
-    if (commandLine.empty()) {
+    if (!commandLine.starts_with("--PluginScan:")) {  // prefixo que o Tracktion passa ao filho
         return false;
     }
     const juce::ScopedJuceInitialiser_GUI juceRuntime;
-    if (!tracktion::PluginManager::startChildProcessPluginScan(toJuceString(commandLine))) {
-        return false;
+    if (tracktion::PluginManager::startChildProcessPluginScan(toJuceString(commandLine))) {
+        juce::MessageManager::getInstance()->runDispatchLoop();  // o filho sai quando o pai desconecta
     }
-    juce::MessageManager::getInstance()->runDispatchLoop();  // o filho sai quando o pai desconecta
-    return true;
+    return true;  // mesmo sem conexão: o filho nunca sobe a DAW
 }
 }  // namespace daw

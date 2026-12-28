@@ -4,11 +4,12 @@
 #include "engine/Tracks.h"
 
 #include <chrono>
+#include <iostream>
 
 namespace daw {
 namespace {
 const juce::String vst3{"VST3"};
-constexpr std::chrono::seconds scanLimitPerFile{60};
+constexpr std::chrono::seconds scanLimitPerFile{300};
 
 juce::AudioPluginFormat* findVst3Format(tracktion::PluginManager& manager)
 {
@@ -38,6 +39,16 @@ void scanFiles(tracktion::Engine& engine, juce::AudioPluginFormat& format)
         }
     }
     manager.knownPluginList.scanFinished();
+}
+
+// A porta não devolve falhas: o aviso dos arquivos recém-bloqueados sai no log.
+void logNewBlacklisted(const juce::StringArray& before, const juce::StringArray& after)
+{
+    for (const auto& file : after) {
+        if (!before.contains(file)) {
+            std::cerr << "plugin na lista negra: " << toUtf8(file) << std::endl;
+        }
+    }
 }
 
 struct ExternalPluginRef {
@@ -89,7 +100,9 @@ Result<std::vector<PluginDesc>> TracktionPlugins::scan()
     if (format == nullptr) {
         return Error{"suporte a VST3 não compilado"};
     }
+    const auto blacklistedBefore = manager.knownPluginList.getBlacklistedFiles();
     scanFiles(context_.engine(), *format);
+    logNewBlacklisted(blacklistedBefore, manager.knownPluginList.getBlacklistedFiles());
 
     std::vector<PluginDesc> plugins;
     for (const auto& description : manager.knownPluginList.getTypes()) {

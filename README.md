@@ -58,6 +58,11 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `note set <clipe> <nota> <altura> <início> <duração> <velocidade>` | Altera a nota |
 | `note rm <clipe> <nota>` | Apaga a nota |
 | `note ls <clipe>` | Lista as notas |
+| `plugin scan` | Procura plugins VST3 e lista os identificadores |
+| `plugin load <faixa> <identificador>` | Carrega o plugin na faixa e mostra o id |
+| `plugin rm <id>` | Remove o plugin |
+| `plugin show <id>` | Abre a janela do plugin |
+| `plugin ls <faixa>` | Lista os plugins da faixa |
 | `gain <id> <dB>` | Volume da faixa (-100 a +6) |
 | `pan <id> <valor>` | Pan (-1 a 1) |
 | `mute <id> on\|off` | Silencia a faixa |
