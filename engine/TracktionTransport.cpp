@@ -50,6 +50,7 @@ Status TracktionTransport::stop()
         if (edit.getTransport().isRecording()) {
             context_.beginChange(edit);  // parar cria os clipes gravados: um passo de undo
         }
+        stopSlotsAndWait(edit);  // antes de parar o transporte
         edit.getTransport().stop(false, false);
         if (returnToTimeline(edit)) {  // o próximo play toca a timeline
             context_.markChanged();

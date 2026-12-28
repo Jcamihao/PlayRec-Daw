@@ -2,6 +2,7 @@
 
 #include "engine/EngineContext.h"
 #include "engine/NoteIds.h"
+#include "engine/Slots.h"
 
 #include <utility>
 
@@ -52,6 +53,7 @@ Status TracktionProject::open(const std::filesystem::path& path)
         return Error{"não foi possível abrir o projeto"};
     }
     assignMissingNoteIds(*edit);  // gravação salva sem passar pelo stop
+    returnToTimeline(*edit);      // salvo tocando slots, abriria com a timeline muda
     context_.replaceEdit(std::move(edit));
     return success();
 }

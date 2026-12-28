@@ -234,8 +234,12 @@ Status TracktionSession::stopAll()
 Status TracktionSession::setQuantisation(Quantisation quantisation)
 {
     return context_.withEdit([this, quantisation](tracktion::Edit& edit) -> Status {
-        context_.beginChange(edit);
-        edit.getLaunchQuantisation().type = toTracktion(quantisation);
+        auto& type = edit.getLaunchQuantisation().type;
+        const auto wanted = toTracktion(quantisation);
+        if (type.get() != wanted) {
+            context_.beginChange(edit);
+            type = wanted;
+        }
         return success();
     });
 }
