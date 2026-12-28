@@ -35,5 +35,9 @@ int main(int argc, char* argv[])
 
     std::cout << "DAW: help lista os comandos" << std::endl;
     registry.run(backend.eventLoop());
+    // Fim da entrada (inclusive Ctrl+Z+Enter no Windows) e quit! saem sem salvar.
+    if (backend.project().hasUnsavedChanges()) {
+        std::cerr << "aviso: alterações não salvas foram descartadas" << std::endl;
+    }
     return 0;
 }
