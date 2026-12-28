@@ -105,7 +105,7 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 ## 7. O que falta
 
 1. Compilar no PC principal, corrigir o que aparecer e fazer o roteiro da seção 4.
-2. Escrever o prompt para o Claude Design: telas em C++ com componentes JUCE (não HTML), na linha de Ableton e OpenDaw, com as imagens de `docs/referencias/`.
+2. Rodar no Claude Design o prompt de `docs/design/PROMPT-TELAS.md` (pronto), com as imagens de `docs/referencias/`.
 3. Telas e testes automatizados.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
 
@@ -137,5 +137,5 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 
 - Comandos do console: `README.md`
 - Design e plano: `docs/superpowers/`
+- Prompt das telas: `docs/design/PROMPT-TELAS.md`
 - Referências visuais e ideias: `docs/referencias/` (`LEIA.md`, `features.md`)
-- Briefs, relatórios e revisões por tarefa: `.superpowers/sdd/2026-12-28-daw-backend/` (fora do Git)
