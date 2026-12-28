@@ -54,6 +54,11 @@ void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
     changed_ = false;
     edit_ = std::move(edit);
     if (edit_ != nullptr) {
+        // Tracktion cria estas listas sob demanda, com undo: criar antes para um undo nunca soltá-las.
+        edit_->getSceneList();
+        for (auto* track : tracktion::getAudioTracks(*edit_)) {
+            track->getClipSlotList();
+        }
         edit_->getUndoManager().clearUndoHistory();
         edit_->getUndoManager().addChangeListener(this);
     }

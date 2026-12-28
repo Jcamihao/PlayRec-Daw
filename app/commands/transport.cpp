@@ -90,7 +90,6 @@ void addCountInCommand(CommandRegistry& registry, ITransport& transport)
 void registerTransportCommands(CommandRegistry& registry, ITransport& transport)
 {
     addSimpleCommand(registry, transport, "play", &ITransport::play);
-    addSimpleCommand(registry, transport, "stop", &ITransport::stop);
     addSimpleCommand(registry, transport, "rec", &ITransport::record);
     addPositionCommands(registry, transport);
     addTempoCommand(registry, transport);

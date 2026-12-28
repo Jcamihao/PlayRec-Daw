@@ -75,7 +75,11 @@ Status printClips(IClips& clips, const Arguments& args)
     }
     for (const auto& clip : list.value()) {
         std::cout << "id " << clip.id << " faixa " << clip.track << " \"" << clip.name << "\" início "
-                  << clip.start.value << " duração " << clip.length.value << '\n';
+                  << clip.start.value << " duração " << clip.length.value;
+        if (clip.scene) {
+            std::cout << " cena " << *clip.scene;
+        }
+        std::cout << '\n';
     }
     return Status{std::monostate{}};
 }

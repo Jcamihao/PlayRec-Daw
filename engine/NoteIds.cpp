@@ -1,5 +1,7 @@
 #include "engine/NoteIds.h"
 
+#include "engine/Slots.h"
+
 #include <algorithm>
 
 namespace daw {
@@ -25,19 +27,23 @@ Id assignNoteId(tracktion::Edit& edit, tracktion::MidiNote& note)
 bool assignMissingNoteIds(tracktion::Edit& edit)
 {
     bool assigned = false;
-    for (auto* track : tracktion::getAudioTracks(edit)) {
-        for (auto* clip : track->getClips()) {
-            auto* midi = dynamic_cast<tracktion::MidiClip*>(clip);
-            if (midi == nullptr) {
-                continue;
-            }
-            for (auto* note : midi->getSequence().getNotes()) {
-                if (noteIdOf(*note) == 0) {
-                    assignNoteId(edit, *note);
-                    assigned = true;
-                }
+    const auto assign = [&edit, &assigned](tracktion::Clip& clip) {
+        auto* midi = dynamic_cast<tracktion::MidiClip*>(&clip);
+        if (midi == nullptr) {
+            return;
+        }
+        for (auto* note : midi->getSequence().getNotes()) {
+            if (noteIdOf(*note) == 0) {
+                assignNoteId(edit, *note);
+                assigned = true;
             }
         }
+    };
+    for (auto* track : tracktion::getAudioTracks(edit)) {
+        for (auto* clip : track->getClips()) {
+            assign(*clip);
+        }
+        forEachSlotClip(*track, [&assign](tracktion::Clip& clip, int) { assign(clip); });  // gravação em slot
     }
     return assigned;
 }

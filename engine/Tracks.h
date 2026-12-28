@@ -27,6 +27,18 @@ inline tracktion::AudioTrack* findTrack(tracktion::Edit& edit, Id id)
     return tracktion::findAudioTrackForID(edit, tracktion::EditItemID::fromRawID(id));
 }
 
+inline Result<tracktion::AudioTrack*> findTrackOfKind(tracktion::Edit& edit, Id id, TrackKind kind)
+{
+    auto* track = findTrack(edit, id);
+    if (track == nullptr) {
+        return Error{"faixa não encontrada"};
+    }
+    if (kindOf(*track) != kind) {
+        return Error{kind == TrackKind::midi ? "a faixa não é MIDI" : "a faixa não é de áudio"};
+    }
+    return track;
+}
+
 // Executa a operação na faixa do projeto atual; sem projeto ou sem faixa devolve erro.
 template <class Operation>
 Status withTrack(const EngineContext& context, Id id, Operation&& operation)

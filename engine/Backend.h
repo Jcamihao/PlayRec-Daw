@@ -7,6 +7,7 @@
 #include "core/ports/INotes.h"
 #include "core/ports/IPlugins.h"
 #include "core/ports/IProject.h"
+#include "core/ports/ISession.h"
 #include "core/ports/ITracks.h"
 #include "core/ports/ITransport.h"
 #include "engine/EventLoop.h"
@@ -29,6 +30,7 @@ public:
     IClips& clips();
     INotes& notes();
     IPlugins& plugins();
+    ISession& session();
 
 private:
     struct Impl;

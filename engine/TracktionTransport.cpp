@@ -3,6 +3,7 @@
 #include "engine/EngineContext.h"
 #include "engine/NoteIds.h"
 #include "engine/RecordingInputs.h"
+#include "engine/Slots.h"
 
 #include <cmath>
 
@@ -50,6 +51,9 @@ Status TracktionTransport::stop()
             context_.beginChange(edit);  // parar cria os clipes gravados: um passo de undo
         }
         edit.getTransport().stop(false, false);
+        if (returnToTimeline(edit)) {  // o próximo play toca a timeline
+            context_.markChanged();
+        }
         if (assignMissingNoteIds(edit)) {  // notas recém-gravadas
             context_.markChanged();
         }

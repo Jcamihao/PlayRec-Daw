@@ -8,6 +8,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 add_compile_definitions(JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)
+# Clipes de áudio em slot seguem o andamento do projeto: precisam de time stretch (SoundTouch, LGPL).
+add_compile_definitions(TRACKTION_ENABLE_TIMESTRETCH_SOUNDTOUCH=1)
 
 add_subdirectory(third_party/JUCE)
 add_subdirectory(third_party/tracktion_engine/modules)
@@ -32,6 +34,7 @@ add_library(daw_engine STATIC
     engine/TracktionNotes.cpp
     engine/TracktionPlugins.cpp
     engine/TracktionProject.cpp
+    engine/TracktionSession.cpp
     engine/TracktionTracks.cpp
     engine/TracktionTransport.cpp)
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine)
@@ -47,6 +50,7 @@ add_executable(daw_console
     app/commands/notes.cpp
     app/commands/plugins.cpp
     app/commands/project.cpp
+    app/commands/session.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine)

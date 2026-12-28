@@ -1,39 +1,15 @@
 #include "engine/TracktionClips.h"
 
 #include "engine/Clips.h"
+#include "engine/Slots.h"
 #include "engine/Tracks.h"
 
 #include <optional>
 
 namespace daw {
 namespace {
-// Posições além do limite do Edit (48 h) são recusadas em vez de cortadas em silêncio.
-bool fitsInEdit(tracktion::TimePosition end)
-{
-    return end <= tracktion::Edit::getMaximumEditEnd();
-}
-
-Result<tracktion::AudioTrack*> findTrackOfKind(tracktion::Edit& edit, Id id, TrackKind kind)
-{
-    auto* track = findTrack(edit, id);
-    if (track == nullptr) {
-        return Error{"faixa não encontrada"};
-    }
-    if (kindOf(*track) != kind) {
-        return Error{kind == TrackKind::midi ? "a faixa não é MIDI" : "a faixa não é de áudio"};
-    }
-    return track;
-}
-
-Result<Id> idOf(const tracktion::Clip* clip, const std::string& failure)
-{
-    if (clip == nullptr) {
-        return Error{failure};
-    }
-    return Id{clip->itemID.getRawID()};
-}
-
-ClipInfo describe(tracktion::Edit& edit, const tracktion::AudioTrack& track, const tracktion::Clip& clip)
+ClipInfo describe(tracktion::Edit& edit, const tracktion::AudioTrack& track, const tracktion::Clip& clip,
+                  std::optional<int> scene)
 {
     const auto time = clip.getPosition().time;
     const auto start = toBeats(edit, time.getStart());
@@ -43,7 +19,7 @@ ClipInfo describe(tracktion::Edit& edit, const tracktion::AudioTrack& track, con
                     toUtf8(clip.getName()),
                     start,
                     Beats{end.value - start.value},
-                    std::nullopt};
+                    scene};
 }
 }  // namespace
 
@@ -55,18 +31,15 @@ Result<Id> TracktionClips::importAudio(Id trackId, const std::filesystem::path& 
             return track.error();
         }
         const auto file = toJuceFile(path);
-        if (!file.existsAsFile()) {
-            return Error{"arquivo de áudio não encontrado"};
-        }
-        const tracktion::AudioFile audio(edit.engine, file);
-        if (!audio.isValid() || audio.getLength() <= 0.0) {
-            return Error{"arquivo de áudio inválido ou não suportado"};
+        const auto length = audioLength(edit.engine, file);
+        if (!length.ok()) {
+            return length.error();
         }
         if (!isValidPosition(at)) {
             return Error{"posição inválida"};
         }
         const auto start = toTime(edit, at);
-        const auto end = start + tracktion::TimeDuration::fromSeconds(audio.getLength());
+        const auto end = start + length.value();
         if (!fitsInEdit(end)) {
             return Error{"o clipe passa do limite do projeto (48 h)"};
         }
@@ -104,6 +77,9 @@ Status TracktionClips::move(Id clipId, Id trackId, Beats at)
         auto* clip = findClip(edit, clipId);
         if (clip == nullptr) {
             return Error{"clipe não encontrado"};
+        }
+        if (clip->getClipSlot() != nullptr) {
+            return Error{"clipe de slot não vai para a timeline"};
         }
         const auto track = findTrackOfKind(edit, trackId, clip->isMidi() ? TrackKind::midi : TrackKind::audio);
         if (!track.ok()) {
@@ -166,8 +142,11 @@ Result<std::vector<ClipInfo>> TracktionClips::list() const
         std::vector<ClipInfo> clips;
         for (auto* track : tracktion::getAudioTracks(edit)) {
             for (auto* clip : track->getClips()) {
-                clips.push_back(describe(edit, *track, *clip));
+                clips.push_back(describe(edit, *track, *clip, std::nullopt));
             }
+            forEachSlotClip(*track, [&](tracktion::Clip& clip, int scene) {
+                clips.push_back(describe(edit, *track, clip, scene));
+            });
         }
         return clips;
     });

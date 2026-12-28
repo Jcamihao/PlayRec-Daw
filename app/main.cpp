@@ -30,6 +30,7 @@ int main(int argc, char* argv[])
     daw::registerClipCommands(registry, backend.clips());
     daw::registerNoteCommands(registry, backend.notes());
     daw::registerPluginCommands(registry, backend.plugins());
+    daw::registerSessionCommands(registry, backend.session(), backend.transport());
 
     std::cout << "DAW: help lista os comandos" << std::endl;
     registry.run(backend.eventLoop());

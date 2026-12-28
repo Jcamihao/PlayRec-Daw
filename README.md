@@ -33,7 +33,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `save` | Salva o projeto |
 | `close` | Fecha o projeto |
 | `play` | Toca |
-| `stop` | Para |
+| `stop` | Para o transporte e os slots; o próximo `play` toca a timeline |
 | `rec` | Grava nas faixas armadas: áudio pela entrada escolhida com `in`, MIDI pelas entradas ativas (`midiin`). Sem monitoração do áudio por software |
 | `seek <segundos>` | Move a posição |
 | `pos` | Mostra a posição em segundos |
@@ -53,7 +53,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `clip mv <clipe> <faixa> <início>` | Move o clipe (faixa do mesmo tipo) |
 | `clip split <clipe> <posição>` | Corta o clipe na posição e mostra o id da segunda parte |
 | `clip rm <clipe>` | Apaga o clipe |
-| `clip ls` | Lista os clipes da timeline |
+| `clip ls` | Lista os clipes da timeline e dos slots (com a cena) |
 | `note add <clipe> <altura> <início> <duração> [velocidade]` | Cria nota (início relativo ao clipe; velocidade padrão 100) |
 | `note set <clipe> <nota> <altura> <início> <duração> <velocidade>` | Altera a nota |
 | `note rm <clipe> <nota>` | Apaga a nota |
@@ -63,6 +63,14 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `plugin rm <id>` | Remove o plugin |
 | `plugin show <id>` | Abre a janela do plugin |
 | `plugin ls <faixa>` | Lista os plugins da faixa |
+| `scene count <n>` | Garante pelo menos n cenas (1 a 256). Cenas começam em 0 |
+| `slot midi <faixa> <cena> <duração>` | Cria clipe MIDI no slot (duração em tempos); notas com `note` |
+| `slot import <faixa> <cena> <arquivo>` | Importa áudio no slot; toca em loop no andamento do projeto |
+| `launch clip <faixa> <cena>` | Lança o clipe e para os outros da faixa; inicia o transporte se parado |
+| `launch scene <cena>` | Lança a cena; faixa com slot vazio para |
+| `stop track <faixa>` | Para os clipes da faixa (na quantização) |
+| `stop all` | Para todos os clipes (na quantização) |
+| `quantize none\|beat\|bar` | Quantização de lançamento (padrão: bar) |
 | `gain <id> <dB>` | Volume da faixa (-100 a +6) |
 | `pan <id> <valor>` | Pan (-1 a 1) |
 | `mute <id> on\|off` | Silencia a faixa |
