@@ -34,7 +34,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `close` | Fecha o projeto |
 | `play` | Toca |
 | `stop` | Para |
-| `rec` | Grava nas faixas armadas |
+| `rec` | Grava nas faixas armadas: áudio pela entrada escolhida com `in`, MIDI pelas entradas ativas (`midiin`). Sem monitoração do áudio por software |
 | `seek <segundos>` | Move a posição |
 | `pos` | Mostra a posição em segundos |
 | `tempo <bpm>` | Define o andamento (20 a 300) |
@@ -48,6 +48,16 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track move <id> <posição>` | Reordena (0 = primeira) |
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
 | `track ls` | Lista as faixas |
+| `clip import <faixa> <arquivo> <início>` | Importa áudio numa faixa de áudio (posições e durações em tempos) |
+| `clip midi <faixa> <início> <duração>` | Cria clipe MIDI vazio numa faixa MIDI |
+| `clip mv <clipe> <faixa> <início>` | Move o clipe (faixa do mesmo tipo) |
+| `clip split <clipe> <posição>` | Corta o clipe na posição e mostra o id da segunda parte |
+| `clip rm <clipe>` | Apaga o clipe |
+| `clip ls` | Lista os clipes da timeline |
+| `note add <clipe> <altura> <início> <duração> [velocidade]` | Cria nota (início relativo ao clipe; velocidade padrão 100) |
+| `note set <clipe> <nota> <altura> <início> <duração> <velocidade>` | Altera a nota |
+| `note rm <clipe> <nota>` | Apaga a nota |
+| `note ls <clipe>` | Lista as notas |
 | `gain <id> <dB>` | Volume da faixa (-100 a +6) |
 | `pan <id> <valor>` | Pan (-1 a 1) |
 | `mute <id> on\|off` | Silencia a faixa |

@@ -1,9 +1,26 @@
 #pragma once
 
+#include "core/Id.h"
+#include "core/TrackKind.h"
 #include "engine/EngineContext.h"
 
 // Interno ao engine/: não incluir de app/.
 namespace daw {
+// Propriedades próprias no estado da faixa; salvas junto com o projeto.
+inline const juce::Identifier kindProperty{"dawKind"};
+inline const juce::Identifier armedProperty{"dawArmed"};
+inline const juce::String midiKind{"midi"};
+
+inline TrackKind kindOf(const tracktion::AudioTrack& track)
+{
+    return track.state[kindProperty].toString() == midiKind ? TrackKind::midi : TrackKind::audio;
+}
+
+inline bool isArmed(const tracktion::AudioTrack& track)
+{
+    return static_cast<bool>(track.state[armedProperty]);
+}
+
 // Faixas do usuário são todas AudioTrack; nullptr se o id não existe.
 inline tracktion::AudioTrack* findTrack(tracktion::Edit& edit, Id id)
 {

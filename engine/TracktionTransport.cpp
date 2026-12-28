@@ -1,8 +1,8 @@
 #include "engine/TracktionTransport.h"
 
 #include "engine/EngineContext.h"
+#include "engine/RecordingInputs.h"
 
-#include <algorithm>
 #include <cmath>
 
 namespace daw {
@@ -27,22 +27,6 @@ Error engineError(EngineContext& context, const std::string& fallback)
     const auto warning = context.takeWarning();
     return Error{warning.empty() ? fallback : warning};
 }
-
-// Exige contexto de reprodução alocado: as instâncias de entrada só existem com ele.
-Status checkReadyToRecord(tracktion::Edit& edit)
-{
-    edit.getTransport().ensureContextAllocated();
-    const auto inputs = edit.getAllInputDevices();
-    if (inputs.isEmpty()) {
-        return Error{"nenhum dispositivo de entrada ativo; use in ou midiin"};
-    }
-    const bool armed = std::any_of(inputs.begin(), inputs.end(),
-                                   [](auto* input) { return input->isRecordingActive(); });
-    if (!armed) {
-        return Error{"nenhuma faixa armada"};
-    }
-    return success();
-}
 }  // namespace
 
 Status TracktionTransport::play()
@@ -62,7 +46,7 @@ Status TracktionTransport::stop()
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
         context_.takeWarning();
         if (edit.getTransport().isRecording()) {
-            context_.markChanged();  // parar cria os clipes gravados
+            context_.beginChange(edit);  // parar cria os clipes gravados: um passo de undo
         }
         edit.getTransport().stop(false, false);
         const auto warning = context_.takeWarning();
@@ -76,7 +60,11 @@ Status TracktionTransport::stop()
 Status TracktionTransport::record()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
-        const auto ready = checkReadyToRecord(edit);
+        const auto connected = connectArmedInputs(edit);
+        if (!connected.ok()) {
+            return connected;
+        }
+        const auto ready = checkArmedTracksHaveInput(edit);
         if (!ready.ok()) {
             return ready;
         }

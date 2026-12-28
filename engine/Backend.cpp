@@ -1,9 +1,11 @@
 #include "engine/Backend.h"
 
 #include "engine/EngineContext.h"
+#include "engine/TracktionClips.h"
 #include "engine/TracktionDevices.h"
 #include "engine/TracktionHistory.h"
 #include "engine/TracktionMixer.h"
+#include "engine/TracktionNotes.h"
 #include "engine/TracktionProject.h"
 #include "engine/TracktionTracks.h"
 #include "engine/TracktionTransport.h"
@@ -18,6 +20,8 @@ struct Backend::Impl {
     TracktionDevices devices{context};
     TracktionTracks tracks{context};
     TracktionMixer mixer{context};
+    TracktionClips clips{context};
+    TracktionNotes notes{context};
 };
 
 Backend::Backend() : impl_(std::make_unique<Impl>()) {}
@@ -31,4 +35,6 @@ IHistory& Backend::history() { return impl_->history; }
 IDevices& Backend::devices() { return impl_->devices; }
 ITracks& Backend::tracks() { return impl_->tracks; }
 IMixer& Backend::mixer() { return impl_->mixer; }
+IClips& Backend::clips() { return impl_->clips; }
+INotes& Backend::notes() { return impl_->notes; }
 }  // namespace daw

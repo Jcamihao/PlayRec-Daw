@@ -1,21 +1,12 @@
 #include "engine/TracktionTracks.h"
 
+#include "engine/RecordingInputs.h"
 #include "engine/Tracks.h"
 
 #include <algorithm>
 
 namespace daw {
 namespace {
-// Propriedades próprias no estado da faixa; salvas junto com o projeto.
-const juce::Identifier kindProperty{"dawKind"};
-const juce::Identifier armedProperty{"dawArmed"};
-const juce::String midiKind{"midi"};
-
-TrackKind kindOf(const tracktion::AudioTrack& track)
-{
-    return track.state[kindProperty].toString() == midiKind ? TrackKind::midi : TrackKind::audio;
-}
-
 // Valores fora da faixa (arquivo editado à mão) são limitados; NaN vira 0.
 GainDb gainOf(tracktion::AudioTrack& track)
 {
@@ -40,7 +31,7 @@ TrackInfo describe(tracktion::AudioTrack& track)
                      panOf(track),
                      track.isMuted(false),
                      track.isSolo(false),
-                     static_cast<bool>(track.state[armedProperty])};
+                     isArmed(track)};
 }
 
 // moveTrack só posiciona com segurança "depois de outra faixa": para ir ao topo,
@@ -119,11 +110,13 @@ Status TracktionTracks::move(Id id, int index)
 
 Status TracktionTracks::arm(Id id, bool armed)
 {
-    return withTrack(context_, id, [this, armed](tracktion::Edit&, tracktion::AudioTrack& track) {
+    return withTrack(context_, id, [this, armed](tracktion::Edit& edit, tracktion::AudioTrack& track) {
         context_.markChanged();  // armar não entra no undo
         track.state.setProperty(armedProperty, armed, nullptr);
+        const auto connected = connectArmedInputs(edit);
+        edit.restartPlayback();  // MIDI ao vivo na faixa armada, antes de gravar
         context_.notifyListeners();  // sem UndoManager não há aviso automático
-        return success();
+        return connected;
     });
 }
 

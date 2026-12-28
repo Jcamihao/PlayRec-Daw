@@ -21,9 +21,12 @@ add_library(daw_engine STATIC
     engine/EngineContext.cpp
     engine/EventLoop.cpp
     engine/MixerParameters.cpp
+    engine/RecordingInputs.cpp
+    engine/TracktionClips.cpp
     engine/TracktionDevices.cpp
     engine/TracktionHistory.cpp
     engine/TracktionMixer.cpp
+    engine/TracktionNotes.cpp
     engine/TracktionProject.cpp
     engine/TracktionTracks.cpp
     engine/TracktionTransport.cpp)
@@ -33,9 +36,11 @@ add_executable(daw_console
     app/main.cpp
     app/CommandRegistry.cpp
     app/ConsoleInput.cpp
+    app/commands/clips.cpp
     app/commands/devices.cpp
     app/commands/history.cpp
     app/commands/mixer.cpp
+    app/commands/notes.cpp
     app/commands/project.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)

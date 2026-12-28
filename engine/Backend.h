@@ -1,8 +1,10 @@
 #pragma once
 
+#include "core/ports/IClips.h"
 #include "core/ports/IDevices.h"
 #include "core/ports/IHistory.h"
 #include "core/ports/IMixer.h"
+#include "core/ports/INotes.h"
 #include "core/ports/IProject.h"
 #include "core/ports/ITracks.h"
 #include "core/ports/ITransport.h"
@@ -23,6 +25,8 @@ public:
     IDevices& devices();
     ITracks& tracks();
     IMixer& mixer();
+    IClips& clips();
+    INotes& notes();
 
 private:
     struct Impl;

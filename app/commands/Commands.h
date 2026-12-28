@@ -2,9 +2,11 @@
 
 namespace daw {
 class CommandRegistry;
+class IClips;
 class IDevices;
 class IHistory;
 class IMixer;
+class INotes;
 class IProject;
 class ITracks;
 class ITransport;
@@ -15,4 +17,6 @@ void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
 void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
+void registerClipCommands(CommandRegistry& registry, IClips& clips);
+void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 }  // namespace daw
