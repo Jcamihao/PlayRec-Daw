@@ -85,6 +85,7 @@ Status TracktionTransport::record()
         if (!edit.getTransport().isRecording()) {
             return engineError(context_, "não foi possível gravar");
         }
+        context_.markChanged();  // fechar durante a gravação a descartaria
         return success();
     });
 }
@@ -125,6 +126,9 @@ Status TracktionTransport::setLoop(Beats from, Beats to)
         const auto toTime = [&edit](Beats beats) {
             return edit.tempoSequence.toTime(tracktion::BeatPosition::fromBeats(beats.value));
         };
+        if (toTime(to) > tracktion::Edit::getMaximumEditEnd()) {
+            return Error{"loop inválido: fim além do limite do projeto (48 h)"};
+        }
         context_.beginChange(edit);
         // O CachedValue do transporte não usa UndoManager: escrever no estado para ter undo.
         auto& state = edit.getTransport().state;
