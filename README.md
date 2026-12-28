@@ -42,6 +42,17 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `loop on\|off` | Liga ou desliga o loop |
 | `click on\|off` | Metrônomo (sem undo) |
 | `countin off\|1\|2` | Contagem antes de gravar, em compassos (sem undo; vale para todos os projetos) |
+| `track add audio\|midi [nome]` | Cria faixa e mostra o id |
+| `track rm <id>` | Remove a faixa |
+| `track rename <id> <nome>` | Renomeia a faixa |
+| `track move <id> <posição>` | Reordena (0 = primeira) |
+| `track arm <id> on\|off` | Arma para gravação (sem undo) |
+| `track ls` | Lista as faixas |
+| `gain <id> <dB>` | Volume da faixa (-100 a +6) |
+| `pan <id> <valor>` | Pan (-1 a 1) |
+| `mute <id> on\|off` | Silencia a faixa |
+| `solo <id> on\|off` | Solo da faixa |
+| `master <dB>` | Volume master (-100 a +6) |
 | `undo` | Desfaz |
 | `redo` | Refaz |
 | `devices` | Lista dispositivos de áudio e entradas MIDI |

@@ -1,6 +1,7 @@
 #include "engine/TracktionHistory.h"
 
 #include "engine/EngineContext.h"
+#include "engine/MixerParameters.h"
 
 namespace daw {
 Status TracktionHistory::undo()
@@ -11,6 +12,7 @@ Status TracktionHistory::undo()
         }
         context_.markChanged();
         edit.undo();
+        refreshMixerParameters(edit);
         return success();
     });
 }
@@ -23,6 +25,7 @@ Status TracktionHistory::redo()
         }
         context_.markChanged();
         edit.redo();
+        refreshMixerParameters(edit);
         return success();
     });
 }

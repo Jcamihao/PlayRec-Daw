@@ -20,9 +20,12 @@ add_library(daw_engine STATIC
     engine/Backend.cpp
     engine/EngineContext.cpp
     engine/EventLoop.cpp
+    engine/MixerParameters.cpp
     engine/TracktionDevices.cpp
     engine/TracktionHistory.cpp
+    engine/TracktionMixer.cpp
     engine/TracktionProject.cpp
+    engine/TracktionTracks.cpp
     engine/TracktionTransport.cpp)
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine)
 
@@ -32,6 +35,8 @@ add_executable(daw_console
     app/ConsoleInput.cpp
     app/commands/devices.cpp
     app/commands/history.cpp
+    app/commands/mixer.cpp
     app/commands/project.cpp
+    app/commands/tracks.cpp
     app/commands/transport.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine)

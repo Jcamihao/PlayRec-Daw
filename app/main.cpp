@@ -15,6 +15,8 @@ int main()
     daw::registerTransportCommands(registry, backend.transport());
     daw::registerHistoryCommands(registry, backend.history());
     daw::registerDeviceCommands(registry, backend.devices());
+    daw::registerTrackCommands(registry, backend.tracks());
+    daw::registerMixerCommands(registry, backend.mixer());
 
     std::cout << "DAW: help lista os comandos" << std::endl;
     registry.run(backend.eventLoop());

@@ -2,7 +2,9 @@
 
 #include "core/ports/IDevices.h"
 #include "core/ports/IHistory.h"
+#include "core/ports/IMixer.h"
 #include "core/ports/IProject.h"
+#include "core/ports/ITracks.h"
 #include "core/ports/ITransport.h"
 #include "engine/EventLoop.h"
 #include <memory>
@@ -19,6 +21,8 @@ public:
     ITransport& transport();
     IHistory& history();
     IDevices& devices();
+    ITracks& tracks();
+    IMixer& mixer();
 
 private:
     struct Impl;

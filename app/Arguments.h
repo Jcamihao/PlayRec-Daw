@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Id.h"
 #include "core/Status.h"
 
 #include <charconv>
@@ -16,6 +17,28 @@ inline Status usageError(const std::string& usage)
 inline std::optional<double> parseNumber(const std::string& text)
 {
     double value = 0.0;
+    const char* end = text.data() + text.size();
+    const auto [last, error] = std::from_chars(text.data(), end, value);
+    if (error != std::errc{} || last != end) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+inline std::optional<Id> parseId(const std::string& text)
+{
+    Id id = 0;
+    const char* end = text.data() + text.size();
+    const auto [last, error] = std::from_chars(text.data(), end, id);
+    if (error != std::errc{} || last != end) {
+        return std::nullopt;
+    }
+    return id;
+}
+
+inline std::optional<int> parseInteger(const std::string& text)
+{
+    int value = 0;
     const char* end = text.data() + text.size();
     const auto [last, error] = std::from_chars(text.data(), end, value);
     if (error != std::errc{} || last != end) {
