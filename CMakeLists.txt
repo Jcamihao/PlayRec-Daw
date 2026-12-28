@@ -29,6 +29,7 @@ add_library(daw_engine STATIC
     engine/RecordingInputs.cpp
     engine/TracktionClips.cpp
     engine/TracktionDevices.cpp
+    engine/TracktionExporter.cpp
     engine/TracktionHistory.cpp
     engine/TracktionMixer.cpp
     engine/TracktionNotes.cpp
@@ -45,6 +46,7 @@ add_executable(daw_console
     app/ConsoleInput.cpp
     app/commands/clips.cpp
     app/commands/devices.cpp
+    app/commands/export.cpp
     app/commands/history.cpp
     app/commands/mixer.cpp
     app/commands/notes.cpp

@@ -76,6 +76,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `mute <id> on\|off` | Silencia a faixa |
 | `solo <id> on\|off` | Solo da faixa |
 | `master <dB>` | Volume master (-100 a +6) |
+| `export <arquivo.wav>` | Exporta a timeline em WAV 24 bits (sem os slots; não sobrescreve; transporte parado) |
 | `undo` | Desfaz |
 | `redo` | Refaz |
 | `devices` | Lista dispositivos de áudio e entradas MIDI |

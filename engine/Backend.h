@@ -2,6 +2,7 @@
 
 #include "core/ports/IClips.h"
 #include "core/ports/IDevices.h"
+#include "core/ports/IExporter.h"
 #include "core/ports/IHistory.h"
 #include "core/ports/IMixer.h"
 #include "core/ports/INotes.h"
@@ -31,6 +32,7 @@ public:
     INotes& notes();
     IPlugins& plugins();
     ISession& session();
+    IExporter& exporter();
 
 private:
     struct Impl;

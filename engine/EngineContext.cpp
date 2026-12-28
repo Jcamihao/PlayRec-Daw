@@ -7,7 +7,7 @@
 
 namespace daw {
 namespace {
-// Guarda os avisos do motor em vez de abrir diálogos; só abre janela de plugin.
+// Guarda os avisos do motor em vez de abrir diálogos; a única janela é a de plugin.
 class DawUIBehaviour : public tracktion::UIBehaviour {
 public:
     explicit DawUIBehaviour(std::string& warning) : warning_(warning) {}
@@ -19,6 +19,13 @@ public:
 
     void showWarningAlert(const juce::String&, const juce::String& message) override { keep(message); }
     void showWarningMessage(const juce::String& message) override { keep(message); }
+    // O render do Tracktion entrega a tarefa aqui; sem tela, roda até o fim na própria thread.
+    void runTaskWithProgressBar(tracktion::ThreadPoolJobWithProgress& task) override
+    {
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        }
+    }
+
     bool showOkCancelAlertBox(const juce::String&, const juce::String& message,
                               const juce::String&, const juce::String&) override
     {

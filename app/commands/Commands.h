@@ -4,6 +4,7 @@ namespace daw {
 class CommandRegistry;
 class IClips;
 class IDevices;
+class IExporter;
 class IHistory;
 class IMixer;
 class INotes;
@@ -23,4 +24,5 @@ void registerClipCommands(CommandRegistry& registry, IClips& clips);
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"
+void registerExportCommands(CommandRegistry& registry, IExporter& exporter);
 }  // namespace daw
