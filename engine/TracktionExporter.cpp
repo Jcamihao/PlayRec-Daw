@@ -23,14 +23,35 @@ Status checkDestination(const juce::File& file)
     return success();
 }
 
-// Com um arquivo ausente o render do Tracktion pode esperar por ele para sempre.
-Status checkAudioFilesExist(tracktion::Edit& edit)
+// O clipe pode tocar um proxy (cópia convertida ou esticada), gerado em segundo plano.
+// Se o proxy não está pronto, pede a geração para a próxima tentativa passar.
+bool preparePlaybackFile(tracktion::AudioClipBase& clip)
+{
+    auto& files = clip.edit.engine.getAudioFileManager();
+    const auto playback = clip.getPlaybackFile();
+    const bool generating = files.proxyGenerator.isProxyBeingGenerated(playback);
+    if (!generating) {
+        files.checkFileForChanges(playback);  // o cache pode lembrar um proxy que já sumiu
+        if (playback.getFile().existsAsFile()) {
+            return true;
+        }
+    }
+    clip.beginRenderingNewProxyIfNeeded();
+    return false;
+}
+
+// Com um arquivo ausente ou incompleto o render do Tracktion pode esperar por ele para sempre,
+// travando a thread de mensagens (que é quem dispara a geração do proxy).
+Status checkAudioFilesReady(tracktion::Edit& edit)
 {
     juce::String missing;
-    const auto check = [&missing](tracktion::Clip& clip) {
+    bool preparing = false;
+    const auto check = [&missing, &preparing](tracktion::Clip& clip) {
         if (auto* audio = dynamic_cast<tracktion::AudioClipBase*>(&clip)) {
             if (!audio->getOriginalFile().existsAsFile()) {
                 missing = audio->getName();
+            } else if (!preparePlaybackFile(*audio)) {
+                preparing = true;
             }
         }
     };
@@ -43,6 +64,9 @@ Status checkAudioFilesExist(tracktion::Edit& edit)
     }
     if (missing.isNotEmpty()) {
         return Error{"áudio ausente no clipe: " + toUtf8(missing)};
+    }
+    if (preparing) {
+        return Error{"áudio ainda sendo preparado, tente de novo"};
     }
     return success();
 }
@@ -103,7 +127,7 @@ Status TracktionExporter::exportWav(const std::filesystem::path& path)
         if (!destination.ok()) {
             return destination;
         }
-        const auto sources = checkAudioFilesExist(edit);
+        const auto sources = checkAudioFilesReady(edit);
         if (!sources.ok()) {
             return sources;
         }
