@@ -1,28 +1,14 @@
 #include "engine/TracktionNotes.h"
 
 #include "engine/Clips.h"
+#include "engine/NoteIds.h"
 
 #include <algorithm>
 
 namespace daw {
 namespace {
-// O Tracktion não dá id às notas: o nosso fica no estado da nota. O contador fica no
-// projeto e fora do undo, para um id nunca ser reaproveitado.
-const juce::Identifier noteIdProperty{"dawNoteId"};
-const juce::Identifier nextNoteIdProperty{"dawNextNoteId"};
-
-Id noteIdOf(const tracktion::MidiNote& note)
-{
-    return static_cast<Id>(static_cast<juce::int64>(note.state[noteIdProperty]));
-}
-
-Id assignNoteId(tracktion::Edit& edit, tracktion::MidiNote& note)
-{
-    const auto next = std::max<juce::int64>(1, static_cast<juce::int64>(edit.state[nextNoteIdProperty]));
-    edit.state.setProperty(nextNoteIdProperty, next + 1, nullptr);
-    note.state.setProperty(noteIdProperty, next, nullptr);
-    return static_cast<Id>(next);
-}
+// Folga para o arredondamento das conversões (ex.: nota no ponto exato de um corte).
+constexpr double beatTolerance = 1.0e-6;
 
 // Início da nota em relação ao começo visível do clipe (um corte desloca o conteúdo).
 double startInClip(const tracktion::MidiClip& clip, const tracktion::MidiNote& note)
@@ -40,7 +26,7 @@ double lengthInBeats(tracktion::Edit& edit, const tracktion::MidiClip& clip)
 bool isVisible(tracktion::Edit& edit, const tracktion::MidiClip& clip, const tracktion::MidiNote& note)
 {
     const double start = startInClip(clip, note);
-    return start >= 0.0 && start < lengthInBeats(edit, clip);
+    return start >= -beatTolerance && start < lengthInBeats(edit, clip) - beatTolerance;
 }
 
 Status validate(tracktion::Edit& edit, const tracktion::MidiClip& clip, const Note& note)
@@ -48,7 +34,7 @@ Status validate(tracktion::Edit& edit, const tracktion::MidiClip& clip, const No
     if (!isValidPosition(note.start) || !isValidLength(note.length)) {
         return Error{"início ou duração inválida"};
     }
-    if (note.start.value >= lengthInBeats(edit, clip)) {
+    if (note.start.value >= lengthInBeats(edit, clip) - beatTolerance) {
         return Error{"a nota começa depois do fim do clipe"};
     }
     return success();
@@ -75,6 +61,9 @@ auto withMidiClip(const EngineContext& context, Id id, Operation&& operation)
 
 tracktion::MidiNote* findNote(tracktion::Edit& edit, tracktion::MidiClip& clip, Id id)
 {
+    if (id == 0) {  // nota ainda sem id
+        return nullptr;
+    }
     for (auto* note : clip.getSequence().getNotes()) {
         if (noteIdOf(*note) == id && isVisible(edit, clip, *note)) {
             return note;
@@ -138,22 +127,17 @@ Status TracktionNotes::remove(Id clipId, Id noteId)
 
 Result<std::vector<Note>> TracktionNotes::list(Id clipId) const
 {
-    return withMidiClip(context_, clipId, [this](tracktion::Edit& edit, tracktion::MidiClip& clip)
+    return withMidiClip(context_, clipId, [](tracktion::Edit& edit, tracktion::MidiClip& clip)
                                               -> Result<std::vector<Note>> {
         std::vector<Note> notes;
         for (auto* note : clip.getSequence().getNotes()) {
             if (!isVisible(edit, clip, *note)) {
                 continue;
             }
-            auto id = noteIdOf(*note);
-            if (id == 0) {  // nota gravada: ganha id na primeira listagem
-                context_.markChanged();
-                id = assignNoteId(edit, *note);
-            }
             const auto pitch = Pitch::from(note->getNoteNumber());
             // Velocidade 0 só aparece em arquivo editado à mão.
             const auto velocity = Velocity::from(juce::jlimit(1, 127, note->getVelocity()));
-            notes.push_back(Note{id, *pitch, Beats{startInClip(clip, *note)},
+            notes.push_back(Note{noteIdOf(*note), *pitch, Beats{std::max(0.0, startInClip(clip, *note))},
                                  Beats{note->getLengthBeats().inBeats()}, *velocity});
         }
         return notes;

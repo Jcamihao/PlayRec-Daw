@@ -1,6 +1,7 @@
 #include "engine/TracktionTransport.h"
 
 #include "engine/EngineContext.h"
+#include "engine/NoteIds.h"
 #include "engine/RecordingInputs.h"
 
 #include <cmath>
@@ -49,6 +50,9 @@ Status TracktionTransport::stop()
             context_.beginChange(edit);  // parar cria os clipes gravados: um passo de undo
         }
         edit.getTransport().stop(false, false);
+        if (assignMissingNoteIds(edit)) {  // notas recém-gravadas
+            context_.markChanged();
+        }
         const auto warning = context_.takeWarning();
         if (!warning.empty()) {
             return Error{warning};

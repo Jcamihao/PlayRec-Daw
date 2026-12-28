@@ -21,6 +21,7 @@ add_library(daw_engine STATIC
     engine/EngineContext.cpp
     engine/EventLoop.cpp
     engine/MixerParameters.cpp
+    engine/NoteIds.cpp
     engine/RecordingInputs.cpp
     engine/TracktionClips.cpp
     engine/TracktionDevices.cpp

@@ -1,6 +1,6 @@
 #include "engine/TracktionDevices.h"
 
-#include "engine/EngineContext.h"
+#include "engine/RecordingInputs.h"
 
 namespace daw {
 namespace {
@@ -15,6 +15,16 @@ juce::StringArray audioDeviceNames(juce::AudioDeviceManager& audio, bool input)
     return type->getDeviceNames(input);
 }
 }  // namespace
+
+TracktionDevices::TracktionDevices(EngineContext& context) : context_(context)
+{
+    context_.engine().getDeviceManager().addChangeListener(this);
+}
+
+TracktionDevices::~TracktionDevices()
+{
+    context_.engine().getDeviceManager().removeChangeListener(this);
+}
 
 Result<std::vector<DeviceInfo>> TracktionDevices::list() const
 {
@@ -54,10 +64,30 @@ Status TracktionDevices::enableMidiInput(const std::string& name)
             if (!midi->isEnabled()) {
                 return Error{"não foi possível ativar a entrada MIDI"};
             }
-            return success();
+            // Cobre a entrada já ativa; a recém-ativada só aparece no aviso assíncrono.
+            return reconnectArmedTracks();
         }
     }
     return Error{"entrada MIDI não encontrada"};
+}
+
+// Sem projeto aberto não há faixa a religar.
+Status TracktionDevices::reconnectArmedTracks()
+{
+    if (!context_.withEdit([](tracktion::Edit&) { return success(); }).ok()) {
+        return success();
+    }
+    return context_.withEdit([](tracktion::Edit& edit) {
+        const auto connected = connectArmedInputs(edit);
+        edit.restartPlayback();
+        return connected;
+    });
+}
+
+void TracktionDevices::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    // Uma falha aqui reaparece no rec, que religa e informa o erro.
+    reconnectArmedTracks();
 }
 
 Status TracktionDevices::selectAudioDevice(const std::string& name, bool input)

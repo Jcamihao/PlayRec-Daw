@@ -1,6 +1,7 @@
 #include "engine/TracktionProject.h"
 
 #include "engine/EngineContext.h"
+#include "engine/NoteIds.h"
 
 #include <utility>
 
@@ -50,6 +51,7 @@ Status TracktionProject::open(const std::filesystem::path& path)
     if (edit == nullptr) {
         return Error{"não foi possível abrir o projeto"};
     }
+    assignMissingNoteIds(*edit);  // gravação salva sem passar pelo stop
     context_.replaceEdit(std::move(edit));
     return success();
 }

@@ -1,13 +1,14 @@
 #pragma once
 
 #include "core/ports/IDevices.h"
+#include "engine/EngineContext.h"
 
 namespace daw {
-class EngineContext;
-
-class TracktionDevices : public IDevices {
+// Quando a lista de dispositivos muda, religa as entradas às faixas armadas.
+class TracktionDevices : public IDevices, private juce::ChangeListener {
 public:
-    explicit TracktionDevices(EngineContext& context) : context_(context) {}
+    explicit TracktionDevices(EngineContext& context);
+    ~TracktionDevices() override;
 
     Result<std::vector<DeviceInfo>> list() const override;
     Status selectOutput(const std::string& name) override;
@@ -16,6 +17,8 @@ public:
 
 private:
     Status selectAudioDevice(const std::string& name, bool input);
+    Status reconnectArmedTracks();
+    void changeListenerCallback(juce::ChangeBroadcaster*) override;
 
     EngineContext& context_;
 };
