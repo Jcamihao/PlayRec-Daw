@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-Tarefa 1 (esqueleto) escrita: CMake, submódulos, README. Próximo: tarefa 2 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
+Tarefas 1 a 3 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos). Próximo: tarefa 4 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
 
 ## Branch de trabalho
 
@@ -16,5 +16,6 @@ Tarefa 1 (esqueleto) escrita: CMake, submódulos, README. Próximo: tarefa 2 do 
 ## NÃO verificado
 
 - Nada compilado. CMake não instalado nesta máquina (WSL).
-- `engine/` e `app/` sem conferência no Windows.
+- `engine/` e `app/` sem conferência no Windows. No WSL passaram só em `g++ -fsyntax-only` contra os headers reais (sem link, sem MSVC, ramo Windows de `app/ConsoleInput.cpp` não checado).
+- `close` e `quit` descartam o que não foi salvo.
 - Submódulos adicionados com `--depth 1`; JUCE fixado em 19edd538429c93d277bf95b55aaa7e3eb545f951.
