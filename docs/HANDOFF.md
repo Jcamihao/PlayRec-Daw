@@ -4,16 +4,76 @@
 
 ## Ponto de retomada imediato
 
-Tarefas 1 a 7 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view). Próximo: tarefa 8 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
+As 8 tarefas do backend estão escritas em `feature/backend-base`. Nada foi compilado. Próximo passo: levar o código ao PC principal (Windows), compilar e seguir o roteiro de conferência da seção 4.
 
-## Branch de trabalho
+## 1. Projeto
+
+DAW pessoal (nome provisório "daw"), para uso próprio, sem pagar Ableton. A fase 1 é o backend completo, operado por console. As telas vêm depois, na linha visual do Ableton e do OpenDaw. O objetivo final inclui um gerador de faixas estilo Suno.
+
+## 2. Repositório
+
+Código local em `/home/caminhao/coding/daw` (WSL). Sem remoto. Branches: `master`, `develop` e a de trabalho.
+
+### Branch de trabalho
 
 - Branch: feature/backend-base
 - Tipo: feature
 - Base: develop
 - Remoto: sem remoto
+- Merge na develop: ainda não feito
 
-## NÃO verificado
+## 3. Stack
+
+C++20, CMake 3.22 ou superior, Tracktion Engine v3.2.0, JUCE no commit 19edd538429c93d277bf95b55aaa7e3eb545f951, SoundTouch, MSVC (Visual Studio 2022), Windows com WASAPI. Dependências como submódulos Git em `third_party/`.
+
+Camadas: `core/` (tipos e portas, C++ puro) ← `engine/` (Tracktion) ← `app/` (console e composição). O `Edit` do Tracktion é a única fonte da verdade.
+
+## 4. Como rodar
+
+No Windows:
+
+```bat
+git submodule update --init
+cmake -B build
+cmake --build build --config Release
+```
+
+Depois rodar `daw_console`. Os comandos estão no `README.md` (`help` lista no console).
+
+### Armadilhas de ambiente
+
+- Não usar `--recursive` nos submódulos: o JUCE dentro do Tracktion usa SSH e não é necessário.
+- Os submódulos foram adicionados com `--depth 1`.
+- A máquina WSL é fraca e não tem CMake. Lá só se confere com `g++ -fsyntax-only`, um processo por vez, com `nice -n 19 ionice -c3 taskset -c 0,1`:
+  `g++ -std=c++20 -fsyntax-only -I. -Ithird_party/tracktion_engine/modules -Ithird_party/JUCE/modules -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 -DJUCE_WEB_BROWSER=0 -DJUCE_USE_CURL=0 -DJUCE_PLUGINHOST_VST3=1 -DTRACKTION_ENABLE_TIMESTRETCH_SOUNDTOUCH=1 <arquivo.cpp>`
+- Placa do dono: Behringer UMC2. Monitorar pelo botão Direct Monitor da própria placa (não há monitoração por software).
+
+### Roteiro de conferência no Windows ("Pronto quando" do design)
+
+Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
+
+1. Compilar sem erro (os três comandos acima).
+2. Dispositivos: `devices`, `out <nome>`, `in <nome>` (UMC2), `midiin <nome>`.
+3. Projeto: `new "C:\musica teste\não.tracktionedit"` (caminho com espaço e acento).
+4. Gravar áudio: `track add audio voz`, `track arm <id> on`, `rec`, `stop`, `clip ls`, `seek 0`, `play`. Conferir o som e o arquivo gravado na pasta do projeto.
+5. MIDI em VST3: `track add midi synth`, `plugin scan`, `plugin load <id> <plugin>`, `plugin show <plugin id>`, `clip midi <id> 0 4`, `note add <clipe> 60 0 1`, `play`. Repetir com `track arm <id> on` e o teclado ao vivo.
+6. Mixer: `gain`, `pan`, `mute`, `solo`, `master`, ouvindo cada um.
+7. Session view: `scene count 2`, `slot midi <id> 0 4`, `slot import <faixa de áudio> 0 <arquivo>`, `launch scene 0`, `quantize beat`, `launch clip`, `stop track <id>`, `stop all`, `stop`.
+8. Desfazer e refazer: `undo` e `redo` depois de criar faixa, nota e clipe de slot.
+9. Persistência: `save`, `close`, `open <arquivo>`, conferir `track ls`, `clip ls`, `plugin ls <id>` e o som.
+10. Exportar: `stop`, `export "C:\musica teste\saída.wav"`. Ouvir o WAV (timeline, VST3, mixer e master; sem slots). Repetir o mesmo comando deve dar erro. Depois do export, `play` deve continuar soando.
+11. Erros: comando sem projeto, `rec` sem faixa armada, id inexistente. Nenhum pode derrubar o programa.
+
+## 5. Planos
+
+- Design: `docs/superpowers/specs/2026-12-28-daw-base-design.md`
+- Plano do backend (8 tarefas): `docs/superpowers/plans/2026-12-28-daw-backend.md`
+
+## 6. Onde parou
+
+Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view e exportação WAV. Conferência feita só com `g++ -fsyntax-only` no WSL.
+
+### NÃO verificado
 
 - Nada compilado. CMake não instalado nesta máquina (WSL).
 - `engine/` e `app/` sem conferência no Windows. No WSL passaram só em `g++ -fsyntax-only` contra os headers reais (sem link, sem MSVC, ramo Windows de `app/ConsoleInput.cpp` não checado).
@@ -34,3 +94,46 @@ Tarefas 1 a 7 escritas (esqueleto, contrato, projeto/transporte/histórico/dispo
 - Carga roda dentro do app: plugin que cai ao carregar (ou ao reabrir o projeto) derruba o app. Plugin ausente aparece como "(ausente)" e mantém o estado salvo.
 - O scan bloqueia o loop de mensagens até terminar.
 - Submódulos adicionados com `--depth 1`; JUCE fixado em 19edd538429c93d277bf95b55aaa7e3eb545f951.
+- Export (tarefa 8) nunca rodou. Sai em WAV 24 bits, na taxa do dispositivo de saída, do zero até o fim do último clipe da timeline, sem cauda de reverb/delay.
+- Export recusa arquivo que já existe (assim nenhum áudio do projeto é sobrescrito) e exige o transporte parado.
+- Export bloqueia o console até terminar. Falha de escrita no meio (disco cheio) pode deixar WAV cortado e responder `ok`.
+- Export recusa o projeto se algum clipe de áudio (timeline ou slot) está com o arquivo ausente.
+- Conferir se o export marca o projeto como "com alterações não salvas".
+
+## 7. O que falta
+
+1. Compilar no PC principal, corrigir o que aparecer e fazer o roteiro da seção 4.
+2. Escrever o prompt para o Claude Design: telas em C++ com componentes JUCE (não HTML), na linha de Ableton e OpenDaw, com as imagens de `docs/referencias/`.
+3. Telas e testes automatizados.
+4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
+
+## 8. Desafios e riscos
+
+- Sem testes e sem telas na fase 1: defeitos podem aparecer só na fase de telas.
+- Carga de plugin roda dentro do app; um plugin ruim derruba o programa. Sem comando para limpar a lista negra do scan.
+- Várias faixas de áudio armadas gravam a mesma entrada.
+- `click`, `countin`, `track arm` e os destinos de entrada ficam fora do undo.
+- Nome de faixa é cortado em 64 caracteres sem aviso.
+- Fechar durante a gravação deixa o WAV gravado sem clipe no projeto.
+- Licenças: JUCE (AGPLv3 ou comercial), Tracktion (GPLv3 ou comercial), SoundTouch (LGPL). Distribuir o programa exige abrir o código ou comprar licença.
+
+## 9. Decisões abertas do dono
+
+- Licença LGPL do SoundTouch: manter (ligado hoje, estático) ou tirar (clipes de áudio em slot deixam de seguir o andamento).
+- Como levar o código ao PC principal (sugestão: repositório privado no GitHub; push só com pedido).
+- Quais features de `docs/referencias/features.md` entram em fases futuras.
+
+## 10. Regras e convenções
+
+- Clean Architecture, Clean Code e SOLID. Nenhum código copiado do OpenDaw.
+- `core/` não inclui JUCE nem Tracktion. Headers públicos de `engine/` também não; `app/` nunca inclui JUCE.
+- Antes de usar uma API do Tracktion ou do JUCE, ler o header em `third_party/`.
+- Toda escrita no projeto chama `EngineContext::beginChange` ou `markChanged`.
+- Commits convencionais em português, caminhos explícitos, sem amend ou reset. Push só com pedido.
+
+## 11. Onde estão os detalhes
+
+- Comandos do console: `README.md`
+- Design e plano: `docs/superpowers/`
+- Referências visuais e ideias: `docs/referencias/` (`LEIA.md`, `features.md`)
+- Briefs, relatórios e revisões por tarefa: `.superpowers/sdd/2026-12-28-daw-backend/` (fora do Git)
