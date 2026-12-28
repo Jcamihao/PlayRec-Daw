@@ -39,12 +39,28 @@ EngineContext::~EngineContext()
 void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
 {
     closeEdit();
+    changed_ = false;
     edit_ = std::move(edit);
     if (edit_ != nullptr) {
         edit_->getUndoManager().clearUndoHistory();
         edit_->getUndoManager().addChangeListener(this);
     }
     notifyListeners();
+}
+
+void EngineContext::beginChange(tracktion::Edit& edit)
+{
+    edit.getUndoManager().beginNewTransaction();
+    markChanged();
+}
+
+bool EngineContext::hasUnsavedChanges() const
+{
+    if (edit_ == nullptr) {
+        return false;
+    }
+    edit_->getUndoManager().dispatchPendingMessages();
+    return changed_ || edit_->hasChangedSinceSaved();
 }
 
 std::string EngineContext::takeWarning()

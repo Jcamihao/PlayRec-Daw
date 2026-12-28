@@ -61,6 +61,9 @@ Status TracktionTransport::stop()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
         context_.takeWarning();
+        if (edit.getTransport().isRecording()) {
+            context_.markChanged();  // parar cria os clipes gravados
+        }
         edit.getTransport().stop(false, false);
         const auto warning = context_.takeWarning();
         if (!warning.empty()) {
@@ -106,8 +109,8 @@ Result<Seconds> TracktionTransport::position() const
 
 Status TracktionTransport::setTempo(Bpm tempo)
 {
-    return context_.withEdit([tempo](tracktion::Edit& edit) -> Status {
-        edit.getUndoManager().beginNewTransaction();
+    return context_.withEdit([this, tempo](tracktion::Edit& edit) -> Status {
+        context_.beginChange(edit);
         edit.tempoSequence.getTempo(0)->setBpm(tempo.value());
         return success();
     });
@@ -115,29 +118,36 @@ Status TracktionTransport::setTempo(Bpm tempo)
 
 Status TracktionTransport::setLoop(Beats from, Beats to)
 {
-    return context_.withEdit([from, to](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this, from, to](tracktion::Edit& edit) -> Status {
         if (!isValidTime(from.value) || !isValidTime(to.value) || to.value <= from.value) {
             return Error{"loop inválido: use 0 <= início < fim"};
         }
         const auto toTime = [&edit](Beats beats) {
             return edit.tempoSequence.toTime(tracktion::BeatPosition::fromBeats(beats.value));
         };
-        edit.getTransport().setLoopRange(tracktion::TimeRange(toTime(from), toTime(to)));
+        context_.beginChange(edit);
+        // O CachedValue do transporte não usa UndoManager: escrever no estado para ter undo.
+        auto& state = edit.getTransport().state;
+        auto* undoManager = &edit.getUndoManager();
+        state.setProperty(tracktion::IDs::loopPoint1, toTime(from).inSeconds(), undoManager);
+        state.setProperty(tracktion::IDs::loopPoint2, toTime(to).inSeconds(), undoManager);
         return success();
     });
 }
 
 Status TracktionTransport::setLoopEnabled(bool enabled)
 {
-    return context_.withEdit([enabled](tracktion::Edit& edit) -> Status {
-        edit.getTransport().looping = enabled;
+    return context_.withEdit([this, enabled](tracktion::Edit& edit) -> Status {
+        context_.beginChange(edit);
+        edit.getTransport().state.setProperty(tracktion::IDs::looping, enabled, &edit.getUndoManager());
         return success();
     });
 }
 
 Status TracktionTransport::setMetronome(bool enabled)
 {
-    return context_.withEdit([enabled](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this, enabled](tracktion::Edit& edit) -> Status {
+        context_.markChanged();  // sem undo
         edit.clickTrackEnabled = enabled;
         return success();
     });

@@ -5,10 +5,11 @@
 namespace daw {
 Status TracktionHistory::undo()
 {
-    return context_.withEdit([](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this](tracktion::Edit& edit) -> Status {
         if (!edit.getUndoManager().canUndo()) {
             return Error{"nada para desfazer"};
         }
+        context_.markChanged();
         edit.undo();
         return success();
     });
@@ -16,10 +17,11 @@ Status TracktionHistory::undo()
 
 Status TracktionHistory::redo()
 {
-    return context_.withEdit([](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this](tracktion::Edit& edit) -> Status {
         if (!edit.getUndoManager().canRedo()) {
             return Error{"nada para refazer"};
         }
+        context_.markChanged();
         edit.redo();
         return success();
     });

@@ -17,5 +17,6 @@ Tarefas 1 a 3 escritas (esqueleto, contrato, projeto/transporte/histórico/dispo
 
 - Nada compilado. CMake não instalado nesta máquina (WSL).
 - `engine/` e `app/` sem conferência no Windows. No WSL passaram só em `g++ -fsyntax-only` contra os headers reais (sem link, sem MSVC, ramo Windows de `app/ConsoleInput.cpp` não checado).
-- `close` e `quit` descartam o que não foi salvo.
+- Fim da entrada (EOF) sai sem salvar.
+- `click` e `countin` não têm undo.
 - Submódulos adicionados com `--depth 1`; JUCE fixado em 19edd538429c93d277bf95b55aaa7e3eb545f951.

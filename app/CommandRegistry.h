@@ -15,7 +15,8 @@ using CommandHandler = std::function<Status(const Arguments&)>;
 class CommandRegistry {
 public:
     void add(std::string name, std::string help, CommandHandler handler);
-    void run(EventLoop& loop);  // volta após "quit" ou fim da entrada
+    void run(EventLoop& loop);  // volta após requestQuit() ou fim da entrada
+    void requestQuit() { quitRequested_ = true; }
 
 private:
     struct Command {

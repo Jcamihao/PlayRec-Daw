@@ -13,6 +13,7 @@ public:
     Status open(const std::filesystem::path& path) override;
     Status save() override;
     Status close() override;
+    bool hasUnsavedChanges() const override;
     void addListener(IChangeListener& listener) override;
     void removeListener(IChangeListener& listener) override;
 

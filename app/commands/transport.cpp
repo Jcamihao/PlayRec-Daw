@@ -44,10 +44,10 @@ void addPositionCommands(CommandRegistry& registry, ITransport& transport)
 
 void addTempoCommand(CommandRegistry& registry, ITransport& transport)
 {
-    registry.add("tempo", "tempo <bpm 20..999>", [&transport](const Arguments& args) {
+    registry.add("tempo", "tempo <bpm 20..300>", [&transport](const Arguments& args) {
         const auto number = args.size() == 1 ? parseNumber(args[0]) : std::nullopt;
         const auto bpm = number ? Bpm::from(*number) : std::nullopt;
-        return bpm ? transport.setTempo(*bpm) : usageError("tempo <bpm 20..999>");
+        return bpm ? transport.setTempo(*bpm) : usageError("tempo <bpm 20..300>");
     });
 }
 

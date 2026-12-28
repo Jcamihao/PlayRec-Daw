@@ -12,6 +12,7 @@ public:
     virtual Status open(const std::filesystem::path& path) = 0;
     virtual Status save() = 0;
     virtual Status close() = 0;
+    virtual bool hasUnsavedChanges() const = 0;  // false sem projeto aberto
     virtual void addListener(IChangeListener& listener) = 0;
     virtual void removeListener(IChangeListener& listener) = 0;
 };

@@ -31,24 +31,27 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `new <arquivo>` | Cria projeto (não sobrescreve) |
 | `open <arquivo>` | Abre projeto |
 | `save` | Salva o projeto |
-| `close` | Fecha o projeto sem salvar |
+| `close` | Fecha o projeto |
 | `play` | Toca |
 | `stop` | Para |
 | `rec` | Grava nas faixas armadas |
 | `seek <segundos>` | Move a posição |
 | `pos` | Mostra a posição em segundos |
-| `tempo <bpm>` | Define o andamento (20 a 999) |
+| `tempo <bpm>` | Define o andamento (20 a 300) |
 | `loop <inicio> <fim>` | Define o loop em tempos |
 | `loop on\|off` | Liga ou desliga o loop |
-| `click on\|off` | Metrônomo |
-| `countin off\|1\|2` | Contagem antes de gravar, em compassos |
+| `click on\|off` | Metrônomo (sem undo) |
+| `countin off\|1\|2` | Contagem antes de gravar, em compassos (sem undo; vale para todos os projetos) |
 | `undo` | Desfaz |
 | `redo` | Refaz |
 | `devices` | Lista dispositivos de áudio e entradas MIDI |
 | `out <nome>` | Escolhe a saída de áudio |
 | `in <nome>` | Escolhe a entrada de áudio |
 | `midiin <nome>` | Ativa uma entrada MIDI |
-| `quit` | Sai sem salvar |
+| `quit` | Sai |
+| `new!`, `open!`, `close!`, `quit!` | Igual, descartando alterações não salvas |
+
+Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da entrada (EOF) sai mesmo assim.
 
 ## Estrutura
 

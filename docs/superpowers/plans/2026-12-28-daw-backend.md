@@ -34,7 +34,7 @@ using Id = std::uint64_t;                    // TrackId, ClipId, NoteId, PluginI
 struct Seconds { double value; };  struct Beats { double value; };
 
 // Só se constroem válidos: static std::optional<X> from(valor)
-class Bpm;      // 20..999
+class Bpm;      // 20..300
 class GainDb;   // -100..+12
 class Pan;      // -1..+1
 class Pitch;    // 0..127
@@ -54,7 +54,7 @@ struct DeviceInfo { std::string name; bool input, midi; };
 
 Portas, uma por arquivo em `core/ports/`:
 ```cpp
-struct IProject  { Status create(path); Status open(path); Status save(); Status close(); };
+struct IProject  { Status create(path); Status open(path); Status save(); Status close(); bool hasUnsavedChanges() const; };
 struct ITransport{ Status play(); Status stop(); Status record(); Status seek(Seconds); Result<Seconds> position() const;
                    Status setTempo(Bpm); Status setLoop(Beats from, Beats to); Status setLoopEnabled(bool);
                    Status setMetronome(bool); Status setCountIn(CountIn); };

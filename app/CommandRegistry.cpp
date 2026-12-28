@@ -76,10 +76,6 @@ void CommandRegistry::execute(const std::string& line)
     const auto name = arguments.front();
     arguments.erase(arguments.begin());
 
-    if (name == "quit") {
-        quitRequested_ = true;
-        return;
-    }
     if (name == "help") {
         printHelp();
         return;
@@ -103,6 +99,6 @@ void CommandRegistry::printHelp() const
     for (const auto& command : commands_) {
         std::cout << command.help << '\n';
     }
-    std::cout << "quit" << std::endl;
+    std::cout << std::flush;
 }
 }  // namespace daw

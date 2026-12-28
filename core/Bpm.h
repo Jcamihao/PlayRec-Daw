@@ -18,7 +18,7 @@ public:
 
 private:
     static constexpr double kMin = 20.0;
-    static constexpr double kMax = 999.0;
+    static constexpr double kMax = 300.0;
 
     explicit Bpm(double value) : value_{value} {}
 

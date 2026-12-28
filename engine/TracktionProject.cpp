@@ -42,6 +42,10 @@ Status TracktionProject::open(const std::filesystem::path& path)
     if (!file.existsAsFile() || file.getSize() == 0) {
         return Error{"projeto não encontrado ou vazio"};
     }
+    // loadEditFromFile aceita XML de outro tipo e um save o sobrescreveria.
+    if (juce::parseXMLIfTagMatches(file, tracktion::IDs::EDIT.toString()) == nullptr) {
+        return Error{"o arquivo não é um projeto"};
+    }
     auto edit = tracktion::loadEditFromFile(context_.engine(), file);
     if (edit == nullptr) {
         return Error{"não foi possível abrir o projeto"};
@@ -52,7 +56,13 @@ Status TracktionProject::open(const std::filesystem::path& path)
 
 Status TracktionProject::save()
 {
-    return context_.withEdit([](tracktion::Edit& edit) { return writeToDisk(edit); });
+    return context_.withEdit([this](tracktion::Edit& edit) {
+        const auto saved = writeToDisk(edit);
+        if (saved.ok()) {
+            context_.markSaved();
+        }
+        return saved;
+    });
 }
 
 Status TracktionProject::close()
@@ -61,6 +71,11 @@ Status TracktionProject::close()
         context_.replaceEdit(nullptr);
         return success();
     });
+}
+
+bool TracktionProject::hasUnsavedChanges() const
+{
+    return context_.hasUnsavedChanges();
 }
 
 void TracktionProject::addListener(IChangeListener& listener)

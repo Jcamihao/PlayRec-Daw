@@ -31,6 +31,12 @@ public:
     // Troca o Edit atual; nullptr fecha o projeto.
     void replaceEdit(std::unique_ptr<tracktion::Edit> edit);
 
+    // Toda operação que altera o projeto chama um dos dois.
+    void beginChange(tracktion::Edit& edit);  // nova transação de undo + markChanged
+    void markChanged() { changed_ = true; }
+    void markSaved() { changed_ = false; }
+    bool hasUnsavedChanges() const;
+
     // Último aviso do motor desde a chamada anterior (vazio se não houve).
     std::string takeWarning();
 
@@ -43,6 +49,7 @@ private:
     void notifyListeners();
 
     std::string warning_;
+    bool changed_ = false;  // o flag do Tracktion é zerado por timer logo após carregar
     std::vector<IChangeListener*> listeners_;
     tracktion::Engine engine_;
     std::unique_ptr<tracktion::Edit> edit_;  // depois de engine_: destruído antes
