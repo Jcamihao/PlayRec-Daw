@@ -81,11 +81,27 @@ struct IChangeListener { void projectChanged(); };   // registrado via IProject:
 ## Tarefas
 Cada tarefa de motor entrega: adaptador em `engine/`, comandos de console em `app/commands/<area>.cpp`, linha no `README.md` por comando, verificação do `core`, commit.
 
-- [ ] **1. Esqueleto.** Criar `CMakeLists.txt`, `.gitignore` (`build/`), `README.md` (requisitos e passos no Windows: `git clone --recurse-submodules`, `cmake -B build`, `cmake --build build --config Release`). Submódulos HTTPS `third_party/tracktion_engine` (tag v3.2.0, sem recursão: o JUCE dele usa SSH) e `third_party/JUCE` (commit acima). Alvos: `daw_core` (interface), `daw_engine` (estático), `daw_console`. Commit `chore: esqueleto do projeto`.
-- [ ] **2. Contrato.** Todos os tipos e portas acima em `core/`. Verificação com g++. Commit `feat(core): tipos e portas`.
-- [ ] **3. Projeto, transporte, histórico, dispositivos.** `engine/EngineContext` (dono de `tracktion::Engine` e do `Edit` atual, compartilhado pelos adaptadores), `TracktionProject`, `TracktionTransport`, `TracktionHistory`, `TracktionDevices`. `app/CommandRegistry` (`add(nome, ajuda, handler)`, lê linhas, roda o loop de mensagens do JUCE, stdin em outra thread). Comandos: `new open save close play stop rec seek pos tempo loop click countin undo redo devices out in midiin quit`.
-- [ ] **4. Faixas e mixer.** `TracktionTracks`, `TracktionMixer`. Comandos: `track add|rm|rename|move|arm|ls`, `gain pan mute solo master`. Faixa MIDI e de áudio são `AudioTrack`; o tipo fica em propriedade própria no estado da faixa.
-- [ ] **5. Clipes, notas, gravação.** `TracktionClips`, `TracktionNotes`; gravação liga a entrada às faixas armadas. Comandos: `clip import|midi|mv|split|rm|ls`, `note add|set|rm|ls`.
-- [ ] **6. VST3.** `TracktionPlugins`; hospedagem VST3 habilitada no CMake; janela do plugin via `UIBehaviour` do Tracktion. Comandos: `plugin scan|load|rm|show|ls`.
-- [ ] **7. Session view.** `TracktionSession` sobre `ClipSlot`, `SceneList`, `LaunchHandle`, `LaunchQuantisation`. Comandos: `scene count`, `slot midi|import`, `launch clip|scene`, `stop track|all`, `quantize`.
-- [ ] **8. Exportar e fechar.** `TracktionExporter` (`Renderer::renderToFile`, só a timeline), comando `export`. Atualizar `docs/HANDOFF.md` com a lista "NÃO verificado" e o roteiro de conferência no Windows ("Pronto quando" do design). Commit `feat(engine): exportar WAV`.
+### Task 1: Esqueleto
+
+Criar `CMakeLists.txt`, `.gitignore` (`build/`), `README.md` (requisitos e passos no Windows: `git clone --recurse-submodules`, `cmake -B build`, `cmake --build build --config Release`). Submódulos HTTPS `third_party/tracktion_engine` (tag v3.2.0, sem recursão: o JUCE dele usa SSH) e `third_party/JUCE` (commit acima). Alvos: `daw_core` (interface), `daw_engine` (estático), `daw_console`. Commit `chore: esqueleto do projeto`.
+### Task 2: Contrato
+
+Todos os tipos e portas acima em `core/`. Verificação com g++. Commit `feat(core): tipos e portas`.
+### Task 3: Projeto, transporte, histórico, dispositivos
+
+`engine/EngineContext` (dono de `tracktion::Engine` e do `Edit` atual, compartilhado pelos adaptadores), `TracktionProject`, `TracktionTransport`, `TracktionHistory`, `TracktionDevices`. `app/CommandRegistry` (`add(nome, ajuda, handler)`, lê linhas, roda o loop de mensagens do JUCE, stdin em outra thread). Comandos: `new open save close play stop rec seek pos tempo loop click countin undo redo devices out in midiin quit`.
+### Task 4: Faixas e mixer
+
+`TracktionTracks`, `TracktionMixer`. Comandos: `track add|rm|rename|move|arm|ls`, `gain pan mute solo master`. Faixa MIDI e de áudio são `AudioTrack`; o tipo fica em propriedade própria no estado da faixa.
+### Task 5: Clipes, notas, gravação
+
+`TracktionClips`, `TracktionNotes`; gravação liga a entrada às faixas armadas. Comandos: `clip import|midi|mv|split|rm|ls`, `note add|set|rm|ls`.
+### Task 6: VST3
+
+`TracktionPlugins`; hospedagem VST3 habilitada no CMake; janela do plugin via `UIBehaviour` do Tracktion. Comandos: `plugin scan|load|rm|show|ls`.
+### Task 7: Session view
+
+`TracktionSession` sobre `ClipSlot`, `SceneList`, `LaunchHandle`, `LaunchQuantisation`. Comandos: `scene count`, `slot midi|import`, `launch clip|scene`, `stop track|all`, `quantize`.
+### Task 8: Exportar e fechar
+
+`TracktionExporter` (`Renderer::renderToFile`, só a timeline), comando `export`. Atualizar `docs/HANDOFF.md` com a lista "NÃO verificado" e o roteiro de conferência no Windows ("Pronto quando" do design). Commit `feat(engine): exportar WAV`.
