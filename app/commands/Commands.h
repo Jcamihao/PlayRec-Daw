@@ -7,6 +7,7 @@ class IDevices;
 class IHistory;
 class IMixer;
 class INotes;
+class IPlugins;
 class IProject;
 class ITracks;
 class ITransport;
@@ -19,4 +20,5 @@ void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
 void registerClipCommands(CommandRegistry& registry, IClips& clips);
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
+void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
 }  // namespace daw

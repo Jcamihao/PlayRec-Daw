@@ -5,6 +5,7 @@
 #include "core/ports/IHistory.h"
 #include "core/ports/IMixer.h"
 #include "core/ports/INotes.h"
+#include "core/ports/IPlugins.h"
 #include "core/ports/IProject.h"
 #include "core/ports/ITracks.h"
 #include "core/ports/ITransport.h"
@@ -27,6 +28,7 @@ public:
     IMixer& mixer();
     IClips& clips();
     INotes& notes();
+    IPlugins& plugins();
 
 private:
     struct Impl;

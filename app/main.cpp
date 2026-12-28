@@ -2,11 +2,21 @@
 #include "app/ConsoleInput.h"
 #include "app/commands/Commands.h"
 #include "engine/Backend.h"
+#include "engine/PluginScan.h"
 
 #include <iostream>
+#include <string>
 
-int main()
+int main(int argc, char* argv[])
 {
+    // Argumentos só chegam do processo pai no scan de plugins.
+    std::string commandLine;
+    for (int i = 1; i < argc; ++i) {
+        commandLine += (i > 1 ? " " : "") + std::string{argv[i]};
+    }
+    if (daw::runPluginScanWorker(commandLine)) {
+        return 0;
+    }
     daw::useUtf8Console();
 
     daw::Backend backend;
@@ -19,6 +29,7 @@ int main()
     daw::registerMixerCommands(registry, backend.mixer());
     daw::registerClipCommands(registry, backend.clips());
     daw::registerNoteCommands(registry, backend.notes());
+    daw::registerPluginCommands(registry, backend.plugins());
 
     std::cout << "DAW: help lista os comandos" << std::endl;
     registry.run(backend.eventLoop());

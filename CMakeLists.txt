@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
-add_compile_definitions(JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+add_compile_definitions(JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)
 
 add_subdirectory(third_party/JUCE)
 add_subdirectory(third_party/tracktion_engine/modules)
@@ -22,12 +22,15 @@ add_library(daw_engine STATIC
     engine/EventLoop.cpp
     engine/MixerParameters.cpp
     engine/NoteIds.cpp
+    engine/PluginScan.cpp
+    engine/PluginWindow.cpp
     engine/RecordingInputs.cpp
     engine/TracktionClips.cpp
     engine/TracktionDevices.cpp
     engine/TracktionHistory.cpp
     engine/TracktionMixer.cpp
     engine/TracktionNotes.cpp
+    engine/TracktionPlugins.cpp
     engine/TracktionProject.cpp
     engine/TracktionTracks.cpp
     engine/TracktionTransport.cpp)
@@ -42,6 +45,7 @@ add_executable(daw_console
     app/commands/history.cpp
     app/commands/mixer.cpp
     app/commands/notes.cpp
+    app/commands/plugins.cpp
     app/commands/project.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)

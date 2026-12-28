@@ -1,14 +1,21 @@
 #include "engine/EngineContext.h"
 
+#include "engine/PluginWindow.h"
+
 #include <algorithm>
 #include <utility>
 
 namespace daw {
 namespace {
-// Guarda os avisos do motor em vez de abrir janelas.
-class WarningCollector : public tracktion::UIBehaviour {
+// Guarda os avisos do motor em vez de abrir diálogos; só abre janela de plugin.
+class DawUIBehaviour : public tracktion::UIBehaviour {
 public:
-    explicit WarningCollector(std::string& warning) : warning_(warning) {}
+    explicit DawUIBehaviour(std::string& warning) : warning_(warning) {}
+
+    std::unique_ptr<juce::Component> createPluginWindow(tracktion::PluginWindowState& state) override
+    {
+        return makePluginWindow(state);
+    }
 
     void showWarningAlert(const juce::String&, const juce::String& message) override { keep(message); }
     void showWarningMessage(const juce::String& message) override { keep(message); }
@@ -24,10 +31,15 @@ private:
 
     std::string& warning_;
 };
+
+class DawEngineBehaviour : public tracktion::EngineBehaviour {
+public:
+    bool canScanPluginsOutOfProcess() override { return true; }
+};
 }  // namespace
 
 EngineContext::EngineContext()
-    : engine_("DAW", std::make_unique<WarningCollector>(warning_), nullptr)
+    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
 {
 }
 
