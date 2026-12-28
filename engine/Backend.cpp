@@ -1,0 +1,28 @@
+#include "engine/Backend.h"
+
+#include "engine/EngineContext.h"
+#include "engine/TracktionDevices.h"
+#include "engine/TracktionHistory.h"
+#include "engine/TracktionProject.h"
+#include "engine/TracktionTransport.h"
+
+namespace daw {
+struct Backend::Impl {
+    EventLoop eventLoop;  // primeiro: inicializa o JUCE antes do motor
+    EngineContext context;
+    TracktionProject project{context};
+    TracktionTransport transport{context};
+    TracktionHistory history{context};
+    TracktionDevices devices{context};
+};
+
+Backend::Backend() : impl_(std::make_unique<Impl>()) {}
+
+Backend::~Backend() = default;
+
+EventLoop& Backend::eventLoop() { return impl_->eventLoop; }
+IProject& Backend::project() { return impl_->project; }
+ITransport& Backend::transport() { return impl_->transport; }
+IHistory& Backend::history() { return impl_->history; }
+IDevices& Backend::devices() { return impl_->devices; }
+}  // namespace daw

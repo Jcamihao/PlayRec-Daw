@@ -16,8 +16,22 @@ add_library(daw_core INTERFACE)
 target_include_directories(daw_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(daw_core INTERFACE cxx_std_20)
 
-add_library(daw_engine STATIC engine/Engine.cpp)
+add_library(daw_engine STATIC
+    engine/Backend.cpp
+    engine/EngineContext.cpp
+    engine/EventLoop.cpp
+    engine/TracktionDevices.cpp
+    engine/TracktionHistory.cpp
+    engine/TracktionProject.cpp
+    engine/TracktionTransport.cpp)
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine)
 
-add_executable(daw_console app/main.cpp)
+add_executable(daw_console
+    app/main.cpp
+    app/CommandRegistry.cpp
+    app/ConsoleInput.cpp
+    app/commands/devices.cpp
+    app/commands/history.cpp
+    app/commands/project.cpp
+    app/commands/transport.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine)

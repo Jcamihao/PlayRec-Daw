@@ -1,0 +1,86 @@
+#include "engine/EngineContext.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace daw {
+namespace {
+// Guarda os avisos do motor em vez de abrir janelas.
+class WarningCollector : public tracktion::UIBehaviour {
+public:
+    explicit WarningCollector(std::string& warning) : warning_(warning) {}
+
+    void showWarningAlert(const juce::String&, const juce::String& message) override { keep(message); }
+    void showWarningMessage(const juce::String& message) override { keep(message); }
+    bool showOkCancelAlertBox(const juce::String&, const juce::String& message,
+                              const juce::String&, const juce::String&) override
+    {
+        keep(message);
+        return false;
+    }
+
+private:
+    void keep(const juce::String& message) { warning_ = toUtf8(message); }
+
+    std::string& warning_;
+};
+}  // namespace
+
+EngineContext::EngineContext()
+    : engine_("DAW", std::make_unique<WarningCollector>(warning_), nullptr)
+{
+}
+
+EngineContext::~EngineContext()
+{
+    closeEdit();
+}
+
+void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
+{
+    closeEdit();
+    edit_ = std::move(edit);
+    if (edit_ != nullptr) {
+        edit_->getUndoManager().clearUndoHistory();
+        edit_->getUndoManager().addChangeListener(this);
+    }
+    notifyListeners();
+}
+
+std::string EngineContext::takeWarning()
+{
+    return std::exchange(warning_, {});
+}
+
+void EngineContext::addListener(IChangeListener& listener)
+{
+    listeners_.push_back(&listener);
+}
+
+void EngineContext::removeListener(IChangeListener& listener)
+{
+    std::erase(listeners_, &listener);
+}
+
+void EngineContext::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    notifyListeners();
+}
+
+void EngineContext::closeEdit()
+{
+    if (edit_ == nullptr) {
+        return;
+    }
+    edit_->getUndoManager().removeChangeListener(this);
+    edit_->getTransport().stop(false, true);
+    edit_.reset();
+}
+
+void EngineContext::notifyListeners()
+{
+    for (auto* listener : listeners_) {
+        listener->projectChanged();
+    }
+}
+}  // namespace daw

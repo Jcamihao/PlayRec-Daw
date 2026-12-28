@@ -1,4 +1,22 @@
+#include "app/CommandRegistry.h"
+#include "app/ConsoleInput.h"
+#include "app/commands/Commands.h"
+#include "engine/Backend.h"
+
+#include <iostream>
+
 int main()
 {
+    daw::useUtf8Console();
+
+    daw::Backend backend;
+    daw::CommandRegistry registry;
+    daw::registerProjectCommands(registry, backend.project());
+    daw::registerTransportCommands(registry, backend.transport());
+    daw::registerHistoryCommands(registry, backend.history());
+    daw::registerDeviceCommands(registry, backend.devices());
+
+    std::cout << "DAW: help lista os comandos" << std::endl;
+    registry.run(backend.eventLoop());
     return 0;
 }
