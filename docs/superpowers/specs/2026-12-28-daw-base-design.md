@@ -14,6 +14,9 @@ DAW própria, para uso pessoal, para não pagar Ableton nem usar Reaper. Não é
 - Mixer: volume, pan, mute, solo, master.
 - Plugins VST3: escanear, carregar em faixa (instrumento e efeito), remover, abrir a janela do próprio plugin, salvar estado no projeto.
 - Exportar WAV.
+- Session view (além da timeline): grade de clipes por faixa, cenas, disparar e parar clipes e cenas com quantização.
+- Desfazer e refazer.
+- Metrônomo, contagem de entrada e loop.
 - Escolha do dispositivo de áudio e MIDI.
 
 ## Fora da fase 1
@@ -21,7 +24,7 @@ DAW própria, para uso pessoal, para não pagar Ableton nem usar Reaper. Não é
 - Testes automatizados (o dono pediu o backend antes de tocar em testes).
 - Gerador de IA (fase própria, logo após a base; ACE-Step como serviço local separado).
 - Automação, partitura, editor destrutivo de áudio, looper, efeitos próprios, sends e buses.
-- Session view (grade de clipes do Ableton): decisão aberta, ver abaixo.
+- Gravar a performance da Session view na timeline; overdub e quantização de MIDI.
 
 ## Anti-objetivos
 - Nenhum código copiado do OpenDaw. Só referência de funções e layout.
@@ -45,11 +48,11 @@ DAW própria, para uso pessoal, para não pagar Ableton nem usar Reaper. Não é
 - Comandos devolvem resultado explícito (o que foi feito ou o erro). A futura tela observa o estado por notificações do `core/`.
 - Formato de projeto: o do Tracktion. O `Edit` do Tracktion é a única fonte da verdade; `core/` não duplica o modelo, só define comandos, IDs, DTOs e portas separadas por área (transporte, faixas, clipes, mixer, plugins).
 - O loop de mensagens do JUCE (necessário para janelas VST3) fica em `engine/` ou na composição, nunca em `core/`.
-- Áudio via WASAPI do Windows; sem ASIO na fase 1.
+- Áudio via WASAPI do Windows; sem ASIO na fase 1. Placa do dono: Behringer UMC2 (monitorar ao gravar pelo botão Direct Monitor da própria placa; sem monitoração por software na fase 1).
 - Dependências como submódulos Git em versão fixa.
 
 ## Pronto quando
-Compila no Windows e, pelo console, dá para: gravar uma faixa de áudio, tocar notas MIDI num VST3, ajustar o mixer, salvar, reabrir e exportar WAV.
+Compila no Windows e, pelo console, dá para: gravar uma faixa de áudio, tocar notas MIDI num VST3, ajustar o mixer, disparar clipes na Session view, desfazer e refazer, salvar, reabrir e exportar WAV.
 
 ## Risco aceito
 Sem testes e sem telas na fase 1, defeitos podem aparecer só na fase de telas.
@@ -57,5 +60,8 @@ Sem testes e sem telas na fase 1, defeitos podem aparecer só na fase de telas.
 ## Fica a cargo do construtor
 Nomes de classes, divisão de arquivos, sintaxe dos comandos do console, versões exatas das dependências.
 
+## Compilação
+O código é escrito no WSL sem compilar. O dono compila tudo no PC principal (Windows, Visual Studio com C++, CMake, Git).
+
 ## Decisão aberta do dono
-- A DAW terá Session view como o Ableton, ou só timeline (Arrangement) como no esboço aprovado? Muda o modelo de dados.
+- Como levar o código ao PC principal (sugestão: repositório privado no GitHub; push só com pedido).
