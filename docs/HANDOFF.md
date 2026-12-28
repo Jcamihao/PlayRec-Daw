@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-Tarefas 1 a 5 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação). Próximo: tarefa 6 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
+Tarefas 1 a 6 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3). Próximo: tarefa 7 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
 
 ## Branch de trabalho
 
@@ -24,4 +24,8 @@ Tarefas 1 a 5 escritas (esqueleto, contrato, projeto/transporte/histórico/dispo
 - `clip ls` e comandos de clipe cobrem a timeline; slots da Session view ficam para a tarefa 7.
 - Nota gravada ganha id no `stop` (e ao abrir o projeto). Se o motor parar a gravação sozinho, `note ls` mostra id 0 até um `stop`.
 - Volume máximo +6 dB (limite do fader do Tracktion); `GainDb` mudou de +12 para +6.
+- VST3 (tarefa 6): scan, carga e janela nunca rodaram. O scan usa processo filho (o próprio executável) com limite de 60 s por arquivo.
+- Arquivo que trava ou cai no scan vai para a lista negra do JUCE e não é retentado; não há comando para limpar. O filho travado pode sobrar no Gerenciador de Tarefas.
+- Carga roda dentro do app: plugin que cai ao carregar (ou ao reabrir o projeto) derruba o app. Plugin ausente aparece como "(ausente)" e mantém o estado salvo.
+- O scan bloqueia o loop de mensagens até terminar.
 - Submódulos adicionados com `--depth 1`; JUCE fixado em 19edd538429c93d277bf95b55aaa7e3eb545f951.
