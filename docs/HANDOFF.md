@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-Tarefas 1 a 3 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos). Próximo: tarefa 4 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
+Tarefas 1 a 4 escritas (esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer). Próximo: tarefa 5 do plano (`docs/superpowers/plans/2026-12-28-daw-backend.md`).
 
 ## Branch de trabalho
 
@@ -19,4 +19,6 @@ Tarefas 1 a 3 escritas (esqueleto, contrato, projeto/transporte/histórico/dispo
 - `engine/` e `app/` sem conferência no Windows. No WSL passaram só em `g++ -fsyntax-only` contra os headers reais (sem link, sem MSVC, ramo Windows de `app/ConsoleInput.cpp` não checado).
 - Fim da entrada (EOF) sai sem salvar.
 - `click` e `countin` não têm undo.
+- `track arm` só grava a marca na faixa: a tarefa 5 precisa ligar a entrada às faixas armadas (`rec` recusa até lá).
+- Volume máximo +6 dB (limite do fader do Tracktion), abaixo do +12 do `GainDb`.
 - Submódulos adicionados com `--depth 1`; JUCE fixado em 19edd538429c93d277bf95b55aaa7e3eb545f951.
