@@ -77,7 +77,8 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 
 - Nada compilado. CMake não instalado nesta máquina (WSL).
 - `engine/` e `app/` sem conferência no Windows. No WSL passaram só em `g++ -fsyntax-only` contra os headers reais (sem link, sem MSVC, ramo Windows de `app/ConsoleInput.cpp` não checado).
-- Fim da entrada (EOF) sai sem salvar.
+- Fim da entrada (EOF; Ctrl+Z+Enter no Windows) sai sem salvar; só avisa em stderr. `quit!` mostra o mesmo aviso.
+- Gravando, `save`, `undo` e `redo` recusam, e `new`, `open`, `close` e `quit` tratam o projeto como não salvo. Conferir no Windows.
 - `click` e `countin` não têm undo.
 - Gravação: `track arm` e `rec` ligam a entrada padrão (áudio) e todas as entradas MIDI ativas às faixas armadas. `midiin` e mudança na lista de dispositivos religam as faixas armadas. Conferir no Windows com a UMC2, inclusive MIDI ao vivo e o arquivo gravado na pasta do projeto.
 - Várias faixas de áudio armadas gravam a mesma entrada (não há escolha de entrada por faixa).
@@ -98,6 +99,7 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 - Export recusa arquivo que já existe (assim nenhum áudio do projeto é sobrescrito) e exige o transporte parado.
 - Export bloqueia o console até terminar. Falha de escrita no meio (disco cheio) pode deixar WAV cortado e responder `ok`.
 - Export recusa o projeto se algum clipe de áudio (timeline ou slot) está com o arquivo ausente.
+- Export responde "áudio ainda sendo preparado, tente de novo" se o proxy de um clipe (MP3, OGG, FLAC ou áudio esticado) não está pronto, e pede a geração. Conferir no Windows que a tentativa seguinte passa.
 - Conferir se o export marca o projeto como "com alterações não salvas".
 
 ## 7. O que falta

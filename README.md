@@ -86,7 +86,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `quit` | Sai |
 | `new!`, `open!`, `close!`, `quit!` | Igual, descartando alterações não salvas |
 
-Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da entrada (EOF) sai mesmo assim.
+Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da entrada (EOF; Ctrl+Z+Enter no Windows) sai mesmo assim, com aviso em stderr. Durante a gravação, `save`, `undo` e `redo` recusam e o projeto conta como não salvo. `export` recusa enquanto um áudio está sendo preparado; repita o comando.
 
 ## Estrutura
 
