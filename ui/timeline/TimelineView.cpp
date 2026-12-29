@@ -445,7 +445,7 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
 
 bool TimelineView::keyPressed(const juce::KeyPress& key)
 {
-    if (key == juce::KeyPress::escapeKey && overlay_) {
+    if (key == juce::KeyPress::escapeKey && overlayOpen()) {
         closeOverlay();
         return true;
     }
@@ -607,22 +607,210 @@ void TimelineView::ungroupTrack(Id track)
     refresh();
 }
 
-void TimelineView::closeOverlay()
+void TimelineView::closeOverlay(juce::Component* which)
 {
-    if (overlay_) {
-        auto* component = overlay_.release();
-        removeChildComponent(component);
-        juce::MessageManager::callAsync([component] { delete component; });
+    for (auto it = overlays_.begin(); it != overlays_.end();) {
+        if (which == nullptr || it->get() == which) {
+            auto* component = it->release();
+            removeChildComponent(component);
+            juce::MessageManager::callAsync([component] { delete component; });
+            it = overlays_.erase(it);
+        } else {
+            ++it;
+        }
     }
 }
 
 void TimelineView::showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at)
 {
-    closeOverlay();
-    overlay_ = std::move(component);
-    overlay_->setTopLeftPosition(at);
-    addAndMakeVisible(*overlay_);
-    overlay_->toFront(false);
+    overlays_.push_back(std::move(component));
+    auto& added = *overlays_.back();
+    added.setTopLeftPosition(at);
+    addAndMakeVisible(added);
+    added.toFront(false);
+}
+
+void TimelineView::openOverlay(Overlay kind, Id target)
+{
+    const int index = indexOfRow(target);
+    if (index < 0 && kind != Overlay::clipMenu && kind != Overlay::colourClip) {
+        return;
+    }
+    const int rowY = static_cast<int>(kBarH + (index < 0 ? 0.0f : rowTop(static_cast<std::size_t>(index))) - viewport_.getViewPositionY());
+
+    if (kind == Overlay::colourTrack || kind == Overlay::colourClip) {
+        const bool isClip = kind == Overlay::colourClip;
+        juce::String title;
+        std::optional<juce::Colour> current;
+        int x = 46;
+        if (isClip) {
+            title = "Cor de " + clipName(target);
+            x = clipMenuX(target) - 304;
+        } else if (index >= 0) {
+            const auto& row = rows_[static_cast<std::size_t>(index)];
+            title = "Cor de " + row.name;
+            current = row.tint.bg;
+        }
+        // só uma seletora de cor por vez; os menus continuam abertos
+        for (auto it = overlays_.begin(); it != overlays_.end();) {
+            if (dynamic_cast<ColourPicker*>(it->get()) != nullptr) {
+                auto* component = it->release();
+                removeChildComponent(component);
+                juce::MessageManager::callAsync([component] { delete component; });
+                it = overlays_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        auto picker = std::make_unique<ColourPicker>(title, current, isClip,
+                                                     [this, target, isClip](std::optional<juce::Colour> colour) {
+                                                         std::optional<Colour> value;
+                                                         if (colour) {
+                                                             value = Colour::from(hexName(*colour).toStdString());
+                                                         }
+                                                         if (isClip) {
+                                                             backend_.clips().setColour(target, value);
+                                                         } else {
+                                                             backend_.tracks().setColour(target, value);
+                                                         }
+                                                         refresh();
+                                                     });
+        auto* raw = picker.get();
+        juce::Component::SafePointer<juce::Component> safe{raw};
+        picker->onDone = [this, safe] {
+            juce::MessageManager::callAsync([this, safe] {
+                if (safe != nullptr) {
+                    closeOverlay(safe.getComponent());
+                }
+            });
+        };
+        showOverlay(std::move(picker), {x, rowY + 44});
+        return;
+    }
+
+    std::vector<MenuPanel::Item> items;
+    int x = 262;
+    int dy = 44;
+    if (kind == Overlay::groupMenu && index >= 0) {
+        const auto& row = rows_[static_cast<std::size_t>(index)];
+        const auto group = target;
+        items.push_back({"Renomear", "F2", false, false, nullptr});
+        items.push_back({"Cor", ">", true, true, [this, group] { openOverlay(Overlay::colourTrack, group); }});
+        items.push_back({row.collapsed ? "Expandir" : "Recolher", "", true, false, [this, group] { toggleGroupCollapsed(group); }});
+        items.push_back({"Desagrupar", "Ctrl+Shift+G", true, false, [this, group] {
+                             backend_.groups().remove(group);
+                             refresh();
+                         }});
+    } else if (kind == Overlay::trackMenu && index >= 0) {
+        const auto& row = rows_[static_cast<std::size_t>(index)];
+        const auto track = target;
+        items.push_back({"Renomear", "F2", true, false, [this, track] { beginRename(track); }});
+        items.push_back({row.collapsed ? "Altura normal" : "Recolher", "", true, false, [this, track] { toggleTrackCollapsed(track); }});
+        items.push_back({"Entrada: " + (row.hasInput ? row.input : juce::String::fromUTF8("Sem entrada")), "", true, true,
+                         [this, track] { openOverlay(Overlay::inputMenu, track); }});
+        if (row.child) {
+            items.push_back({"Tirar do grupo", "", true, false, [this, track] { ungroupTrack(track); }});
+        }
+        items.push_back({"Remover faixa", "Del", true, false, [this, track] { removeTrack(track); }});
+    } else if (kind == Overlay::inputMenu && index >= 0) {
+        const auto& row = rows_[static_cast<std::size_t>(index)];
+        const auto track = target;
+        const bool midi = row.kind == TrackKind::midi;
+        x = 176;
+        dy = 26;
+        items.push_back({juce::String::fromUTF8("Padr\xc3\xa3o"), "", true, false, [this, track] {
+                             backend_.tracks().setInput(track, std::nullopt);
+                             refresh();
+                         }});
+        if (const auto devices = backend_.devices().list(); devices.ok()) {
+            for (const auto& device : devices.value()) {
+                if (!device.input || device.midi != midi) {
+                    continue;
+                }
+                const auto name = device.name;
+                items.push_back({juce::String::fromUTF8(name.c_str()), "", true, false, [this, track, name] {
+                                     backend_.tracks().setInput(track, name);
+                                     refresh();
+                                 }});
+            }
+        }
+    } else if (kind == Overlay::clipMenu) {
+        const auto clip = target;
+        x = clipMenuX(clip);
+        dy = 44;
+        items.push_back({"Abrir no piano roll", "", false, false, nullptr});
+        items.push_back({"Cor", ">", true, true, [this, clip] { openOverlay(Overlay::colourClip, clip); }});
+        items.push_back({juce::String::fromUTF8("Voltar \xc3\xa0 cor da faixa"), "", true, false, [this, clip] {
+                             backend_.clips().setColour(clip, std::nullopt);
+                             refresh();
+                         }});
+        items.push_back({"Apagar clipe", "Del", true, false, [this, clip] { removeClip(clip); }});
+        const int row = indexOfClipRow(clip);
+        const int rowTopY = static_cast<int>(kBarH + (row < 0 ? 0.0f : rowTop(static_cast<std::size_t>(row))) - viewport_.getViewPositionY());
+        auto menu = std::make_unique<MenuPanel>(std::move(items));
+        auto* raw = menu.get();
+        juce::Component::SafePointer<juce::Component> safe{raw};
+        menu->onDone = [this, safe] {
+            juce::MessageManager::callAsync([this, safe] {
+                if (safe != nullptr) {
+                    closeOverlay(safe.getComponent());
+                }
+            });
+        };
+        showOverlay(std::move(menu), {x, rowTopY + dy});
+        return;
+    } else {
+        return;
+    }
+
+    auto menu = std::make_unique<MenuPanel>(std::move(items));
+    auto* raw = menu.get();
+    juce::Component::SafePointer<juce::Component> safe{raw};
+    menu->onDone = [this, safe] {
+        juce::MessageManager::callAsync([this, safe] {
+            if (safe != nullptr) {
+                closeOverlay(safe.getComponent());
+            }
+        });
+    };
+    showOverlay(std::move(menu), {x, rowY + dy});
+}
+
+juce::String TimelineView::clipName(Id clip) const
+{
+    for (const auto& row : rows_) {
+        for (const auto& paint : row.clips) {
+            if (paint.id == clip) {
+                return paint.name;
+            }
+        }
+    }
+    return {};
+}
+
+int TimelineView::indexOfClipRow(Id clip) const
+{
+    for (std::size_t index = 0; index < rows_.size(); ++index) {
+        for (const auto& paint : rows_[index].clips) {
+            if (paint.id == clip) {
+                return static_cast<int>(index);
+            }
+        }
+    }
+    return -1;
+}
+
+int TimelineView::clipMenuX(Id clip) const
+{
+    for (const auto& row : rows_) {
+        for (const auto& paint : row.clips) {
+            if (paint.id == clip) {
+                const float areaWidth = static_cast<float>(getWidth()) - kHeaderW;
+                return static_cast<int>(kHeaderW + (paint.startBars + paint.lengthBars) / kBars * areaWidth);
+            }
+        }
+    }
+    return 262;
 }
 
 void TimelineView::applyScene(Scene scene)
@@ -644,8 +832,6 @@ void TimelineView::applyScene(Scene scene)
     }
     if (scene == Scene::groupCollapsed && group) {
         collapsedGroups_.insert(*group);
-    }
-    if (scene == Scene::groupMenu || scene == Scene::groupOpen || scene == Scene::groupCollapsed) {
         refresh();
     }
     // estado final: alturas sem animação, para o snapshot
@@ -669,121 +855,12 @@ void TimelineView::applyScene(Scene scene)
             break;
         case Scene::colourClip:
             if (firstClip) {
+                openOverlay(Overlay::clipMenu, *firstClip);
                 openOverlay(Overlay::colourClip, *firstClip);
             }
             break;
         default:
             break;
     }
-}
-
-void TimelineView::openOverlay(Overlay kind, Id target)
-{
-    const int index = indexOfRow(target);
-    if (index < 0 && kind != Overlay::clipMenu && kind != Overlay::colourClip) {
-        return;
-    }
-    const auto rowY = [this, index]() -> int {
-        return static_cast<int>(kBarH + (index < 0 ? 0.0f : rowTop(static_cast<std::size_t>(index))) - viewport_.getViewPositionY());
-    };
-    const auto closeAndThen = [this](std::function<void()> action) {
-        return [this, action] {
-            juce::MessageManager::callAsync([this] { closeOverlay(); });
-            if (action) {
-                action();
-            }
-        };
-    };
-
-    if (kind == Overlay::colourTrack || kind == Overlay::colourClip) {
-        const bool isClip = kind == Overlay::colourClip;
-        juce::String title;
-        std::optional<juce::Colour> current;
-        juce::String note;
-        if (isClip) {
-            title = "Cor do clipe";
-            note = "Clipes com cor pr\xc3\xb3pria n\xc3\xa3o mudam.";
-        } else if (index >= 0) {
-            const auto& row = rows_[static_cast<std::size_t>(index)];
-            title = "Cor de " + row.name;
-            current = row.tint.bg;
-        }
-        auto picker = std::make_unique<ColourPicker>(
-            title, current, isClip, note,
-            [this, target, isClip](std::optional<juce::Colour> colour) {
-                juce::MessageManager::callAsync([this] { closeOverlay(); });
-                std::optional<Colour> value;
-                if (colour) {
-                    value = Colour::from(hexName(*colour).toStdString());
-                }
-                if (isClip) {
-                    backend_.clips().setColour(target, value);
-                } else {
-                    backend_.tracks().setColour(target, value);
-                }
-                refresh();
-            });
-        picker->onDone = closeAndThen(nullptr);
-        showOverlay(std::move(picker), {46, rowY() + 4});
-        return;
-    }
-
-    std::vector<MenuPanel::Item> items;
-    int x = 262;
-    int dy = 44;
-    if (kind == Overlay::groupMenu && index >= 0) {
-        const auto& row = rows_[static_cast<std::size_t>(index)];
-        const auto group = target;
-        items.push_back({"Renomear", "F2", false, nullptr});
-        items.push_back({"Cor", "", true, [this, group] { openOverlay(Overlay::colourTrack, group); }});
-        items.push_back({row.collapsed ? "Expandir" : "Recolher", "", true, [this, group] { toggleGroupCollapsed(group); }});
-        items.push_back({"Desagrupar", "", true, [this, group] {
-                             backend_.groups().remove(group);
-                             refresh();
-                         }});
-    } else if (kind == Overlay::trackMenu && index >= 0) {
-        const auto& row = rows_[static_cast<std::size_t>(index)];
-        const auto track = target;
-        items.push_back({"Renomear", "F2", true, [this, track] { beginRename(track); }});
-        items.push_back({row.collapsed ? "Altura normal" : "Recolher", "", true, [this, track] { toggleTrackCollapsed(track); }});
-        items.push_back({"Entrada: " + (row.hasInput ? row.input : juce::String::fromUTF8("Sem entrada")), "", true,
-                         [this, track] { openOverlay(Overlay::inputMenu, track); }});
-        if (row.child) {
-            items.push_back({"Tirar do grupo", "", true, [this, track] { ungroupTrack(track); }});
-        }
-        items.push_back({"Remover faixa", "Del", true, [this, track] { removeTrack(track); }});
-    } else if (kind == Overlay::inputMenu && index >= 0) {
-        const auto& row = rows_[static_cast<std::size_t>(index)];
-        const auto track = target;
-        const bool midi = row.kind == TrackKind::midi;
-        x = 176;
-        dy = 26;
-        items.push_back({"Padr\xc3\xa3o", "", true, [this, track] {
-                             backend_.tracks().setInput(track, std::nullopt);
-                             refresh();
-                         }});
-        if (const auto devices = backend_.devices().list(); devices.ok()) {
-            for (const auto& device : devices.value()) {
-                if (!device.input || device.midi != midi) {
-                    continue;
-                }
-                const auto name = device.name;
-                items.push_back({juce::String::fromUTF8(name.c_str()), "", true, [this, track, name] {
-                                     backend_.tracks().setInput(track, name);
-                                     refresh();
-                                 }});
-            }
-        }
-    } else if (kind == Overlay::clipMenu) {
-        const auto clip = target;
-        items.push_back({"Cor", "", true, [this, clip] { openOverlay(Overlay::colourClip, clip); }});
-        items.push_back({"Apagar clipe", "Del", true, [this, clip] { removeClip(clip); }});
-    } else {
-        return;
-    }
-
-    auto menu = std::make_unique<MenuPanel>(std::move(items));
-    menu->onDone = [this] { juce::MessageManager::callAsync([this] { closeOverlay(); }); };
-    showOverlay(std::move(menu), {x, rowY() + dy});
 }
 }  // namespace daw::ui

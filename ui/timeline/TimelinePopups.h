@@ -3,17 +3,19 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
 namespace daw::ui {
-// Menu do mockup (painel de 262 px, itens de 32 px com atalho à direita).
+// Menu do mockup (painel de 262 px, itens de 34 px com atalho à direita).
 class MenuPanel : public juce::Component {
 public:
     struct Item {
         juce::String label;
         juce::String note;
         bool enabled = true;
+        bool keepOpen = false;  // abre outra camada (cor): o menu fica aberto
         std::function<void()> action;
     };
 
@@ -23,7 +25,7 @@ public:
     void mouseExit(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override;
 
-    std::function<void()> onDone;  // fecha o menu depois de uma escolha
+    std::function<void()> onDone;  // fecha o menu (chamado de forma assíncrona)
 
 private:
     int itemAt(juce::Point<float> at) const;
@@ -32,24 +34,40 @@ private:
     float width_;
 };
 
-// Seletor de cor do mockup: paleta do tema (paleta-1 a paleta-24), padrão e, nos clipes, voltar à cor da faixa.
+// Seletor de cor do mockup (300 px): paleta do tema (paleta-1 a paleta-24), recentes, cor livre
+// (quadrado de saturação/brilho, faixa de matiz e hex) e, nos clipes, voltar à cor da faixa.
 class ColourPicker : public juce::Component {
 public:
-    ColourPicker(juce::String title, std::optional<juce::Colour> current, bool clip, juce::String note,
+    ColourPicker(juce::String title, std::optional<juce::Colour> current, bool clip,
                  std::function<void(std::optional<juce::Colour>)> onPick);
     void paint(juce::Graphics& g) override;
-    void mouseUp(const juce::MouseEvent& e) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
 
     static constexpr int kWidth = 300;
     std::function<void()> onDone;
 
 private:
+    void applyFree();
+    void setFromHex(const juce::String& text);
+    void pick(std::optional<juce::Colour> colour);
+    juce::Colour free() const;
     juce::Rectangle<float> swatch(int index) const;
+    juce::Rectangle<float> recentSwatch(int index) const;
+    juce::Rectangle<float> saturation() const;
+    juce::Rectangle<float> hue() const;
+    juce::Rectangle<float> applyButton() const;
     juce::Rectangle<float> backButton() const;
+    juce::Rectangle<float> closeButton() const;
+
     juce::String title_;
     std::optional<juce::Colour> current_;
     bool clip_;
-    juce::String note_;
     std::function<void(std::optional<juce::Colour>)> onPick_;
+    float hue_ = 0.5f;
+    float sat_ = 0.7f;
+    float val_ = 0.8f;
+    int drag_ = 0;  // 1 = quadrado, 2 = matiz
+    std::unique_ptr<juce::TextEditor> hex_;
 };
 }  // namespace daw::ui

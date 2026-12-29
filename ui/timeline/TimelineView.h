@@ -116,8 +116,8 @@ public:
     void ungroupTrack(Id track);
     void openOverlay(Overlay kind, Id target);
     void applyScene(Scene scene);
-    void closeOverlay();
-    bool overlayOpen() const { return overlay_ != nullptr; }
+    void closeOverlay(juce::Component* which = nullptr);  // nullptr = todas as camadas
+    bool overlayOpen() const { return !overlays_.empty(); }
 
     static bool animationsEnabled();
     static void setAnimationsEnabled(bool enabled);
@@ -138,6 +138,9 @@ private:
     void timerCallback() override;
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
+    juce::String clipName(Id clip) const;
+    int indexOfClipRow(Id clip) const;
+    int clipMenuX(Id clip) const;
     void beginRenameEditor(Id track, juce::Rectangle<int> area);
     void finishRename(bool commit);
     void chooseFile();
@@ -152,7 +155,7 @@ private:
     float linha_ = 95.0f;
     std::optional<Id> selectedRow_;
     std::optional<Id> selectedClip_;
-    std::unique_ptr<juce::Component> overlay_;
+    std::vector<std::unique_ptr<juce::Component>> overlays_;
     Id renameTarget_ = 0;
     std::unique_ptr<juce::TextEditor> rename_;
     std::unique_ptr<juce::FileChooser> chooser_;
