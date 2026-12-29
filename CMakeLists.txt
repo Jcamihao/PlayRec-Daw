@@ -97,6 +97,8 @@ target_sources(PlayRecDAW PRIVATE
     ui/theme/Theme.cpp
     ui/theme/ThemeStore.cpp
     ui/timeline/TimelineShapes.cpp
+    ui/timeline/TimelineBody.cpp
+    ui/timeline/TimelinePopups.cpp
     ui/timeline/TimelineView.cpp
     ui/transport/CpuMeter.cpp
     ui/transport/TransportBar.cpp

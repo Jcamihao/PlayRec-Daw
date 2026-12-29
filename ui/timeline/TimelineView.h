@@ -6,7 +6,11 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <map>
 #include <memory>
+#include <optional>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace daw {
@@ -14,11 +18,13 @@ class Backend;
 }
 
 namespace daw::ui {
-// Timeline (tela de faixas): régua no topo e, abaixo, uma linha por faixa com cabeçalho e clipes.
+class TimelineBody;
+
+// Timeline (tela de faixas): régua no topo e, abaixo, uma linha por faixa e por grupo, com clipes.
 // Medidas e cores do mockup Faixas.dc.html; tudo vem das portas do Backend. Sem backend = desabilitado.
-class TimelineView : public juce::Component {
+class TimelineView : public juce::Component, private juce::Timer {
 public:
-    // Cor de faixa ou clipe: vem do token do tema (paleta padrão) ou da cor escolhida pelo usuário.
+    // Cor de faixa ou clipe: token do tema (paleta padrão) ou cor escolhida pelo usuário.
     struct Tint {
         juce::Colour bg;
         juce::Colour ink;
@@ -26,64 +32,141 @@ public:
     };
 
     struct ClipPaint {
+        Id id = 0;
         double startBars = 0.0;
         double lengthBars = 0.0;
         juce::String name;
         Tint tint;
         bool muted = false;
+        bool selected = false;
+        int lane = 0;  // faixa filha (só no resumo do grupo recolhido)
         ShapePath shape;
     };
 
     struct LevelPaint {
-        double levelDb = -100.0;  // -100 = silêncio
+        double levelDb = -100.0;
         double peakDb = -100.0;
     };
 
+    enum class RowType { track, group };
+
     struct RowPaint {
         Id id = 0;
+        RowType type = RowType::track;
         TrackKind kind = TrackKind::audio;
         juce::String name;
-        int number = 1;  // número da faixa (1 a 99)
+        int number = 0;  // número da faixa (grupos não têm)
         Tint tint;
         bool muted = false;
         bool solo = false;
         bool armed = false;
         bool hasInput = false;
-        juce::String input;  // entrada da faixa; vazio = padrão
+        juce::String input;
         double gainDb = 0.0;
-        double pan = 0.0;  // -1 a 1
+        double pan = 0.0;
         LevelPaint level;
-        std::vector<ClipPaint> clips;
+        std::vector<ClipPaint> clips;    // clipes da faixa (ou o resumo do grupo aberto)
+        std::vector<ClipPaint> summary;  // grupo recolhido: clipes das faixas filhas
+        std::optional<Id> group;         // grupo do nível de cima
+        bool child = false;
+        bool lastChild = false;
+        bool collapsed = false;          // faixa recolhida (32 px) ou grupo recolhido
+        int childCount = 0;
+        float targetH = 0.0f;            // altura de destino (0 = escondida)
+        float shown = 0.0f;              // altura atual, animada
+        bool selected = false;
     };
+
+    enum class Overlay { none, colourTrack, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
+    // Cenas do snapshot: estado final, sem animação (ver applyScene).
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
 
-    void refresh();  // relê as portas e repinta
+    void refresh();  // relê as portas, recalcula alturas e repinta
     void paint(juce::Graphics& g) override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
+    void mouseDown(const juce::MouseEvent& e) override;
 
-    // Usado pelo corpo (classe interna em TimelineView.cpp).
+    // Corpo e snapshot
     Backend& backend() { return backend_; }
     const std::vector<RowPaint>& rows() const { return rows_; }
     float cursorBars() const { return cursorBars_; }
     bool loopOn() const { return loopOn_; }
     float loopFromBars() const { return loopFrom_; }
     float loopToBars() const { return loopTo_; }
-    void addTrack();
-    void mouseDown(const juce::MouseEvent& e) override;
+    float linha() const { return linha_; }
+    float bodyHeight() const;
+    std::optional<Id> selectedRow() const { return selectedRow_; }
+    std::optional<Id> selectedClip() const { return selectedClip_; }
+    void selectRow(std::optional<Id> row);
+    void selectClip(std::optional<Id> clip);
 
-    class Body;
+    // Ações da tela
+    void addTrack(TrackKind kind);
+    void importAudio();
+    void toggleGroupCollapsed(Id group);
+    void toggleTrackCollapsed(Id track);
+    void beginRename(Id track);
+    void removeTrack(Id track);
+    void removeClip(Id clip);
+    void moveClip(Id clip, Id track, double startBars);
+    void ungroupTrack(Id track);
+    void openOverlay(Overlay kind, Id target);
+    void applyScene(Scene scene);
+    void closeOverlay();
+    bool overlayOpen() const { return overlay_ != nullptr; }
+
+    static bool animationsEnabled();
+    static void setAnimationsEnabled(bool enabled);
+
+    // alturas animadas (chamadas pelo corpo)
+    float rowTop(std::size_t index) const;
+    int indexOfRow(Id id) const;
 
 private:
+    struct Anim {
+        float from = 0.0f;
+        float to = 0.0f;
+        double start = 0.0;
+        double duration = 0.0;
+        bool outCurve = false;
+    };
+
+    void timerCallback() override;
+    void startAnimation(Id id, float from, float to, double durationMs);
+    void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
+    void beginRenameEditor(Id track, juce::Rectangle<int> area);
+    void finishRename(bool commit);
+    void chooseFile();
+
     Backend& backend_;
     std::vector<RowPaint> rows_;
+    std::set<Id> collapsedGroups_;
+    std::set<Id> collapsedTracks_;
+    std::map<Id, Anim> anims_;
+    std::set<Id> known_;
+    bool firstRefresh_ = true;
+    float linha_ = 95.0f;
+    std::optional<Id> selectedRow_;
+    std::optional<Id> selectedClip_;
+    std::unique_ptr<juce::Component> overlay_;
+    Id renameTarget_ = 0;
+    std::unique_ptr<juce::TextEditor> rename_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+
     juce::Viewport viewport_;
-    std::unique_ptr<Body> body_;
+    std::unique_ptr<TimelineBody> body_;
     float cursorBars_ = 0.0f;
     bool loopOn_ = false;
     float loopFrom_ = 0.0f;
     float loopTo_ = 0.0f;
     juce::Rectangle<float> addButton_;
+    juce::Rectangle<float> importButton_;
+
+    std::map<Id, float> targets_;
+    friend class TimelineBody;
 };
 }  // namespace daw::ui
