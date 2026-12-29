@@ -75,6 +75,8 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 - Pedido do dono (2026-12-29): takes e comping. Regravar empilha a tentativa anterior e o usuário monta a faixa com trechos de vários takes. O Tracktion tem `CompManager` (`model/clips/tracktion_CompManager.h`); o backend ainda não usa.
 - Pedido do dono (2026-12-29): o usuário escolhe a cor de cada faixa e de cada clipe gravado; a cor aparece na timeline, Session view, mixer e lista lateral. Falta no backend.
 
+- Pedido do dono (2026-12-29): painel navegador na lateral para escolher plugins VST3, samples e afins, com busca, filtros e favoritos. O backend só tem `plugin scan`/`load` e importação de áudio.
+
 ## 6. Onde parou
 
 Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view e exportação WAV. Conferência feita só com `g++ -fsyntax-only` no WSL.
