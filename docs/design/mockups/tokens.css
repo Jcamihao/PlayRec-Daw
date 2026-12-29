@@ -646,3 +646,5 @@
   --espaco-titulo: -0.02em;
   --escala-titulo: 0.9;
 }
+/* barra de transporte: abaixo de 1600 px de janela, somem os rótulos longos */
+@media (max-width:1599px){.larga{display:none!important}}
