@@ -1,0 +1,35 @@
+{
+  "fontes": {
+    "texto": "IBM Plex Sans",
+    "numero": "IBM Plex Sans",
+    "visor": "Doto"
+  },
+  "pesos": {
+    "numero": 500,
+    "visor": 900
+  },
+  "escalas": {
+    "texto": 1,
+    "numero": 0.8,
+    "visor": 1.2
+  },
+  "cantos": 1,
+  "tecla": {
+    "normal": {
+      "contorno": 1,
+      "cor": "controle-ativo"
+    },
+    "pressionada": {
+      "contorno": 1,
+      "cor": "texto-apoio"
+    },
+    "ligada": {
+      "lampada": 3,
+      "cor": "lampada"
+    }
+  },
+  "medidor": {
+    "aceso": 3,
+    "apagado": 2
+  }
+}
