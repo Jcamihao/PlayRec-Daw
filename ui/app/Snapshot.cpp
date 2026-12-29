@@ -1,6 +1,7 @@
 #include "ui/app/Snapshot.h"
 
 #include "core/Beats.h"
+#include "core/Id.h"
 #include "core/Bpm.h"
 #include "core/GainDb.h"
 #include "core/Pan.h"
@@ -43,7 +44,7 @@ std::vector<Shot> shotList()
     for (const auto& theme : themes) {
         for (const auto& [width, height] : sizes) {
             shots.push_back({theme, width, height, Preview::none,
-                             "tema-" + theme + "-" + juce::String{width} + "x" + juce::String{height}});
+                             "timeline-" + theme + "-" + juce::String{width} + "x" + juce::String{height}});
         }
     }
     const std::vector<std::pair<Preview, juce::String>> dialogs{
@@ -53,6 +54,12 @@ std::vector<Shot> shotList()
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
     }
+    // Faixas com grupo, cor e vazio (1920x1080, tema espaço). Vazio por último: tira todas as faixas.
+    shots.push_back({"espaco", 1920, 1080, Preview::groupOpen, "grupo-aberto"});
+    shots.push_back({"espaco", 1920, 1080, Preview::groupCollapsed, "grupo-recolhido"});
+    shots.push_back({"espaco", 1920, 1080, Preview::groupMenu, "grupo-menu"});
+    shots.push_back({"espaco", 1920, 1080, Preview::colourTrack, "cor-faixa"});
+    shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
@@ -63,6 +70,7 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-padrao"});
     }
     shots.push_back({"espaco", 960, 540, Preview::devices, "tela-960x540-audio-midi"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timelineEmpty, "vazio"});
     return shots;
 }
 
@@ -150,6 +158,39 @@ void populateSampleProject(Backend& backend, const juce::File& media)
 }
 }  // namespace
 
+// Grupo "Harmonia" (Teclado e Guitarra) só nas cenas de grupo; vazio tira todas as faixas.
+void prepareScene(Backend& backend, Preview preview)
+{
+    std::optional<Id> group;
+    std::optional<Id> teclado;
+    std::optional<Id> guitarra;
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            if (track.kind == TrackKind::group) {
+                group = track.id;
+            } else if (track.name == "Teclado") {
+                teclado = track.id;
+            } else if (track.name == "Guitarra") {
+                guitarra = track.id;
+            }
+        }
+    }
+    if (preview == Preview::timelineEmpty) {
+        if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+            for (const auto& track : tracks.value()) {
+                backend.tracks().remove(track.id);
+            }
+        }
+        return;
+    }
+    const bool needGroup = preview == Preview::groupOpen || preview == Preview::groupCollapsed || preview == Preview::groupMenu;
+    if (needGroup && !group && teclado && guitarra) {
+        backend.groups().add("Harmonia", {*teclado, *guitarra});
+    } else if (!needGroup && group) {
+        backend.groups().remove(*group);
+    }
+}
+
 int runSnapshot(const juce::File& outputDir)
 {
     if (!outputDir.createDirectory().wasOk()) {
@@ -171,6 +212,7 @@ int runSnapshot(const juce::File& outputDir)
     }
     int written = 0;
     for (const auto& shot : shotList()) {
+        prepareScene(backend, shot.preview);
         ThemeStore::instance().select(shot.theme, false);
         FitView fit(backend);
         fit.setBounds(0, 0, shot.width, shot.height);
@@ -190,6 +232,10 @@ int runSnapshot(const juce::File& outputDir)
                 ++written;
             }
         }
+    }
+    // a cena "vazio" tira as faixas: devolve o exemplo para o próximo snapshot
+    if (const auto tracks = backend.tracks().list(); tracks.ok() && tracks.value().empty()) {
+        populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
     }
     std::cout << "snapshot: " << written << " imagens em " << outputDir.getFullPathName() << std::endl;
     ThemeStore::instance().select("espaco", false);

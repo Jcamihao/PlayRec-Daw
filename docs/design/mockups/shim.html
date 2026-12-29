@@ -187,7 +187,6 @@ async function boot() {
     const inst = new root.make(props);
     const vals = inst.renderVals() || {};
     scopes = [{ props, state: inst.state }, vals];
-    document.documentElement.setAttribute('data-dbg', 'keys=' + Object.keys(vals).join(',') + ' tracks=' + (vals.tracks ? vals.tracks.length : 'none') + ' cur=' + String(vals.cheio) + ' estado=' + String(props.estado));
   }
   html = renderTemplate(html, scopes);
   html = await resolveImports(html, scopes);
