@@ -4,9 +4,22 @@
 
 ## Ponto de retomada imediato
 
-As 8 tarefas do backend estão na `develop`, **compilam sem erro** (MSVC, Release, 2026-12-29) e o caminho principal foi conferido pelo dono. Próximo passo: telas no Claude Design (seção 7).
+A fase 1 das telas está na `develop` (merge 3039f99, build Release verde em 2026-12-29): app `build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe` no clone `C:\Users\johnm\dev\myDAW`. Console: `build\Release\daw_console.exe`. Compilar com VS Build Tools 2022. Submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`). Projetos de teste só em `C:\Users\johnm\dev\daw-test`.
 
-Build no PC principal: clone em `C:\Users\johnm\dev\myDAW`, binário em `build\Release\daw_console.exe`. Usar VS Build Tools 2022 (o CMake vem junto, fora do PATH). Baixar os submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`); pelo `/mnt/c` do WSL falhou com erro de E/S. A UMC2 aparece como "USB Audio CODEC".
+Próximo: entrada por faixa e leitura de nível no backend, depois a fase 2 das telas.
+
+Não verificado: escala do Windows 125-200%, troca de monitor, redimensionar ao vivo, mouse e teclado reais, ícone no Explorer; o dono ainda não conferiu o app. Lista de plugins do navegador desligada (o scan trava a tela).
+
+## Requisitos do dono para as telas (2026-12-29)
+
+- Telas idênticas ao design (`docs/design/mockups/`).
+- Nome PlayRec DAW; ícone do `FolhaLogo` no tema padrão `espaco`; título em Archivo.
+- Navegador aberto por padrão, Ctrl+B recolhe; responsivo em qualquer resolução; abre com projeto vazio.
+- Ctrl+T faixa de áudio, Ctrl+Shift+T faixa MIDI.
+- Cabeçalho de faixa: entrada, mudo, solo, armar, volume, pan, alvo de automação (linha só com alvo selecionado).
+- Todo medidor: dB do fader, nível e pico retido (clique zera).
+- Animações no navegador e nas faixas.
+- Automação, medidores e animações ainda não estão no design: não inventar.
 
 ## 1. Projeto
 
@@ -18,9 +31,8 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch: `feat/telas-base` (tipo: feat; base: `develop`)
-- No remoto: não enviada
-- Ainda não mergeada na `develop`
+- Branch: nenhuma aberta (`feat/telas-base` mergeada na `develop` em 2026-12-29 e apagada)
+- Base para a próxima: `develop`
 
 ## 3. Stack
 
