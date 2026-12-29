@@ -79,7 +79,8 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 
 - Verificado em 2026-12-29 (console, sem som): `help`, `devices`, `new`/`save`/`close`/`open` com espaço e acento no caminho, `track add`/`ls` (persistem), `scene count`, `plugin scan` (achou TONEX) e erros sem projeto, sem faixa armada e id inexistente.
 - Conferido de ouvido pelo dono em 2026-12-29 (entrada e saída no fifine): gravar, tocar, mixer (`gain`, `pan`), `undo`, export WAV e `launch clip` de áudio em slot.
-- Não verificado: MIDI e VST3 carregado (falta instalar um instrumento VST3; o scan só achou o TONEX, que é efeito), `master`, `mute`, `solo`, `redo`, `launch scene`, `stop track`/`stop all` e quantização.
+- MIDI e VST3 conferidos pelo dono em 2026-12-29: Surge XT 1.4.2 (instalado via `winget`, `SurgeSynth.SurgeXT`) carrega, toca notas de clipe MIDI e abre a janela.
+- Não verificado: teclado MIDI ao vivo, `master`, `mute`, `solo`, `redo`, `launch scene`, `stop track`/`stop all` e quantização.
 - O `.exe` aberto trava o link do build: feche a DAW antes de compilar.
 - Fim da entrada (EOF; Ctrl+Z+Enter no Windows) sai sem salvar; só avisa em stderr. `quit!` mostra o mesmo aviso.
 - Gravando, `save`, `undo` e `redo` recusam, e `new`, `open`, `close` e `quit` tratam o projeto como não salvo. Conferir no Windows.
