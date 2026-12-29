@@ -108,14 +108,34 @@ void EngineContext::changeListenerCallback(juce::ChangeBroadcaster*)
     notifyListeners();
 }
 
+void EngineContext::retireDraft()
+{
+    retired_ = std::exchange(draft_, juce::File{});
+}
+
+// Nunca apaga áudio que não foi salvo: rascunho descartado com gravação fica em disco.
+void EngineContext::cleanDrafts(bool hadChanges)
+{
+    if (retired_.isDirectory()) {
+        retired_.deleteRecursively();
+    }
+    if (draft_.isDirectory() && (!hadChanges || draft_.getNumberOfChildFiles(juce::File::findFiles, "*.wav") == 0)) {
+        draft_.deleteRecursively();
+    }
+    retired_ = juce::File{};
+    draft_ = juce::File{};
+}
+
 void EngineContext::closeEdit()
 {
     if (edit_ == nullptr) {
         return;
     }
+    const bool hadChanges = hasUnsavedChanges();
     edit_->getUndoManager().removeChangeListener(this);
     edit_->getTransport().stop(false, true);
     edit_.reset();
+    cleanDrafts(hadChanges);
 }
 
 void EngineContext::notifyListeners()

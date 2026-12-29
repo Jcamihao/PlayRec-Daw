@@ -1,6 +1,6 @@
-# DAW
+# PlayRec DAW
 
-Base de DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI.
+DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `PlayRecDAW`; o console continua `daw_console`.
 
 ## Requisitos
 
@@ -21,6 +21,19 @@ cmake --build build --config Release
 
 O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Tracktion usa SSH e não é necessário, pois o projeto usa `third_party/JUCE` direto.
 
+## Atalhos do app
+
+| Atalho | O que faz |
+| --- | --- |
+| `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | Novo, abrir, salvar |
+| `Ctrl+Z` / `Ctrl+Y` (ou `Ctrl+Shift+Z`) | Desfazer, refazer |
+| `Ctrl+B` | Recolhe ou abre o navegador |
+| `Ctrl+T` | Cria faixa de áudio vazia |
+| `Ctrl+Shift+T` | Cria faixa MIDI vazia |
+| Espaço | Tocar ou parar |
+
+O app abre sempre com um projeto vazio "Sem título"; o primeiro salvar pergunta o nome e leva junto o que foi gravado.
+
 ## Comandos
 
 Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando responde `ok` ou `erro: ...`.
@@ -31,6 +44,8 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `new <arquivo>` | Cria projeto (não sobrescreve) |
 | `open <arquivo>` | Abre projeto |
 | `save` | Salva o projeto |
+| `untitled` | Projeto vazio sem título (rascunho em `%APPDATA%\DAW\rascunhos`) |
+| `saveas <arquivo>` | Grava em outro arquivo levando o áudio do rascunho; não sobrescreve |
 | `close` | Fecha o projeto |
 | `play` | Toca |
 | `stop` | Para o transporte e os slots; o próximo `play` toca a timeline |
@@ -115,3 +130,27 @@ Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da en
 - `engine/`: adaptadores sobre o Tracktion Engine.
 - `app/`: console e composição.
 - `third_party/`: submódulos (Tracktion Engine v3.2.0, JUCE).
+
+## Interface gráfica (PlayRecDAW)
+
+Build: o target `PlayRecDAW` sai em `build\Release\PlayRecDAW.exe` (ou `build\PlayRecDAW_artefacts\Release\`, conforme o gerador).
+
+Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta>` grava PNGs de cada tema em 1920x1080 e 1280x720 e dos diálogos, e sai com código 0.
+
+Temas: espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `espaco`.
+
+Atalhos: ver [Atalhos do app](#atalhos-do-app).
+
+Fontes embutidas (SIL OFL, licenças em `assets/fonts`): IBM Plex Sans, Doto e Archivo (instância estática 800, largura 120, gerada de Archivo[wdth,wght]).
+
+Ícone do app: `assets/icon/playrec-256.png` e `playrec-32.png` (símbolo do FolhaLogo com as cores do tema espaco).
+
+Lacunas conhecidas:
+- Exportação sem barra de progresso (o motor não reporta progresso); o diálogo fica bloqueado durante a exportação.
+- Diálogo Áudio e MIDI sem medidor de entrada ("Sinal").
+- CPU e taxa de amostragem não são lidas do motor (aparecem desativadas/em branco).
+- Aviso "Ausente" (plugin faltando) não ligado: não há porta para isso.
+- Quantização, seguir cursor, compasso 4/4, piano roll, teclado, navegador e painéis ficam desativados nesta fase.
+- MIDI pode ser ligado no diálogo, mas não desligado (o motor só habilita).
+- Janela sem barra nativa; título próprio.
+- Comparação com o mockup feita por valores de CSS; não há render pixel a pixel do HTML.

@@ -18,8 +18,9 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch: nenhuma aberta (`feature/backend-base` mergeada na `develop` em 2026-12-29 e apagada)
-- Base para a próxima: `develop`
+- Branch: `feat/telas-base` (tipo: feat; base: `develop`)
+- No remoto: não enviada
+- Ainda não mergeada na `develop`
 
 ## 3. Stack
 
@@ -84,6 +85,20 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 - Cores de faixa/clipe e grupos (submix, um nível) estão na `develop` desde 2026-12-29: comandos `group` e `color` no README. Não verificado: audição real, gravação MIDI, janela de plugin em grupo.
 
 ## 6. Onde parou
+
+### Telas, fase 1 (branch `feat/telas-base`, 2026-12-29)
+
+App `PlayRecDAW` (`build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`): casca, barra de transporte, temas, diálogos e navegador recolhível (Ctrl+B). Abre sempre com um projeto "Sem título"; o áudio gravado nele fica em `%APPDATA%\DAW\rascunhos` e é copiado ao salvar. Atalhos no `README.md`. `--snapshot <pasta>` gera os PNGs das telas.
+
+Pendências e não verificado:
+
+- Listas e busca do navegador são só visuais; a lista de plugins depende de tornar o scan assíncrono.
+- Rascunho descartado que tenha áudio gravado fica em disco (nunca se apaga áudio). Falta o dono decidir se há limpeza.
+- O primeiro "salvar como" zera o histórico de desfazer.
+- Escala do Windows de 125% a 200% e troca de monitor só foram simuladas por tamanho lógico.
+- Mouse e teclado reais não foram exercitados pela automação; contagem "Conta N", medidor de CPU e progresso de exportação não existem.
+
+### Backend
 
 Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view e exportação WAV. Conferência feita só com `g++ -fsyntax-only` no WSL.
 

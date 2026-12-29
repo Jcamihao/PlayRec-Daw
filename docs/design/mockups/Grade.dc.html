@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Grade da Session</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Doto:wght@900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:var(--texto)}a:hover{color:var(--texto-apoio)}
+button{font:inherit;color:inherit;border:0;padding:0;margin:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box}
+button:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+h1,h2,h3,p{margin:0}
+.tecla{box-shadow:var(--tecla);background-image:var(--tecla-luz)!important}
+.tecla[aria-pressed="true"]{box-shadow:var(--tecla-ligada)}
+.tecla.baixa{box-shadow:var(--tecla-baixa)}
+@media (max-width:1439px){.larga{display:none!important}}
+.compacta .larga{display:none!important}
+</style>
+</helmet>
+<section aria-label="Session" style="position: absolute; inset: 0; z-index: 0; isolation: isolate; box-sizing: border-box; color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; overflow: hidden; display: flex; flex-direction: column; background: var(--fundo)">
+<div style="flex: none; height: 44px; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; gap: 8px; background: var(--superficie); border-bottom: 1px solid var(--borda)">
+<button class="tecla" style="height: 28px; padding: 0 11px; border-radius: calc(3px * var(--cantos)); background: var(--superficie-2); font-size: calc(12px * var(--escala-texto)); font-weight: 600">+ Faixa</button>
+<button class="tecla" style="height: 28px; padding: 0 11px; border-radius: calc(3px * var(--cantos)); background: var(--superficie-2); font-size: calc(12px * var(--escala-texto)); font-weight: 600">+ Cena</button>
+<span class="larga" style="font-size: calc(12px * var(--escala-texto)); color: var(--texto-apoio); white-space: nowrap">{{contagem}}</span>
+<div style="flex: 1"></div>
+<sc-if value="{{aviso}}" hint-placeholder-val="{{ false }}"><div role="status" style="height: 28px; min-width: 0; box-sizing: border-box; padding: 0 11px; display: flex; align-items: center; gap: 8px; border-radius: calc(3px * var(--cantos)); background: var(--aviso-fundo); font-size: calc(12px * var(--escala-texto)); font-weight: 500"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--aviso)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 1.500 13 12.300H1zM7 5.600v3M7 10.500v0"></path></svg><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Coro: timeline muda até você parar o transporte.</span></div></sc-if>
+<div style="flex: 1"></div>
+</div>
+<div style="flex: 1 1 0; min-height: 0; position: relative">
+<div tabindex="0" aria-label="Grade de clipes" style="position: absolute; inset: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--controle-ativo) var(--superficie)">
+<div style="min-width: 100%; width: max-content; min-height: 100%; display: flex; flex-direction: column">
+<div style="position: sticky; top: 0; z-index: 3; display: flex; gap: 4px; padding: 8px 8px 6px; background: var(--fundo)">
+<sc-for list="{{cols}}" as="t" hint-placeholder-count="7"><div style="flex: 1 0 168px; min-width: 0; max-width: 300px; box-sizing: border-box; border-radius: calc(4px * var(--cantos)); overflow: hidden; background: var(--superficie-2)">
+<div style="height: 28px; box-sizing: border-box; padding: 0 9px; display: flex; align-items: center; gap: 7px; background: {{t.color}}; color: {{t.corInk}}; box-shadow: inset 0 0 0 1px {{t.fio}}; font-weight: 700"><span>{{t.n}}</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.name}}</span><span style="font-size: calc(11px * var(--escala-texto)); font-weight: 600">{{t.kind}}</span></div>
+<div style="padding: 6px; display: flex; gap: 4px"><button class="tecla" aria-label="Mute" aria-pressed="{{t.mOn}}" style="flex: 1 1 0; height: 24px; border-radius: calc(2px * var(--cantos)); font-size: calc(12px * var(--escala-texto)); font-weight: 700; background: {{t.mBg}}; color: {{t.mFg}}">M</button><button class="tecla" aria-label="Solo" style="flex: 1 1 0; height: 24px; border-radius: calc(2px * var(--cantos)); font-size: calc(12px * var(--escala-texto)); font-weight: 700; background: {{t.sBg}}; color: {{t.sFg}}">S</button><button class="tecla" aria-label="Armar para gravar" aria-pressed="{{t.rOn}}" style="flex: 1 1 0; height: 24px; border-radius: calc(2px * var(--cantos)); background: {{t.rBg}}; color: {{t.rFg}}"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="4.500"></circle></svg></button></div>
+</div></sc-for>
+<div style="flex: none; margin-left: auto; width: 148px; box-sizing: border-box; padding-left: 8px; position: sticky; right: 0; background: var(--fundo); z-index: 4"><div style="height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: calc(4px * var(--cantos)); display: flex; align-items: center; background: var(--texto); color: var(--texto-inverso); font-weight: 700">Cenas</div></div>
+</div>
+<div style="flex: 1 0 auto; display: flex; gap: 4px; padding: 0 8px 6px">
+<sc-for list="{{cols}}" as="t" hint-placeholder-count="7"><div style="flex: 1 0 168px; min-width: 0; max-width: 300px; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{t.slots}}" as="s" hint-placeholder-count="10"><div style="position: relative; z-index: {{s.z}}"><div style="height: 52px; box-sizing: border-box; display: flex; position: relative; border-radius: calc(3px * var(--cantos)); overflow: hidden; background: {{s.bg}}; border: 2px {{s.borda}} {{s.edge}}; box-shadow: {{s.relevo}}; color: {{s.ink}}">
+<button aria-label="{{s.rotulo}}" style="width: 34px; align-self: stretch; background: {{s.lbg}}; color: {{s.lfg}}"><svg width="15" height="15" viewBox="0 0 16 16" fill="{{s.fill}}" stroke="{{s.risco}}" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.icon}}"></path></svg></button>
+<div style="flex: 1 1 0; min-width: 0; padding: 0 6px 0 9px; display: flex; flex-direction: column; justify-content: center; gap: 3px"><span style="font-size: calc(12px * var(--escala-texto)); font-weight: {{s.peso}}; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">{{s.name}}</span><sc-if value="{{s.propria}}" hint-placeholder-val="{{ false }}"><svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor" role="img" aria-label="Cor própria" style="flex: none"><path d="M4.500 0C6.500 3 8.500 5 8.500 7a4 4 0 0 1-8 0c0-2 2-4 4-7z"></path></svg></sc-if></span><sc-if value="{{s.sub}}" hint-placeholder-val="{{ false }}"><span style="font-size: calc(11px * var(--escala-texto)); font-weight: 600; color: {{s.subCor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.sub}}</span></sc-if></div>
+<sc-if value="{{s.prog}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 34px; right: 0; bottom: 0; height: 4px"><div style="height: 4px; width: {{s.prog}}; background: {{s.subCor}}"></div></div></sc-if>
+<sc-if value="{{s.escurece}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; background: var(--veu-pressionado)"></div></sc-if>
+</div>
+<sc-if value="{{s.menu}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 22px; top: 44px; z-index: 6"><nav aria-label="Menu do clipe" style="width: 216px; padding: 6px; box-sizing: border-box; border-radius: calc(5px * var(--cantos)); background: var(--superficie-2); border: 1px solid var(--controle-ativo); color: var(--texto); display: flex; flex-direction: column; gap: 2px"><button class="tecla" style="width: 100%; height: 32px; padding: 0 10px; border-radius: calc(3px * var(--cantos)); justify-content: space-between; color: var(--texto); background: var(--controle-ativo)"><span style="font-weight: 500">Abrir no piano roll</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--texto-apoio)"></span></button><button style="width: 100%; height: 32px; padding: 0 10px; border-radius: calc(3px * var(--cantos)); justify-content: space-between; color: var(--texto); "><span style="font-weight: 500">Cor</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--texto-apoio)">></span></button><button style="width: 100%; height: 32px; padding: 0 10px; border-radius: calc(3px * var(--cantos)); justify-content: space-between; color: var(--texto); "><span style="font-weight: 500">Apagar clipe</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--texto-apoio)">Del</span></button></nav></div></sc-if>
+<sc-if value="{{s.menuC}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 22px; top: 44px; z-index: 6"><nav aria-label="Menu do clipe" style="width: 216px; padding: 6px; box-sizing: border-box; border-radius: calc(5px * var(--cantos)); background: var(--superficie-2); border: 1px solid var(--controle-ativo); color: var(--texto); display: flex; flex-direction: column; gap: 2px"><button style="width: 100%; height: 32px; padding: 0 10px; border-radius: calc(3px * var(--cantos)); justify-content: space-between; color: var(--texto); "><span style="font-weight: 500">Abrir no piano roll</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--texto-apoio)"></span></button><button class="tecla" style="width: 100%; height: 32px; padding: 0 10px; border-radius: calc(3px * var(--cantos)); justify-content: space-between; color: var(--texto); background: var(--controle-ativo)"><span style="font-weight: 500">Cor</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--texto-apoio)">></span></button><button style="width: 100%; height: 32px; padding: 0 10px; border-radius: calc(3px * var(--cantos)); justify-content: space-between; color: var(--texto); "><span style="font-weight: 500">Voltar à cor da faixa</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--texto-apoio)"></span></button><button style="width: 100%; height: 32px; padding: 0 10px; border-radius: calc(3px * var(--cantos)); justify-content: space-between; color: var(--texto); "><span style="font-weight: 500">Apagar clipe</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--texto-apoio)">Del</span></button></nav></div></sc-if>
+<sc-if value="{{s.novo}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 8px; top: 48px; z-index: 6"><div role="dialog" aria-label="Novo clipe MIDI" style="width: 236px; padding: 14px; box-sizing: border-box; border-radius: calc(5px * var(--cantos)); background: var(--superficie-2); border: 1px solid var(--controle-ativo); color: var(--texto); display: flex; flex-direction: column; gap: 12px"><span style="font-size: calc(14px * var(--escala-texto)); font-weight: 600">Novo clipe MIDI</span><div style="display: flex; align-items: center; justify-content: space-between"><span style="color: var(--texto-apoio)">Duração em tempos</span><button aria-label="Duração: 16 tempos" style="width: 64px; height: 32px; border-radius: calc(3px * var(--cantos)); background: var(--visor); border: 2px solid var(--texto); font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(18px * var(--escala-numero)); color: var(--visor-texto)">16</button></div><div style="display: flex; gap: 6px"><button class="tecla" style="flex: 1 1 0; height: 32px; border-radius: calc(3px * var(--cantos)); background: var(--controle); font-weight: 600">Cancelar</button><button class="tecla" style="flex: 1 1 0; height: 32px; border-radius: calc(3px * var(--cantos)); background: var(--destaque); color: var(--destaque-texto); font-weight: 600">Criar</button></div></div></div></sc-if>
+</div></sc-for>
+</div></sc-for>
+<div style="flex: none; margin-left: auto; width: 148px; box-sizing: border-box; padding-left: 8px; position: sticky; right: 0; background: var(--fundo); z-index: 2; display: flex; flex-direction: column; gap: 4px"><sc-for list="{{cenas}}" as="c" hint-placeholder-count="10"><button class="tecla" aria-label="Disparar cena {{c.n}}" disabled="{{c.off}}" style="flex: none; width: 100%; height: 52px; padding: 0 12px; gap: 10px; border-radius: calc(3px * var(--cantos)); justify-content: flex-start; background: {{c.bg}}; color: {{c.fg}}; font-weight: 600"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 1.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z"></path></svg><span>Cena</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(19px * var(--escala-numero))">{{c.n}}</span></button></sc-for></div>
+</div>
+<div style="position: sticky; bottom: 0; z-index: 3; display: flex; gap: 4px; padding: 6px 8px 8px; background: var(--fundo); border-top: 1px solid var(--borda)">
+<sc-for list="{{cols}}" as="t" hint-placeholder-count="7"><div style="flex: 1 0 168px; min-width: 0; max-width: 300px; box-sizing: border-box; padding: 6px; border-radius: calc(4px * var(--cantos)); background: var(--superficie-2); display: flex; flex-direction: column; gap: 6px">
+<div style="height: 22px; padding: 0 7px; display: flex; align-items: center; gap: 6px; border-radius: calc(2px * var(--cantos)); font-size: calc(11px * var(--escala-texto)); font-weight: 600; background: {{t.stBg}}; color: {{t.stFg}}; white-space: nowrap"><sc-if value="{{t.tl}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--aviso)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 1.500 13 12.300H1zM7 5.600v3M7 10.500v0"></path></svg></sc-if><span>{{t.st}}</span></div>
+<button class="tecla" style="width: 100%; height: 28px; gap: 8px; border-radius: calc(3px * var(--cantos)); background: {{t.pBg}}; color: {{t.pFg}}; font-size: calc(12px * var(--escala-texto)); font-weight: 600"><svg width="10" height="10" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="2"></rect></svg>Parar faixa</button>
+<div style="height: 118px; display: flex; gap: 8px">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0 0 2px"><div style="display: flex; align-items: center; gap: 8px"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke-width="4" stroke-linecap="round" role="img" aria-label="Pan" style="flex: none"><path d="M7.1 26.900a14 14 0 1 1 19.800 0" stroke="var(--texto-desabilitado)" stroke-width="2.200" stroke-dasharray="0.1 6.500"></path><path d="{{t.panArc}}" stroke="{{t.med}}" stroke-width="2.500"></path><circle cx="17" cy="17" r="10" fill="var(--controle-ativo)" stroke="var(--campo)" stroke-width="1.500"></circle><path d="{{t.panHand}}" stroke="var(--texto)" stroke-width="2.500"></path></svg><div style="display: flex; flex-direction: column; gap: 2px; font-size: calc(11px * var(--escala-texto))"><span style="color: var(--texto-apoio)">Pan</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero))">{{t.pan}}</span></div></div><div style="align-self: flex-start; height: 24px; min-width: 62px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: calc(2px * var(--cantos)); background: var(--visor); font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--visor-texto)">{{t.dbText}}</div></div>
+<div style="flex: none; width: 34px; margin: 8px 0; position: relative"><div style="position: absolute; left: 15px; width: 4px; top: 0; bottom: 0; border-radius: calc(2px * var(--cantos)); background: var(--campo)"></div><div style="position: absolute; left: 4px; right: 4px; bottom: 70.8%; height: 1px; background: var(--texto-desabilitado)"></div><div style="position: absolute; left: 0; width: 34px; bottom: {{t.fader}}; margin-bottom: -8px; height: 16px; border-radius: calc(2px * var(--cantos)); background: var(--fader)"><div style="position: absolute; left: 0; right: 0; top: 3px; height: 1px; background: var(--fader-linha)"></div><div style="position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--gravacao)"></div><div style="position: absolute; left: 0; right: 0; top: 12px; height: 1px; background: var(--fader-linha)"></div></div></div>
+<div style="flex: none; width: 7px; margin: 8px 0; border-radius: calc(1px * var(--cantos)); background: var(--medidor-fundo); position: relative; overflow: hidden"><div style="position: absolute; inset: 0; background: linear-gradient(to top, var(--medidor) 50.1%, var(--medidor-alto) 50.1% 70.8%, var(--medidor-pico) 70.8%)"></div><div style="position: absolute; left: 0; right: 0; top: 0; height: calc(100% - {{t.levelL}}); background: var(--medidor-fundo)"></div><div style="position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 var(--medidor-traco), var(--medidor-fundo) var(--medidor-traco) var(--medidor-passo))"></div></div>
+<div style="flex: none; width: 7px; margin: 8px 0 8px -6px; border-radius: calc(1px * var(--cantos)); background: var(--medidor-fundo); position: relative; overflow: hidden"><div style="position: absolute; inset: 0; background: linear-gradient(to top, var(--medidor) 50.1%, var(--medidor-alto) 50.1% 70.8%, var(--medidor-pico) 70.8%)"></div><div style="position: absolute; left: 0; right: 0; top: 0; height: calc(100% - {{t.levelR}}); background: var(--medidor-fundo)"></div><div style="position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 var(--medidor-traco), var(--medidor-fundo) var(--medidor-traco) var(--medidor-passo))"></div></div>
+</div>
+</div></sc-for>
+<div style="flex: none; margin-left: auto; width: 148px; box-sizing: border-box; padding-left: 8px; position: sticky; right: 0; background: var(--fundo); z-index: 4"><div style="box-sizing: border-box; height: 100%; padding: 6px; border-radius: calc(4px * var(--cantos)); background: var(--controle); display: flex; flex-direction: column; gap: 6px">
+<div style="height: 22px; padding: 0 4px; display: flex; align-items: center; font-size: calc(12px * var(--escala-texto)); font-weight: 700">Master</div>
+<button class="tecla" style="width: 100%; height: 28px; gap: 8px; border-radius: calc(3px * var(--cantos)); background: {{tudoBg}}; color: {{tudoFg}}; font-size: calc(12px * var(--escala-texto)); font-weight: 700"><svg width="10" height="10" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="2"></rect></svg>Parar tudo</button>
+<div style="height: 118px; display: flex; gap: 8px"><div style="flex: 1 1 0; display: flex; align-items: flex-end; padding-left: 2px"><div style="height: 24px; padding: 0 6px; display: flex; align-items: center; border-radius: calc(2px * var(--cantos)); background: var(--visor); font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero)); color: var(--visor-texto)">0,0</div></div>
+<div style="flex: none; width: 34px; margin: 8px 0; position: relative"><div style="position: absolute; left: 15px; width: 4px; top: 0; bottom: 0; border-radius: calc(2px * var(--cantos)); background: var(--campo)"></div><div style="position: absolute; left: 0; width: 34px; bottom: 70.8%; margin-bottom: -8px; height: 16px; border-radius: calc(2px * var(--cantos)); background: var(--fader)"><div style="position: absolute; left: 0; right: 0; top: 3px; height: 1px; background: var(--fader-linha)"></div><div style="position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--gravacao)"></div><div style="position: absolute; left: 0; right: 0; top: 12px; height: 1px; background: var(--fader-linha)"></div></div></div>
+<div style="flex: none; width: 10px; margin: 8px 0; border-radius: calc(1px * var(--cantos)); background: var(--medidor-fundo); position: relative; overflow: hidden"><div style="position: absolute; inset: 0; background: linear-gradient(to top, var(--medidor) 50.1%, var(--medidor-alto) 50.1% 70.8%, var(--medidor-pico) 70.8%)"></div><div style="position: absolute; left: 0; right: 0; top: 0; height: calc(100% - {{mL}}); background: var(--medidor-fundo)"></div><div style="position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 var(--medidor-traco), var(--medidor-fundo) var(--medidor-traco) var(--medidor-passo))"></div></div>
+<div style="flex: none; width: 10px; margin: 8px 0 8px -6px; border-radius: calc(1px * var(--cantos)); background: var(--medidor-fundo); position: relative; overflow: hidden"><div style="position: absolute; inset: 0; background: linear-gradient(to top, var(--medidor) 50.1%, var(--medidor-alto) 50.1% 70.8%, var(--medidor-pico) 70.8%)"></div><div style="position: absolute; left: 0; right: 0; top: 0; height: calc(100% - {{mR}}); background: var(--medidor-fundo)"></div><div style="position: absolute; inset: 0; background: repeating-linear-gradient(to top, transparent 0 var(--medidor-traco), var(--medidor-fundo) var(--medidor-traco) var(--medidor-passo))"></div></div></div>
+</div></div>
+</div>
+</div>
+</div>
+<sc-if value="{{vazio}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; right: 156px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center"><h2 style="font-size: calc(24px * var(--escala-titulo)); font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-stretch: var(--largura-titulo); letter-spacing: var(--espaco-titulo)">Nenhuma faixa ainda</h2><p style="font-size: calc(14px * var(--escala-texto)); color: var(--texto-apoio)">Cada faixa vira uma coluna, e cada cena é uma linha.</p><div style="display: flex; gap: 8px; margin-top: 10px"><button class="tecla" style="height: 36px; padding: 0 16px; border-radius: calc(4px * var(--cantos)); background: var(--destaque); color: var(--destaque-texto); font-weight: 600">Faixa de áudio</button><button class="tecla" style="height: 36px; padding: 0 16px; border-radius: calc(4px * var(--cantos)); background: var(--controle); font-weight: 600">Faixa MIDI</button></div></div></div></sc-if>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1880, "height": 916}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const BARS = 32, v = (n) => 'var(--' + n + ')';
+    const rnd = (seed) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+    const wave = (kind, bars, seed) => {
+      const r = rnd(seed * 977 + 13), n = Math.round(bars * 28), up = [], dn = [];
+      for (let i = 0; i <= n; i++) {
+        const beat = (i / 7) % 1, bar = i / 28, odd = Math.floor(i / 7) % 2;
+        let a;
+        if (kind === 'drum') a = Math.exp(-beat * (odd ? 3 : 5)) * (odd ? 0.95 : 0.75) + 0.05 + r() * 0.12;
+        else if (kind === 'voice') a = Math.max(0.02, Math.sin(bar * Math.PI * 1.02) ** 2 * (0.35 + r() * 0.6) * (bar % 4 > 3.3 ? 0.08 : 1));
+        else a = (0.3 + 0.4 * Math.exp(-((i / 14) % 1) * 1.6)) * (0.65 + r() * 0.5);
+        a = Math.min(0.97, a) * 47;
+        up.push(i + ' ' + (50 - a).toFixed(1)); dn.unshift(i + ' ' + (50 + a).toFixed(1));
+      }
+      return { box: '0 0 ' + n + ' 100', d: 'M' + up.join('L') + 'L' + dn.join('L') + 'Z' };
+    };
+    const midi = (kind, bars) => {
+      let d = '';
+      const note = (x, y, w) => { d += 'M' + x + ' ' + y + 'h' + w + 'v5h-' + w + 'z'; };
+      const roots = [70, 52, 34, 60];
+      for (let b = 0; b < bars; b++) {
+        const root = roots[b % 4], x = b * 16;
+        if (kind === 'bass') [0, 3, 6, 8, 11, 14].forEach((s, i) => note(x + s, root - (i % 3 === 2 ? 22 : 0), 1.8));
+        else if (kind === 'keys') [0, 6, 10].forEach((s) => [0, 14, 26].forEach((o) => note(x + s, root + 12 - o, s === 0 ? 5 : 3)));
+        else [0, 14, 26, 40].forEach((o) => note(x, root + 18 - o, 15.4));
+      }
+      return { box: '0 0 ' + bars * 16 + ' 100', d };
+    };
+    const pos = (db) => (db <= -100 ? 0 : Math.pow(10, (db - 6) / 40) * 100).toFixed(1) + '%';
+    const range = (a, b, s) => { const o = []; for (let i = a; i <= b; i += s) o.push(i); return o; };
+    const estado = this.props.estado ?? 'normal';
+    const vazio = estado === 'vazio', semEntrada = estado === 'sementrada', preparando = estado === 'preparando', ausente = estado === 'ausente';
+    const parado = this.props.parado ?? ['vazio', 'exportando', 'naosalvo', 'dispositivos'].includes(estado);
+    const FAIXAS = [
+      { n: 1, name: 'Bateria', c: 1, db: -3, pan: 0, lv: 63, plugs: ['Compressor', 'EQ'], clips: [[1, 4, 'drum', 'bateria_intro'], [5, 8, 'drum', 'bateria_verso'], [13, 8, 'drum', 'bateria_verso'], [21, 8, 'drum', 'bateria_refrão']] },
+      { n: 2, name: 'Baixo', midi: true, c: 2, db: -5.5, pan: 0, lv: 52, plugs: ['Sintetizador', 'Saturador'], clips: [[5, 8, 'bass', 'Baixo verso'], [13, 8, 'bass', 'Baixo verso'], [21, 8, 'bass', 'Baixo refrão']] },
+      { n: 3, name: 'Teclado', midi: true, c: 3, db: -8, pan: -20, lv: 44, plugs: ['Piano elétrico', 'Chorus'], clips: [[1, 8, 'keys', 'Teclado A'], [9, 8, 'keys', 'Teclado A', 'sel'], [21, 8, 'keys', 'Teclado B']] },
+      { n: 4, name: 'Guitarra', c: 4, db: -9.5, pan: 35, lv: 40, plugs: ['Amplificador'], clips: [[5, 8, 'gtr', 'guitarra_take2', 'prep'], [21, 10, 'gtr', 'guitarra_refrão']] },
+      { n: 5, name: 'Pad', midi: true, c: 5, db: -14, pan: 0, lv: 33, plugs: ['Sintetizador'], clips: [[1, 12, 'pad', 'Pad'], [17, 12, 'pad', 'Pad']] },
+      { n: 6, name: 'Voz', c: 6, db: -4, pan: 0, lv: 58, plugs: ['EQ', 'Compressor'], clips: [[9, 4.5, 'voice', 'Gravando', 'rec']], arm: true },
+      { n: 7, name: 'Coro', c: 7, db: -12, pan: -45, lv: 0, plugs: [], clips: [[21, 8, 'voice', 'coro_refrão']], mute: true }
+    ];
+    if (['recolhido', 'expandido', 'selecao', 'ouvir', 'minima'].includes(this.props.takes ?? '')) { if (FAIXAS[5]) FAIXAS[5].arm = false; }
+    if (estado === 'tlmuda') FAIXAS[3].tl = true;
+    // cor: numero = padrao do tema; 'pN' = paleta; '#hex' = livre
+    const cores = this.props.cores ?? '';
+    const lumi = (h) => { const f = (x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), n = [1, 3, 5].map((i) => f(parseInt(h.slice(i, i + 2), 16) / 255)); return 0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]; };
+    const tinta = (c, tipo) => {
+      if (typeof c === 'number') { const bg = v(tipo + '-' + c); return { bg, ink: v(tipo + '-' + c + '-texto'), med: bg, fio: bg }; }
+      if (c[0] === 'p') { const bg = v('paleta-' + c.slice(1)); return { bg, ink: v('paleta-' + c.slice(1) + '-texto'), med: bg, fio: bg }; }
+      const L = lumi(c), escura = L < 0.12;
+      return { bg: c, ink: L > 0.179 ? v('cor-texto-escuro') : v('cor-texto-claro'), med: escura ? v('cor-contorno') : c, fio: escura ? v('cor-contorno') : c };
+    };
+    const CORES = { projeto: { Bateria: 'p10', Baixo: 'p19', Teclado: 'p12', Guitarra: '#00C2A8', Pad: 'p22', Voz: 'p16', Coro: 'p15', Harmonia: 'p21' }, extremos: { Bateria: '#FFFFFF', Baixo: '#0A0A0A', Teclado: '#FFF7B0', Guitarra: '#240046', Pad: '#F2F2F2', Voz: '#002B1B', Coro: '#3A0008', Harmonia: '#101820' } }[cores] ?? {};
+    const PROPRIA = { projeto: { 'bateria_refrão': 'p24', 'Teclado B': 'p11', 'guitarra_refrão': 'p17' }, extremos: { 'bateria_refrão': '#0A0A0A', 'Baixo refrão': '#FFFFFF' } }[cores] ?? {};
+    const TAKES = cores === 'projeto' ? { 4: 'p20', 1: '#C6FF00' } : {};
+    if (this.props.estado === 'clipou') { FAIXAS[0].lv = 88; FAIXAS[0].db = 2.5; FAIXAS[0].clipou = true; }
+    if (this.props.poucas) FAIXAS.length = 4;
+    if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; if (t.lv === 0) t.lv = 38; });
+    // grupos: '' | aberto | recolhido | menu | selecao | arrasto | arrastofora
+    const gp = this.props.grupos ?? '', temGrupo = gp !== '' && gp !== 'selecao', recolhido = gp === 'recolhido';
+    let LINHAS = FAIXAS;
+    if (temGrupo) {
+      const filhos = FAIXAS.slice(2, 5).map((t, i) => ({ ...t, filho: true, ult: i === 2 }));
+      const G = { g: true, n: '', name: 'Harmonia', c: CORES.Harmonia ?? 8, db: -2, pan: 0, lv: 56, plugs: [], clips: [], filhos };
+      LINHAS = [...FAIXAS.slice(0, 2), G, ...(recolhido ? [] : filhos), ...FAIXAS.slice(5)];
+    }
+    const ang = (deg) => { const q = (deg - 90) * Math.PI / 180; return (17 + 14 * Math.cos(q)).toFixed(2) + ' ' + (17 + 14 * Math.sin(q)).toFixed(2); };
+    const giro = (p) => { const q = (p * 1.35 - 90) * Math.PI / 180; return { panArc: p === 0 ? 'M17 3v0' : 'M17 3A14 14 0 0 ' + (p > 0 ? 1 : 0) + ' ' + ang(p * 1.35), panHand: 'M17 17L' + (17 + 9 * Math.cos(q)).toFixed(2) + ' ' + (17 + 9 * Math.sin(q)).toFixed(2) }; };
+    const botoes = (t) => {
+      const semArm = semEntrada && !t.midi, arm = t.arm && !semArm;
+      return {
+        mBg: t.mute ? v('mute') : v('controle'), mFg: t.mute ? v('mute-texto') : v('texto'), sBg: v('controle'), sFg: v('texto'),
+        mOn: !!t.mute, rOn: !!arm, rBg: arm ? v('gravacao') : semArm ? v('superficie-2') : v('controle'), rFg: arm ? v('gravacao-texto') : semArm ? v('texto-desabilitado') : v('texto-apoio'), semArm,
+        kind: t.tl ? 'Timeline muda' : t.midi ? 'MIDI' : 'Áudio', kindCor: t.tl ? v('aviso') : v('texto-apoio'), color: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').bg, corInk: t.mute ? v('texto-inverso') : tinta(t.c, 'faixa').ink, luz: t.clipou ? v('medidor-pico') : 'transparent', med: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').med, fio: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').fio, eGrupo: !!t.g, eFaixa: !t.g, icon: t.g ? 'M1.5 2h5l1.5 2h6.5v7h-13z' : t.midi ? 'M2 2h5M8 6h6M3 10h6' : 'M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0'
+      };
+    };
+
+
+    const IC = {
+      play: ['M3 1.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z', 1], espera: ['M4 3v10l8.500-5z', 0], barras: ['M2.500 6v4M6.200 3v10M9.800 5v6M13.500 2v12', 0],
+      stop: ['M3 3h10v10H3z', 1], ponto: ['M8 2.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11z', 1], falta: ['M8 2 14.500 13.500h-13zM8 6.500v3.200M8 11.600v0', 0],
+      importar: ['M8 2v8M4.500 6.800 8 10.200l3.500-3.400M2.500 13.500h11', 0], mais: ['M8 3v10M3 8h10', 0], onda: ['M2 8v0M5 5v6M8 2.500v11M11 5v6M14 8v0', 0]
+    };
+    const slot = (tipo, name, cor, ink, o = {}) => {
+      const s = { name, sub: o.sub ?? '', prog: '', borda: 'solid', bg: v('controle'), edge: v('controle'), ink: v('texto'), subCor: v('texto-apoio'), lbg: cor, lfg: ink, ic: 'play', propria: !!o.propria, menu: !!o.menu, novo: !!o.novo, peso: '600' };
+      if (tipo === 'vazio') Object.assign(s, { name: o.rotulo ?? '', bg: v('superficie'), edge: v('borda-fina'), ink: v('texto-apoio'), lbg: 'transparent', lfg: v('texto-apoio'), ic: o.arm ? 'ponto' : o.midi ? 'mais' : 'importar', peso: '500' });
+      if (tipo === 'fila') Object.assign(s, { sub: o.sub ?? 'Entra no 14', bg: v('fundo'), edge: o.fio ?? cor, borda: 'dashed', lbg: 'transparent', lfg: v('texto'), ic: 'espera' });
+      if (tipo === 'tocando') Object.assign(s, { sub: o.sub ?? 'Loop 3 de 4', prog: o.prog ?? '62%', bg: cor, edge: o.fio ?? cor, ink, subCor: ink, lbg: ink, lfg: cor, ic: 'barras' });
+      if (tipo === 'parando') Object.assign(s, { sub: o.sub ?? 'Para no 14', prog: o.prog ?? '62%', bg: cor, edge: v('fundo'), borda: 'dashed', ink, subCor: ink, lbg: ink, lfg: cor, ic: 'stop' });
+      if (tipo === 'gravando') Object.assign(s, { sub: o.sub ?? 'Gravando 0:11', bg: v('gravacao'), edge: v('gravacao'), ink: v('gravacao-texto'), subCor: v('gravacao-texto'), lbg: v('gravacao-texto'), lfg: v('gravacao'), ic: 'ponto' });
+      if (tipo === 'ausente') Object.assign(s, { sub: 'Arquivo ausente', bg: v('aviso-fundo'), edge: v('aviso-fundo'), subCor: v('aviso'), lbg: v('aviso'), lfg: v('texto-inverso'), ic: 'falta' });
+      if (tipo === 'preparando') Object.assign(s, { sub: 'Preparando 62%', prog: '62%', bg: v('superficie-2'), edge: v('borda'), lbg: 'transparent', lfg: v('texto-apoio'), ic: 'onda' });
+      if (tipo === 'soltar') Object.assign(s, { name: 'Solte para importar', bg: v('ligado'), edge: v('ligado-texto'), borda: 'dashed', ink: v('ligado-texto'), lbg: 'transparent', lfg: v('ligado-texto'), ic: 'importar' });
+      if (o.modo === 'hover') { s.edge = v('texto-apoio'); s.borda = tipo === 'fila' || tipo === 'parando' ? 'dashed' : 'solid'; }
+      if (o.modo === 'press') { s.edge = v('texto'); s.escurece = true; }
+      const [icon, cheio] = IC[s.ic];
+      s.relevo = tipo === 'parado' || tipo === 'ausente' ? 'inset 0 1px 0 ' + v('relevo-luz') + ', inset 0 -3px 0 ' + v('relevo-sombra') : 'none';
+      return { ...s, icon, fill: cheio ? 'currentColor' : 'none', risco: cheio ? 'none' : 'currentColor', rotulo: ({ vazio: o.arm ? 'Gravar neste slot' : o.midi ? 'Criar clipe MIDI' : 'Importar áudio', parado: 'Disparar ', fila: 'Na fila para tocar: ', tocando: 'Tocando: ', parando: 'Na fila para parar: ', gravando: 'Gravando: ', ausente: 'Arquivo ausente: ', preparando: 'Preparando: ', soltar: 'Solte para importar' })[tipo] + (tipo === 'vazio' || tipo === 'soltar' ? '' : name) };
+    };
+    const aberto = this.props.aberto ?? '', muitas = this.props.muitas ?? false, CENAS = 12;
+    const V = (o) => ['vazio', '', o];
+    // cada linha: cena -> [estado, nome]
+    const G = {
+      1: { 0: ['parado', 'bateria_intro'], 1: ['tocando', 'bateria_verso'], 2: ['parado', 'bateria_refrão'], 3: ['parado', 'bateria_ponte'], 4: ['parado', 'bateria_verso2'], 5: ['parado', 'bateria_refrão'], 6: ['parado', 'bateria_fim'] },
+      2: { 1: ['parando', 'Baixo verso'], 2: ['fila', 'Baixo refrão'], 3: ['parado', 'Baixo ponte'], 4: ['parado', 'Baixo verso'], 5: ['parado', 'Baixo refrão'] },
+      3: { 0: ['parado', 'Teclado A'], 1: ['tocando', 'Teclado A', { sub: 'Loop 7 de 8', prog: '81%' }], 2: ['parado', 'Teclado B'], 4: ['parado', 'Teclado A'], 5: ['parado', 'Teclado B'], 6: ['parado', 'Teclado fim'] },
+      4: { 1: ['parado', 'guitarra_take2'], 2: ['parado', 'guitarra_refrão'], 4: ['ausente', 'guitarra_solo'], 5: ['parado', 'guitarra_refrão'] },
+      5: { 0: ['parado', 'Pad'], 1: ['parando', 'Pad', { prog: '31%' }], 2: ['parado', 'Pad'], 3: ['parado', 'Pad'], 5: ['parado', 'Pad'], 6: ['parado', 'Pad fim'] },
+      6: { 1: ['gravando', 'voz_take1'] },
+      7: { 2: ['parado', 'coro_refrão'], 5: ['parado', 'coro_refrão'] }
+    };
+    const EXTRA = [['Percussão', 0, -10], ['Guitarra 2', 0, -11], ['Cordas', 1, -13], ['Metais', 1, -9], ['Lead', 1, -7.5], ['Arpejo', 1, -12], ['Voz 2', 0, -8], ['Voz dobra', 0, -14], ['Palmas', 0, -11.5], ['Sub', 1, -6], ['Ruído', 0, -20], ['Órgão', 1, -13.5], ['Violão', 0, -9]];
+    let F = FAIXAS.map((t) => ({ ...t, mute: false }));
+    if (muitas) F = F.concat(EXTRA.map(([name, m, db], i) => ({ n: i + 8, name, midi: !!m, c: (i + 7) % 8 + 1, db, pan: [0, -30, 20, 0, 15, -15][i % 6], lv: 30 + (i * 7) % 30 })));
+    if (vazio) F = [];
+    const A = (deg) => { const q = (deg - 90) * Math.PI / 180; return (17 + 14 * Math.cos(q)).toFixed(2) + ' ' + (17 + 14 * Math.sin(q)).toFixed(2); };
+    return {
+      vazio, aviso: !vazio, contagem: (vazio ? 8 : CENAS) + ' cenas de 256',
+      tudoBg: vazio ? v('superficie-2') : v('controle-ativo'), tudoFg: vazio ? v('texto-desabilitado') : v('texto'), mL: vazio ? '0%' : '61%', mR: vazio ? '0%' : '57%',
+      cenas: range(0, (vazio ? 8 : CENAS) - 1, 1).map((n) => ({ n, off: vazio, bg: vazio ? v('superficie') : n === 1 ? v('ligado') : v('controle'), fg: vazio ? v('texto-desabilitado') : n === 1 ? v('ligado-texto') : v('texto') })),
+      cols: F.map((t, i) => {
+        const b = botoes(t), g = G[t.n] ?? { [i % 3]: ['parado', t.name], 2: ['parado', t.name + ' B'], 5: ['parado', t.name + ' B'], ...(i % 2 ? { 1: ['tocando', t.name] } : {}) };
+        const daSession = t.n !== 4 && t.n !== 7 && (t.n < 8 || i % 2), tl = t.n === 7;
+        const q = (t.pan * 1.35 - 90) * Math.PI / 180;
+        return { ...t, ...b, tl,
+          st: tl ? 'Timeline muda' : daSession ? 'Session, cena 1' : 'Timeline', stBg: tl ? v('aviso-fundo') : v('superficie'), stFg: tl ? v('aviso') : v('texto-apoio'),
+          pBg: daSession ? v('controle') : v('superficie'), pFg: daSession ? v('texto') : v('texto-desabilitado'),
+          fader: pos(t.db), dbText: t.db.toFixed(1).replace('.', ',').replace('-', '−'), levelL: (tl ? 0 : t.lv) + '%', levelR: (tl ? 0 : t.lv - 4) + '%',
+          pan: t.pan === 0 ? 'C' : (t.pan < 0 ? 'E' : 'D') + Math.abs(t.pan), panArc: t.pan === 0 ? 'M17 3v0' : 'M17 3A14 14 0 0 ' + (t.pan > 0 ? 1 : 0) + ' ' + A(t.pan * 1.35), panHand: 'M17 17L' + (17 + 9 * Math.cos(q)).toFixed(2) + ' ' + (17 + 9 * Math.sin(q)).toFixed(2),
+          slots: range(0, CENAS - 1, 1).map((r) => {
+            const e = aberto === 'soltar' && t.n === 1 && r === 7 ? ['soltar', ''] : g[r], menu = aberto === 'menu' && t.n === 3 && r === 2, novo = aberto === 'midi' && t.n === 2 && r === 6;
+            const o = { midi: t.midi, arm: t.arm, menu, novo, modo: menu || novo ? 'hover' : '', rotulo: novo ? 'Criar clipe' : '', ...(e && e[2] || {}) };
+            const pp = e && PROPRIA[e[1]], cc = tinta(pp ?? t.c, 'clipe'); o.fio = cc.fio; o.propria = !!pp; o.menuC = aberto === 'cor' && t.n === 3 && r === 2; if (o.menuC) o.modo = 'hover';
+            return { ...slot(e ? e[0] : 'vazio', e ? e[1] : '', cc.bg, cc.ink, o), menuC: o.menuC, z: o.menuC ? 5 : menu || novo ? 5 : 1 };
+          }) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

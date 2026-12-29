@@ -62,3 +62,50 @@ add_executable(daw_console
     app/commands/tracks.cpp
     app/commands/transport.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine)
+
+# Interface gráfica PlayRec DAW (ui/): camada de apresentação, só usa core/ e o Backend.
+juce_add_gui_app(PlayRecDAW
+    PRODUCT_NAME "PlayRec DAW"
+    COMPANY_NAME "PlayRec"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-256.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-32.png")
+juce_add_binary_data(PlayRecDAWAssets SOURCES
+    assets/temas/tema-espaco.json
+    assets/temas/tema-realeza.json
+    assets/temas/tema-marinho.json
+    assets/temas/tema-royal.json
+    assets/fonts/IBMPlexSans-Regular.ttf
+    assets/fonts/IBMPlexSans-Medium.ttf
+    assets/fonts/IBMPlexSans-SemiBold.ttf
+    assets/fonts/IBMPlexSans-Bold.ttf
+    assets/fonts/Doto-Black.ttf
+    assets/fonts/Archivo-ExtraBold-W120.ttf)
+target_sources(PlayRecDAW PRIVATE
+    ui/app/MainWindow.cpp
+    ui/app/PlayRecApplication.cpp
+    ui/app/Snapshot.cpp
+    ui/dialogs/Dialogs.cpp
+    ui/shell/CentralView.cpp
+    ui/shell/MainView.cpp
+    ui/shell/Navigator.cpp
+    ui/shell/ThemePicker.cpp
+    ui/shell/TitleRow.cpp
+    ui/theme/Fonts.cpp
+    ui/theme/Resources.cpp
+    ui/theme/Theme.cpp
+    ui/theme/ThemeStore.cpp
+    ui/transport/CpuMeter.cpp
+    ui/transport/TransportBar.cpp
+    ui/transport/TransportModel.cpp
+    ui/widgets/Banner.cpp
+    ui/widgets/Icons.cpp
+    ui/widgets/KeyButton.cpp
+    ui/widgets/LcdField.cpp
+    ui/widgets/MenuList.cpp
+    ui/widgets/Scrim.cpp
+    ui/widgets/Segment.cpp
+    ui/widgets/Text.cpp)
+target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(PlayRecDAW PRIVATE daw_engine PlayRecDAWAssets juce::juce_gui_basics)
+set_target_properties(PlayRecDAW PROPERTIES OUTPUT_NAME "PlayRecDAW")
+target_compile_options(PlayRecDAW PRIVATE "/utf-8")

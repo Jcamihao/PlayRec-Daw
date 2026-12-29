@@ -11,6 +11,8 @@ public:
 
     Status undo() override;
     Status redo() override;
+    Result<bool> canUndo() const override;
+    Result<bool> canRedo() const override;
 
 private:
     EngineContext& context_;

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Plugins VST3</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Doto:wght@900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:var(--texto)}a:hover{color:var(--texto-apoio)}
+button{font:inherit;color:inherit;border:0;padding:0;margin:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box}
+button:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+h1,h2,h3,p{margin:0}
+.tecla{box-shadow:var(--tecla);background-image:var(--tecla-luz)!important}
+.tecla[aria-pressed="true"]{box-shadow:var(--tecla-ligada)}
+.tecla.baixa{box-shadow:var(--tecla-baixa)}
+@media (max-width:1439px){.larga{display:none!important}}
+.compacta .larga{display:none!important}
+</style>
+</helmet>
+<div class="{{classe}}" onMouseEnter="{{entra}}" onMouseLeave="{{sai}}" style="position: relative; width: 100%; height: 100vh; min-width: 1280px; min-height: 720px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--fundo); color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; overflow: hidden">
+<div style="position: relative; flex: none; height: 64px"><dc-import name="Transporte" vista="timeline" nav="{{navAberto}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div>
+<div style="flex: 1 1 0; min-height: 0; display: flex"><div style="flex: none; width: {{navL}}; position: relative"><dc-import name="Navegador" modo="{{nav}}" item="{{navItem}}" fechado="{{navFechado}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div><main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
+<div style="position: relative; flex: 1 1 0; min-height: 0"><dc-import name="Faixas"  hint-size="100%,100%"></dc-import></div><div style="position: relative; flex: none; height: 38px"><dc-import name="Abas" ativa="Plugins" hint-size="100%,100%"></dc-import></div><div style="position: relative; flex: none; height: max(300px, 34vh)"><dc-import name="ListaPlugins"  hint-size="100%,100%"></dc-import></div>
+</main></div><section aria-label="Janela do plugin Piano elétrico" style="position: absolute; right: 80px; top: 112px; width: 560px; height: 34vh; box-sizing: border-box; border-radius: calc(5px * var(--cantos)); overflow: hidden; display: flex; flex-direction: column; background: var(--superficie-2); border: 1px solid var(--controle-ativo)"><div style="flex: none; height: 34px; padding: 0 4px 0 12px; display: flex; align-items: center; gap: 8px; background: var(--controle)"><span style="font-weight: 600">Piano elétrico</span><span style="color: var(--texto-apoio)">Teclado</span><div style="flex: 1"></div><button aria-label="Fechar janela" style="width: 28px; height: 26px; border-radius: calc(3px * var(--cantos))"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M2 2 8 8M8 2 2 8"></path></svg></button></div><div style="flex: 1; margin: 8px; border-radius: calc(3px * var(--cantos)); background: var(--campo); display: flex; align-items: center; justify-content: center; color: var(--texto-apoio); font-size: calc(14px * var(--escala-texto))">Aqui o plugin desenha a própria interface</div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema": {"editor": "enum", "options": ["espaco", "realeza", "marinho", "royal"], "default": "espaco"}, "nav": {"editor": "enum", "options": ["aberto", "recolhido", "estreito", "largura", "samples", "todos", "vst", "vstfab", "plugins"], "default": "aberto"}, "$preview": {"width": 1920, "height": 1080}}'>
+class Component extends DCLogic {
+  // Ctrl+B recolhe e abre o navegador. Com várias telas no canvas, vale a que está sob o mouse.
+  estaFechado() { return (this.state && this.state.fechado) ?? this.props.nav === 'recolhido'; }
+  alternar() { this.setState({ fechado: !this.estaFechado() }); }
+  componentDidMount() {
+    window.telasPlayRec = (window.telasPlayRec || 0) + 1;
+    this.tecla = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat || (e.key || '').toLowerCase() !== 'b') return;
+      if (!this.dentro && window.telasPlayRec > 1) return;
+      e.preventDefault(); this.alternar();
+    };
+    window.addEventListener('keydown', this.tecla);
+  }
+  componentWillUnmount() { window.telasPlayRec -= 1; window.removeEventListener('keydown', this.tecla); }
+  renderVals() {
+
+const fechado = this.estaFechado(), nav = this.props.nav === 'recolhido' ? 'aberto' : this.props.nav ?? 'aberto', navPx = fechado ? 44 : nav === 'largura' ? 460 : nav === 'estreito' ? 240 : 320; return { nav, navItem: 'bumbo_seco', navFechado: fechado, navAberto: !fechado, navL: navPx + 'px', alterna: () => this.alternar(), entra: () => { this.dentro = true; }, sai: () => { this.dentro = false; }, classe: 'tema-' + (this.props.tema ?? 'espaco') };
+  }
+}
+</script>
+</body>
+</html>

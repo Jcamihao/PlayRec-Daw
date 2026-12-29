@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Seletor de cor (peça)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Doto:wght@900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:var(--texto)}a:hover{color:var(--texto-apoio)}
+button{font:inherit;color:inherit;border:0;padding:0;margin:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box}
+button:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+h1,h2,h3,p{margin:0}
+.tecla{box-shadow:var(--tecla);background-image:var(--tecla-luz)!important}
+.tecla[aria-pressed="true"]{box-shadow:var(--tecla-ligada)}
+.tecla.baixa{box-shadow:var(--tecla-baixa)}
+@media (max-width:1439px){.larga{display:none!important}}
+.compacta .larga{display:none!important}
+</style>
+</helmet>
+<section role="dialog" aria-label="{{titulo}}" style="position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; padding: 12px; border-radius: calc(5px * var(--cantos)); background: var(--superficie-2); border: 1px solid var(--controle-ativo); color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 24px"><h2 style="font-size: calc(15px * var(--escala-titulo)); font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-stretch: var(--largura-titulo); letter-spacing: var(--espaco-titulo)">{{titulo}}</h2><button class="tecla" aria-label="Fechar" style="width: 24px; height: 24px; border-radius: calc(3px * var(--cantos)); background: var(--controle)"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M2 2 8 8M8 2 2 8"></path></svg></button></div>
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px"><sc-for list="{{paleta}}" as="q" hint-placeholder-count="24"><button class="tecla" aria-label="{{q.nome}}" aria-pressed="{{q.on}}" style="width: 100%; height: 28px; border-radius: calc(1px * var(--cantos)); background: {{q.bg}}; color: {{q.ink}}; box-shadow: {{q.anel}}"><sc-if value="{{q.on}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.500 6.300 2.500 2.500 4.700-5.300"></path></svg></sc-if></button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: calc(12px * var(--escala-texto)); color: var(--texto-apoio)">Recentes</span><div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px"><sc-for list="{{recentes}}" as="q" hint-placeholder-count="6"><button class="tecla" aria-label="{{q.nome}}" style="width: 100%; height: 28px; border-radius: calc(1px * var(--cantos)); background: {{q.bg}}; box-shadow: {{q.anel}}"></button></sc-for></div></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-size: calc(12px * var(--escala-texto)); color: var(--texto-apoio)">Cor livre, igual em todos os temas</span>
+<div role="img" aria-label="Saturação e brilho" style="position: relative; height: 84px; background: linear-gradient(to top, black, transparent), linear-gradient(to right, white, hsl(172 100% 50%))"><div style="position: absolute; left: calc(100% - 9px); top: 13px; width: 14px; height: 14px; margin-left: -7px; box-sizing: border-box; border-radius: calc(7px * var(--cantos)); border: 2px solid var(--selecao); box-shadow: 0 0 0 1px var(--selecao-interna)"></div></div>
+<div role="img" aria-label="Matiz" style="position: relative; height: 14px; background: linear-gradient(to right, hsl(0 100% 50%), hsl(60 100% 50%), hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%), hsl(360 100% 50%))"><div style="position: absolute; left: 47.8%; top: -3px; width: 6px; height: 20px; margin-left: -3px; box-sizing: border-box; background: var(--selecao); border: 1px solid var(--selecao-interna)"></div></div>
+<div style="display: flex; gap: 8px"><button aria-label="Código da cor: {{hex}}" style="flex: 1 1 0; height: 30px; padding: 0 10px; justify-content: flex-start; border-radius: calc(2px * var(--cantos)); background: var(--visor); border: 2px solid {{hexBorda}}; font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(18px * var(--escala-numero)); color: var(--visor-texto)">{{hex}}</button><div style="flex: 1 1 0; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: calc(1px * var(--cantos)); font-size: calc(12px * var(--escala-texto)); font-weight: 700; background: {{amostra.bg}}; color: {{amostra.ink}}">Texto e onda</div></div></div>
+<sc-if value="{{temVoltar}}" hint-placeholder-val="{{ false }}"><button class="tecla" style="width: 100%; height: 32px; border-radius: calc(3px * var(--cantos)); background: var(--controle); font-weight: 600">{{voltar}}</button></sc-if>
+<sc-if value="{{temNota}}" hint-placeholder-val="{{ false }}"><p style="font-size: calc(12px * var(--escala-texto)); line-height: 1.4; color: var(--texto-apoio)">{{nota}}</p></sc-if>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 300, "height": 432}}'>
+class Component extends DCLogic {
+  renderVals() {
+
+
+    const p = this.props, modo = p.modo ?? 'um', atual = Number(p.atual ?? 12), v = (n) => 'var(--' + n + ')', NOMES = ["Cor do tema 1", "Cor do tema 2", "Cor do tema 3", "Cor do tema 4", "Cor do tema 5", "Cor do tema 6", "Cor do tema 7", "Cor do tema 8", "Vermelho claro", "Laranja claro", "Amarelo claro", "Verde claro", "Turquesa claro", "Azul claro", "Violeta claro", "Rosa claro", "Vermelho forte", "Laranja forte", "Amarelo forte", "Verde forte", "Turquesa forte", "Azul forte", "Violeta forte", "Rosa forte"];
+    const anel = 'inset 0 0 0 2px ' + v('selecao') + ', inset 0 0 0 4px ' + v('selecao-interna'), marcadas = modo === 'varias' ? [12, 22] : modo === 'livre' ? [] : [atual];
+    const LIVRE = '#00C2A8', rec = [LIVRE, 'p24', 'p11', 'p17', '#C6FF00', '#FF2E93'];
+    return {
+      titulo: p.titulo ?? 'Cor de Teclado A', voltar: p.voltar ?? '', temVoltar: !!p.voltar, nota: p.nota ?? '', temNota: !!p.nota, hex: modo === 'um' ? NOMES[atual - 1] : modo === 'varias' ? 'Várias cores' : LIVRE, hexBorda: modo === 'livre' ? v('selecao') : v('borda'),
+      paleta: NOMES.map((nome, i) => ({ nome, bg: v('paleta-' + (i + 1)), ink: v('paleta-' + (i + 1) + '-texto'), on: marcadas.includes(i + 1), anel: marcadas.includes(i + 1) ? anel : 'none' })),
+      recentes: rec.map((c) => ({ nome: 'Recente ' + c, bg: c[0] === 'p' ? v('paleta-' + c.slice(1)) : c, anel: c === LIVRE && modo !== 'um' ? anel : 'none' })),
+      amostra: modo === 'um' ? { bg: v('paleta-' + atual), ink: v('paleta-' + atual + '-texto') } : modo === 'varias' ? { bg: v('superficie'), ink: v('texto-apoio') } : { bg: LIVRE, ink: v('cor-texto-escuro') }
+    };
+  }
+}
+</script>
+</body>
+</html>

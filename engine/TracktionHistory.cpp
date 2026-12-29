@@ -37,4 +37,17 @@ Status TracktionHistory::redo()
         return success();
     });
 }
+Result<bool> TracktionHistory::canUndo() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<bool> {
+        return edit.getUndoManager().canUndo();
+    });
+}
+
+Result<bool> TracktionHistory::canRedo() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<bool> {
+        return edit.getUndoManager().canRedo();
+    });
+}
 }  // namespace daw

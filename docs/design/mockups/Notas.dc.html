@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Piano roll (peça)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Doto:wght@900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:var(--texto)}a:hover{color:var(--texto-apoio)}
+button{font:inherit;color:inherit;border:0;padding:0;margin:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box}
+button:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+h1,h2,h3,p{margin:0}
+.tecla{box-shadow:var(--tecla);background-image:var(--tecla-luz)!important}
+.tecla[aria-pressed="true"]{box-shadow:var(--tecla-ligada)}
+.tecla.baixa{box-shadow:var(--tecla-baixa)}
+@media (max-width:1439px){.larga{display:none!important}}
+.compacta .larga{display:none!important}
+</style>
+</helmet>
+<section aria-label="Piano roll" style="position: absolute; inset: 0; z-index: 0; isolation: isolate; box-sizing: border-box; color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; overflow: hidden; display: flex; flex-direction: column; background: var(--superficie)">
+<div style="flex: none; height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 8px">
+<span style="height: 28px; box-sizing: border-box; padding: 0 11px; border-radius: calc(3px * var(--cantos)); display: flex; align-items: center; background: var(--faixa-3); color: var(--faixa-3-texto); font-weight: 700">Teclado A</span>
+<div style="display: flex; padding: 3px; gap: 2px; border-radius: calc(4px * var(--cantos)); background: var(--campo)"><button class="tecla" aria-label="Selecionar e mover" aria-pressed="true" style="width: 30px; height: 24px; border-radius: calc(2px * var(--cantos)); background: var(--controle-ativo)"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1.500v10l2.700-2.400 1.700 3.600 1.600-.8-1.700-3.500h3.600z"></path></svg></button><button aria-label="Desenhar notas" style="width: 30px; height: 24px; border-radius: calc(2px * var(--cantos)); color: var(--texto-apoio)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 12l.7-3L9.500 2.200l2.300 2.300L5 11.300z"></path></svg></button></div>
+<button class="tecla" aria-label="Apagar nota selecionada" style="width: 32px; height: 28px; border-radius: calc(3px * var(--cantos)); background: var(--controle)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.500h10M5 3.500V1.800h4v1.700M3.200 3.500l.6 8.700h6.400l.6-8.700"></path></svg></button>
+<button class="tecla" aria-label="Grade: 1/16" style="height: 28px; padding: 0 10px; gap: 8px; border-radius: calc(3px * var(--cantos)); background: var(--superficie-2)"><span style="font-size: calc(11px * var(--escala-texto)); color: var(--texto-apoio)">Grade</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(17px * var(--escala-numero))">1/16</span><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--texto-apoio)" stroke-width="1.6" aria-hidden="true" style="flex: none"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
+<div style="flex: 1"></div><span style="font-size: calc(12px * var(--escala-texto)); color: var(--texto-apoio)">Nota</span><button aria-label="Altura: G#4" style="height: 28px; padding: 0 10px; gap: 8px; border-radius: calc(3px * var(--cantos)); background: var(--campo)"><span style="font-size: calc(11px * var(--escala-texto)); color: var(--texto-apoio)">Altura</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(17px * var(--escala-numero))">G#4</span></button><button aria-label="Início: 10.1.1" style="height: 28px; padding: 0 10px; gap: 8px; border-radius: calc(3px * var(--cantos)); background: var(--campo)"><span style="font-size: calc(11px * var(--escala-texto)); color: var(--texto-apoio)">Início</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(17px * var(--escala-numero))">10.1.1</span></button><button aria-label="Duração: 5/16" style="height: 28px; padding: 0 10px; gap: 8px; border-radius: calc(3px * var(--cantos)); background: var(--campo)"><span style="font-size: calc(11px * var(--escala-texto)); color: var(--texto-apoio)">Duração</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(17px * var(--escala-numero))">5/16</span></button><button aria-label="Velocity: 104" style="height: 28px; padding: 0 10px; gap: 8px; border-radius: calc(3px * var(--cantos)); background: var(--campo)"><span style="font-size: calc(11px * var(--escala-texto)); color: var(--texto-apoio)">Velocity</span><span style="font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(17px * var(--escala-numero))">104</span></button>
+</div>
+<div style="flex: none; height: 22px; display: flex; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda)"><div style="flex: none; width: 72px"></div><div style="flex: 1; position: relative; font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero))"><sc-for list="{{comps}}" as="m" hint-placeholder-count="4"><span style="position: absolute; left: {{m.left}}; top: 3px; padding-left: 5px; font-size: calc(15px * var(--escala-texto)); color: var(--texto-apoio)">{{m.label}}</span></sc-for></div></div>
+<div style="flex: 1 1 0; min-height: 0; display: flex">
+<div style="flex: none; width: 72px; display: flex; flex-direction: column; background: var(--campo)"><sc-for list="{{keys}}" as="k" hint-placeholder-count="24"><div style="flex: 1 1 0; min-height: 0; box-sizing: border-box; width: {{k.w}}; border-bottom: 1px solid var(--campo); border-radius: 0 calc(1px * var(--cantos)) calc(1px * var(--cantos)) 0; background: {{k.bg}}; color: var(--tecla-texto); display: flex; align-items: center; justify-content: flex-end; padding-right: 5px; font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(13px * var(--escala-numero)); line-height: 1">{{k.label}}</div></sc-for></div>
+<div style="flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; background: var(--fundo)">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column"><sc-for list="{{keys}}" as="k" hint-placeholder-count="24"><div style="flex: 1 1 0; background: {{k.row}}"></div></sc-for></div>
+<svg viewBox="0 0 64 100" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{passos}}" stroke="var(--grade)" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"></path><path d="{{tempos}}" stroke="var(--grade-forte)" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"></path><path d="{{barras}}" stroke="var(--controle-ativo)" stroke-width="1.5" vector-effect="non-scaling-stroke" fill="none"></path></svg>
+<sc-for list="{{notas}}" as="n" hint-placeholder-count="30"><div style="position: absolute; left: {{n.left}}; width: {{n.width}}; top: {{n.top}}; height: 4.1667%; box-sizing: border-box; padding: 1px 1px 1px 0"><div style="height: 100%; box-sizing: border-box; border-radius: calc(2px * var(--cantos)); background: {{n.bg}}; border: 2px solid {{n.edge}}; display: flex; justify-content: flex-end; align-items: center"><sc-if value="{{n.sel}}" hint-placeholder-val="{{ false }}"><span style="width: 3px; height: 60%; margin-right: 4px; border-radius: calc(2px * var(--cantos)); background: var(--faixa-3-texto)"></span></sc-if></div></div></sc-for>
+</div>
+</div>
+<div style="flex: none; height: 84px; display: flex; border-top: 1px solid var(--borda)">
+<div style="flex: none; width: 72px; box-sizing: border-box; padding: 6px 6px 6px 8px; display: flex; flex-direction: column; justify-content: space-between; font-size: calc(11px * var(--escala-texto)); color: var(--texto-apoio)"><span style="text-align: right; font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero))">127</span><span>Velocity</span><span style="text-align: right; font-family: var(--fonte-numero); font-weight: var(--peso-numero); font-variant-numeric: tabular-nums; font-size: calc(16px * var(--escala-numero))">1</span></div>
+<div style="flex: 1 1 0; position: relative; background: var(--fundo); overflow: hidden"><sc-for list="{{vels}}" as="q" hint-placeholder-count="16"><div style="position: absolute; left: {{q.left}}; bottom: 0; width: 7px; height: {{q.h}}; border-radius: calc(1px * var(--cantos)) calc(1px * var(--cantos)) 0 0; background: {{q.bg}}"></div></sc-for></div>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1880, "height": 600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const BARS = 32, v = (n) => 'var(--' + n + ')';
+    const rnd = (seed) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+    const wave = (kind, bars, seed) => {
+      const r = rnd(seed * 977 + 13), n = Math.round(bars * 28), up = [], dn = [];
+      for (let i = 0; i <= n; i++) {
+        const beat = (i / 7) % 1, bar = i / 28, odd = Math.floor(i / 7) % 2;
+        let a;
+        if (kind === 'drum') a = Math.exp(-beat * (odd ? 3 : 5)) * (odd ? 0.95 : 0.75) + 0.05 + r() * 0.12;
+        else if (kind === 'voice') a = Math.max(0.02, Math.sin(bar * Math.PI * 1.02) ** 2 * (0.35 + r() * 0.6) * (bar % 4 > 3.3 ? 0.08 : 1));
+        else a = (0.3 + 0.4 * Math.exp(-((i / 14) % 1) * 1.6)) * (0.65 + r() * 0.5);
+        a = Math.min(0.97, a) * 47;
+        up.push(i + ' ' + (50 - a).toFixed(1)); dn.unshift(i + ' ' + (50 + a).toFixed(1));
+      }
+      return { box: '0 0 ' + n + ' 100', d: 'M' + up.join('L') + 'L' + dn.join('L') + 'Z' };
+    };
+    const midi = (kind, bars) => {
+      let d = '';
+      const note = (x, y, w) => { d += 'M' + x + ' ' + y + 'h' + w + 'v5h-' + w + 'z'; };
+      const roots = [70, 52, 34, 60];
+      for (let b = 0; b < bars; b++) {
+        const root = roots[b % 4], x = b * 16;
+        if (kind === 'bass') [0, 3, 6, 8, 11, 14].forEach((s, i) => note(x + s, root - (i % 3 === 2 ? 22 : 0), 1.8));
+        else if (kind === 'keys') [0, 6, 10].forEach((s) => [0, 14, 26].forEach((o) => note(x + s, root + 12 - o, s === 0 ? 5 : 3)));
+        else [0, 14, 26, 40].forEach((o) => note(x, root + 18 - o, 15.4));
+      }
+      return { box: '0 0 ' + bars * 16 + ' 100', d };
+    };
+    const pos = (db) => (db <= -100 ? 0 : Math.pow(10, (db - 6) / 40) * 100).toFixed(1) + '%';
+    const range = (a, b, s) => { const o = []; for (let i = a; i <= b; i += s) o.push(i); return o; };
+    const estado = this.props.estado ?? 'normal';
+    const vazio = estado === 'vazio', semEntrada = estado === 'sementrada', preparando = estado === 'preparando', ausente = estado === 'ausente';
+    const parado = this.props.parado ?? ['vazio', 'exportando', 'naosalvo', 'dispositivos'].includes(estado);
+    const FAIXAS = [
+      { n: 1, name: 'Bateria', c: 1, db: -3, pan: 0, lv: 63, plugs: ['Compressor', 'EQ'], clips: [[1, 4, 'drum', 'bateria_intro'], [5, 8, 'drum', 'bateria_verso'], [13, 8, 'drum', 'bateria_verso'], [21, 8, 'drum', 'bateria_refrão']] },
+      { n: 2, name: 'Baixo', midi: true, c: 2, db: -5.5, pan: 0, lv: 52, plugs: ['Sintetizador', 'Saturador'], clips: [[5, 8, 'bass', 'Baixo verso'], [13, 8, 'bass', 'Baixo verso'], [21, 8, 'bass', 'Baixo refrão']] },
+      { n: 3, name: 'Teclado', midi: true, c: 3, db: -8, pan: -20, lv: 44, plugs: ['Piano elétrico', 'Chorus'], clips: [[1, 8, 'keys', 'Teclado A'], [9, 8, 'keys', 'Teclado A', 'sel'], [21, 8, 'keys', 'Teclado B']] },
+      { n: 4, name: 'Guitarra', c: 4, db: -9.5, pan: 35, lv: 40, plugs: ['Amplificador'], clips: [[5, 8, 'gtr', 'guitarra_take2', 'prep'], [21, 10, 'gtr', 'guitarra_refrão']] },
+      { n: 5, name: 'Pad', midi: true, c: 5, db: -14, pan: 0, lv: 33, plugs: ['Sintetizador'], clips: [[1, 12, 'pad', 'Pad'], [17, 12, 'pad', 'Pad']] },
+      { n: 6, name: 'Voz', c: 6, db: -4, pan: 0, lv: 58, plugs: ['EQ', 'Compressor'], clips: [[9, 4.5, 'voice', 'Gravando', 'rec']], arm: true },
+      { n: 7, name: 'Coro', c: 7, db: -12, pan: -45, lv: 0, plugs: [], clips: [[21, 8, 'voice', 'coro_refrão']], mute: true }
+    ];
+    if (['recolhido', 'expandido', 'selecao', 'ouvir', 'minima'].includes(this.props.takes ?? '')) { if (FAIXAS[5]) FAIXAS[5].arm = false; }
+    if (estado === 'tlmuda') FAIXAS[3].tl = true;
+    // cor: numero = padrao do tema; 'pN' = paleta; '#hex' = livre
+    const cores = this.props.cores ?? '';
+    const lumi = (h) => { const f = (x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), n = [1, 3, 5].map((i) => f(parseInt(h.slice(i, i + 2), 16) / 255)); return 0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]; };
+    const tinta = (c, tipo) => {
+      if (typeof c === 'number') { const bg = v(tipo + '-' + c); return { bg, ink: v(tipo + '-' + c + '-texto'), med: bg, fio: bg }; }
+      if (c[0] === 'p') { const bg = v('paleta-' + c.slice(1)); return { bg, ink: v('paleta-' + c.slice(1) + '-texto'), med: bg, fio: bg }; }
+      const L = lumi(c), escura = L < 0.12;
+      return { bg: c, ink: L > 0.179 ? v('cor-texto-escuro') : v('cor-texto-claro'), med: escura ? v('cor-contorno') : c, fio: escura ? v('cor-contorno') : c };
+    };
+    const CORES = { projeto: { Bateria: 'p10', Baixo: 'p19', Teclado: 'p12', Guitarra: '#00C2A8', Pad: 'p22', Voz: 'p16', Coro: 'p15', Harmonia: 'p21' }, extremos: { Bateria: '#FFFFFF', Baixo: '#0A0A0A', Teclado: '#FFF7B0', Guitarra: '#240046', Pad: '#F2F2F2', Voz: '#002B1B', Coro: '#3A0008', Harmonia: '#101820' } }[cores] ?? {};
+    const PROPRIA = { projeto: { 'bateria_refrão': 'p24', 'Teclado B': 'p11', 'guitarra_refrão': 'p17' }, extremos: { 'bateria_refrão': '#0A0A0A', 'Baixo refrão': '#FFFFFF' } }[cores] ?? {};
+    const TAKES = cores === 'projeto' ? { 4: 'p20', 1: '#C6FF00' } : {};
+    if (this.props.estado === 'clipou') { FAIXAS[0].lv = 88; FAIXAS[0].db = 2.5; FAIXAS[0].clipou = true; }
+    if (this.props.poucas) FAIXAS.length = 4;
+    if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; if (t.lv === 0) t.lv = 38; });
+    // grupos: '' | aberto | recolhido | menu | selecao | arrasto | arrastofora
+    const gp = this.props.grupos ?? '', temGrupo = gp !== '' && gp !== 'selecao', recolhido = gp === 'recolhido';
+    let LINHAS = FAIXAS;
+    if (temGrupo) {
+      const filhos = FAIXAS.slice(2, 5).map((t, i) => ({ ...t, filho: true, ult: i === 2 }));
+      const G = { g: true, n: '', name: 'Harmonia', c: CORES.Harmonia ?? 8, db: -2, pan: 0, lv: 56, plugs: [], clips: [], filhos };
+      LINHAS = [...FAIXAS.slice(0, 2), G, ...(recolhido ? [] : filhos), ...FAIXAS.slice(5)];
+    }
+    const ang = (deg) => { const q = (deg - 90) * Math.PI / 180; return (17 + 14 * Math.cos(q)).toFixed(2) + ' ' + (17 + 14 * Math.sin(q)).toFixed(2); };
+    const giro = (p) => { const q = (p * 1.35 - 90) * Math.PI / 180; return { panArc: p === 0 ? 'M17 3v0' : 'M17 3A14 14 0 0 ' + (p > 0 ? 1 : 0) + ' ' + ang(p * 1.35), panHand: 'M17 17L' + (17 + 9 * Math.cos(q)).toFixed(2) + ' ' + (17 + 9 * Math.sin(q)).toFixed(2) }; };
+    const botoes = (t) => {
+      const semArm = semEntrada && !t.midi, arm = t.arm && !semArm;
+      return {
+        mBg: t.mute ? v('mute') : v('controle'), mFg: t.mute ? v('mute-texto') : v('texto'), sBg: v('controle'), sFg: v('texto'),
+        mOn: !!t.mute, rOn: !!arm, rBg: arm ? v('gravacao') : semArm ? v('superficie-2') : v('controle'), rFg: arm ? v('gravacao-texto') : semArm ? v('texto-desabilitado') : v('texto-apoio'), semArm,
+        kind: t.tl ? 'Timeline muda' : t.midi ? 'MIDI' : 'Áudio', kindCor: t.tl ? v('aviso') : v('texto-apoio'), color: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').bg, corInk: t.mute ? v('texto-inverso') : tinta(t.c, 'faixa').ink, luz: t.clipou ? v('medidor-pico') : 'transparent', med: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').med, fio: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').fio, eGrupo: !!t.g, eFaixa: !t.g, icon: t.g ? 'M1.5 2h5l1.5 2h6.5v7h-13z' : t.midi ? 'M2 2h5M8 6h6M3 10h6' : 'M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0'
+      };
+    };
+
+
+    const TOP = 77, N = 24, notas = [], vels = [];
+    const keys = range(0, N - 1, 1).map((i) => { const p = TOP - i, b = [1, 3, 6, 8, 10].includes(p % 12); return { label: p % 12 === 0 ? 'C' + (p / 12 - 1) : '', w: b ? '60%' : '100%', bg: b ? v('tecla-preta') : v('tecla-branca'), row: b ? v('campo') : v('fundo') }; });
+    [[60, 63, 67], [60, 65, 68], [58, 62, 65], [59, 62, 67]].forEach((ch, b) => {
+      [[0, 5, 104], [6, 3, 78], [10, 3, 88]].forEach(([s, len, vel], hit) => {
+        ch.forEach((p) => notas.push([p, b * 16 + s, len, b === 1 && hit === 0 && p === 68]));
+        vels.push([b * 16 + s, vel, b === 1 && hit === 0]);
+      });
+      notas.push([[72, 70, 74, 71][b], b * 16 + 13, 3]); vels.push([b * 16 + 13, 64 + b * 8]);
+    });
+    const L = (a, z, s) => range(a, z, s).map((b) => 'M' + b + ' 0V100').join('');
+    return {
+      keys, passos: L(1, 63, 1), tempos: L(4, 60, 4), barras: L(16, 48, 16),
+      comps: [9, 10, 11, 12].map((n, i) => ({ label: String(n), left: i * 25 + '%' })),
+      notas: notas.map(([p, x, len, sel]) => ({ sel, left: x / 64 * 100 + '%', width: len / 64 * 100 + '%', top: (TOP - p) / N * 100 + '%', bg: v('clipe-3'), edge: sel ? v('selecao') : v('clipe-3') })),
+      vels: vels.map(([x, q, sel]) => ({ left: x / 64 * 100 + '%', h: (q / 127 * 100).toFixed(0) + '%', bg: sel ? v('selecao') : v('clipe-3') }))
+    };
+  }
+}
+</script>
+</body>
+</html>
