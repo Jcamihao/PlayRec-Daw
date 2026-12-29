@@ -18,6 +18,7 @@ public:
 private:
     Status selectAudioDevice(const std::string& name, bool input);
     Status reconnectArmedTracks();
+    Status checkIdle();  // erro se há gravação em curso
     void changeListenerCallback(juce::ChangeBroadcaster*) override;
 
     EngineContext& context_;

@@ -4,10 +4,70 @@
 #include "engine/NoteIds.h"
 #include "engine/RecordingInputs.h"
 #include "engine/Slots.h"
+#include "engine/Takes.h"
 
 #include <cmath>
 
 namespace daw {
+// Ouve o transporte porque a gravação não para só pelo stop: trocar de dispositivo, por exemplo, também para.
+class RecordingCapture : private tracktion::TransportControl::Listener {
+public:
+    explicit RecordingCapture(EngineContext& context) : context_(context) {}
+    ~RecordingCapture() override { detach(); }
+
+    void attach(tracktion::Edit& edit)
+    {
+        if (!edit.getTransport().isRecording()) {  // restos de um rec que falhou
+            recorded_.clear();
+            stopping_ = false;
+        }
+        edit_ = &edit;
+        edit.getTransport().addListener(this);  // a lista ignora repetidos
+    }
+
+private:
+    void detach()
+    {
+        if (edit_ != nullptr) {
+            edit_->getTransport().removeListener(this);
+            edit_ = nullptr;
+        }
+        recorded_.clear();
+        stopping_ = false;
+    }
+
+    void recordingAboutToStop(tracktion::InputDeviceInstance&, tracktion::EditItemID) override
+    {
+        if (!stopping_) {
+            stopping_ = true;
+            context_.beginChange(*edit_);  // clipes gravados, takes e cortes: um passo de undo
+        }
+    }
+
+    void recordingFinished(tracktion::InputDeviceInstance&, tracktion::EditItemID,
+                           const juce::ReferenceCountedArray<tracktion::Clip>& clips) override
+    {
+        for (auto* clip : clips) {
+            recorded_.push_back(clipIdOf(*clip));
+        }
+    }
+
+    void recordingStopped(tracktion::SyncPoint, bool) override
+    {
+        if (!recorded_.empty()) {
+            captureRecording(*edit_, recorded_);
+            assignMissingNoteIds(*edit_);
+            context_.markChanged();
+        }
+        detach();
+    }
+
+    EngineContext& context_;
+    tracktion::SafeSelectable<tracktion::Edit> edit_;  // fraca: um rec que falha pode deixar o ouvinte num Edit já fechado
+    std::vector<Id> recorded_;
+    bool stopping_ = false;
+};
+
 namespace {
 bool isValidTime(double value)
 {
@@ -31,6 +91,13 @@ Error engineError(EngineContext& context, const std::string& fallback)
 }
 }  // namespace
 
+TracktionTransport::TracktionTransport(EngineContext& context)
+    : context_(context), capture_(std::make_unique<RecordingCapture>(context))
+{
+}
+
+TracktionTransport::~TracktionTransport() = default;
+
 Status TracktionTransport::play()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
@@ -47,9 +114,6 @@ Status TracktionTransport::stop()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
         context_.takeWarning();
-        if (edit.getTransport().isRecording()) {
-            context_.beginChange(edit);  // parar cria os clipes gravados: um passo de undo
-        }
         stopSlotsAndWait(edit);  // antes de parar o transporte
         edit.getTransport().stop(false, false);
         if (returnToTimeline(edit)) {  // o próximo play toca a timeline
@@ -78,8 +142,14 @@ Status TracktionTransport::record()
             return ready;
         }
         context_.takeWarning();
-        edit.getTransport().record(false);
-        if (!edit.getTransport().isRecording()) {
+        auto& transport = edit.getTransport();
+        // Entrando no loop já tocando, o motor dividiria as voltas no lugar errado.
+        if (transport.looping && transport.isPlaying() && !transport.isRecording()) {
+            return Error{"com loop ligado, pare antes de gravar (stop)"};
+        }
+        capture_->attach(edit);
+        transport.record(false);
+        if (!transport.isRecording()) {
             return engineError(context_, "não foi possível gravar");
         }
         context_.markChanged();  // fechar durante a gravação a descartaria
@@ -90,6 +160,10 @@ Status TracktionTransport::record()
 Status TracktionTransport::seek(Seconds position)
 {
     return context_.withEdit([position](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);  // mudar a posição encerraria a gravação
+        if (!idle.ok()) {
+            return idle;
+        }
         if (!isValidTime(position.value)) {
             return Error{"posição inválida"};
         }
@@ -108,6 +182,10 @@ Result<Seconds> TracktionTransport::position() const
 Status TracktionTransport::setTempo(Bpm tempo)
 {
     return context_.withEdit([this, tempo](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
         context_.beginChange(edit);
         edit.tempoSequence.getTempo(0)->setBpm(tempo.value());
         return success();
@@ -117,6 +195,10 @@ Status TracktionTransport::setTempo(Bpm tempo)
 Status TracktionTransport::setLoop(Beats from, Beats to)
 {
     return context_.withEdit([this, from, to](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);  // o loop define como a gravação vira takes
+        if (!idle.ok()) {
+            return idle;
+        }
         if (!isValidTime(from.value) || !isValidTime(to.value) || to.value <= from.value) {
             return Error{"loop inválido: use 0 <= início < fim"};
         }
@@ -139,6 +221,10 @@ Status TracktionTransport::setLoop(Beats from, Beats to)
 Status TracktionTransport::setLoopEnabled(bool enabled)
 {
     return context_.withEdit([this, enabled](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
         context_.beginChange(edit);
         edit.getTransport().state.setProperty(tracktion::IDs::looping, enabled, &edit.getUndoManager());
         return success();

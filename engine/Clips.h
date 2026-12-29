@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Beats.h"
 #include "engine/EngineContext.h"
 
 #include <cmath>

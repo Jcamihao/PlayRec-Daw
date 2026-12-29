@@ -57,6 +57,10 @@ Status TracktionDevices::enableMidiInput(const std::string& name)
 {
     auto& manager = context_.engine().getDeviceManager();
     manager.dispatchPendingUpdates();
+    const auto idle = checkIdle();
+    if (!idle.ok()) {
+        return idle;
+    }
 
     for (const auto& midi : manager.getMidiInDevices()) {
         if (midi->getName() == toJuceString(name)) {
@@ -69,6 +73,15 @@ Status TracktionDevices::enableMidiInput(const std::string& name)
         }
     }
     return Error{"entrada MIDI não encontrada"};
+}
+
+// Trocar de dispositivo recria o contexto do motor e descarta o que está sendo gravado.
+Status TracktionDevices::checkIdle()
+{
+    if (!context_.withEdit([](tracktion::Edit&) { return success(); }).ok()) {
+        return success();
+    }
+    return context_.withEdit([](tracktion::Edit& edit) { return checkNotRecording(edit); });
 }
 
 // Sem projeto aberto não há faixa a religar.
@@ -97,6 +110,11 @@ Status TracktionDevices::selectAudioDevice(const std::string& name, bool input)
     const auto deviceName = toJuceString(name);
     if (!audioDeviceNames(audio, input).contains(deviceName)) {
         return Error{"dispositivo não encontrado"};
+    }
+
+    const auto idle = checkIdle();
+    if (!idle.ok()) {
+        return idle;
     }
 
     auto setup = audio.getAudioDeviceSetup();
