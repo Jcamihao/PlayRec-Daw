@@ -242,7 +242,8 @@ Status TracktionTransport::setMetronome(bool enabled)
 
 Status TracktionTransport::setCountIn(CountIn countIn)
 {
-    return context_.withEdit([countIn](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this, countIn](tracktion::Edit& edit) -> Status {
+        context_.markChanged();  // sem undo
         edit.setCountInMode(toTracktion(countIn));
         return success();
     });

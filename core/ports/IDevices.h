@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/DeviceInfo.h"
+#include "core/DeviceStatus.h"
 #include "core/Result.h"
 #include "core/Status.h"
 #include <string>
@@ -11,6 +12,7 @@ class IDevices {
 public:
     virtual ~IDevices() = default;
     virtual Result<std::vector<DeviceInfo>> list() const = 0;
+    virtual DeviceStatus status() const = 0;  // não revarre as placas: barato para a tela
     virtual Status selectOutput(const std::string& name) = 0;
     virtual Status selectInput(const std::string& name) = 0;
     virtual Status enableMidiInput(const std::string& name) = 0;

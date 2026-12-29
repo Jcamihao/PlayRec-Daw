@@ -38,9 +38,28 @@ Result<std::vector<DeviceInfo>> TracktionDevices::list() const
         }
     }
     for (const auto& midi : manager.getMidiInDevices()) {
-        devices.push_back({toUtf8(midi->getName()), true, true});
+        devices.push_back({toUtf8(midi->getName()), true, true, midi->isEnabled()});
     }
     return devices;
+}
+
+DeviceStatus TracktionDevices::status() const
+{
+    auto& audio = context_.engine().getDeviceManager().deviceManager;
+    auto* device = audio.getCurrentAudioDevice();
+    if (device == nullptr) {
+        return {};
+    }
+    const auto setup = audio.getAudioDeviceSetup();
+    DeviceStatus status;
+    if (!device->getActiveOutputChannels().isZero()) {
+        status.output = toUtf8(setup.outputDeviceName);
+    }
+    if (!device->getActiveInputChannels().isZero()) {
+        status.input = toUtf8(setup.inputDeviceName);
+    }
+    status.sampleRate = device->getCurrentSampleRate();
+    return status;
 }
 
 Status TracktionDevices::selectOutput(const std::string& name)
