@@ -105,19 +105,6 @@ void TimelineBody::paint(juce::Graphics& g)
 void TimelineBody::paintEmpty(juce::Graphics& g, float width)
 {
     // cartão "Projeto vazio" centrado na área das faixas (mockup EstadoVazio)
-    const float areaX = kHeaderW;
-    const float areaW = width - kHeaderW;
-    const float cardW = 420.0f;
-    const float cardH = 150.0f;
-    const float cardX = areaX + (areaW - cardW) / 2.0f;
-    const float cardY = (static_cast<float>(getHeight()) - cardH) / 2.0f;
-    g.setColour(token("fundo"));
-    g.fillRoundedRectangle(juce::Rectangle<float>{cardX, cardY, cardW, cardH}, 6.0f);
-    drawText(g, "Projeto vazio", {cardX, cardY + 24.0f, cardW, 30.0f}, fonts::title(24.0f), token("texto"),
-             juce::Justification::centred);
-    drawText(g, juce::String::fromUTF8("Crie uma faixa ou importe um \xc3\xa1udio para come\xc3\xa7" "ar."),
-             {cardX, cardY + 58.0f, cardW, 20.0f}, fonts::text(14.0f, 400), token("texto-apoio"), juce::Justification::centred);
-
     const auto font = fonts::text(13.0f, 600);
     struct Button {
         const char* label;
@@ -125,22 +112,36 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
         juce::Rectangle<float>* slot;
         Act act;
     };
-    const float buttonW = 128.0f;
-    const float gap = 8.0f;
-    const float total = 3.0f * buttonW + 2.0f * gap;
-    float x = cardX + (cardW - total) / 2.0f;
-    emptyFaixa_ = emptyMidi_ = emptyImport_ = {};
     const std::array<Button, 3> buttons{{{"Faixa de \xc3\xa1udio", true, &emptyFaixa_, Act::emptyFaixa},
                                          {"Faixa MIDI", false, &emptyMidi_, Act::emptyMidi},
                                          {"Importar \xc3\xa1udio", false, &emptyImport_, Act::emptyImport}}};
+    const auto widthOf = [&font](const Button& button) {
+        return std::ceil(font.getStringWidthFloat(juce::String::fromUTF8(button.label))) + 32.0f;
+    };
+    float total = 16.0f;  // duas folgas de 8
     for (const auto& button : buttons) {
-        const juce::Rectangle<float> area{x, cardY + 96.0f, buttonW, 36.0f};
+        total += widthOf(button);
+    }
+    const float cardW = total + 64.0f;
+    const float cardH = 157.0f;
+    const float cardX = kHeaderW + (width - kHeaderW - cardW) / 2.0f;
+    const float cardY = (static_cast<float>(getHeight()) - cardH) / 2.0f;
+    g.setColour(token("fundo"));
+    g.fillRoundedRectangle(juce::Rectangle<float>{cardX, cardY, cardW, cardH}, 6.0f);
+    drawText(g, "Projeto vazio", {cardX, cardY + 24.0f, cardW, 26.0f}, fonts::title(24.0f), token("texto"),
+             juce::Justification::centred);
+    drawText(g, juce::String::fromUTF8("Crie uma faixa ou importe um \xc3\xa1udio para come\xc3\xa7" "ar."),
+             {cardX, cardY + 60.0f, cardW, 17.0f}, fonts::text(14.0f, 400), token("texto-apoio"), juce::Justification::centred);
+
+    float x = cardX + 32.0f;
+    for (const auto& button : buttons) {
+        const juce::Rectangle<float> area{x, cardY + 97.0f, widthOf(button), 36.0f};
         *button.slot = area;
-        g.setColour(button.primary ? token("destaque") : token("controle"));
-        g.fillRoundedRectangle(area, 4.0f);
-        drawText(g, juce::String::fromUTF8(button.label), area, font, button.primary ? token("destaque-texto") : token("texto"), juce::Justification::centred);
+        drawKey(g, area, button.primary ? token("destaque") : token("controle"), false, 4.0f);
+        drawText(g, juce::String::fromUTF8(button.label), area, font, button.primary ? token("destaque-texto") : token("texto"),
+                 juce::Justification::centred);
         hits_.push_back({area, button.act, 0, 0});
-        x += buttonW + gap;
+        x += area.getWidth() + 8.0f;
     }
 }
 
@@ -378,7 +379,9 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         if (expanded) {
             if (!group) {
                 const float canal = row.kind == TrackKind::midi ? 70.0f : 0.0f;
-                const juce::Rectangle<float> entry{x0, top + 56.0f, right - x0 - canal, 22.0f};
+                drawText(g, "Entrada", {x0, top + 56.0f, 62.0f, 22.0f}, fonts::text(11.0f, 400), apoio,
+                         juce::Justification::centredLeft);
+                const juce::Rectangle<float> entry{x0 + 66.0f, top + 56.0f, right - x0 - 66.0f - canal, 22.0f};
                 field(entry, row.hasInput ? row.input : juce::String::fromUTF8("Sem entrada"), row.hasInput ? text : apoio);
                 hits_.push_back({entry, Act::input, row.id, 0});
                 if (canal > 0.0f) {
@@ -466,9 +469,11 @@ void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& c
     g.reduceClipRegion(box.toNearestInt());
     g.setColour(clipEdge);
     g.drawRoundedRectangle(box.reduced(1.0f), 3.0f, 2.0f);
+    if (compact || boxH > 40.0f) {
+        drawText(g, clip.name, {x0 + 9.0f, boxTop + (compact ? (boxH - 13.2f) * 0.5f : 3.0f), box.getWidth() - 18.0f, 13.2f},
+                 fonts::text(11.0f, 600), clipInk, juce::Justification::centredLeft);
+    }
     if (!compact && boxH > 40.0f) {
-        drawText(g, clip.name, {x0 + 9.0f, boxTop + 3.0f, box.getWidth() - 18.0f, 13.2f}, fonts::text(11.0f, 600), clipInk,
-                 juce::Justification::centredLeft);
         g.setColour(clipInk);
         g.fillRect(x0 + 2.0f, boxTop + 20.2f, box.getWidth() - 4.0f, 1.0f);
         const juce::Rectangle<float> shapeArea{x0 + 2.0f, boxTop + 22.2f, box.getWidth() - 4.0f, boxH - 24.2f};
