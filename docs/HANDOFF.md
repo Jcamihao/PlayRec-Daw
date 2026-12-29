@@ -1,10 +1,12 @@
 # Handoff
 
-Última atualização: 2026-12-28
+Última atualização: 2026-12-29
 
 ## Ponto de retomada imediato
 
-As 8 tarefas do backend estão escritas em `feature/backend-base`. Nada foi compilado. Próximo passo: levar o código ao PC principal (Windows), compilar e seguir o roteiro de conferência da seção 4.
+As 8 tarefas do backend estão em `feature/backend-base` e **compilam sem erro** (MSVC, Release, 2026-12-29). Próximo passo: o dono fazer os itens de som do roteiro da seção 4.
+
+Build no PC principal: clone em `C:\Users\johnm\dev\myDAW`, binário em `build\Release\daw_console.exe`. Usar VS Build Tools 2022 (o CMake vem junto, fora do PATH). Baixar os submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`); pelo `/mnt/c` do WSL falhou com erro de E/S. A UMC2 aparece como "USB Audio CODEC".
 
 ## 1. Projeto
 
@@ -12,7 +14,7 @@ DAW pessoal (nome provisório "daw"), para uso próprio, sem pagar Ableton. A fa
 
 ## 2. Repositório
 
-Código local em `/home/caminhao/coding/daw` (WSL). Remoto privado `origin` = `git@github.com:Jcamihao/myDAW.git` (criado pelo dono em 2026-12-29). Branches: `master`, `develop` e a de trabalho.
+Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW` (build no Windows). Remoto privado `origin` = `git@github.com:Jcamihao/myDAW.git` (criado pelo dono em 2026-12-29). Branches: `master`, `develop` e a de trabalho.
 
 ### Branch de trabalho
 
@@ -75,8 +77,8 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 
 ### NÃO verificado
 
-- Nada compilado. CMake não instalado nesta máquina (WSL).
-- `engine/` e `app/` sem conferência no Windows. No WSL passaram só em `g++ -fsyntax-only` contra os headers reais (sem link, sem MSVC, ramo Windows de `app/ConsoleInput.cpp` não checado).
+- Verificado em 2026-12-29 (console, sem som): `help`, `devices`, `new`/`save`/`close`/`open` com espaço e acento no caminho, `track add`/`ls` (persistem), `scene count`, `plugin scan` (achou TONEX) e erros sem projeto, sem faixa armada e id inexistente.
+- Não verificado: gravação, reprodução, VST3 carregado, mixer de ouvido, Session view, undo/redo e export.
 - Fim da entrada (EOF; Ctrl+Z+Enter no Windows) sai sem salvar; só avisa em stderr. `quit!` mostra o mesmo aviso.
 - Gravando, `save`, `undo` e `redo` recusam, e `new`, `open`, `close` e `quit` tratam o projeto como não salvo. Conferir no Windows.
 - `click` e `countin` não têm undo.
@@ -104,7 +106,7 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 
 ## 7. O que falta
 
-1. Compilar no PC principal, corrigir o que aparecer e fazer o roteiro da seção 4.
+1. Fazer o roteiro da seção 4 (itens com som) e corrigir o que aparecer.
 2. Rodar no Claude Design o prompt de `docs/design/PROMPT-TELAS.md` (pronto), com as imagens de `docs/referencias/`.
 3. Telas e testes automatizados.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
