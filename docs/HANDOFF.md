@@ -4,9 +4,9 @@
 
 ## Ponto de retomada imediato
 
-A fase 1 das telas está na `develop` (merge 3039f99, build Release verde em 2026-12-29): app `build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe` no clone `C:\Users\johnm\dev\myDAW`. Console: `build\Release\daw_console.exe`. Compilar com VS Build Tools 2022. Submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`). Projetos de teste só em `C:\Users\johnm\dev\daw-test`.
+A fase 2 das telas (timeline e lista de faixas) está implementada e revisada na branch `feat/telas-timeline`, enviada ao remoto e **sem merge**. O próximo passo é o dono conferir o app e aprovar o merge em `develop` (o plano manda parar e mostrar ao fim desta fase). Detalhes em "Telas, fase 2" na seção 6.
 
-Item 1 do `docs/PROMPT-CONTINUAR.md` está pronto e na `develop` (branch `feat/entrada-e-nivel`): **entrada por faixa** (`track in <id> <porta|padrao>`; porta é um canal da entrada escolhida em `in` — ex.: "Input channel 1" — e o erro lista as disponíveis; salvo em `dawInput`, com undo) e **nível/pico** (porta `ILevels`; `level ls`, `level reset <id|master>`; conferido no Windows: master -6,8 dB com clique tocando, pico retido, reset ok; `rec` gravou WAV de verdade com `track in` aplicado). Detalhe do motor: medidor só se mexe com o transporte rodando; medidor de grupo ainda não (motor não mede submix). Próximo: **item 2, `feat/telas-timeline`** — timeline e lista de faixas idênticas aos mockups (Faixas, Grupo*, Cor*, SeletorCor), conferidas por `--snapshot` contra o mockup renderizado.
+A fase 1 das telas e o item 1 do `docs/PROMPT-CONTINUAR.md` (entrada por faixa e nível/pico) estão na `develop`. Console: `build\Release\daw_console.exe`; app: `build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`, no clone `C:\Users\johnm\dev\myDAW`. Compilar com VS Build Tools 2022. Submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`). Projetos de teste só em `C:\Users\johnm\dev\daw-test`.
 
 Fluxo que fechou o loop nesta máquina (WSL + Windows do dono): código no repo WSL e push; no Windows `git pull --ff-only \\wsl.localhost\Ubuntu\home\caminhao\coding\myDAW <branch>` (o git do Windows não tem chave SSH; host keys do GitHub gravados em `C:\Users\johnm\.ssh\known_hosts` com fingerprint conferido); build com `C:\Users\johnm\build-feat.bat` chamado por `cmd.exe`; console exercitado por PowerShell via stdin/stdout (padrão `smoke2.ps1`; nunca chamar `ReadLineAsync` com tarefa anterior pendurada).
 
@@ -33,9 +33,9 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/telas-timeline` (tipo: feat; base: `develop`; criada em 2026-12-29, já enviada ao remoto `origin`)
-- Estado: só tem o commit do plano (`eb21d9f`); nenhum código da timeline escrito ainda
-- Próximo merge previsto: ao fim da fase 2, em `develop` com `--no-ff`
+- Branch atual: `feat/telas-timeline` (tipo: feat; base: `develop`; criada em 2026-12-29, enviada ao remoto `origin`)
+- Estado: timeline implementada e revisada; build Release verde; aguarda conferência do dono
+- Próximo merge previsto: em `develop` com `--no-ff`, depois que o dono aprovar
 
 ## 3. Stack
 
@@ -101,6 +101,34 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 ## 6. Onde parou
 
+### Telas, fase 2: timeline (branch `feat/telas-timeline`, 2026-12-29)
+
+Código em `ui/timeline/` (`TimelineView`: régua, estado, menus e atualização a 10 Hz; `TimelineBody`: pintura própria e lista de áreas clicáveis; `TimelinePopups`: menu e seletor de cor). Plano: `docs/superpowers/plans/2026-12-29-telas-timeline.md`. Atalhos da timeline: Ctrl+T, Ctrl+Shift+T, Ctrl+G (agrupar), Ctrl+Shift+G (desagrupar), F2, Del/Backspace e Esc. Arrastar o fader ou o pan conta como um único passo de desfazer (`IMixer::setGain/setPan` com `continuing`).
+
+A revisão corrigiu: fidelidade ao design (linha recolhida e expandida, cartão de projeto vazio, seleção, medidores, chevrons), animação de remover, seleção múltipla e agrupar, atalhos que não chegavam à timeline, repintura só quando o estado muda, popups presos à tela e cores literais trocadas por tokens.
+
+Verificado em 2026-12-29:
+
+- Build Release do app e do console.
+- `--snapshot` em 10 resoluções (960x540 a 3840x2160) e 4 temas; comparação visual com o mockup nas telas principais.
+- No app aberto, por mensagens de janela e UI Automation: mudo, solo, armar, "+ Faixa", menus, cor, entrada, recolher, remover (inclusive durante a reprodução e com clipe gravado), desfazer e refazer, tocar, parar, gravar, salvar como, novo e reabrir. Sem travamento.
+- Console: ganho, pan, mudo, solo, renomear, mover, agrupar, remover, desfazer, refazer, salvar e reabrir.
+- `ui/` não usa Tracktion; `core/` não inclui JUCE nem Tracktion. As cores literais que restam são a matemática de cor do seletor.
+
+**Não verificado** (exige mouse e teclado reais, que não foram tomados porque o PC estava em uso): atalhos de teclado, arrastar fader, pan, clipe, divisor de altura e cabeçalho para dentro de grupo, seleção com Ctrl/Shift e agrupar pela tela, digitar o novo nome, animações vistas ao vivo, escala do Windows de 125% a 200%.
+
+**Limites conhecidos (fora do escopo ou sem backend):**
+
+- A forma de onda e as notas dos clipes são o desenho sintético do design; não há porta de picos.
+- Sem rolagem horizontal além do compasso 32.
+- Automação e canal MIDI aparecem inertes (sem backend).
+- A preferência "seguirWindows" das animações não é respeitada e o esmaecimento de conteúdo (150 ms) não existe.
+- Sem medidor de grupo e sem reordenar faixas arrastando (o design só mostra entrar e sair de grupo).
+- Takes na tela ficam para a fase 5. As cores recentes do seletor valem só na sessão.
+- O nome padrão de faixa sem nome segue a posição (`Track 1` passa a `Track 3` ao ser reordenada); comportamento do motor, anterior a esta fase.
+
+**Armadilha de ambiente:** se uma DAW antiga estiver aberta a partir de `build\`, o link falha com LNK1104. Na revisão o build de teste foi para `C:\Users\johnm\dev\daw-test\build-rev`; o executável de `C:\Users\johnm\dev\myDAW\build` precisa ser recompilado depois que ela for fechada.
+
 ### Telas, fase 1 (branch `feat/telas-base`, 2026-12-29)
 
 App `PlayRecDAW` (`build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`): casca, barra de transporte, temas, diálogos e navegador recolhível (Ctrl+B). Abre sempre com um projeto "Sem título"; o áudio gravado nele fica em `%APPDATA%\DAW\rascunhos` e é copiado ao salvar. Atalhos no `README.md`. `--snapshot <pasta>` gera os PNGs das telas.
@@ -155,7 +183,7 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 
 ## 7. O que falta
 
-1. Item 2 do `PROMPT-CONTINUAR.md`: `feat/telas-timeline` — timeline e lista de faixas idênticas aos mockups (grupos, cores, entrada, mudo, solo, armar, volume, pan), conferidas por `--snapshot` contra o mockup renderizado. Depois disso, o prompt manda **parar e mostrar** ao dono.
+1. Dono conferir a timeline com mouse e teclado; depois, merge de `feat/telas-timeline` em `develop`.
 2. Testar o que falta do roteiro (ver "NÃO verificado"); pode ser junto com as telas.
 3. Telas fases 3 a 7 (mixer, session view, takes, piano roll/plugins, navegador) e testes automatizados.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
@@ -171,6 +199,9 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 - Licenças: JUCE (AGPLv3 ou comercial), Tracktion (GPLv3 ou comercial), SoundTouch (LGPL). Distribuir o programa exige abrir o código ou comprar licença.
 
 ## 9. Decisões abertas do dono
+
+- Entrada de faixa sem escolha: a tela mostra "Sem ent.", como no design, mas o motor grava da entrada padrão ao armar; o menu chama essa opção de "Padrão" (o design usa "Nenhuma"). Escolher entre mudar o rótulo para "Padrão" ou criar o estado "sem entrada" no motor.
+- Aprovar o merge da fase 2 em `develop`.
 
 - Licença LGPL do SoundTouch: manter (ligado hoje, estático) ou tirar (clipes de áudio em slot deixam de seguir o andamento).
 - Quais features de `docs/referencias/features.md` entram em fases futuras.
@@ -190,6 +221,7 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 - Terminou e conferiu: `git merge --no-ff` na `develop`, push e apagar a branch (local e remota).
 - `develop` para `master` só a pedido explícito do dono, com tag `vX.Y.Z` anotada.
 - Nunca `push --force`. Deploy só com pedido.
+- Repositório novo nasce com `master` e `develop`.
 
 ## 11. Onde estão os detalhes
 
