@@ -12,14 +12,14 @@ DAW pessoal (nome provisório "daw"), para uso próprio, sem pagar Ableton. A fa
 
 ## 2. Repositório
 
-Código local em `/home/caminhao/coding/daw` (WSL). Sem remoto. Branches: `master`, `develop` e a de trabalho.
+Código local em `/home/caminhao/coding/daw` (WSL). Remoto privado `origin` = `git@github.com:Jcamihao/myDAW.git` (criado pelo dono em 2026-12-29). Branches: `master`, `develop` e a de trabalho.
 
 ### Branch de trabalho
 
 - Branch: feature/backend-base
 - Tipo: feature
 - Base: develop
-- Remoto: sem remoto
+- Remoto: enviada para `origin` em 2026-12-29
 - Merge na develop: ainda não feito
 
 ## 3. Stack
@@ -122,7 +122,6 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 ## 9. Decisões abertas do dono
 
 - Licença LGPL do SoundTouch: manter (ligado hoje, estático) ou tirar (clipes de áudio em slot deixam de seguir o andamento).
-- Como levar o código ao PC principal (sugestão: repositório privado no GitHub; push só com pedido).
 - Quais features de `docs/referencias/features.md` entram em fases futuras.
 
 ## 10. Regras e convenções
