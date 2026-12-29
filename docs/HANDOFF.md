@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-As 8 tarefas do backend estão em `feature/backend-base` e **compilam sem erro** (MSVC, Release, 2026-12-29). Próximo passo: o dono fazer os itens de som do roteiro da seção 4.
+As 8 tarefas do backend estão na `develop`, **compilam sem erro** (MSVC, Release, 2026-12-29) e o caminho principal foi conferido pelo dono. Próximo passo: telas no Claude Design (seção 7).
 
 Build no PC principal: clone em `C:\Users\johnm\dev\myDAW`, binário em `build\Release\daw_console.exe`. Usar VS Build Tools 2022 (o CMake vem junto, fora do PATH). Baixar os submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`); pelo `/mnt/c` do WSL falhou com erro de E/S. A UMC2 aparece como "USB Audio CODEC".
 
@@ -18,11 +18,8 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch: feature/backend-base
-- Tipo: feature
-- Base: develop
-- Remoto: enviada para `origin` em 2026-12-29
-- Merge na develop: ainda não feito
+- Branch: nenhuma aberta (`feature/backend-base` mergeada na `develop` em 2026-12-29 e apagada)
+- Base para a próxima: `develop`
 
 ## 3. Stack
 
@@ -109,7 +106,7 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 
 ## 7. O que falta
 
-1. Fazer o roteiro da seção 4 (itens com som) e corrigir o que aparecer.
+1. Testar o que falta do roteiro (ver "NÃO verificado"); pode ser junto com as telas.
 2. Rodar no Claude Design o prompt de `docs/design/PROMPT-TELAS.md` (pronto), com as imagens de `docs/referencias/`.
 3. Telas e testes automatizados.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
@@ -135,7 +132,15 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 - `core/` não inclui JUCE nem Tracktion. Headers públicos de `engine/` também não; `app/` nunca inclui JUCE.
 - Antes de usar uma API do Tracktion ou do JUCE, ler o header em `third_party/`.
 - Toda escrita no projeto chama `EngineContext::beginChange` ou `markChanged`.
-- Commits convencionais em português, caminhos explícitos, sem amend ou reset. Push só com pedido.
+- Commits convencionais em português, caminhos explícitos, sem amend ou reset.
+
+### Regras de git
+
+- `master` é produção; `develop` é o ambiente de testes. Nenhuma recebe commit direto de feature ou correção.
+- Toda tarefa abre `feat/<nome>` ou `fix/<nome>` a partir da `develop` atualizada.
+- Terminou e conferiu: `git merge --no-ff` na `develop`, push e apagar a branch (local e remota).
+- `develop` para `master` só a pedido explícito do dono, com tag `vX.Y.Z` anotada.
+- Nunca `push --force`. Deploy só com pedido.
 
 ## 11. Onde estão os detalhes
 
