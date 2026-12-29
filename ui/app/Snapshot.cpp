@@ -1,6 +1,7 @@
 #include "ui/app/Snapshot.h"
 
 #include "core/Beats.h"
+#include "core/Colour.h"
 #include "core/Id.h"
 #include "core/Bpm.h"
 #include "core/GainDb.h"
@@ -189,6 +190,31 @@ void prepareScene(Backend& backend, Preview preview)
     } else if (!needGroup && group) {
         backend.groups().remove(*group);
     }
+
+    // cores do design (CorFaixa, CorClipe): paleta do tema nas faixas; nas outras cenas, cor do tema
+    const bool colours = preview == Preview::colourTrack || preview == Preview::colourClip;
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            if (track.kind == TrackKind::group) {
+                continue;
+            }
+            std::optional<juce::String> name;
+            if (track.name == "Bateria") {
+                name = "paleta-10";
+            } else if (track.name == "Baixo") {
+                name = "paleta-19";
+            } else if (track.name == "Teclado") {
+                name = "paleta-12";
+            }
+            std::optional<Colour> value;
+            if (colours && track.name == "Guitarra") {
+                value = Colour::from("#00C2A8");
+            } else if (colours && name) {
+                value = Colour::from(std::string{"#"} + token(*name).toDisplayString(false).toStdString());
+            }
+            backend.tracks().setColour(track.id, value);
+        }
+    }
 }
 
 int runSnapshot(const juce::File& outputDir)
@@ -212,8 +238,8 @@ int runSnapshot(const juce::File& outputDir)
     }
     int written = 0;
     for (const auto& shot : shotList()) {
-        prepareScene(backend, shot.preview);
         ThemeStore::instance().select(shot.theme, false);
+        prepareScene(backend, shot.preview);
         FitView fit(backend);
         fit.setBounds(0, 0, shot.width, shot.height);
         fit.setVisible(true);

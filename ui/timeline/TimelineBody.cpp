@@ -183,12 +183,18 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
 
     // linha 1: recolher, nome, entrada, menu
     const bool open = !row.collapsed;
-    const float chevronX = shift + 4.0f;
-    drawSvg(g, {chevronX + 4.0f, top + 9.0f, 12.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(2.4f),
-            open ? kChevronDown : kChevronRight, apoio);
-    hits_.push_back({{chevronX, top + 4.0f, 20.0f, 22.0f}, group ? Act::groupChevron : Act::trackChevron, row.id, 0});
+    if (group) {
+        // grupo: a seta fica na coluna da cor, como no mockup
+        drawSvg(g, {shift + 10.0f, top + 6.0f, 14.0f, 14.0f}, 16.0f, 16.0f, kStroke + strokeWidth(2.5f),
+                open ? kChevronDown : kChevronRight, ink);
+        hits_.push_back({{shift, top, kColourW, 30.0f}, Act::groupChevron, row.id, 0});
+    } else {
+        drawSvg(g, {shift + 42.0f, top + 9.0f, 12.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(2.4f),
+                open ? kChevronDown : kChevronRight, apoio);
+        hits_.push_back({{shift + 38.0f, top + 4.0f, 20.0f, 22.0f}, Act::trackChevron, row.id, 0});
+    }
 
-    const float nameX = shift + 28.0f;
+    const float nameX = shift + 62.0f;
     const float nameW = group ? 120.0f : 110.0f;
     drawText(g, row.name, {nameX, top + 4.0f, nameW, 22.0f}, fonts::text(14.0f, 600), text, juce::Justification::centredLeft);
     if (group) {
@@ -302,7 +308,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
                  apoio, juce::Justification::centredLeft);
 
         // medidor: pico (zera ao clicar; duplo clique zera todos), duas colunas e nível
-        if (!group) {
+        {
             const double peakHeight = heightOfDb(row.level.peakDb);
             const double levelHeight = heightOfDb(row.level.levelDb);
             const bool clip = peakHeight > 70.8;
