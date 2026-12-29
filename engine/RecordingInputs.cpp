@@ -3,7 +3,6 @@
 #include "engine/Tracks.h"
 
 #include <algorithm>
-#include <iostream>
 
 namespace daw {
 namespace {
@@ -171,26 +170,23 @@ Status connectArmedInputs(tracktion::Edit& edit)
     return success();
 }
 
-bool inputDeviceExists(tracktion::Engine& engine, const std::string& name, bool midi)
+std::vector<std::string> inputDeviceNames(tracktion::Engine& engine, bool midi)
 {
     auto& manager = engine.getDeviceManager();
     manager.dispatchPendingUpdates();
-    const auto target = toJuceString(name);
+    std::vector<std::string> names;
     if (midi) {
         for (const auto& device : manager.getMidiInDevices()) {
-            if (device->getName().equalsIgnoreCase(target)) {
-                return true;
-            }
+            names.push_back(toUtf8(device->getName()));
         }
-        return false;
+        return names;
     }
     for (const auto* device : manager.getWaveInputDevices()) {
-        std::cerr << "wavein: [" << toUtf8(device->getName()) << "] enabled=" << device->isEnabled() << '\n';  // PROBE temporário
-        if (device->getName().equalsIgnoreCase(target)) {
-            return true;
+        if (device->getDeviceType() == tracktion::InputDevice::waveDevice) {
+            names.push_back(toUtf8(device->getName()));  // as portas da entrada escolhida em in
         }
     }
-    return false;
+    return names;
 }
 
 Status checkArmedTracksHaveInput(tracktion::Edit& edit)

@@ -6,8 +6,8 @@ Item 1 da ordem de `docs/PROMPT-CONTINUAR.md`. Backend apenas: portas do core, e
 
 Hoje: todas as faixas de áudio armadas gravam a entrada padrão; todas as MIDI recebem todos os MIDI ativos. Passa a valer:
 
-- `TrackInfo.input` (`std::optional<std::string>`): nome do dispositivo como em `devices`; `nullopt` = padrão (áudio: entrada padrão; MIDI: todos os ativos).
-- `ITracks::setInput(Id, std::optional<std::string>)`: só faixa de áudio/MIDI (grupo → erro). Valida: o nome tem de existir na lista de entradas do tipo da faixa (erro `entrada não encontrada: <nome>`). Persiste na propriedade `dawInput` do estado da faixa (entra no undo, como a cor).
+- `TrackInfo.input` (`std::optional<std::string>`): nome da porta de entrada (canal da entrada escolhida em `devices`/`in`, ex.: "Input 1"); MIDI: nome da entrada MIDI; `nullopt` = padrão.
+- `ITracks::setInput(Id, std::optional<std::string>)`: só faixa de áudio/MIDI (grupo → erro). Valida contra as portas do motor; erro lista as disponíveis. Persiste na propriedade `dawInput` do estado da faixa (entra no undo, como a cor).
 - Roteamento (`engine/RecordingInputs.cpp`): faixa armada com `dawInput` ligada recebe só esse dispositivo; sem `dawInput`, comportamento atual. Dispositivo pedido ausente na hora de armar → erro nominal ("a faixa <nome> não encontrou a entrada <dispositivo>").
 - Console: `track in <id> <nome>` e `track in <id> padrao`; `track ls` mostra ` entrada "<nome>"` quando definida.
 

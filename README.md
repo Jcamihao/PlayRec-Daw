@@ -62,7 +62,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track rename <id> <nome>` | Renomeia a faixa |
 | `track move <id> <posição>` | Reordena entre os irmãos do mesmo nível (0 = primeira); não muda de grupo |
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
-| `track in <id> <nome>\|padrao` | Entrada desta faixa (nome como em `devices`; MIDI para faixas MIDI). Sem escolha: áudio usa a entrada padrão (`in`) e MIDI, todas as ativas. Tem undo |
+| `track in <id> <nome>\|padrao` | Porta de entrada desta faixa: nome de canal da entrada escolhida em `in` (o erro lista as disponíveis; "Input 1"...) ou entrada MIDI (faixas MIDI). Sem escolha: áudio usa a porta padrão e MIDI, todas as ativas. Tem undo |
 | `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
 | `group add <nome> <faixa> [faixa...]` | Cria grupo (submix) com as faixas, na ordem atual, na posição da primeira; mostra o id. Faixa já em grupo ou id repetido recusa |
 | `group rm <grupo>` | Desagrupa: as faixas voltam ao nível de cima, na mesma posição e ordem; o grupo some |

@@ -9,8 +9,9 @@ namespace daw {
 // Durante a gravação não altera nada.
 Status connectArmedInputs(tracktion::Edit& edit);
 
-// A entrada existe (do tipo da faixa)? Nome como em devices.
-bool inputDeviceExists(tracktion::Engine& engine, const std::string& name, bool midi);
+// Portas de entrada disponíveis: os nomes dos canais da entrada escolhida em `in`
+// (faixas de áudio) ou as entradas MIDI (faixas MIDI).
+std::vector<std::string> inputDeviceNames(tracktion::Engine& engine, bool midi);
 
 // Erro se não há faixa armada ou se alguma faixa armada ficou sem entrada.
 Status checkArmedTracksHaveInput(tracktion::Edit& edit);

@@ -142,8 +142,20 @@ Status TracktionTracks::setInput(Id id, std::optional<std::string> device)
             return Error{"grupo não tem entrada; escolha em cada faixa"};
         }
         if (device && !device->empty()) {
-            if (!inputDeviceExists(edit.engine, *device, kindOf(track) == TrackKind::midi)) {
-                return Error{"entrada não encontrada: " + *device};
+            const auto names = inputDeviceNames(edit.engine, kindOf(track) == TrackKind::midi);
+            const auto wanted = toJuceString(*device);
+            const auto found = std::any_of(names.begin(), names.end(),
+                                           [&wanted](const std::string& name) {
+                                               return toJuceString(name).equalsIgnoreCase(wanted);
+                                           });
+            if (!found) {
+                std::string list;
+                for (const auto& name : names) {
+                    list += (list.empty() ? "" : " | ") + name;
+                }
+                return Error{"entrada não encontrada: " + *device +
+                             (list.empty() ? std::string{" (nenhuma entrada disponível)"}
+                                           : " (use uma das portas da entrada escolhida: " + list + ")")};
             }
         } else {
             device = std::nullopt;
