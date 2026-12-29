@@ -3,6 +3,7 @@
 #include "engine/Clips.h"
 #include "engine/Colours.h"
 #include "engine/Slots.h"
+#include "engine/Takes.h"
 #include "engine/Tracks.h"
 
 #include <optional>
@@ -21,7 +22,8 @@ ClipInfo describe(tracktion::Edit& edit, const tracktion::AudioTrack& track, con
                     start,
                     Beats{end.value - start.value},
                     scene,
-                    colourOf(clip.state)};
+                    colourOf(clip.state),
+                    takeOfClip(clip)};
 }
 }  // namespace
 

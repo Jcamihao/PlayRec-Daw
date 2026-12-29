@@ -1,6 +1,10 @@
 #pragma once
 
+#include "core/Id.h"
 #include "core/ports/ITransport.h"
+
+#include <optional>
+#include <set>
 
 namespace daw {
 class EngineContext;
@@ -22,5 +26,6 @@ public:
 
 private:
     EngineContext& context_;
+    std::optional<std::set<Id>> clipsBeforeRecording_;  // clipes da timeline antes de gravar
 };
 }  // namespace daw

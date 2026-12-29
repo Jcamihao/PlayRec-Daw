@@ -38,7 +38,9 @@ add_library(daw_engine STATIC
     engine/TracktionProject.cpp
     engine/TracktionSession.cpp
     engine/TracktionTracks.cpp
-    engine/TracktionTransport.cpp)
+    engine/TracktionTransport.cpp
+    engine/Takes.cpp
+    engine/TracktionTakes.cpp)
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine)
 
 add_executable(daw_console
@@ -56,6 +58,7 @@ add_executable(daw_console
     app/commands/plugins.cpp
     app/commands/project.cpp
     app/commands/session.cpp
+    app/commands/takes.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine)

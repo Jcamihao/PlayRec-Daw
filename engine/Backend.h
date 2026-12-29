@@ -10,6 +10,7 @@
 #include "core/ports/IPlugins.h"
 #include "core/ports/IProject.h"
 #include "core/ports/ISession.h"
+#include "core/ports/ITakes.h"
 #include "core/ports/ITracks.h"
 #include "core/ports/ITransport.h"
 #include "engine/EventLoop.h"
@@ -35,6 +36,7 @@ public:
     IPlugins& plugins();
     ISession& session();
     IExporter& exporter();
+    ITakes& takes();
 
 private:
     struct Impl;

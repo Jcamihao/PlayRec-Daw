@@ -12,6 +12,7 @@ class INotes;
 class IPlugins;
 class IProject;
 class ISession;
+class ITakes;
 class ITracks;
 class ITransport;
 
@@ -23,6 +24,7 @@ void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
 void registerClipCommands(CommandRegistry& registry, IClips& clips);
 void registerGroupCommands(CommandRegistry& registry, IGroups& groups);
+void registerTakeCommands(CommandRegistry& registry, ITakes& takes);  // "take ls|use|rename|rm"
 void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& clips);  // "color track|clip"
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);

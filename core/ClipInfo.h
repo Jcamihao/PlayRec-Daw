@@ -15,5 +15,6 @@ struct ClipInfo {
     Beats length;
     std::optional<int> scene;
     std::optional<Colour> colour;  // só a cor própria do clipe; nullopt = padrão
+    std::optional<Id> take;        // take de origem, quando o clipe veio de um take
 };
 }  // namespace daw

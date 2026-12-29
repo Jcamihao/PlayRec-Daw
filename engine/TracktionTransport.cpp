@@ -4,6 +4,7 @@
 #include "engine/NoteIds.h"
 #include "engine/RecordingInputs.h"
 #include "engine/Slots.h"
+#include "engine/Takes.h"
 
 #include <cmath>
 
@@ -47,11 +48,16 @@ Status TracktionTransport::stop()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
         context_.takeWarning();
-        if (edit.getTransport().isRecording()) {
+        const bool wasRecording = edit.getTransport().isRecording();
+        if (wasRecording) {
             context_.beginChange(edit);  // parar cria os clipes gravados: um passo de undo
         }
         stopSlotsAndWait(edit);  // antes de parar o transporte
         edit.getTransport().stop(false, false);
+        if (wasRecording && clipsBeforeRecording_) {
+            captureRecording(edit, *clipsBeforeRecording_);  // cada gravação vira take e corta o trecho antigo
+        }
+        clipsBeforeRecording_.reset();
         if (returnToTimeline(edit)) {  // o próximo play toca a timeline
             context_.markChanged();
         }
@@ -78,10 +84,12 @@ Status TracktionTransport::record()
             return ready;
         }
         context_.takeWarning();
+        auto before = timelineClipIds(edit);
         edit.getTransport().record(false);
         if (!edit.getTransport().isRecording()) {
             return engineError(context_, "não foi possível gravar");
         }
+        clipsBeforeRecording_ = std::move(before);
         context_.markChanged();  // fechar durante a gravação a descartaria
         return success();
     });
