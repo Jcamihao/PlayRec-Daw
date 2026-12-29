@@ -68,6 +68,8 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 - Design: `docs/superpowers/specs/2026-12-28-daw-base-design.md`
 - Plano do backend (8 tarefas): `docs/superpowers/plans/2026-12-28-daw-backend.md`
 
+- Decisão do dono (2026-12-29): o app terá troca de tema, com vários temas. As telas nascem com todas as cores vindas de tokens nomeados por função, sem cor fixa no código.
+
 ## 6. Onde parou
 
 Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view e exportação WAV. Conferência feita só com `g++ -fsyntax-only` no WSL.

@@ -15,8 +15,11 @@ As telas serão programadas em **C++20 com JUCE** (componentes nativos desenhado
 
 Entregue junto uma folha de tokens (cores em hex, tipografia, espaçamentos, raios, tamanhos) e, para cada componente, os estados normal, hover, pressionado, ativo e desabilitado.
 
+## Temas
+O app terá troca de tema em tempo de execução. Todos os temas usam os mesmos nomes de token (por função, ex.: fundo, superfície, texto, destaque, gravação, medidor) e o mesmo layout; só os valores mudam. Cores de faixa e de clipe também são tokens. Nenhum estado pode depender de cor fixa fora da folha de tokens. Entregue a folha de tokens de cada tema em uma tabela única (token x tema), um arquivo JSON por tema e a tela de escolha de tema.
+
 ## Telas e painéis
-Tema escuro. Janela base 1920x1080, redimensionável, mínimo 1280x720.
+Janela base 1920x1080, redimensionável, mínimo 1280x720.
 
 1. **Barra de transporte** (sempre visível): tocar, parar, gravar, posição (compasso e tempo), BPM (20 a 300), loop ligado/desligado e início/fim, metrônomo, contagem de entrada (nenhuma, 1 ou 2 compassos), desfazer, refazer, alternar Session/Timeline, exportar WAV.
 2. **Timeline (Arrangement):** faixas de áudio e MIDI, régua, cursor de reprodução, região de loop, clipes com forma de onda ou notas. Mover, cortar e apagar clipes; importar áudio. Cabeçalho da faixa: nome, armar, mute, solo.
