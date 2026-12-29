@@ -70,7 +70,7 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 - Decisão do dono (2026-12-29): o app terá troca de tema, com vários temas. As telas nascem com todas as cores vindas de tokens nomeados por função, sem cor fixa no código.
 
-- Decisão do dono (2026-12-29): a lista lateral de faixas permite agrupar, desagrupar e recolher/expandir grupos. O backend ainda não tem grupos (provável base: `FolderTrack` do Tracktion, a confirmar nos headers). Precisa de `feat/` próprio antes das telas. Isso revoga "sem grupos" no mixer.
+- Decisão do dono (2026-12-29): a lista lateral de faixas permite agrupar, desagrupar e recolher/expandir grupos. Feito no backend com `FolderTrack`. Isso revoga "sem grupos" no mixer.
 
 - Pedido do dono (2026-12-29): takes e comping. Regravar empilha a tentativa anterior e o usuário monta a faixa com trechos de vários takes. O Tracktion tem `CompManager` (`model/clips/tracktion_CompManager.h`); o backend ainda não usa.
 - Pedido do dono (2026-12-29): o usuário escolhe a cor de cada faixa e de cada clipe gravado; a cor aparece na timeline, Session view, mixer e lista lateral. Falta no backend.
@@ -80,6 +80,8 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 - Pedido do dono (2026-12-29): barra superior nos moldes da do Ableton. Proposta, a confirmar com o dono: incluir tap tempo, fórmula de compasso, seguir o cursor, teclado do computador como MIDI, taxa de amostragem e CPU; deixar de fora Link, groove, escala, automação, punch, capture e mapeamento de teclas/MIDI.
 
 - Ordem do backend: `docs/superpowers/plans/2026-12-29-backend-roadmap.md` (fonte única, aprovado incluir em 2026-12-29).
+
+- Cores de faixa/clipe e grupos (submix, um nível) estão na `develop` desde 2026-12-29: comandos `group` e `color` no README. Não verificado: audição real, gravação MIDI, janela de plugin em grupo.
 
 ## 6. Onde parou
 

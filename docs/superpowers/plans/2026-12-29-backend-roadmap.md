@@ -4,7 +4,7 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 
 | Fase | Entrega | Observação | Estado |
 |---|---|---|---|
-| 1 | Cores de faixa e clipe; grupos de faixas | Motor: FolderTrack | em andamento (feat/cores-grupos) |
+| 1 | Cores de faixa e clipe; grupos de faixas | Motor: FolderTrack | feita (2026-12-29) |
 | 2 | Takes e comping | Motor: CompManager | pendente |
 | 3 | Efeitos básicos: EQ, compressor, reverb, delay | Motor: efeitos internos | pendente |
 | 4 | Sampler e drum rack | Motor: sampler interno | pendente |
