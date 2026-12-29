@@ -50,6 +50,12 @@ public:
     juce::File file() const { return file_; }
     void setFile(juce::File file) { file_ = std::move(file); }
 
+    // Pasta de rascunho do projeto sem título (vazia se o projeto tem arquivo do usuário).
+    juce::File draft() const { return draft_; }
+    void setDraft(juce::File folder) { draft_ = std::move(folder); }
+    // O rascunho já foi copiado para o projeto salvo: apaga quando o Edit fechar.
+    void retireDraft();
+
     // Último aviso do motor desde a chamada anterior (vazio se não houve).
     std::string takeWarning();
 
@@ -60,9 +66,12 @@ public:
 private:
     void changeListenerCallback(juce::ChangeBroadcaster*) override;
     void closeEdit();
+    void cleanDrafts(bool hadChanges);
 
     std::string warning_;
     juce::File file_;  // arquivo do projeto aberto (vazio sem projeto)
+    juce::File draft_;
+    juce::File retired_;
     bool changed_ = false;  // o flag do Tracktion é zerado por timer logo após carregar
     std::vector<IChangeListener*> listeners_;
     tracktion::Engine engine_;

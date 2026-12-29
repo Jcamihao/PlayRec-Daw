@@ -12,6 +12,9 @@ public:
     Status create(const std::filesystem::path& path) override;
     Status open(const std::filesystem::path& path) override;
     Status save() override;
+    Status createUntitled() override;
+    Status saveAs(const std::filesystem::path& path, bool overwrite) override;
+    bool isUntitled() const override;
     Status close() override;
     bool hasUnsavedChanges() const override;
     Result<std::filesystem::path> path() const override;

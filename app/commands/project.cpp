@@ -42,6 +42,12 @@ void registerProjectCommands(CommandRegistry& registry, IProject& project)
     addDiscardingCommand(registry, project, "new", " <arquivo>", pathHandler(project, "new", &IProject::create));
     addDiscardingCommand(registry, project, "open", " <arquivo>", pathHandler(project, "open", &IProject::open));
     addSimpleCommand(registry, project, "save", &IProject::save);
+    addDiscardingCommand(registry, project, "untitled", "", [&project](const Arguments& args) {
+        return args.empty() ? project.createUntitled() : usageError("untitled");
+    });
+    registry.add("saveas", "saveas <arquivo>", [&project](const Arguments& args) {
+        return args.size() == 1 ? project.saveAs(toPath(args[0]), false) : usageError("saveas <arquivo>");
+    });
     addDiscardingCommand(registry, project, "close", "", [&project](const Arguments& args) {
         return args.empty() ? project.close() : usageError("close");
     });
