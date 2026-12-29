@@ -1,0 +1,94 @@
+#pragma once
+
+#include "ui/dialogs/Dialogs.h"
+#include "ui/shell/CentralView.h"
+#include "ui/shell/ThemePicker.h"
+#include "ui/shell/TitleRow.h"
+#include "ui/transport/TransportBar.h"
+#include "ui/widgets/Banner.h"
+#include "ui/widgets/MenuList.h"
+#include "ui/widgets/Scrim.h"
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace daw {
+class Backend;
+}
+
+namespace daw::ui {
+// Estados que o snapshot mostra sem interação (mesmos do mockup).
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput };
+
+// Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
+// Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
+class MainView : public juce::Component, private juce::Timer, private juce::ChangeListener {
+public:
+    explicit MainView(Backend& backend);
+    ~MainView() override;
+
+    void start();                        // liga o refresco e o teclado
+    void requestQuit();                  // janela fechando: pergunta antes se há alterações
+    void applyPreview(Preview preview);  // só para o snapshot
+
+    std::function<void()> onQuitAllowed;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+
+private:
+    void timerCallback() override;
+    void changeListenerCallback(juce::ChangeBroadcaster*) override;
+
+    void refresh(bool checkDevices);
+    bool hasInputDevice();
+    void reportStatus(const daw::Status& status);
+    void handleAction(TransportBar::Action action);
+    void tapTempo();
+
+    void toggleProjectMenu();
+    void openProjectMenu();
+    void onMenuPick(int id);
+    void openThemePicker();
+    void closePopovers();
+
+    void requestNew();
+    void chooseNewPath();
+    void requestOpen();
+    void chooseOpenPath();
+    bool saveProject();
+    void runIfSaved(std::function<void()> action);
+    void showUnsaved(std::function<void()> action);
+    void chooseExportPath();
+    void startExport(const juce::File& file);
+    void openDevices();
+
+    void showModal(std::unique_ptr<juce::Component> component);
+    void closeModal();
+
+    Backend& backend_;
+    TitleRow title_;
+    TransportBar bar_;
+    CentralView central_;
+    Banner statusBanner_{Banner::Kind::status};
+    Banner errorBanner_{Banner::Kind::alert};
+    MenuList projectMenu_;
+    ThemePicker themePicker_;
+    Scrim scrim_;
+    std::unique_ptr<juce::Component> modal_;
+    std::vector<std::unique_ptr<juce::Component>> retired_;  // destruídos no próximo tique (não dentro do próprio clique)
+    std::unique_ptr<juce::FileChooser> chooser_;
+    TransportView view_;
+    bool timelineView_ = true;
+    bool projectMenuOpen_ = false;
+    bool themesOpen_ = false;
+    bool forcedNoInput_ = false;
+    bool noInputDismissed_ = false;
+    bool noInput_ = false;
+    int ticks_ = 0;
+    std::vector<double> taps_;
+};
+}  // namespace daw::ui
