@@ -24,6 +24,13 @@ public:
     Status setMetronome(bool enabled) override;
     Status setCountIn(CountIn countIn) override;
 
+    Result<TransportState> state() const override;
+    Result<Bpm> tempo() const override;
+    Result<LoopInfo> loop() const override;
+    Result<bool> metronome() const override;
+    Result<CountIn> countIn() const override;
+    Result<Beats> beats() const override;
+
 private:
     EngineContext& context_;
     std::unique_ptr<RecordingCapture> capture_;  // transforma em takes o que for gravado

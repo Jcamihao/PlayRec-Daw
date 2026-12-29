@@ -47,6 +47,9 @@ public:
     void markSaved() { changed_ = false; }
     bool hasUnsavedChanges() const;
 
+    juce::File file() const { return file_; }
+    void setFile(juce::File file) { file_ = std::move(file); }
+
     // Último aviso do motor desde a chamada anterior (vazio se não houve).
     std::string takeWarning();
 
@@ -59,6 +62,7 @@ private:
     void closeEdit();
 
     std::string warning_;
+    juce::File file_;  // arquivo do projeto aberto (vazio sem projeto)
     bool changed_ = false;  // o flag do Tracktion é zerado por timer logo após carregar
     std::vector<IChangeListener*> listeners_;
     tracktion::Engine engine_;

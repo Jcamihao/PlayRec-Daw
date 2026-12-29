@@ -247,4 +247,66 @@ Status TracktionTransport::setCountIn(CountIn countIn)
         return success();
     });
 }
+Result<TransportState> TracktionTransport::state() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<TransportState> {
+        const auto& transport = edit.getTransport();
+        if (transport.isRecording()) {
+            return TransportState::recording;
+        }
+        if (transport.isPlaying()) {
+            return TransportState::playing;
+        }
+        return TransportState::stopped;
+    });
+}
+
+Result<Bpm> TracktionTransport::tempo() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<Bpm> {
+        const auto bpm = Bpm::from(edit.tempoSequence.getTempo(0)->getBpm());
+        if (!bpm) {
+            return Error{"andamento fora da faixa do projeto"};
+        }
+        return *bpm;
+    });
+}
+
+Result<LoopInfo> TracktionTransport::loop() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<LoopInfo> {
+        const auto& transport = edit.getTransport();
+        const auto range = transport.getLoopRange();
+        const auto from = edit.tempoSequence.toBeats(range.getStart());
+        const auto to = edit.tempoSequence.toBeats(range.getEnd());
+        return LoopInfo{Beats{from.inBeats()}, Beats{to.inBeats()}, transport.looping.get()};
+    });
+}
+
+Result<bool> TracktionTransport::metronome() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<bool> {
+        return edit.clickTrackEnabled.get();
+    });
+}
+
+Result<CountIn> TracktionTransport::countIn() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<CountIn> {
+        switch (edit.getCountInMode()) {
+            case tracktion::Edit::CountIn::oneBar: return CountIn::oneBar;
+            case tracktion::Edit::CountIn::twoBar: return CountIn::twoBars;
+            default: break;
+        }
+        return CountIn::off;
+    });
+}
+
+Result<Beats> TracktionTransport::beats() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<Beats> {
+        const auto beats = edit.tempoSequence.toBeats(edit.getTransport().getPosition());
+        return Beats{beats.inBeats()};
+    });
+}
 }  // namespace daw

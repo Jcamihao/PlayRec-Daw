@@ -35,6 +35,7 @@ Status TracktionProject::create(const std::filesystem::path& path)
         return saved;
     }
     context_.replaceEdit(std::move(edit));
+    context_.setFile(file);
     return success();
 }
 
@@ -55,6 +56,7 @@ Status TracktionProject::open(const std::filesystem::path& path)
     assignMissingNoteIds(*edit);  // gravação salva sem passar pelo stop
     returnToTimeline(*edit);      // salvo tocando slots, abriria com a timeline muda
     context_.replaceEdit(std::move(edit));
+    context_.setFile(file);
     return success();
 }
 
@@ -77,7 +79,16 @@ Status TracktionProject::close()
 {
     return context_.withEdit([this](tracktion::Edit&) {
         context_.replaceEdit(nullptr);
+        context_.setFile(juce::File{});
         return success();
+    });
+}
+
+Result<std::filesystem::path> TracktionProject::path() const
+{
+    return context_.withEdit([this](tracktion::Edit&) -> Result<std::filesystem::path> {
+        const auto utf8 = context_.file().getFullPathName().toStdString();
+        return std::filesystem::path{std::u8string{utf8.begin(), utf8.end()}};
     });
 }
 
