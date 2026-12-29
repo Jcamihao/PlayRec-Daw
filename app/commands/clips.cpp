@@ -79,6 +79,9 @@ Status printClips(IClips& clips, const Arguments& args)
         if (clip.scene) {
             std::cout << " cena " << *clip.scene;
         }
+        if (clip.colour) {
+            std::cout << " cor " << clip.colour->hex();
+        }
         std::cout << '\n';
     }
     return Status{std::monostate{}};

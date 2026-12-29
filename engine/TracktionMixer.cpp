@@ -13,8 +13,8 @@ float toSliderPosition(GainDb gain)
 template <class Operation>
 Status withVolumePlugin(const EngineContext& context, Id id, Operation&& operation)
 {
-    return withTrack(context, id, [&operation](tracktion::Edit& edit, tracktion::AudioTrack& track) -> Status {
-        auto* plugin = track.getVolumePlugin();
+    return withAnyTrack(context, id, [&operation](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        auto* plugin = volumePluginOf(track);
         if (plugin == nullptr) {
             return Error{"faixa sem controle de volume"};
         }
@@ -69,7 +69,7 @@ Status TracktionMixer::setMasterGain(GainDb gain)
 // setMute/setSolo do Tracktion não usam UndoManager: escrever no estado para ter undo.
 Status TracktionMixer::setTrackFlag(Id id, const char* property, bool enabled)
 {
-    return withTrack(context_, id, [this, property, enabled](tracktion::Edit& edit, tracktion::AudioTrack& track) {
+    return withAnyTrack(context_, id, [this, property, enabled](tracktion::Edit& edit, tracktion::Track& track) {
         context_.beginChange(edit);
         track.state.setProperty(juce::Identifier{property}, enabled, &edit.getUndoManager());
         return success();

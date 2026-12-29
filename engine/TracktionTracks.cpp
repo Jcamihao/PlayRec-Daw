@@ -1,5 +1,6 @@
 #include "engine/TracktionTracks.h"
 
+#include "engine/Colours.h"
 #include "engine/RecordingInputs.h"
 #include "engine/Tracks.h"
 
@@ -8,21 +9,21 @@
 namespace daw {
 namespace {
 // Valores fora da faixa (arquivo editado à mão) são limitados; NaN vira 0.
-GainDb gainOf(tracktion::AudioTrack& track)
+GainDb gainOf(tracktion::Track& track)
 {
-    auto* plugin = track.getVolumePlugin();
+    auto* plugin = volumePluginOf(track);
     const double db = plugin != nullptr ? plugin->getVolumeDb() : 0.0;
     return GainDb::from(std::clamp(db, -100.0, 6.0)).value_or(*GainDb::from(0.0));
 }
 
-Pan panOf(tracktion::AudioTrack& track)
+Pan panOf(tracktion::Track& track)
 {
-    auto* plugin = track.getVolumePlugin();
+    auto* plugin = volumePluginOf(track);
     const double pan = plugin != nullptr ? plugin->getPan() : 0.0;
     return Pan::from(std::clamp(pan, -1.0, 1.0)).value_or(*Pan::from(0.0));
 }
 
-TrackInfo describe(tracktion::AudioTrack& track)
+TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
 {
     return TrackInfo{track.itemID.getRawID(),
                      toUtf8(track.getName()),
@@ -31,24 +32,21 @@ TrackInfo describe(tracktion::AudioTrack& track)
                      panOf(track),
                      track.isMuted(false),
                      track.isSolo(false),
-                     isArmed(track)};
+                     isArmed(track),
+                     group,
+                     colourOf(track.state)};
 }
 
-// moveTrack só posiciona com segurança "depois de outra faixa": para ir ao topo,
-// move para depois da primeira e então passa a primeira para depois dela.
-void moveToIndex(tracktion::Edit& edit, tracktion::AudioTrack& track,
-                 juce::Array<tracktion::AudioTrack*> others, int index)
+// Ordem de árvore: cada faixa seguida dos membros, se for grupo.
+void appendTracks(tracktion::Edit& edit, tracktion::Track* parent, std::optional<Id> group,
+                  std::vector<TrackInfo>& tracks)
 {
-    const auto after = [](const tracktion::AudioTrack& preceding) {
-        return tracktion::TrackInsertPoint(tracktion::EditItemID(), preceding.itemID);
-    };
-    if (index > 0) {
-        edit.moveTrack(&track, after(*others[index - 1]));
-        return;
+    for (auto* track : siblingsOf(edit, parent)) {
+        tracks.push_back(describe(*track, group));
+        if (track->isFolderTrack()) {
+            appendTracks(edit, track, track->itemID.getRawID(), tracks);
+        }
     }
-    auto* first = others.getFirst();
-    edit.moveTrack(&track, after(*first));
-    edit.moveTrack(first, after(track));
 }
 }  // namespace
 
@@ -72,16 +70,16 @@ Result<Id> TracktionTracks::add(TrackKind kind, const std::string& name)
 
 Status TracktionTracks::remove(Id id)
 {
-    return withTrack(context_, id, [this](tracktion::Edit& edit, tracktion::AudioTrack& track) {
+    return withAnyTrack(context_, id, [this](tracktion::Edit& edit, tracktion::Track& track) {
         context_.beginChange(edit);
-        edit.deleteTrack(&track);
+        edit.deleteTrack(&track);  // grupo: as faixas dentro vão junto, num só undo
         return success();
     });
 }
 
 Status TracktionTracks::rename(Id id, const std::string& name)
 {
-    return withTrack(context_, id, [this, &name](tracktion::Edit& edit, tracktion::AudioTrack& track) -> Status {
+    return withAnyTrack(context_, id, [this, &name](tracktion::Edit& edit, tracktion::Track& track) -> Status {
         if (name.empty()) {
             return Error{"nome vazio"};
         }
@@ -93,16 +91,16 @@ Status TracktionTracks::rename(Id id, const std::string& name)
 
 Status TracktionTracks::move(Id id, int index)
 {
-    return withTrack(context_, id, [this, index](tracktion::Edit& edit, tracktion::AudioTrack& track) -> Status {
-        auto others = tracktion::getAudioTracks(edit);
-        const int current = others.indexOf(&track);
-        others.remove(current);
-        if (index < 0 || index > others.size()) {
+    return withAnyTrack(context_, id, [this, index](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        // Posição entre os irmãos do mesmo nível: não troca de grupo.
+        const auto parent = track.getParentTrack();
+        const int count = siblingsOf(edit, parent).size();
+        if (index < 0 || index >= count) {
             return Error{"posição inválida"};
         }
-        if (index != current) {
+        if (index != siblingsOf(edit, parent).indexOf(&track)) {
             context_.beginChange(edit);
-            moveToIndex(edit, track, others, index);
+            placeTrack(edit, track, parent, index);
         }
         return success();
     });
@@ -110,7 +108,10 @@ Status TracktionTracks::move(Id id, int index)
 
 Status TracktionTracks::arm(Id id, bool armed)
 {
-    return withTrack(context_, id, [this, armed](tracktion::Edit& edit, tracktion::AudioTrack& track) {
+    return withAnyTrack(context_, id, [this, armed](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        if (track.isFolderTrack()) {
+            return Error{"grupo não pode ser armado; arme uma faixa dentro dele"};
+        }
         context_.markChanged();  // armar não entra no undo
         track.state.setProperty(armedProperty, armed, nullptr);
         const auto connected = connectArmedInputs(edit);
@@ -120,13 +121,20 @@ Status TracktionTracks::arm(Id id, bool armed)
     });
 }
 
+Status TracktionTracks::setColour(Id id, std::optional<Colour> colour)
+{
+    return withAnyTrack(context_, id, [this, colour](tracktion::Edit& edit, tracktion::Track& track) {
+        context_.beginChange(edit);
+        writeColour(track.state, colour, edit.getUndoManager());
+        return success();
+    });
+}
+
 Result<std::vector<TrackInfo>> TracktionTracks::list() const
 {
     return context_.withEdit([](tracktion::Edit& edit) -> Result<std::vector<TrackInfo>> {
         std::vector<TrackInfo> tracks;
-        for (auto* track : tracktion::getAudioTracks(edit)) {
-            tracks.push_back(describe(*track));
-        }
+        appendTracks(edit, nullptr, std::nullopt, tracks);
         return tracks;
     });
 }

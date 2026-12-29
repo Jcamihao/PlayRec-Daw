@@ -2,5 +2,5 @@
 
 
 namespace daw {
-enum class TrackKind { audio, midi };
+enum class TrackKind { audio, midi, group };
 }  // namespace daw

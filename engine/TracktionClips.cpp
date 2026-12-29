@@ -1,6 +1,7 @@
 #include "engine/TracktionClips.h"
 
 #include "engine/Clips.h"
+#include "engine/Colours.h"
 #include "engine/Slots.h"
 #include "engine/Tracks.h"
 
@@ -19,7 +20,8 @@ ClipInfo describe(tracktion::Edit& edit, const tracktion::AudioTrack& track, con
                     toUtf8(clip.getName()),
                     start,
                     Beats{end.value - start.value},
-                    scene};
+                    scene,
+                    colourOf(clip.state)};
 }
 }  // namespace
 
@@ -132,6 +134,19 @@ Status TracktionClips::remove(Id clipId)
         }
         context_.beginChange(edit);
         clip->removeFromParent();
+        return success();
+    });
+}
+
+Status TracktionClips::setColour(Id clipId, std::optional<Colour> colour)
+{
+    return context_.withEdit([this, clipId, colour](tracktion::Edit& edit) -> Status {
+        auto* clip = findClip(edit, clipId);
+        if (clip == nullptr) {
+            return Error{"clipe não encontrado"};
+        }
+        context_.beginChange(edit);
+        writeColour(clip->state, colour, edit.getUndoManager());
         return success();
     });
 }

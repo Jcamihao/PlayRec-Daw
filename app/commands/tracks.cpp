@@ -55,6 +55,30 @@ Status armTrack(ITracks& tracks, const Arguments& args)
     return id && armed ? tracks.arm(*id, *armed) : usageError(armUsage);
 }
 
+// Árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos.
+void printLevel(const std::vector<TrackInfo>& tracks, std::optional<Id> group, const std::string& indent)
+{
+    int index = 0;
+    for (const auto& track : tracks) {
+        if (track.group != group) {
+            continue;
+        }
+        const std::string label = track.kind == TrackKind::midi    ? "midi "
+                                  : track.kind == TrackKind::group ? "group"
+                                                                   : "audio";
+        std::cout << indent << index++ << ": id " << track.id << ' ' << label << " \"" << track.name << "\" gain "
+                  << track.gain.value() << " dB pan " << track.pan.value() << (track.mute ? " mute" : "")
+                  << (track.solo ? " solo" : "") << (track.armed ? " armada" : "");
+        if (track.colour) {
+            std::cout << " cor " << track.colour->hex();
+        }
+        std::cout << '\n';
+        if (track.kind == TrackKind::group) {
+            printLevel(tracks, track.id, indent + "  ");
+        }
+    }
+}
+
 Status printTracks(ITracks& tracks, const Arguments& args)
 {
     if (!args.empty()) {
@@ -64,13 +88,7 @@ Status printTracks(ITracks& tracks, const Arguments& args)
     if (!list.ok()) {
         return list.error();
     }
-    int index = 0;
-    for (const auto& track : list.value()) {
-        std::cout << index++ << ": id " << track.id << (track.kind == TrackKind::midi ? " midi  \"" : " audio \"")
-                  << track.name << "\" gain " << track.gain.value() << " dB pan " << track.pan.value()
-                  << (track.mute ? " mute" : "") << (track.solo ? " solo" : "") << (track.armed ? " armada" : "")
-                  << '\n';
-    }
+    printLevel(list.value(), std::nullopt, "");
     return Status{std::monostate{}};
 }
 

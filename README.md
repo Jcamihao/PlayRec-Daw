@@ -43,17 +43,22 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `click on\|off` | Metrônomo (sem undo) |
 | `countin off\|1\|2` | Contagem antes de gravar, em compassos (sem undo; vale para todos os projetos) |
 | `track add audio\|midi [nome]` | Cria faixa e mostra o id |
-| `track rm <id>` | Remove a faixa |
+| `track rm <id>` | Remove a faixa ou grupo (grupo: apaga também as faixas dentro) |
 | `track rename <id> <nome>` | Renomeia a faixa |
-| `track move <id> <posição>` | Reordena (0 = primeira) |
+| `track move <id> <posição>` | Reordena entre os irmãos do mesmo nível (0 = primeira); não muda de grupo |
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
-| `track ls` | Lista as faixas |
+| `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
+| `group add <nome> <faixa> [faixa...]` | Cria grupo (submix) com as faixas, na ordem atual, na posição da primeira; mostra o id. Faixa já em grupo ou id repetido recusa |
+| `group rm <grupo>` | Desagrupa: as faixas voltam ao nível de cima, na mesma posição e ordem; o grupo some |
+| `group move <faixa> <grupo>\|none` | Move a faixa para o fim do grupo, ou para fora (logo depois do grupo). Um nível só |
+| `color track <id> <#RRGGBB>\|default` | Cor da faixa ou do grupo (tem undo; sem `default`, volta ao padrão) |
+| `color clip <id> <#RRGGBB>\|default` | Cor do clipe da timeline ou do slot |
 | `clip import <faixa> <arquivo> <início>` | Importa áudio numa faixa de áudio (posições e durações em tempos) |
 | `clip midi <faixa> <início> <duração>` | Cria clipe MIDI vazio numa faixa MIDI |
 | `clip mv <clipe> <faixa> <início>` | Move o clipe (faixa do mesmo tipo) |
 | `clip split <clipe> <posição>` | Corta o clipe na posição e mostra o id da segunda parte |
 | `clip rm <clipe>` | Apaga o clipe |
-| `clip ls` | Lista os clipes da timeline e dos slots (com a cena) |
+| `clip ls` | Lista os clipes da timeline e dos slots (com a cena e a cor própria, se houver) |
 | `note add <clipe> <altura> <início> <duração> [velocidade]` | Cria nota (início relativo ao clipe; velocidade padrão 100) |
 | `note set <clipe> <nota> <altura> <início> <duração> <velocidade>` | Altera a nota |
 | `note rm <clipe> <nota>` | Apaga a nota |
@@ -71,7 +76,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `stop track <faixa>` | Para os clipes da faixa (na quantização) |
 | `stop all` | Para todos os clipes (na quantização) |
 | `quantize none\|beat\|bar` | Quantização de lançamento (padrão: bar) |
-| `gain <id> <dB>` | Volume da faixa (-100 a +6) |
+| `gain <id> <dB>` | Volume da faixa ou grupo (-100 a +6) |
 | `pan <id> <valor>` | Pan (-1 a 1) |
 | `mute <id> on\|off` | Silencia a faixa |
 | `solo <id> on\|off` | Solo da faixa |

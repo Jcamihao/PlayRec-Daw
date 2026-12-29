@@ -177,10 +177,11 @@ Result<Id> TracktionSession::importAudio(Id trackId, int scene, const std::files
 Status TracktionSession::launchClip(Id trackId, int scene)
 {
     return context_.withEdit([this, trackId, scene](tracktion::Edit& edit) -> Status {
-        auto* track = findTrack(edit, trackId);
-        if (track == nullptr) {
-            return Error{"faixa não encontrada"};
+        const auto found = findAudioTrack(edit, trackId);
+        if (!found.ok()) {
+            return found.error();
         }
+        auto* track = found.value();
         if (!hasScene(edit, scene)) {
             return Error{"cena não encontrada"};
         }
@@ -214,8 +215,9 @@ Status TracktionSession::launchScene(int scene)
 
 Status TracktionSession::stopTrack(Id trackId)
 {
-    return withTrack(context_, trackId, [](tracktion::Edit& edit, tracktion::AudioTrack& track) {
-        stopSlotClips(track, launchPosition(edit));
+    return withAnyTrack(context_, trackId, [](tracktion::Edit& edit, tracktion::Track& track) {
+        const auto at = launchPosition(edit);
+        forEachAudioTrackIn(track, [at](tracktion::AudioTrack& audio) { stopSlotClips(audio, at); });
         return success();
     });
 }

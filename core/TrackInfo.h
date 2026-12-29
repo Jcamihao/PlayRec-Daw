@@ -1,9 +1,11 @@
 #pragma once
 
+#include "core/Colour.h"
 #include "core/GainDb.h"
 #include "core/Id.h"
 #include "core/Pan.h"
 #include "core/TrackKind.h"
+#include <optional>
 #include <string>
 
 namespace daw {
@@ -16,5 +18,7 @@ struct TrackInfo {
     bool mute;
     bool solo;
     bool armed;
+    std::optional<Id> group;      // grupo do nível de cima; nullopt no topo
+    std::optional<Colour> colour;  // cor própria; nullopt = padrão
 };
 }  // namespace daw

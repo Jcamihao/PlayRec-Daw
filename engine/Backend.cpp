@@ -4,6 +4,7 @@
 #include "engine/TracktionClips.h"
 #include "engine/TracktionDevices.h"
 #include "engine/TracktionExporter.h"
+#include "engine/TracktionGroups.h"
 #include "engine/TracktionHistory.h"
 #include "engine/TracktionMixer.h"
 #include "engine/TracktionNotes.h"
@@ -22,6 +23,7 @@ struct Backend::Impl {
     TracktionHistory history{context};
     TracktionDevices devices{context};
     TracktionTracks tracks{context};
+    TracktionGroups groups{context};
     TracktionMixer mixer{context};
     TracktionClips clips{context};
     TracktionNotes notes{context};
@@ -42,6 +44,7 @@ IDevices& Backend::devices() { return impl_->devices; }
 ITracks& Backend::tracks() { return impl_->tracks; }
 IMixer& Backend::mixer() { return impl_->mixer; }
 IClips& Backend::clips() { return impl_->clips; }
+IGroups& Backend::groups() { return impl_->groups; }
 INotes& Backend::notes() { return impl_->notes; }
 IPlugins& Backend::plugins() { return impl_->plugins; }
 ISession& Backend::session() { return impl_->session; }

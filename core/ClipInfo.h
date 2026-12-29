@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Beats.h"
+#include "core/Colour.h"
 #include "core/Id.h"
 #include <optional>
 #include <string>
@@ -13,5 +14,6 @@ struct ClipInfo {
     Beats start;
     Beats length;
     std::optional<int> scene;
+    std::optional<Colour> colour;  // só a cor própria do clipe; nullopt = padrão
 };
 }  // namespace daw
