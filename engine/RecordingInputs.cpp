@@ -3,6 +3,7 @@
 #include "engine/Tracks.h"
 
 #include <algorithm>
+#include <iostream>
 
 namespace daw {
 namespace {
@@ -184,6 +185,7 @@ bool inputDeviceExists(tracktion::Engine& engine, const std::string& name, bool 
         return false;
     }
     for (const auto* device : manager.getWaveInputDevices()) {
+        std::cerr << "wavein: [" << toUtf8(device->getName()) << "] enabled=" << device->isEnabled() << '\n';  // PROBE temporário
         if (device->getName().equalsIgnoreCase(target)) {
             return true;
         }
