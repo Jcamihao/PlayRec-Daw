@@ -77,6 +77,8 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 - Pedido do dono (2026-12-29): painel navegador na lateral para escolher plugins VST3, samples e afins, com busca, filtros e favoritos. O backend só tem `plugin scan`/`load` e importação de áudio.
 
+- Pedido do dono (2026-12-29): barra superior nos moldes da do Ableton. Proposta, a confirmar com o dono: incluir tap tempo, fórmula de compasso, seguir o cursor, teclado do computador como MIDI, taxa de amostragem e CPU; deixar de fora Link, groove, escala, automação, punch, capture e mapeamento de teclas/MIDI.
+
 ## 6. Onde parou
 
 Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view e exportação WAV. Conferência feita só com `g++ -fsyntax-only` no WSL.
