@@ -15,6 +15,7 @@ public:
     Status move(Id track, int index) override;
     Status arm(Id track, bool armed) override;
     Status setColour(Id track, std::optional<Colour> colour) override;
+    Status setInput(Id track, std::optional<std::string> device) override;
     Result<std::vector<TrackInfo>> list() const override;
 
 private:

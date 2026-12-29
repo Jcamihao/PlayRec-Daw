@@ -34,7 +34,8 @@ TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
                      track.isSolo(false),
                      isArmed(track),
                      group,
-                     colourOf(track.state)};
+                     colourOf(track.state),
+                     inputOf(track)};
 }
 
 // Ordem de árvore: cada faixa seguida dos membros, se for grupo.
@@ -131,6 +132,41 @@ Status TracktionTracks::setColour(Id id, std::optional<Colour> colour)
         context_.beginChange(edit);
         writeColour(track.state, colour, edit.getUndoManager());
         return success();
+    });
+}
+
+Status TracktionTracks::setInput(Id id, std::optional<std::string> device)
+{
+    return withAnyTrack(context_, id, [this, &device](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        if (track.isFolderTrack()) {
+            return Error{"grupo não tem entrada; escolha em cada faixa"};
+        }
+        if (device && !device->empty()) {
+            const auto names = inputDeviceNames(edit.engine, kindOf(track) == TrackKind::midi);
+            const auto wanted = toJuceString(*device);
+            const auto found = std::any_of(names.begin(), names.end(),
+                                           [&wanted](const std::string& name) {
+                                               return toJuceString(name).equalsIgnoreCase(wanted);
+                                           });
+            if (!found) {
+                std::string list;
+                for (const auto& name : names) {
+                    list += (list.empty() ? "" : " | ") + name;
+                }
+                return Error{"entrada não encontrada: " + *device +
+                             (list.empty() ? std::string{" (nenhuma entrada disponível)"}
+                                           : " (use uma das portas da entrada escolhida: " + list + ")")};
+            }
+        } else {
+            device = std::nullopt;
+        }
+        context_.beginChange(edit);
+        track.state.setProperty(inputProperty, device ? toJuceString(*device) : juce::String{},
+                                &edit.getUndoManager());
+        const auto connected = connectArmedInputs(edit);  // vale já para a gravação
+        edit.restartPlayback();
+        context_.notifyListeners();
+        return connected;
     });
 }
 

@@ -6,7 +6,9 @@
 
 A fase 1 das telas está na `develop` (merge 3039f99, build Release verde em 2026-12-29): app `build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe` no clone `C:\Users\johnm\dev\myDAW`. Console: `build\Release\daw_console.exe`. Compilar com VS Build Tools 2022. Submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`). Projetos de teste só em `C:\Users\johnm\dev\daw-test`.
 
-Próximo: entrada por faixa e leitura de nível no backend, depois a fase 2 das telas.
+Item 1 do `docs/PROMPT-CONTINUAR.md` está pronto e na `develop` (branch `feat/entrada-e-nivel`): **entrada por faixa** (`track in <id> <porta|padrao>`; porta é um canal da entrada escolhida em `in` — ex.: "Input channel 1" — e o erro lista as disponíveis; salvo em `dawInput`, com undo) e **nível/pico** (porta `ILevels`; `level ls`, `level reset <id|master>`; conferido no Windows: master -6,8 dB com clique tocando, pico retido, reset ok; `rec` gravou WAV de verdade com `track in` aplicado). Detalhe do motor: medidor só se mexe com o transporte rodando; medidor de grupo ainda não (motor não mede submix). Próximo: **item 2, `feat/telas-timeline`** — timeline e lista de faixas idênticas aos mockups (Faixas, Grupo*, Cor*, SeletorCor), conferidas por `--snapshot` contra o mockup renderizado.
+
+Fluxo que fechou o loop nesta máquina (WSL + Windows do dono): código no repo WSL e push; no Windows `git pull --ff-only \\wsl.localhost\Ubuntu\home\caminhao\coding\myDAW <branch>` (o git do Windows não tem chave SSH; host keys do GitHub gravados em `C:\Users\johnm\.ssh\known_hosts` com fingerprint conferido); build com `C:\Users\johnm\build-feat.bat` chamado por `cmd.exe`; console exercitado por PowerShell via stdin/stdout (padrão `smoke2.ps1`; nunca chamar `ReadLineAsync` com tarefa anterior pendurada).
 
 Não verificado: escala do Windows 125-200%, troca de monitor, redimensionar ao vivo, mouse e teclado reais, ícone no Explorer; o dono ainda não conferiu o app. Lista de plugins do navegador desligada (o scan trava a tela).
 
@@ -31,7 +33,7 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch: nenhuma aberta (`feat/telas-base` mergeada na `develop` em 2026-12-29 e apagada)
+- Branch: nenhuma aberta (`feat/telas-base` e `feat/entrada-e-nivel` mergeadas na `develop` em 2026-12-29 e apagadas)
 - Base para a próxima: `develop`
 
 ## 3. Stack
@@ -125,7 +127,7 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 - Gravando, `save`, `undo` e `redo` recusam, e `new`, `open`, `close` e `quit` tratam o projeto como não salvo. Conferir no Windows.
 - `click` e `countin` não têm undo.
 - Gravação: `track arm` e `rec` ligam a entrada padrão (áudio) e todas as entradas MIDI ativas às faixas armadas. `midiin` e mudança na lista de dispositivos religam as faixas armadas. Conferir no Windows com a UMC2, inclusive MIDI ao vivo e o arquivo gravado na pasta do projeto.
-- Várias faixas de áudio armadas gravam a mesma entrada (não há escolha de entrada por faixa).
+- Várias faixas de áudio armadas gravam a mesma entrada (não há escolha de entrada por faixa). **Resolvido em 2026-12-29**: `track in` por faixa; conferido com gravação real no fifine. Não conferido: duas portas na UMC2 (ouvir cada canal), undo do `track in`, nível MIDI em faixa MIDI.
 - Session view (tarefa 7) nunca rodou: lançamento, quantização, loop de slot, notas em slot, desfazer de cenas.
 - Áudio em slot usa SoundTouch (LGPL, ligado no CMake) para seguir o andamento; qualidade e compilação no MSVC não conferidas.
 - `stop` do transporte para os slots e devolve as faixas à timeline. `stop track|all` só para os clipes: a timeline da faixa fica muda até o `stop`.
@@ -146,11 +148,15 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 - Export responde "áudio ainda sendo preparado, tente de novo" se o proxy de um clipe (MP3, OGG, FLAC ou áudio esticado) não está pronto, e pede a geração. Conferir no Windows que a tentativa seguinte passa.
 - Conferir se o export marca o projeto como "com alterações não salvas".
 
+### Entrada por faixa e nível/pico (branch `feat/entrada-e-nivel`, 2026-12-29)
+
+Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entrada-e-nivel.md`. Core: `TrackInfo.input`, `ITracks::setInput`, `LevelInfo`, `ILevels`. Engine: `dawInput` no estado da faixa, roteamento por faixa em `RecordingInputs`, `TracktionLevels` (lê `LevelMeterPlugin` por faixa e `masterLevels` do contexto de reprodução; pico nosso, retido até reset). Console: `track in`, `track ls` mostra `entrada "..."`, `level ls`, `level reset`. Conferido no Windows (build verde + scripts): validações com lista de portas, `track ls`, `save`/`open` preservando, `rec` com WAV gravado, `level` se mexendo com `play`/`click`, `level reset`. Medidor de grupo (submix) ainda não sai no `level ls` nem na tela.
+
 ## 7. O que falta
 
-1. Testar o que falta do roteiro (ver "NÃO verificado"); pode ser junto com as telas.
-2. Rodar no Claude Design o prompt de `docs/design/PROMPT-TELAS.md` (pronto), com as imagens de `docs/referencias/`.
-3. Telas e testes automatizados.
+1. Item 2 do `PROMPT-CONTINUAR.md`: `feat/telas-timeline` — timeline e lista de faixas idênticas aos mockups (grupos, cores, entrada, mudo, solo, armar, volume, pan), conferidas por `--snapshot` contra o mockup renderizado. Depois disso, o prompt manda **parar e mostrar** ao dono.
+2. Testar o que falta do roteiro (ver "NÃO verificado"); pode ser junto com as telas.
+3. Telas fases 3 a 7 (mixer, session view, takes, piano roll/plugins, navegador) e testes automatizados.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
 
 ## 8. Desafios e riscos

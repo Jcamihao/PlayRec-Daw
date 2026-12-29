@@ -57,19 +57,26 @@ tracktion::InputDeviceInstance* chooseWaveInput(tracktion::Engine& engine, const
     return first;
 }
 
-Status connect(tracktion::InputDeviceInstance& input, tracktion::Edit& edit, TrackKind kind)
+Status connect(tracktion::InputDeviceInstance& input, tracktion::Track& track)
 {
-    for (auto* track : tracktion::getAudioTracks(edit)) {
-        if (!isArmed(*track) || kindOf(*track) != kind) {
-            continue;
-        }
-        const auto target = input.setTarget(track->itemID, false, nullptr);
-        if (!target) {
-            return Error{toUtf8(target.error())};
-        }
-        input.setRecordingEnabled(track->itemID, true);
+    const auto target = input.setTarget(track.itemID, false, nullptr);
+    if (!target) {
+        return Error{toUtf8(target.error())};
     }
+    input.setRecordingEnabled(track.itemID, true);
     return success();
+}
+
+// Instância cujo dispositivo tem esse nome (comparação sem maiúsculas/minúsculas).
+tracktion::InputDeviceInstance* findInput(const Instances& inputs, const juce::String& name)
+{
+    for (auto* input : inputs) {
+        if ((isWaveInput(*input) || isMidiInput(*input))
+            && input->getInputDevice().getName().equalsIgnoreCase(name)) {
+            return input;
+        }
+    }
+    return nullptr;
 }
 
 Status disconnectAll(const Instances& inputs)
@@ -81,6 +88,53 @@ Status disconnectAll(const Instances& inputs)
         const auto cleared = tracktion::clearFromTargets(*input, nullptr);
         if (cleared.failed()) {
             return Error{toUtf8(cleared.getErrorMessage())};
+        }
+    }
+    return success();
+}
+// O que a faixa armada pede: a entrada dela, ou a padrão sem escolha. Erro se a escolhida sumiu.
+Status connectArmedAudioTrack(tracktion::Edit& edit, const Instances& inputs,
+                              tracktion::AudioTrack& track,
+                              tracktion::InputDeviceInstance*& defaultWave)
+{
+    const auto desired = inputOf(track);
+    tracktion::InputDeviceInstance* input = nullptr;
+    if (desired) {
+        input = findInput(inputs, toJuceString(*desired));
+        if (input == nullptr || !isWaveInput(*input)) {
+            return Error{"a faixa \"" + toUtf8(track.getName()) + "\" não encontrou a entrada \"" + *desired + "\""};
+        }
+    } else {
+        if (defaultWave == nullptr) {
+            defaultWave = chooseWaveInput(edit.engine, inputs);
+        }
+        input = defaultWave;
+    }
+    if (input == nullptr) {
+        return success();  // sem entrada padrão: checkArmedTracksHaveInput avisa na hora do rec
+    }
+    return connect(*input, track);
+}
+
+Status connectArmedMidiTrack(tracktion::Edit& edit, const Instances& inputs, tracktion::AudioTrack& track)
+{
+    const auto desired = inputOf(track);
+    if (desired) {
+        auto* input = findInput(inputs, toJuceString(*desired));
+        if (input == nullptr || !isMidiInput(*input)) {
+            return Error{"a faixa \"" + toUtf8(track.getName()) + "\" não encontrou a entrada MIDI \"" + *desired + "\""};
+        }
+        recordMidiAsNewClips(input->getInputDevice());
+        return connect(*input, track);
+    }
+    for (auto* input : inputs) {
+        if (!isMidiInput(*input)) {
+            continue;
+        }
+        recordMidiAsNewClips(input->getInputDevice());
+        const auto connected = connect(*input, track);
+        if (!connected.ok()) {
+            return connected;
         }
     }
     return success();
@@ -101,22 +155,38 @@ Status connectArmedInputs(tracktion::Edit& edit)
     if (!cleared.ok()) {
         return cleared;
     }
-    if (auto* wave = chooseWaveInput(edit.engine, inputs)) {
-        const auto connected = connect(*wave, edit, TrackKind::audio);
+    tracktion::InputDeviceInstance* defaultWave = nullptr;
+    for (auto* track : tracktion::getAudioTracks(edit)) {
+        if (!isArmed(*track)) {
+            continue;
+        }
+        const auto connected = kindOf(*track) == TrackKind::midi
+                                   ? connectArmedMidiTrack(edit, inputs, *track)
+                                   : connectArmedAudioTrack(edit, inputs, *track, defaultWave);
         if (!connected.ok()) {
             return connected;
         }
     }
-    for (auto* input : inputs) {
-        if (isMidiInput(*input)) {
-            recordMidiAsNewClips(input->getInputDevice());
-            const auto connected = connect(*input, edit, TrackKind::midi);
-            if (!connected.ok()) {
-                return connected;
-            }
+    return success();
+}
+
+std::vector<std::string> inputDeviceNames(tracktion::Engine& engine, bool midi)
+{
+    auto& manager = engine.getDeviceManager();
+    manager.dispatchPendingUpdates();
+    std::vector<std::string> names;
+    if (midi) {
+        for (const auto& device : manager.getMidiInDevices()) {
+            names.push_back(toUtf8(device->getName()));
+        }
+        return names;
+    }
+    for (const auto* device : manager.getWaveInputDevices()) {
+        if (device->getDeviceType() == tracktion::InputDevice::waveDevice) {
+            names.push_back(toUtf8(device->getName()));  // as portas da entrada escolhida em in
         }
     }
-    return success();
+    return names;
 }
 
 Status checkArmedTracksHaveInput(tracktion::Edit& edit)

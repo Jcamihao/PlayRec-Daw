@@ -4,11 +4,15 @@
 #include "core/TrackKind.h"
 #include "engine/EngineContext.h"
 
+#include <optional>
+#include <string>
+
 // Interno ao engine/: não incluir de app/.
 namespace daw {
 // Propriedades próprias no estado da faixa; salvas junto com o projeto.
 inline const juce::Identifier kindProperty{"dawKind"};
 inline const juce::Identifier armedProperty{"dawArmed"};
+inline const juce::Identifier inputProperty{"dawInput"};
 inline const juce::String midiKind{"midi"};
 
 inline TrackKind kindOf(const tracktion::Track& track)
@@ -22,6 +26,16 @@ inline TrackKind kindOf(const tracktion::Track& track)
 inline bool isArmed(const tracktion::Track& track)
 {
     return static_cast<bool>(track.state[armedProperty]);
+}
+
+// Entrada escolhida para a faixa; vazio = padrão.
+inline std::optional<std::string> inputOf(const tracktion::Track& track)
+{
+    const auto name = track.state[inputProperty].toString().trim();
+    if (name.isEmpty()) {
+        return std::nullopt;
+    }
+    return toUtf8(name);
 }
 
 // Faixa ou grupo do usuário (nunca as fixas: tempo, marcadores, master); nullptr se o id não existe.

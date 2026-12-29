@@ -20,6 +20,8 @@ public:
     virtual Status move(Id track, int index) = 0;
     virtual Status arm(Id track, bool armed) = 0;
     virtual Status setColour(Id track, std::optional<Colour> colour) = 0;  // nullopt = padrão
+    // Entrada desta faixa (nome como em devices); nullopt = padrão. Só faixas de áudio e MIDI.
+    virtual Status setInput(Id track, std::optional<std::string> device) = 0;
     virtual Result<std::vector<TrackInfo>> list() const = 0;
 };
 }  // namespace daw
