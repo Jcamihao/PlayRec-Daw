@@ -26,7 +26,7 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 | 20 | Download de áudio do YouTube | ideia do Stem-Machine; só conteúdo com permissão | pendente |
 
 | 21 | Canal de entrada por faixa (hoje todas gravam a mesma entrada) | antes da fase 2 das telas | pendente |
-| 22 | Automação de volume, pan e parâmetros de plugin, desenhada na timeline | decidido pelo dono em 2026-12-29; cabeçalho da faixa escolhe o alvo | pendente |
+| 22 | Automação de volume, pan e parâmetros de plugin, desenhada na timeline | decidido pelo dono em 2026-12-29; cabeçalho da faixa escolhe o alvo; a linha só aparece com um alvo selecionado | pendente |
 
 O cabeçalho de cada faixa tem (pedido do dono, 2026-12-29): alvo de automação (dispositivo e parâmetro), canal de entrada, ativar/mudo, solo, armar, volume e pan.
 
