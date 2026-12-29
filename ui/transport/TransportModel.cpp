@@ -36,10 +36,10 @@ TransportView readTransportView(Backend& backend)
         view.countIn = countIn.value();
     }
     if (const auto beats = backend.transport().beats(); beats.ok()) {
-        view.beats = beats.value().value;
+        view.beats = std::max(0.0, beats.value().value);  // contagem deixa a posição negativa
     }
     if (const auto position = backend.transport().position(); position.ok()) {
-        view.seconds = position.value().value;
+        view.seconds = std::max(0.0, position.value().value);
     }
     if (const auto canUndo = backend.history().canUndo(); canUndo.ok()) {
         view.canUndo = canUndo.value();
@@ -47,6 +47,9 @@ TransportView readTransportView(Backend& backend)
     if (const auto canRedo = backend.history().canRedo(); canRedo.ok()) {
         view.canRedo = canRedo.value();
     }
+    const auto device = backend.devices().status();
+    view.sampleRate = device.sampleRate;
+    view.hasInput = !device.input.empty();
     return view;
 }
 

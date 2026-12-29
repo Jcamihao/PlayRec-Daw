@@ -21,6 +21,19 @@ cmake --build build --config Release
 
 O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Tracktion usa SSH e não é necessário, pois o projeto usa `third_party/JUCE` direto.
 
+## Atalhos do app
+
+| Atalho | O que faz |
+| --- | --- |
+| `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | Novo, abrir, salvar |
+| `Ctrl+Z` / `Ctrl+Y` (ou `Ctrl+Shift+Z`) | Desfazer, refazer |
+| `Ctrl+B` | Recolhe ou abre o navegador |
+| `Ctrl+T` | Cria faixa de áudio vazia |
+| `Ctrl+Shift+T` | Cria faixa MIDI vazia |
+| Espaço | Tocar ou parar |
+
+O app abre sempre com um projeto vazio "Sem título"; o primeiro salvar pergunta o nome e leva junto o que foi gravado.
+
 ## Comandos
 
 Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando responde `ok` ou `erro: ...`.
@@ -31,6 +44,8 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `new <arquivo>` | Cria projeto (não sobrescreve) |
 | `open <arquivo>` | Abre projeto |
 | `save` | Salva o projeto |
+| `untitled` | Projeto vazio sem título (rascunho em `%APPDATA%\DAW\rascunhos`) |
+| `saveas <arquivo>` | Grava em outro arquivo levando o áudio do rascunho; não sobrescreve |
 | `close` | Fecha o projeto |
 | `play` | Toca |
 | `stop` | Para o transporte e os slots; o próximo `play` toca a timeline |
@@ -124,7 +139,7 @@ Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta>` grava PN
 
 Temas: espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `espaco`.
 
-Atalhos: Espaço (play/stop), Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z, Ctrl+Y (ou Ctrl+Shift+Z).
+Atalhos: ver [Atalhos do app](#atalhos-do-app).
 
 Fontes embutidas (SIL OFL, licenças em `assets/fonts`): IBM Plex Sans, Doto e Archivo (instância estática 800, largura 120, gerada de Archivo[wdth,wght]).
 

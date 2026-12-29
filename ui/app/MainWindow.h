@@ -9,7 +9,7 @@ class Backend;
 }
 
 namespace daw::ui {
-// Janela principal: sem barra nativa (o título é da MainView), redimensionável, mínimo 1280x720.
+// Janela principal: sem barra nativa (o título é da MainView), redimensionável, abre dentro da área útil do monitor.
 class MainWindow : public juce::DocumentWindow {
 public:
     explicit MainWindow(Backend& backend);

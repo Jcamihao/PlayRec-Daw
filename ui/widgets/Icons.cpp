@@ -38,6 +38,17 @@ IconSpec specOf(Icon icon)
         case Icon::close: return {10, 1.6f, R"(<path d="M2 2 8 8M8 2 2 8"/>)"};
         case Icon::minimise: return {10, 1.3f, R"(<path d="M1 5h8"/>)"};
         case Icon::maximise: return {10, 1.3f, R"(<path d="M1.5 1.5h7v7h-7z"/>)"};
+        case Icon::search: return {16, 1.8f, R"(<path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.5 10.5 14 14"/>)"};
+        case Icon::collapse: return {16, 2.2f, R"(<path d="M8 3 3 8l5 5M13.5 3l-5 5 5 5"/>)"};
+        case Icon::expand: return {16, 2.2f, R"(<path d="M8 3l5 5-5 5M2.5 3l5 5-5 5"/>)"};
+        case Icon::star: return {16, 1.0f, R"(<path d="M8 1.5 10 6l4.8.5-3.6 3.2 1 4.8L8 12l-4.2 2.5 1-4.8L1.2 6.5 6 6z" fill="{C}" stroke="none"/>)"};
+        case Icon::all: return {24, 1.7f, R"(<path d="M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z"/>)"};
+        case Icon::plug: return {24, 1.7f, R"(<path d="M9 2.500V8M15 2.500V8M5.500 8h13v4a6.500 6.500 0 0 1-13 0zM12 18.500V22"/>)"};
+        case Icon::instrument: return {24, 1.7f, R"(<path d="M2 6h20v12H2zM7 13v5M12 13v5M17 13v5"/><path d="M5.700 6h2.600v7H5.700zM10.700 6h2.600v7h-2.600zM15.700 6h2.600v7h-2.600z" fill="{C}" stroke="none"/>)"};
+        case Icon::effect: return {24, 1.7f, R"(<path d="M2 12h4.500l3-7.500 4.500 15 3-7.500H22"/>)"};
+        case Icon::sample: return {24, 1.7f, R"(<path d="M3 11v2M7.500 7.500v9M12 3.500v17M16.500 7.500v9M21 11v2"/>)"};
+        case Icon::clip: return {24, 1.7f, R"(<path d="M3 5.500h18v13H3zM7 10h4.500M12.500 14h4.500"/>)"};
+        case Icon::file: return {24, 1.7f, R"(<path d="M5 2.500h9.500L19.500 7.500v14H5zM14 2.500V8h5.500"/>)"};
     }
     return {16, 1.6f, ""};
 }
@@ -47,14 +58,14 @@ void drawIcon(juce::Graphics& g, Icon icon, juce::Rectangle<float> area, juce::C
 {
     const auto spec = specOf(icon);
     std::string body{spec.body};
-    const auto hex = colour.toDisplayString(false).toStdString();
+    const auto hex = "#" + colour.toDisplayString(false).toStdString();  // sem "#" o preenchimento sai preto
     for (auto at = body.find("{C}"); at != std::string::npos; at = body.find("{C}", at)) {
         body.replace(at, 3, hex);
     }
     const auto size = std::to_string(spec.viewBox);
     const auto stroke = juce::String{spec.stroke, 2}.toStdString();
     const std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + size + " " + size +
-                            "\" width=\"" + size + "\" height=\"" + size + "\" fill=\"none\" stroke=\"#" + hex +
+                            "\" width=\"" + size + "\" height=\"" + size + "\" fill=\"none\" stroke=\"" + hex +
                             "\" stroke-width=\"" + stroke + "\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" +
                             body + "</svg>";
     const auto xml = juce::XmlDocument::parse(juce::String{svg});

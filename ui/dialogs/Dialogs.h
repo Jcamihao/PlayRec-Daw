@@ -66,7 +66,7 @@ private:
     juce::StringArray outputs_, inputs_, midis_;
     juce::String outputChoice_, inputChoice_;
     std::set<juce::String> midiOn_;
-    std::unique_ptr<IconButton> close_;
+    std::unique_ptr<KeyButton> close_;
     std::unique_ptr<ComboField> outputCombo_, inputCombo_;
     std::vector<std::unique_ptr<MidiToggle>> midiToggles_;
     std::unique_ptr<KeyButton> done_;

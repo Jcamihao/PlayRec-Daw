@@ -11,41 +11,37 @@ constexpr int kHeight = 24;
 const juce::String kName{"PlayRec "};
 const juce::String kSuffix{"DAW"};
 const juce::String kTitle{"PlayRec DAW"};
-constexpr float kSymbolX = 10.0f;
+constexpr float kBrandX = 10.0f;
+constexpr float kBrandGap = 8.0f;
 constexpr float kSymbolSize = 16.0f;
-constexpr float kBrandX = 32.0f;
 
 // Símbolo do FolhaLogo (viewBox 64): faixa 1, faixa 2 e disco de gravação com furo (evenodd).
 void paintSymbol(juce::Graphics& g, juce::Rectangle<float> area)
 {
     const auto t = juce::AffineTransform::scale(area.getWidth() / 64.0f).translated(area.getX(), area.getY());
     juce::Path bar;
-    bar.addRectangle(2.0f, 6.0f, 8.0f, 52.0f);
+    bar.addRectangle(0.0f, 4.0f, 8.0f, 56.0f);
     g.setColour(token("faixa-1"));
     g.fillPath(bar, t);
 
     juce::Path slant;
-    slant.startNewSubPath(13.0f, 58.0f);
-    slant.lineTo(21.0f, 58.0f);
-    slant.lineTo(32.0f, 6.0f);
-    slant.lineTo(24.0f, 6.0f);
+    slant.startNewSubPath(12.0f, 60.0f);
+    slant.lineTo(20.0f, 60.0f);
+    slant.lineTo(32.0f, 4.0f);
+    slant.lineTo(24.0f, 4.0f);
     slant.closeSubPath();
     g.setColour(token("faixa-2"));
     g.fillPath(slant, t);
 
     juce::Path ring;
-    ring.addEllipse(30.0f, 24.0f, 34.0f, 34.0f);
-    ring.addEllipse(39.8f, 33.8f, 14.4f, 14.4f);
+    ring.addEllipse(32.0f, 28.0f, 32.0f, 32.0f);
+    ring.addEllipse(42.0f, 38.0f, 12.0f, 12.0f);
     ring.setUsingNonZeroWinding(false);
     g.setColour(token("faixa-1"));
     g.fillPath(ring, t);
 
-    juce::Path record;
-    record.addEllipse(39.8f, 33.8f, 14.4f, 14.4f);
-    record.addEllipse(45.0f, 39.0f, 4.0f, 4.0f);
-    record.setUsingNonZeroWinding(false);
     g.setColour(token("gravacao"));
-    g.fillPath(record, t);
+    g.fillEllipse(juce::Rectangle<float>{42.0f, 38.0f, 12.0f, 12.0f}.transformedBy(t));
 }
 }  // namespace
 
@@ -123,8 +119,6 @@ void TitleRow::paint(juce::Graphics& g)
 {
     g.setColour(token("fundo"));
     g.fillAll();
-    paintSymbol(g, {kSymbolX, (static_cast<float>(kHeight) - kSymbolSize) * 0.5f, kSymbolSize, kSymbolSize});
-
     const auto font = fonts::title(15.0f);
     g.setFont(font);
     const float nameWidth = font.getStringWidthFloat(kName);
@@ -134,11 +128,14 @@ void TitleRow::paint(juce::Graphics& g)
     g.setColour(token("texto-apoio"));
     g.drawText(kSuffix, juce::Rectangle<float>{kBrandX + nameWidth, 0.0f, 60.0f, static_cast<float>(kHeight)},
                juce::Justification::centredLeft, false);
+    const float symbolX = kBrandX + font.getStringWidthFloat(kTitle) + kBrandGap;
+    paintSymbol(g, {symbolX, (static_cast<float>(kHeight) - kSymbolSize) * 0.5f, kSymbolSize, kSymbolSize});
 }
 
 void TitleRow::resized()
 {
-    const int logoEnd = static_cast<int>(kBrandX + fonts::title(15.0f).getStringWidthFloat(kTitle)) + 8;
+    const int logoEnd = static_cast<int>(kBrandX + fonts::title(15.0f).getStringWidthFloat(kTitle) + kSymbolSize +
+                                         2.0f * kBrandGap + 2.0f + 0.5f);
     projectButton_.setBounds(logoEnd, 1, projectButton_.preferredWidth(), 22);
     const int w = getWidth();
     minimise_.setBounds(w - 120, 0, 40, kHeight);

@@ -9,7 +9,7 @@
 namespace daw::ui {
 namespace {
 constexpr int kPad = 10;
-constexpr int kTitleHeight = 36;
+constexpr int kTitleHeight = 40;  // cabeçalho 36 + espaço 4
 constexpr int kCardHeight = 88;
 constexpr int kCardGap = 4;
 constexpr int kPreviewWidth = 136;
@@ -43,21 +43,22 @@ void paintPreview(juce::Graphics& g, juce::Rectangle<float> area, const Theme& t
     g.setColour(theme.colour("gravacao"));
     g.fillRect(header.getCentreX() + 5.0f, header.getCentreY() - 4.5f, 9.0f, 9.0f);
 
-    auto body = inner.reduced(4.0f, 4.0f);
+    const auto body = inner.reduced(4.0f, 4.0f);
     const float rowHeight = (body.getHeight() - 3.0f * 3.0f) / 4.0f;
     for (size_t row = 0; row < kPreviewRows.size(); ++row) {
-        auto line = body.removeFromTop(rowHeight);
-        body.removeFromTop(3.0f);
-        const auto colour = theme.colour("faixa-" + juce::String(static_cast<int>(row) + 1));
-        g.setColour(colour);
-        const auto track = line.removeFromLeft(9.0f);
-        g.fillRect(track.withHeight(rowHeight));
-        line.removeFromLeft(2.0f);
-        const float span = line.getWidth();
-        for (const auto& clip : kPreviewRows[row]) {
-            const float start = line.getX() + span * clip.gapPct / 100.0f;
-            g.setColour(theme.colour("clipe-" + juce::String(static_cast<int>(row) + 1)));
-            g.fillRect(juce::Rectangle<float>{start, line.getY(), span * clip.widthPct / 100.0f, rowHeight});
+        const float y = body.getY() + static_cast<float>(row) * (rowHeight + 3.0f);
+        const auto number = juce::String(static_cast<int>(row) + 1);
+        g.setColour(theme.colour("faixa-" + number));
+        g.fillRoundedRectangle(body.getX(), y, 9.0f, rowHeight, 2.0f);
+        // Como no flex do mockup: trilho 9, folga, clipe, clipe, com 2 px entre os itens.
+        const float span = body.getWidth();
+        const auto& clips = kPreviewRows[row];
+        float x = body.getX() + 9.0f + 2.0f + span * clips[0].gapPct / 100.0f + 2.0f;
+        g.setColour(theme.colour("clipe-" + number));
+        for (const auto& clip : clips) {
+            const float width = span * clip.widthPct / 100.0f;
+            g.fillRoundedRectangle(x, y, width, rowHeight, 2.0f);
+            x += width + 2.0f;
         }
     }
 }
@@ -83,12 +84,12 @@ void ThemePicker::Card::paint(juce::Graphics& g)
     const float textX = 10.0f + kPreviewWidth + 14.0f;
     g.setColour(token("texto"));
     g.setFont(fonts::text(15.0f, 600));
-    g.drawText(theme.name(), juce::Rectangle<float>{textX, 14.0f, bounds.getWidth() - textX - 40.0f, 20.0f},
+    g.drawText(theme.name(), juce::Rectangle<float>{textX, 23.0f, bounds.getWidth() - textX - 40.0f, 20.0f},
                juce::Justification::centredLeft, false);
     drawWrapped(g, ThemeStore::description(theme.id()), fonts::text(12.0f, 400), token("texto-apoio"),
-                {textX, 38.0f, bounds.getWidth() - textX - 40.0f, 36.0f}, 1.35f);
+                {textX, 46.0f, bounds.getWidth() - textX - 40.0f, 34.0f}, 1.35f);
     if (selected_) {
-        const juce::Rectangle<float> badge{bounds.getRight() - 30.0f, bounds.getCentreY() - 10.0f, 20.0f, 20.0f};
+        const juce::Rectangle<float> badge{bounds.getRight() - 36.0f, bounds.getCentreY() - 10.0f, 20.0f, 20.0f};
         g.setColour(token("destaque"));
         g.fillEllipse(badge);
         drawIcon(g, Icon::check, badge.reduced(4.0f), token("destaque-texto"));
@@ -100,8 +101,10 @@ void ThemePicker::Card::mouseUp(const juce::MouseEvent&)
     ThemeStore::instance().select(ThemeStore::instance().theme(index_).id(), true);
 }
 
-ThemePicker::ThemePicker() : close_(Icon::close, "Fechar seletor de tema")
+ThemePicker::ThemePicker() : close_("Fechar seletor de tema")
 {
+    close_.setParts({KeyButton::Part::ofIcon(Icon::close, 10.0f)});
+    close_.setFixedWidth(28);
     setSize(kWidth, preferredHeight());
     close_.onClick = [this] { if (onClose) onClose(); };
     addAndMakeVisible(close_);
@@ -115,7 +118,7 @@ ThemePicker::ThemePicker() : close_(Icon::close, "Fechar seletor de tema")
 int ThemePicker::preferredHeight() const
 {
     const int count = static_cast<int>(cards_.size());
-    return 2 * kPad + kTitleHeight + count * kCardHeight + (count - 1) * kCardGap + 2;
+    return 2 * kPad + 2 + kTitleHeight + count * kCardHeight + (count - 1) * kCardGap;
 }
 
 void ThemePicker::refresh()
@@ -134,16 +137,16 @@ void ThemePicker::paint(juce::Graphics& g)
     g.setColour(token("borda"));
     g.drawRoundedRectangle(bounds.reduced(0.5f), 6.0f, 1.0f);
     g.setColour(token("texto"));
-    g.setFont(fonts::text(16.0f, 700));
-    g.drawText("Tema", juce::Rectangle<float>{kPad + 8.0f, kPad + 2.0f, 200.0f, 28.0f}, juce::Justification::centredLeft, false);
+    g.setFont(fonts::title(16.0f));
+    g.drawText("Tema", juce::Rectangle<float>{kPad + 9.0f, kPad + 1.0f, 200.0f, 28.0f}, juce::Justification::centredLeft, false);
 }
 
 void ThemePicker::resized()
 {
-    close_.setBounds(getWidth() - kPad - 28, kPad + 2, 28, 28);
-    int y = kPad + kTitleHeight;
+    close_.setBounds(getWidth() - kPad - 1 - 2 - 28, kPad + 3, 28, 28);
+    int y = kPad + 1 + kTitleHeight;
     for (auto& card : cards_) {
-        card->setBounds(kPad - 4, y, getWidth() - 2 * kPad + 8, kCardHeight);
+        card->setBounds(kPad + 1, y, getWidth() - 2 * kPad - 2, kCardHeight);
         y += kCardHeight + kCardGap;
     }
 }

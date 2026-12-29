@@ -21,7 +21,7 @@ public:
         bool onlyWide = false;  // some no modo compacto (classe .larga)
         float size = 16.0f;
 
-        static Part ofIcon(Icon icon, float size = 16.0f);
+        static Part ofIcon(Icon icon, float size = 16.0f, bool onlyWide = false);
         static Part ofText(juce::String text, bool onlyWide = false);
         static Part ofChevron();
     };

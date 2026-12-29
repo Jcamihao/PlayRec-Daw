@@ -2,15 +2,17 @@
 
 #include "ui/theme/ThemeStore.h"
 
+#include <algorithm>
+
 namespace daw::ui {
 namespace {
 constexpr float kGap = 12.0f;
-constexpr float kPad = 8.0f;
+constexpr float kPad = 9.0f;  // 8 de padding + 1 de borda
 }  // namespace
 
 LcdField::LcdField()
 {
-    setInterceptsMouseClicks(false, false);
+    setWantsKeyboardFocus(false);
 }
 
 void LcdField::setMain(const juce::String& text, const juce::Font& font)
@@ -18,6 +20,13 @@ void LcdField::setMain(const juce::String& text, const juce::Font& font)
     main_ = text;
     mainFont_ = font;
     repaint();
+}
+
+void LcdField::setDotFont(const juce::Font& font, float mainMinWidth)
+{
+    dotFont_ = font;
+    hasDotFont_ = true;
+    mainMinWidth_ = mainMinWidth;
 }
 
 void LcdField::setSecondary(const juce::String& text, const juce::Font& font, bool visible)
@@ -28,16 +37,23 @@ void LcdField::setSecondary(const juce::String& text, const juce::Font& font, bo
     repaint();
 }
 
-void LcdField::setColours(juce::Colour text, juce::Colour border)
+float LcdField::mainWidth() const
 {
-    textColour_ = text;
-    borderColour_ = border;
-    repaint();
+    float width = 0.0f;
+    if (!hasDotFont_) {
+        width = mainFont_.getStringWidthFloat(main_);
+    } else {
+        for (int i = 0; i < main_.length(); ++i) {
+            const auto letter = main_.substring(i, i + 1);
+            width += (letter == "." ? dotFont_ : mainFont_).getStringWidthFloat(letter);
+        }
+    }
+    return std::max(width, mainMinWidth_);
 }
 
 int LcdField::preferredWidth() const
 {
-    float width = mainFont_.getStringWidthFloat(main_) + 2.0f * kPad;
+    float width = mainWidth() + 2.0f * kPad;
     if (secondaryVisible_) {
         width += kGap + secondaryFont_.getStringWidthFloat(secondary_);
     }
@@ -49,19 +65,83 @@ void LcdField::paint(juce::Graphics& g)
     auto bounds = getLocalBounds().toFloat();
     g.setColour(token("visor"));
     g.fillRoundedRectangle(bounds, 1.0f);
-    g.setColour(borderColour_);
+    g.setColour(token(editor_ != nullptr ? "selecao" : "campo"));
     g.drawRoundedRectangle(bounds.reduced(0.5f), 1.0f, 1.0f);
-
-    const auto mainColour = dimmed_ ? token("texto-apoio") : textColour_;
-    g.setColour(mainColour);
-    g.setFont(mainFont_);
-    g.drawText(main_, bounds.reduced(kPad, 0.0f), juce::Justification::centredLeft, false);
-    if (secondaryVisible_) {
-        const auto mainWidth = mainFont_.getStringWidthFloat(main_);
-        g.setColour(token("texto"));
-        g.setFont(secondaryFont_);
-        g.drawText(secondary_, bounds.withTrimmedLeft(kPad + mainWidth + kGap).withTrimmedRight(kPad),
-                   juce::Justification::centredLeft, false);
+    if (editor_ != nullptr) {
+        return;
     }
+
+    g.setColour(token(dimmed_ ? "texto-apoio" : "visor-texto"));
+    if (!hasDotFont_) {
+        g.setFont(mainFont_);
+        // Campos sem texto secundário têm largura fixa e o valor fica no centro.
+        g.drawText(main_, bounds, secondaryFont_.getHeight() > 0.0f && secondary_.isNotEmpty()
+                                      ? juce::Justification::centredLeft
+                                      : juce::Justification::centred,
+                   false);
+    } else {
+        // Linha de base única, para o ponto (outra fonte) alinhar com os dígitos.
+        const float baseline = (bounds.getHeight() + mainFont_.getAscent() - mainFont_.getDescent()) * 0.5f;
+        juce::GlyphArrangement glyphs;
+        float x = kPad;
+        for (int i = 0; i < main_.length(); ++i) {
+            const auto letter = main_.substring(i, i + 1);
+            const auto& font = letter == "." ? dotFont_ : mainFont_;
+            glyphs.addLineOfText(font, letter, x, baseline);
+            x += font.getStringWidthFloat(letter);
+        }
+        glyphs.draw(g);
+    }
+    if (secondaryVisible_) {
+        g.setColour(token(dimmed_ ? "texto-apoio" : "visor-texto"));
+        g.setFont(secondaryFont_);
+        g.drawText(secondary_, bounds.withTrimmedLeft(kPad + mainWidth() + kGap), juce::Justification::centredLeft, false);
+    }
+}
+
+void LcdField::mouseUp(const juce::MouseEvent& e)
+{
+    if (!onEdit || dimmed_ || editor_ != nullptr || !getLocalBounds().contains(e.getPosition())) {
+        return;
+    }
+    editor_ = std::make_unique<juce::TextEditor>();
+    editor_->setFont(mainFont_);
+    editor_->setJustification(juce::Justification::centred);
+    editor_->setInputRestrictions(6, "0123456789,.");
+    editor_->setColour(juce::TextEditor::backgroundColourId, token("visor"));
+    editor_->setColour(juce::TextEditor::textColourId, token("texto"));
+    editor_->setColour(juce::TextEditor::highlightColourId, token("controle-ativo"));
+    editor_->setColour(juce::TextEditor::highlightedTextColourId, token("texto"));
+    editor_->setColour(juce::TextEditor::outlineColourId, token("selecao"));
+    editor_->setColour(juce::TextEditor::focusedOutlineColourId, token("selecao"));
+    editor_->setIndents(0, 0);
+    editor_->setText(main_, false);
+    editor_->onReturnKey = [this] { finishEdit(true); };
+    editor_->onEscapeKey = [this] { finishEdit(false); };
+    editor_->onFocusLost = [this] { finishEdit(false); };
+    addAndMakeVisible(*editor_);
+    editor_->setBounds(getLocalBounds());
+    editor_->grabKeyboardFocus();
+    editor_->selectAll();
+    repaint();
+}
+
+void LcdField::finishEdit(bool commit)
+{
+    // O editor não pode ser destruído dentro do próprio aviso.
+    juce::MessageManager::callAsync([safe = juce::Component::SafePointer<LcdField>{this}, commit] {
+        if (safe == nullptr || safe->editor_ == nullptr) {
+            return;
+        }
+        const auto text = safe->editor_->getText();
+        safe->editor_.reset();
+        safe->repaint();
+        if (auto* parent = safe->getParentComponent()) {
+            parent->grabKeyboardFocus();
+        }
+        if (commit && safe->onEdit) {
+            safe->onEdit(text);
+        }
+    });
 }
 }  // namespace daw::ui

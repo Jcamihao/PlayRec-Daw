@@ -2,6 +2,7 @@
 
 #include "core/Bpm.h"
 #include "engine/Backend.h"
+#include "core/ports/ITracks.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
@@ -11,15 +12,17 @@ namespace daw::ui {
 namespace {
 constexpr int kTitleHeight = 24;
 constexpr int kBarHeight = 40;
-constexpr int kCompactWidth = 1440;
+constexpr int kCompactWidth = 1600;  // abaixo disto somem os rótulos longos (tokens.css)
 constexpr int kErrorWidth = 640;
 constexpr int kErrorHeight = 54;
 constexpr int kErrorBottom = 336;
-constexpr int kPopoverX = 76;
+constexpr int kPopoverX = 150;
 constexpr int kPopoverY = 25;
 constexpr double kTapResetMs = 2000.0;
 constexpr size_t kTapHistory = 5;
 constexpr int kTickHz = 10;
+constexpr double kDefaultLoopBeats = 16.0;  // 4 compassos, como no mockup vazio
+constexpr int kPaintBeforeExportMs = 100;
 const juce::String kNoInputText{juce::String::fromUTF8("Sem entrada de áudio. Conecte a interface ou escolha outra entrada.")};
 const juce::String kErrorPreview{juce::String::fromUTF8("Não deu para importar guitarra_take3.wav. O arquivo está corrompido.")};
 
@@ -52,8 +55,7 @@ MenuRow divider()
     return item;
 }
 
-constexpr int kSaveFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles |
-                           juce::FileBrowserComponent::warnAboutOverwriting;
+constexpr int kSaveFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting;
 constexpr int kOpenFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
 }  // namespace
 
@@ -62,6 +64,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     setWantsKeyboardFocus(true);
     addMouseListener(this, true);
     ThemeStore::instance().addChangeListener(this);
+    applyThemeColours();
 
     title_.onMenu = [this] { toggleProjectMenu(); };
     title_.onMinimise = [this] {
@@ -77,6 +80,14 @@ MainView::MainView(Backend& backend) : backend_(backend)
     title_.onClose = [this] { requestQuit(); };
 
     bar_.onAction = [this](TransportBar::Action action) { handleAction(action); };
+    bar_.onTempo = [this](double value) {
+        if (const auto bpm = Bpm::from(value)) {
+            reportStatus(backend_.transport().setTempo(*bpm));
+        } else {
+            reportStatus(daw::Error{"BPM deve ficar entre 20 e 300"});
+        }
+        refresh();
+    };
 
     statusBanner_.setMessage(kNoInputText);
     statusBanner_.setActionText("Escolher entrada");
@@ -88,12 +99,14 @@ MainView::MainView(Backend& backend) : backend_(backend)
     };
     errorBanner_.onClose = [this] { errorBanner_.setVisible(false); };
 
+    navigator_.onToggle = [this] { setNavigatorOpen(!navigatorOpen()); };
     projectMenu_.onPick = [this](int id) { onMenuPick(id); };
     themePicker_.onClose = [this] { closePopovers(); };
 
     addAndMakeVisible(title_);
     addAndMakeVisible(bar_);
     addAndMakeVisible(statusBanner_);
+    addAndMakeVisible(navigator_);
     addAndMakeVisible(central_);
     addAndMakeVisible(errorBanner_);
     addAndMakeVisible(projectMenu_);
@@ -104,19 +117,20 @@ MainView::MainView(Backend& backend) : backend_(backend)
     scrim_.setVisible(false);
     statusBanner_.setVisible(false);
     errorBanner_.setVisible(false);
-    refresh(true);
+    refresh();
 }
 
 MainView::~MainView()
 {
     stopTimer();
+    setLookAndFeel(nullptr);
     ThemeStore::instance().removeChangeListener(this);
 }
 
 void MainView::start()
 {
     startTimerHz(kTickHz);
-    refresh(true);
+    newProject();  // o app sempre abre com um projeto vazio
     grabKeyboardFocus();
 }
 
@@ -128,45 +142,57 @@ void MainView::paint(juce::Graphics& g)
 void MainView::changeListenerCallback(juce::ChangeBroadcaster*)
 {
     themePicker_.refresh();
+    applyThemeColours();
     repaint();
+}
+
+// Menus do JUCE (listas de dispositivos) com as cores do tema.
+void MainView::applyThemeColours()
+{
+    lookAndFeel_.setColour(juce::PopupMenu::backgroundColourId, token("superficie-2"));
+    lookAndFeel_.setColour(juce::PopupMenu::textColourId, token("texto"));
+    lookAndFeel_.setColour(juce::PopupMenu::highlightedBackgroundColourId, token("controle-ativo"));
+    lookAndFeel_.setColour(juce::PopupMenu::highlightedTextColourId, token("texto"));
+    lookAndFeel_.setColour(juce::TooltipWindow::backgroundColourId, token("superficie-2"));
+    lookAndFeel_.setColour(juce::TooltipWindow::textColourId, token("texto"));
+    lookAndFeel_.setColour(juce::TooltipWindow::outlineColourId, token("borda"));
+    setLookAndFeel(&lookAndFeel_);
+}
+
+void MainView::setSmallScreen(bool small)
+{
+    if (small != smallScreen_) {
+        smallScreen_ = small;
+        resized();
+    }
+}
+
+void MainView::setNavigatorOpen(bool open)
+{
+    navigatorChoice_ = open;
+    resized();
 }
 
 void MainView::timerCallback()
 {
     retired_.clear();
-    refresh(ticks_++ % kTickHz == 0);
+    refresh();
 }
 
-void MainView::refresh(bool checkDevices)
+void MainView::refresh()
 {
     view_ = readTransportView(backend_);
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
     title_.setMenuOpen(projectMenuOpen_);
+    bar_.setNavigatorOpen(navigatorOpen());
     bar_.update(view_, timelineView_);
     central_.setView(timelineView_ ? "Timeline" : "Session", view_.projectOpen);
 
-    if (checkDevices) {
-        noInput_ = forcedNoInput_ || !hasInputDevice();
-    }
-    const bool showStatus = noInput_ && !noInputDismissed_;
+    const bool showStatus = (forcedNoInput_ || !view_.hasInput) && !noInputDismissed_;
     if (showStatus != statusBanner_.isVisible()) {
         statusBanner_.setVisible(showStatus);
         resized();
     }
-}
-
-bool MainView::hasInputDevice()
-{
-    const auto devices = backend_.devices().list();
-    if (!devices.ok()) {
-        return false;
-    }
-    for (const auto& device : devices.value()) {
-        if (device.input && !device.midi) {
-            return true;
-        }
-    }
-    return false;
 }
 
 void MainView::reportStatus(const daw::Status& status)
@@ -174,8 +200,9 @@ void MainView::reportStatus(const daw::Status& status)
     if (status.ok()) {
         return;
     }
-    errorBanner_.setMessage(juce::String{status.error().message});
+    errorBanner_.setMessage(juce::String::fromUTF8(status.error().message.c_str()));
     errorBanner_.setVisible(true);
+    errorBanner_.toFront(false);  // erro de um diálogo aparece por cima do véu
     repaint();
 }
 
@@ -192,13 +219,21 @@ void MainView::resized()
         statusBanner_.setBounds(0, top, w, statusBanner_.preferredHeight());
         top += statusBanner_.preferredHeight();
     }
-    central_.setBounds(0, top, w, h - top);
+    navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
+    navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
+    central_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top);
+    bar_.setNavigatorOpen(navigatorOpen());
+    bar_.update(view_, timelineView_);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
     projectMenu_.setTopLeftPosition(kPopoverX, kPopoverY);
     themePicker_.setBounds(kPopoverX, kPopoverY, ThemePicker::kWidth, themePicker_.preferredHeight());
     scrim_.setBounds(getLocalBounds());
     if (modal_ != nullptr) {
         modal_->setBounds(juce::Rectangle<int>{modal_->getWidth(), modal_->getHeight()}.withCentre(getLocalBounds().getCentre()));
+        // Diálogo mais alto que a tela (muitas entradas MIDI) encolhe em vez de ser cortado.
+        const float fit = std::min(1.0f, static_cast<float>(h - 16) / static_cast<float>(std::max(1, modal_->getHeight())));
+        const auto centre = getLocalBounds().getCentre().toFloat();
+        modal_->setTransform(juce::AffineTransform::scale(fit, fit, centre.x, centre.y));
     }
 }
 
@@ -223,16 +258,20 @@ bool MainView::keyPressed(const juce::KeyPress& key)
     const auto letter = juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode()));
     switch (letter) {
         case 'N': requestNew(); return true;
+        case 'T': addTrack(modifiers.isShiftDown() ? daw::TrackKind::midi : daw::TrackKind::audio); return true;
+        case 'B': setNavigatorOpen(!navigatorOpen()); return true;
         case 'O': requestOpen(); return true;
-        case 'S': saveProject(); refresh(false); return true;
+        case 'S': saveProject(); return true;
         case 'Z':
-            if (modifiers.isShiftDown()) {
-                handleAction(TransportBar::Action::redo);
-            } else {
-                handleAction(TransportBar::Action::undo);
+            if (modifiers.isShiftDown() ? view_.canRedo : view_.canUndo) {
+                handleAction(modifiers.isShiftDown() ? TransportBar::Action::redo : TransportBar::Action::undo);
             }
             return true;
-        case 'Y': handleAction(TransportBar::Action::redo); return true;
+        case 'Y':
+            if (view_.canRedo) {
+                handleAction(TransportBar::Action::redo);
+            }
+            return true;
         default: break;
     }
     return false;
@@ -270,14 +309,21 @@ void MainView::handleAction(TransportBar::Action action)
             reportStatus(transport.setCountIn(next));
             break;
         }
-        case TransportBar::Action::loop: reportStatus(transport.setLoopEnabled(!view_.loop.enabled)); break;
+        case TransportBar::Action::loop:
+            // Sem timeline ainda não há como marcar o trecho: loop vazio vira os 4 primeiros compassos.
+            if (!view_.loop.enabled && view_.loop.to.value <= view_.loop.from.value) {
+                reportStatus(transport.setLoop(Beats{0.0}, Beats{kDefaultLoopBeats}));
+            }
+            reportStatus(transport.setLoopEnabled(!view_.loop.enabled));
+            break;
         case TransportBar::Action::tap: tapTempo(); break;
         case TransportBar::Action::exportWav: chooseExportPath(); break;
         case TransportBar::Action::devices: openDevices(); break;
+        case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
         case TransportBar::Action::timeline: timelineView_ = true; break;
         case TransportBar::Action::session: timelineView_ = false; break;
     }
-    refresh(false);
+    refresh();
 }
 
 void MainView::tapTempo()
@@ -336,7 +382,7 @@ void MainView::onMenuPick(int id)
     switch (id) {
         case 1: requestNew(); break;
         case 2: requestOpen(); break;
-        case 3: saveProject(); refresh(false); break;
+        case 3: saveProject(); break;
         case 4: openDevices(); break;
         case 5: openThemePicker(); break;
         default: break;
@@ -365,23 +411,22 @@ void MainView::closePopovers()
 
 void MainView::requestNew()
 {
-    runIfSaved([this] { chooseNewPath(); });
+    runIfSaved([this] { newProject(); });
 }
 
-void MainView::chooseNewPath()
+void MainView::newProject()
 {
-    chooser_ = std::make_unique<juce::FileChooser>("Novo projeto", juce::File{}, "*.tracktionedit", true);
-    chooser_->launchAsync(kSaveFlags, [this](const juce::FileChooser& chosen) {
-        auto file = chosen.getResult();
-        if (file == juce::File{}) {
-            return;
-        }
-        if (!file.hasFileExtension(".tracktionedit")) {
-            file = file.withFileExtension(".tracktionedit");
-        }
-        reportStatus(backend_.project().create(toPath(file)));
-        refresh(false);
-    });
+    reportStatus(backend_.project().createUntitled());
+    refresh();
+}
+
+void MainView::addTrack(daw::TrackKind kind)
+{
+    const auto added = backend_.tracks().add(kind, {});
+    if (!added.ok()) {
+        reportStatus(daw::Error{added.error().message});
+    }
+    refresh();
 }
 
 void MainView::requestOpen()
@@ -398,19 +443,46 @@ void MainView::chooseOpenPath()
             return;
         }
         reportStatus(backend_.project().open(toPath(file)));
-        refresh(false);
+        refresh();
     });
 }
 
-bool MainView::saveProject()
+void MainView::saveProject(std::function<void()> then)
 {
-    const auto status = backend_.project().save();
-    reportStatus(status);
-    return status.ok();
+    if (!view_.projectOpen) {
+        return;
+    }
+    const auto finish = [this, then](const daw::Status& status) {
+        reportStatus(status);
+        refresh();
+        if (status.ok() && then) {
+            then();
+        }
+    };
+    if (!backend_.project().isUntitled()) {
+        finish(backend_.project().save());
+        return;
+    }
+    const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    chooser_ = std::make_unique<juce::FileChooser>("Salvar projeto", documents, "*.tracktionedit", true);
+    chooser_->launchAsync(kSaveFlags, [this, finish](const juce::FileChooser& chosen) {
+        const auto picked = chosen.getResult();
+        if (picked == juce::File{}) {
+            return;
+        }
+        const auto file = picked.hasFileExtension(".tracktionedit") ? picked : picked.withFileExtension(".tracktionedit");
+        // O diálogo do Windows só confirmou a substituição do nome digitado, não do nome com extensão.
+        finish(backend_.project().saveAs(toPath(file), file == picked));
+    });
 }
 
 void MainView::runIfSaved(std::function<void()> action)
 {
+    // Parar antes: a gravação em curso vira clipe e o "Salvar" do diálogo funciona.
+    if (const auto state = backend_.transport().state(); state.ok() && state.value() == TransportState::recording) {
+        reportStatus(backend_.transport().stop());
+        refresh();
+    }
     if (!backend_.project().hasUnsavedChanges()) {
         action();
         return;
@@ -423,10 +495,7 @@ void MainView::showUnsaved(std::function<void()> action)
     auto dialog = std::make_unique<UnsavedDialog>(view_.projectName);
     dialog->onSave = [this, action] {
         closeModal();
-        if (saveProject()) {
-            action();
-        }
-        refresh(false);
+        saveProject(action);
     };
     dialog->onDiscard = [this, action] {
         closeModal();
@@ -467,14 +536,14 @@ void MainView::startExport(const juce::File& file)
 {
     showModal(std::make_unique<ExportDialog>(file.getFileName()));
     // A janela desenha o diálogo antes de a exportação travar a thread.
-    juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainView>{this}, file] {
+    juce::Timer::callAfterDelay(kPaintBeforeExportMs, [safe = juce::Component::SafePointer<MainView>{this}, file] {
         if (safe == nullptr) {
             return;
         }
         const auto status = safe->backend_.exporter().exportWav(toPath(file));
         safe->closeModal();
         safe->reportStatus(status);
-        safe->refresh(false);
+        safe->refresh();
     });
 }
 
@@ -514,7 +583,7 @@ void MainView::closeModal()
 
 void MainView::applyPreview(Preview preview)
 {
-    refresh(true);
+    refresh();
     switch (preview) {
         case Preview::none: break;
         case Preview::menu: openProjectMenu(); break;
@@ -528,7 +597,7 @@ void MainView::applyPreview(Preview preview)
             break;
         case Preview::noInput:
             forcedNoInput_ = true;
-            refresh(true);
+            refresh();
             break;
     }
     resized();

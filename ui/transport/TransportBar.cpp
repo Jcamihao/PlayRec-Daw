@@ -58,15 +58,18 @@ TransportBar::TransportBar()
     sideBtn_.setParts({Part::ofIcon(Icon::sidePanel)});
     for (auto* button : {&navBtn_, &bottomBtn_, &sideBtn_}) {
         button->setFixedWidth(28);
-        button->setRole(Role::disabled);
         addAndMakeVisible(*button);
     }
+    bottomBtn_.setRole(Role::disabled);
+    sideBtn_.setRole(Role::disabled);
+    navBtn_.setTooltip("Navegador (Ctrl+B)");
+    wire(navBtn_, Action::navigator);
     tapBtn_.setParts({Part::ofText("Tap")});
     tapBtn_.setFixedWidth(38);
     metroBtn_.setParts({Part::ofIcon(Icon::metronome, 17.0f)});
     metroBtn_.setFixedWidth(28);
     countBtn_.setParts({Part::ofIcon(Icon::countIn), Part::ofText("Contagem", true), Part::ofText("0"), Part::ofChevron()});
-    quantBtn_.setParts({Part::ofIcon(Icon::quantise), Part::ofText("Compasso"), Part::ofChevron()});
+    quantBtn_.setParts({Part::ofIcon(Icon::quantise, 16.0f, true), Part::ofText("Compasso"), Part::ofChevron()});
     quantBtn_.setRole(Role::disabled);
     followBtn_.setParts({Part::ofIcon(Icon::follow)});
     followBtn_.setFixedWidth(28);
@@ -89,7 +92,6 @@ TransportBar::TransportBar()
     keyBtn_.setParts({Part::ofIcon(Icon::keyboard)});
     keyBtn_.setFixedWidth(28);
     keyBtn_.setRole(Role::disabled);
-    audioBtn_.setParts({Part::ofText(juce::String::fromUTF8("Áudio"))});
     exportBtn_.setParts({Part::ofIcon(Icon::exportWav, 14.0f), Part::ofText("WAV", true)});
     sessionBtn_.setParts({Part::ofIcon(Icon::session), Part::ofText("Session", true)});
     timelineBtn_.setParts({Part::ofIcon(Icon::timeline), Part::ofText("Timeline", true)});
@@ -108,11 +110,12 @@ TransportBar::TransportBar()
     wire(sessionBtn_, Action::session);
     wire(timelineBtn_, Action::timeline);
 
-    bpm_.setColours(token("visor-texto"), token("campo"));
-    form_.setColours(token("visor-texto"), token("campo"));
-    position_.setColours(token("visor-texto"), token("campo"));
-    loopStart_.setColours(token("visor-texto"), token("campo"));
-    loopLength_.setColours(token("visor-texto"), token("campo"));
+    bpm_.onEdit = [this](const juce::String& text) {
+        if (onTempo) {
+            onTempo(text.replace(",", ".").getDoubleValue());
+        }
+    };
+    position_.setDotFont(fonts::text(19.0f * 1.2f, 500), 62.0f);
     form_.setMain("4/4", fonts::number(18.0f));
     bpm_.setMain("--,--", fonts::number(18.0f));
     loopStart_.setMain("1.1.1", fonts::number(18.0f));
@@ -165,6 +168,8 @@ void TransportBar::update(const TransportView& view, bool timelineView)
     const bool open = view.projectOpen;
     const bool loopUsable = open && timelineView;
 
+    navBtn_.setRole(navigatorOpen_ ? Role::on : Role::dim);
+    form_.setDimmed(!open);
     tapBtn_.setRole(enabledRole(open, Role::normal));
     bpm_.setMain(open && view.tempoKnown ? formatTempo(view.tempo) : "--,--", fonts::number(18.0f));
     bpm_.setDimmed(!open || !view.tempoKnown);
@@ -194,7 +199,13 @@ void TransportBar::update(const TransportView& view, bool timelineView)
     undoBtn_.setRole(enabledRole(open && view.canUndo, Role::normal));
     redoBtn_.setRole(enabledRole(open && view.canRedo, Role::normal));
     exportBtn_.setRole(enabledRole(open, Role::normal));
-    audioBtn_.setRole(Role::normal);
+    if (view.sampleRate > 0.0) {
+        audioBtn_.setParts({Part::ofText(juce::String{view.sampleRate / 1000.0}.replace(".", ",") + " kHz")});
+        audioBtn_.setRole(Role::normal);
+    } else {
+        audioBtn_.setParts({Part::ofText(juce::String::fromUTF8("Sem áudio"))});
+        audioBtn_.setRole(Role::alert);
+    }
     sessionBtn_.setRole(timelineView ? Role::dim : Role::active);
     timelineBtn_.setRole(timelineView ? Role::active : Role::dim);
     repaint();

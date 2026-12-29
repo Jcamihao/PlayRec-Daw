@@ -23,9 +23,9 @@ juce::Typeface::Ptr typefaceFor(const char* fileName)
 juce::Font make(juce::Typeface::Ptr typeface, float px)
 {
     if (typeface == nullptr) {
-        return juce::Font{juce::FontOptions{px}};
+        return juce::Font{juce::FontOptions{}.withPointHeight(px)};
     }
-    return juce::Font{juce::FontOptions{typeface}.withHeight(px)};
+    return juce::Font{juce::FontOptions{typeface}.withPointHeight(px)};
 }
 }  // namespace
 

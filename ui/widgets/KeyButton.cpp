@@ -9,11 +9,12 @@ constexpr float kRadius = 2.0f;  // 2 * cantos (cantos = 1)
 constexpr float kGap = 6.0f;
 }  // namespace
 
-KeyButton::Part KeyButton::Part::ofIcon(Icon icon, float size)
+KeyButton::Part KeyButton::Part::ofIcon(Icon icon, float size, bool onlyWide)
 {
     Part part{Kind::icon};
     part.icon = icon;
     part.size = size;
+    part.onlyWide = onlyWide;
     return part;
 }
 

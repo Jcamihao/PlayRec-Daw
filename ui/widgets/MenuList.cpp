@@ -3,11 +3,15 @@
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
+#include <algorithm>
+
 namespace daw::ui {
 namespace {
 constexpr int kPad = 6;
 constexpr int kRowHeight = 34;
 constexpr int kDividerHeight = 9;
+constexpr int kRowGap = 2;
+constexpr int kDividerInset = 6;
 }  // namespace
 
 void MenuList::setRows(std::vector<MenuRow> rows)
@@ -24,7 +28,7 @@ int MenuList::preferredHeight() const
     for (const auto& row : rows_) {
         height += row.divider ? kDividerHeight : kRowHeight;
     }
-    return height;
+    return height + kRowGap * std::max(0, static_cast<int>(rows_.size()) - 1);
 }
 
 juce::Rectangle<int> MenuList::rowBounds(int index) const
@@ -34,9 +38,9 @@ juce::Rectangle<int> MenuList::rowBounds(int index) const
         const auto& row = rows_[static_cast<size_t>(i)];
         const int height = row.divider ? kDividerHeight : kRowHeight;
         if (i == index) {
-            return {kPad, y, getWidth() - 2 * kPad, height};
+            return {kPad + 1, y, getWidth() - 2 * kPad - 2, height};
         }
-        y += height;
+        y += height + kRowGap;
     }
     return {};
 }
@@ -64,7 +68,7 @@ void MenuList::paint(juce::Graphics& g)
         const auto area = rowBounds(i);
         if (row.divider) {
             g.setColour(token("borda"));
-            g.fillRect(area.getX() + 0, area.getCentreY(), area.getWidth(), 1);
+            g.fillRect(area.getX() + kDividerInset, area.getCentreY(), area.getWidth() - 2 * kDividerInset, 1);
             continue;
         }
         const bool hot = i == hovered_ && row.enabled;

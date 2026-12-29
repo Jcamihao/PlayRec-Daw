@@ -2,7 +2,8 @@
 
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
-#include "ui/widgets/Text.h"
+
+#include <algorithm>
 
 namespace daw::ui {
 Banner::Banner(Kind kind)
@@ -50,7 +51,7 @@ void Banner::paint(juce::Graphics& g)
         g.fillRect(0.0f, bounds.getBottom() - 1.0f, bounds.getWidth(), 1.0f);
         drawIcon(g, Icon::warning, {12.0f, 13.0f, 14.0f, 14.0f}, token("aviso"));
         const auto textArea = juce::Rectangle<float>{36.0f, 0.0f, static_cast<float>(getWidth()) - 36.0f, 40.0f};
-        const auto right = action_.isVisible() ? static_cast<float>(action_.getX()) - 10.0f : textArea.getRight() - 40.0f;
+        const auto right = static_cast<float>(getWidth()) - 48.0f;
         g.setColour(token("texto"));
         g.setFont(fonts::text(13.0f, 500));
         g.drawText(message_, textArea.withRight(right), juce::Justification::centredLeft, true);
@@ -60,8 +61,9 @@ void Banner::paint(juce::Graphics& g)
         g.setColour(token("gravacao"));
         g.drawRoundedRectangle(bounds.reduced(0.5f), 5.0f, 1.0f);
         drawIcon(g, Icon::error, {16.0f, 19.0f, 16.0f, 16.0f}, token("gravacao"));
-        drawWrapped(g, message_, fonts::text(14.0f, 500), token("texto"),
-                    {44.0f, 12.0f, static_cast<float>(getWidth()) - 44.0f - 52.0f, 30.0f}, 1.2f);
+        g.setColour(token("texto"));
+        g.setFont(fonts::text(14.0f, 500));
+        g.drawFittedText(message_, getLocalBounds().withTrimmedLeft(45).withTrimmedRight(52), juce::Justification::centredLeft, 2);
     }
 }
 
@@ -71,7 +73,9 @@ void Banner::resized()
         close_.setBounds(getWidth() - 12 - 26, (40 - 26) / 2, 26, 26);
         if (action_.isVisible()) {
             const int width = action_.preferredWidth();
-            action_.setBounds(close_.getX() - 8 - width, (40 - 26) / 2, width, 26);
+            // A ação vem logo depois do texto, como no mockup.
+            const int textEnd = 36 + static_cast<int>(fonts::text(13.0f, 500).getStringWidthFloat(message_) + 0.5f);
+            action_.setBounds(std::min(textEnd + 10, close_.getX() - 8 - width), (40 - 26) / 2, width, 26);
         }
     } else {
         close_.setBounds(getWidth() - 12 - 28, 12, 28, 28);

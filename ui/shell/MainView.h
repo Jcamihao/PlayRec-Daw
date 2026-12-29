@@ -1,7 +1,9 @@
 #pragma once
 
+#include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
 #include "ui/shell/CentralView.h"
+#include "ui/shell/Navigator.h"
 #include "ui/shell/ThemePicker.h"
 #include "ui/shell/TitleRow.h"
 #include "ui/transport/TransportBar.h"
@@ -11,6 +13,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace daw {
@@ -32,6 +35,9 @@ public:
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
     void applyPreview(Preview preview);  // só para o snapshot
 
+    void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
+    void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
+
     std::function<void()> onQuitAllowed;
 
     void paint(juce::Graphics& g) override;
@@ -43,11 +49,12 @@ private:
     void timerCallback() override;
     void changeListenerCallback(juce::ChangeBroadcaster*) override;
 
-    void refresh(bool checkDevices);
-    bool hasInputDevice();
+    void refresh();
+    void applyThemeColours();
     void reportStatus(const daw::Status& status);
     void handleAction(TransportBar::Action action);
     void tapTempo();
+    bool navigatorOpen() const { return navigatorChoice_.value_or(!smallScreen_); }
 
     void toggleProjectMenu();
     void openProjectMenu();
@@ -56,10 +63,12 @@ private:
     void closePopovers();
 
     void requestNew();
-    void chooseNewPath();
+    void newProject();
+    void addTrack(daw::TrackKind kind);
     void requestOpen();
     void chooseOpenPath();
-    bool saveProject();
+    // Sem título abre "salvar como" (assíncrono); "then" só roda se gravou.
+    void saveProject(std::function<void()> then = {});
     void runIfSaved(std::function<void()> action);
     void showUnsaved(std::function<void()> action);
     void chooseExportPath();
@@ -70,8 +79,10 @@ private:
     void closeModal();
 
     Backend& backend_;
+    juce::LookAndFeel_V4 lookAndFeel_;
     TitleRow title_;
     TransportBar bar_;
+    Navigator navigator_;
     CentralView central_;
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};
@@ -87,8 +98,9 @@ private:
     bool themesOpen_ = false;
     bool forcedNoInput_ = false;
     bool noInputDismissed_ = false;
-    bool noInput_ = false;
-    int ticks_ = 0;
+    bool smallScreen_ = false;
+    std::optional<bool> navigatorChoice_;
+    juce::TooltipWindow tooltips_{this, 600};
     std::vector<double> taps_;
 };
 }  // namespace daw::ui

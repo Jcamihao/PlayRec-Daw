@@ -27,6 +27,8 @@ struct TransportView {
     double seconds = 0.0;
     bool canUndo = false;
     bool canRedo = false;
+    double sampleRate = 0.0;  // 0 = sem áudio
+    bool hasInput = false;
 };
 
 TransportView readTransportView(Backend& backend);

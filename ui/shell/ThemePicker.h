@@ -35,7 +35,7 @@ public:
     };
 
 private:
-    IconButton close_;
+    KeyButton close_;
     std::vector<std::unique_ptr<Card>> cards_;
 };
 }  // namespace daw::ui

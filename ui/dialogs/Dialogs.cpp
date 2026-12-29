@@ -29,7 +29,6 @@ KeyButton::Part textPart(const juce::String& text)
 UnsavedDialog::UnsavedDialog(const juce::String& projectName)
     : projectName_(projectName), discard_(juce::String::fromUTF8("Não salvar")), cancel_("Cancelar"), save_("Salvar")
 {
-    setSize(460, 186);
     for (auto* button : {&discard_, &cancel_, &save_}) {
         button->setTextPx(13.0f);
         button->setPadding(16);
@@ -42,6 +41,7 @@ UnsavedDialog::UnsavedDialog(const juce::String& projectName)
     discard_.onClick = [this] { if (onDiscard) onDiscard(); };
     cancel_.onClick = [this] { if (onCancel) onCancel(); };
     save_.onClick = [this] { if (onSave) onSave(); };
+    setSize(460, 186);  // depois dos textos: resized() mede os botões
 }
 
 void UnsavedDialog::paint(juce::Graphics& g)
@@ -54,7 +54,7 @@ void UnsavedDialog::paint(juce::Graphics& g)
     const auto name = projectName_.isEmpty() ? juce::String{"O projeto"} : projectName_;
     drawWrapped(g, name + juce::String::fromUTF8(" tem mudanças que ainda não foram salvas. Sem salvar, elas se perdem."),
                 fonts::text(14.0f, 400), token("texto-apoio"),
-                juce::Rectangle<float>{24.0f, 66.0f, static_cast<float>(getWidth() - 2 * kPad), 44.0f}, 1.5f);
+                juce::Rectangle<float>{24.0f, 63.0f, static_cast<float>(getWidth() - 2 * kPad), 48.0f}, 1.5f);
 }
 
 void UnsavedDialog::resized()
@@ -69,12 +69,12 @@ void UnsavedDialog::resized()
 
 ExportDialog::ExportDialog(const juce::String& fileName) : fileName_(fileName), cancel_("Cancelar")
 {
-    setSize(460, 216);
     cancel_.setTextPx(13.0f);
     cancel_.setPadding(16);
     cancel_.setParts({textPart("Cancelar")});
     cancel_.setRole(KeyButton::Role::disabled);
     addAndMakeVisible(cancel_);
+    setSize(460, 150);
 }
 
 void ExportDialog::paint(juce::Graphics& g)
@@ -87,10 +87,7 @@ void ExportDialog::paint(juce::Graphics& g)
     g.fillRoundedRectangle(juce::Rectangle<float>{24.0f, 66.0f, 412.0f, 8.0f}, 2.0f);
     g.setColour(token("texto-apoio"));
     g.setFont(fonts::text(13.0f, 400));
-    g.drawText(fileName_, juce::Rectangle<float>{24.0f, 86.0f, 412.0f, 18.0f}, juce::Justification::centredLeft, false);
-    drawWrapped(g, juce::String::fromUTF8("O motor não informa o progresso. A janela pode ficar parada até a exportação terminar."),
-                fonts::text(12.0f, 400), token("texto-desabilitado"),
-                juce::Rectangle<float>{24.0f, 110.0f, 412.0f, 34.0f}, 1.35f);
+    g.drawText(fileName_, juce::Rectangle<float>{24.0f, 90.0f, 300.0f, 36.0f}, juce::Justification::centredLeft, true);
 }
 
 void ExportDialog::resized()
@@ -162,9 +159,12 @@ void DevicesDialog::build()
     midis_.clear();
     if (const auto devices = backend_.devices().list(); devices.ok()) {
         for (const auto& device : devices.value()) {
-            const auto name = juce::String{device.name.c_str()};
+            const auto name = juce::String::fromUTF8(device.name.c_str());
             if (device.midi) {
                 midis_.add(name);
+                if (device.enabled) {
+                    midiOn_.insert(name);
+                }
             } else if (device.input) {
                 inputs_.add(name);
             } else {
@@ -173,7 +173,13 @@ void DevicesDialog::build()
         }
     }
 
-    close_ = std::make_unique<IconButton>(Icon::close, "Fechar");
+    const auto current = backend_.devices().status();
+    outputChoice_ = juce::String::fromUTF8(current.output.c_str());
+    inputChoice_ = juce::String::fromUTF8(current.input.c_str());
+
+    close_ = std::make_unique<KeyButton>("Fechar");
+    close_->setParts({KeyButton::Part::ofIcon(Icon::close, 10.0f)});
+    close_->setFixedWidth(28);
     close_->onClick = [this] { if (onDone) onDone(); };
     addAndMakeVisible(*close_);
 
@@ -205,8 +211,7 @@ void DevicesDialog::build()
 
     // Altura pela soma das linhas: rótulo 16 + 6, campo 36, espaços de 16.
     const int midiRows = static_cast<int>(midiToggles_.size());
-    const int height = kPad + 26 + 16 + (16 + 6 + 36) + 16 + (16 + 6 + 36) + 16 + (16 + 6) +
-                       midiRows * 42 + 16 + 36 + kPad;
+    const int height = 236 + midiRows * 42 + 10 + 36 + kPad + 1;
     setSize(560, height);
 }
 
@@ -220,7 +225,7 @@ void DevicesDialog::chooseOutput()
                        [safe = juce::Component::SafePointer<DevicesDialog>{this}](int result) {
                            if (safe != nullptr && result > 0 && result <= safe->outputs_.size()) {
                                const auto name = safe->outputs_[result - 1];
-                               const auto status = safe->backend_.devices().selectOutput(name.toStdString());
+                               const auto status = safe->backend_.devices().selectOutput(std::string{name.toRawUTF8()});
                                if (status.ok()) {
                                    safe->outputChoice_ = name;
                                    safe->outputCombo_->setText(name, false);
@@ -242,7 +247,7 @@ void DevicesDialog::chooseInput()
                        [safe = juce::Component::SafePointer<DevicesDialog>{this}](int result) {
                            if (safe != nullptr && result > 0 && result <= safe->inputs_.size()) {
                                const auto name = safe->inputs_[result - 1];
-                               const auto status = safe->backend_.devices().selectInput(name.toStdString());
+                               const auto status = safe->backend_.devices().selectInput(std::string{name.toRawUTF8()});
                                if (status.ok()) {
                                    safe->inputChoice_ = name;
                                    safe->inputCombo_->setText(name, false);
@@ -260,7 +265,7 @@ void DevicesDialog::toggleMidi(const juce::String& name)
     if (midiOn_.count(name) > 0) {
         return;
     }
-    const auto status = backend_.devices().enableMidiInput(name.toStdString());
+    const auto status = backend_.devices().enableMidiInput(std::string{name.toRawUTF8()});
     if (status.ok()) {
         midiOn_.insert(name);
         for (auto& toggle : midiToggles_) {
@@ -281,27 +286,23 @@ void DevicesDialog::paint(juce::Graphics& g)
     paintPanel(g, *this);
     g.setColour(token("texto"));
     g.setFont(fonts::title(20.0f));
-    g.drawText(juce::String::fromUTF8("Áudio e MIDI"), juce::Rectangle<float>{24.0f, 24.0f, 400.0f, 26.0f}, juce::Justification::centredLeft, false);
+    g.drawText(juce::String::fromUTF8("Áudio e MIDI"), juce::Rectangle<float>{25.0f, 25.0f, 400.0f, 28.0f}, juce::Justification::centredLeft, false);
     g.setFont(fonts::text(12.0f, 400));
     g.setColour(token("texto-apoio"));
-    int y = 24 + 26 + 16;
-    g.drawText(juce::String::fromUTF8("Saída de áudio"), juce::Rectangle<int>{24, y, 300, 16}, juce::Justification::centredLeft, false);
-    y += 16 + 6 + 36 + 16;
-    g.drawText(juce::String::fromUTF8("Entrada de áudio"), juce::Rectangle<int>{24, y, 300, 16}, juce::Justification::centredLeft, false);
-    y += 16 + 6 + 36 + 16;
-    g.drawText("Entradas MIDI", juce::Rectangle<int>{24, y, 300, 16}, juce::Justification::centredLeft, false);
+    g.drawText(juce::String::fromUTF8("Saída de áudio"), juce::Rectangle<int>{25, 69, 300, 15}, juce::Justification::centredLeft, false);
+    g.drawText(juce::String::fromUTF8("Entrada de áudio"), juce::Rectangle<int>{25, 142, 300, 15}, juce::Justification::centredLeft, false);
+    g.drawText("Entradas MIDI", juce::Rectangle<int>{25, 215, 300, 15}, juce::Justification::centredLeft, false);
 }
 
 void DevicesDialog::resized()
 {
-    close_->setBounds(getWidth() - kPad - 28, kPad, 28, 28);
-    int y = 24 + 26 + 16 + 16 + 6;
-    outputCombo_->setBounds(kPad, y, getWidth() - 2 * kPad, 36);
-    y += 36 + 16 + 16 + 6;
-    inputCombo_->setBounds(kPad, y, getWidth() - 2 * kPad, 36);
-    y += 36 + 16 + 16 + 6;
+    close_->setBounds(getWidth() - kPad - 1 - 28, kPad + 1, 28, 28);
+    const int width = getWidth() - 2 * (kPad + 1);
+    outputCombo_->setBounds(kPad + 1, 90, width, 36);
+    inputCombo_->setBounds(kPad + 1, 163, width, 36);
+    int y = 236;
     for (auto& toggle : midiToggles_) {
-        toggle->setBounds(kPad, y, getWidth() - 2 * kPad, 36);
+        toggle->setBounds(kPad + 1, y, width, 36);
         y += 42;
     }
     done_->setBounds(getWidth() - kPad - done_->preferredWidth(), getHeight() - kPad - 36, done_->preferredWidth(), 36);

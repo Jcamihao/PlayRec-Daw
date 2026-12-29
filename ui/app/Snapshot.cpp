@@ -1,7 +1,7 @@
 #include "ui/app/Snapshot.h"
 
 #include "engine/Backend.h"
-#include "ui/shell/MainView.h"
+#include "ui/shell/FitView.h"
 #include "ui/theme/ThemeStore.h"
 
 #include <filesystem>
@@ -16,6 +16,7 @@ struct Shot {
     int height;
     Preview preview;
     juce::String name;
+    int navigator = -1;  // -1: o padrão do tamanho; 0 recolhido; 1 aberto
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -42,6 +43,16 @@ std::vector<Shot> shotList()
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
     }
+    // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
+    const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
+        {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
+    for (const auto& [width, height] : screens) {
+        const auto size = juce::String{width} + "x" + juce::String{height};
+        shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-aberto", 1});
+        shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-recolhido", 0});
+        shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-padrao"});
+    }
+    shots.push_back({"espaco", 960, 540, Preview::devices, "tela-960x540-audio-midi"});
     return shots;
 }
 }  // namespace
@@ -64,11 +75,14 @@ int runSnapshot(const juce::File& outputDir)
     int written = 0;
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
-        MainView view(backend);
-        view.setBounds(0, 0, shot.width, shot.height);
-        view.setVisible(true);
-        view.applyPreview(shot.preview);
-        const auto image = view.createComponentSnapshot(view.getLocalBounds(), false);
+        FitView fit(backend);
+        fit.setBounds(0, 0, shot.width, shot.height);
+        fit.setVisible(true);
+        if (shot.navigator >= 0) {
+            fit.view().setNavigatorOpen(shot.navigator == 1);
+        }
+        fit.view().applyPreview(shot.preview);
+        const auto image = fit.createComponentSnapshot(fit.getLocalBounds(), false);
         const auto file = outputDir.getChildFile(shot.name + ".png");
         juce::FileOutputStream stream{file};
         if (stream.openedOk()) {

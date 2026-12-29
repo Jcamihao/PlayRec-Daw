@@ -6,7 +6,8 @@ float drawWrapped(juce::Graphics& g, const juce::String& text, const juce::Font&
 {
     juce::AttributedString attributed;
     attributed.setJustification(juce::Justification::topLeft);
-    attributed.setLineSpacing(font.getHeight() * (lineSpacing - 1.0f));
+    // Como line-height do CSS: múltiplo do corpo (em), não da altura da fonte no JUCE.
+    attributed.setLineSpacing(font.getHeightInPoints() * lineSpacing - font.getHeight());
     attributed.append(text, font, colour);
     juce::TextLayout layout;
     layout.createLayout(attributed, area.getWidth());
