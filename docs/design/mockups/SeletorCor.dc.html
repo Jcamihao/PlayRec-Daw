@@ -9,7 +9,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Doto:wght@900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
 body{margin:0}
 a{color:var(--texto)}a:hover{color:var(--texto-apoio)}
@@ -24,7 +24,7 @@ h1,h2,h3,p{margin:0}
 </style>
 </helmet>
 <section role="dialog" aria-label="{{titulo}}" style="position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; padding: 12px; border-radius: calc(5px * var(--cantos)); background: var(--superficie-2); border: 1px solid var(--controle-ativo); color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; align-items: center; justify-content: space-between; height: 24px"><h2 style="font-size: calc(15px * var(--escala-texto)); font-weight: 700">{{titulo}}</h2><button class="tecla" aria-label="Fechar" style="width: 24px; height: 24px; border-radius: calc(3px * var(--cantos)); background: var(--controle)"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M2 2 8 8M8 2 2 8"></path></svg></button></div>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 24px"><h2 style="font-size: calc(15px * var(--escala-titulo)); font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-stretch: var(--largura-titulo); letter-spacing: var(--espaco-titulo)">{{titulo}}</h2><button class="tecla" aria-label="Fechar" style="width: 24px; height: 24px; border-radius: calc(3px * var(--cantos)); background: var(--controle)"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M2 2 8 8M8 2 2 8"></path></svg></button></div>
 <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px"><sc-for list="{{paleta}}" as="q" hint-placeholder-count="24"><button class="tecla" aria-label="{{q.nome}}" aria-pressed="{{q.on}}" style="width: 100%; height: 28px; border-radius: calc(1px * var(--cantos)); background: {{q.bg}}; color: {{q.ink}}; box-shadow: {{q.anel}}"><sc-if value="{{q.on}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.500 6.300 2.500 2.500 4.700-5.300"></path></svg></sc-if></button></sc-for></div>
 <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: calc(12px * var(--escala-texto)); color: var(--texto-apoio)">Recentes</span><div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px"><sc-for list="{{recentes}}" as="q" hint-placeholder-count="6"><button class="tecla" aria-label="{{q.nome}}" style="width: 100%; height: 28px; border-radius: calc(1px * var(--cantos)); background: {{q.bg}}; box-shadow: {{q.anel}}"></button></sc-for></div></div>
 <div style="display: flex; flex-direction: column; gap: 8px"><span style="font-size: calc(12px * var(--escala-texto)); color: var(--texto-apoio)">Cor livre, igual em todos os temas</span>

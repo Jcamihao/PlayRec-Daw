@@ -2,7 +2,14 @@
   "fontes": {
     "texto": "IBM Plex Sans",
     "numero": "IBM Plex Sans",
-    "visor": "Doto"
+    "visor": "Doto",
+    "titulo": "Archivo"
+  },
+  "titulo": {
+    "peso": 800,
+    "largura": 120,
+    "espaco": -0.02,
+    "escala": 0.9
   },
   "pesos": {
     "numero": 500,
