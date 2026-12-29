@@ -54,32 +54,49 @@ function str(v) {
 
 function renderTemplate(tpl, scopes) {
   let text = tpl;
-  // sc-for
-  for (let guard = 0; guard < 60 && /<sc-for\b/.test(text); guard++) {
-    text = text.replace(/<sc-for\b([^>]*)>([\s\S]*?)<\/sc-for>/g, (_, attrs, inner) => {
-      if (/<sc-for\b/.test(inner)) return null; // aninhados: resolve de baixo para cima nas próximas passadas
-      const list = /list="\{\{([^}]*)\}\}"/.exec(attrs);
-      const as = /as="([^"]*)"/.exec(attrs);
-      if (!list || !as) return '';
-      const items = evalIn(list[1], scopes) || [];
-      let out = '';
-      for (const it of items) {
-        scopes.push({ [as[1]]: it });
-        out += renderTemplate(inner, scopes);
-        scopes.pop();
-      }
-      return out;
-    }) ?? text;
-  }
+  // sc-for: casa o </sc-for> de cada abertura por profundidade (listas aninhadas)
+  text = expandFor(text, scopes);
   // sc-if (permite aninhamento por recorrência)
   text = renderIf(text, scopes);
   // dc-import
-  text = text.replace(/<dc-import\b([^>]*)>(?:\s*<\/dc-import>)?/g, () => ''); // preenchido async antes
+  // dc-import fica para resolveImports (async); não apagar aqui
   // {{expr}}
   text = text.replace(/\{\{([^{}]*)\}\}/g, (_, e) => str(evalIn(e, scopes)));
   // handlers React-ish
   text = text.replace(/\son[A-Z]\w+="[^"]*"/g, '');
   return text;
+}
+
+function expandFor(text, scopes) {
+  let out = '', pos = 0;
+  for (;;) {
+    const start = text.indexOf('<sc-for', pos);
+    if (start < 0) break;
+    const openEnd = text.indexOf('>', start);
+    const attrs = text.slice(start + 7, openEnd);
+    let depth = 1, i = openEnd + 1, close = -1;
+    while (depth > 0) {
+      const o = text.indexOf('<sc-for', i), c = text.indexOf('</sc-for>', i);
+      if (c < 0) break;
+      if (o >= 0 && o < c) { depth++; i = o + 7; }
+      else { depth--; i = c + 9; if (depth === 0) close = c; }
+    }
+    if (close < 0) { out += text.slice(pos, openEnd + 1); pos = openEnd + 1; continue; }
+    out += text.slice(pos, start);
+    const inner = text.slice(openEnd + 1, close);
+    const list = /list="\{\{([^}]*)\}\}"/.exec(attrs);
+    const as = /as="([^"]*)"/.exec(attrs);
+    if (list && as) {
+      const items = evalIn(list[1], scopes) || [];
+      for (const it of items) {
+        scopes.push({ [as[1]]: it });
+        out += renderTemplate(inner, scopes);
+        scopes.pop();
+      }
+    }
+    pos = close + 9;
+  }
+  return out + text.slice(pos);
 }
 
 function renderIf(text, scopes) {
@@ -145,11 +162,11 @@ async function resolveImports(text, scopes) {
 }
 
 async function boot() {
-  // parâmetros separados por ';' (evita '&' em URLs dentro de .bat do Windows)
+  // parâmetros: ?board:Faixas~estado:normal (cmd.exe corta argumentos em '=' e ';', então sem eles)
   const q = {};
-  for (const part of (location.search.replace(/^\?/, '').split(';'))) {
-    const eq = part.indexOf('=');
-    if (eq > 0) q[decodeURIComponent(part.slice(0, eq))] = decodeURIComponent(part.slice(eq + 1));
+  for (const part of decodeURIComponent(location.search.replace(/^\?/, '')).split('~')) {
+    const c = part.indexOf(':');
+    if (c > 0) q[part.slice(0, c)] = part.slice(c + 1);
   }
   const board = q.board || 'Main';
   const propsOver = {};
@@ -160,6 +177,7 @@ async function boot() {
   for (const [k, def] of Object.entries(root.props)) props[k] = def && def.default !== undefined ? def.default : '';
   Object.assign(props, propsOver);
 
+  const tk = document.createElement('link'); tk.rel = 'stylesheet'; tk.href = '/tokens.css'; document.head.appendChild(tk);
   const head = document.createElement('div');
   head.innerHTML = root.helmetHtml;
   while (head.firstElementChild) document.head.appendChild(head.firstElementChild);
@@ -169,6 +187,7 @@ async function boot() {
     const inst = new root.make(props);
     const vals = inst.renderVals() || {};
     scopes = [{ props, state: inst.state }, vals];
+    document.documentElement.setAttribute('data-dbg', 'keys=' + Object.keys(vals).join(',') + ' tracks=' + (vals.tracks ? vals.tracks.length : 'none') + ' cur=' + String(vals.cheio) + ' estado=' + String(props.estado));
   }
   html = renderTemplate(html, scopes);
   html = await resolveImports(html, scopes);
