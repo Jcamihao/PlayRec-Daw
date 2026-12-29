@@ -14,6 +14,14 @@ Item 2 do `docs/PROMPT-CONTINUAR.md`. REGRA: a tela deve ficar IDÊNTICA ao desi
 3. **Animações do navegador/faixas**: fora daqui (design ainda não mostrou; dono mandou não inventar — só o que os mockups mostram).
 4. **Estados**: `EstadoVazio` (sem projeto → placeholder atual + botão do design se existir no mockup), sem projeto ≠ lista vazia.
 
+## Design atualizado em 2026-12-29 (depois deste plano; vale sobre o texto acima)
+
+O design agora tem medidores com leitura em dB e pico (`FolhaMedidor`, `FolhaFaixa`), automação (`Auto*.dc.html`) e animações (`FolhaAnimacao`, `AnimProto`, `NavQuadro*`).
+
+- Cabeçalho de faixa conforme `FolhaFaixa`/`Faixas.dc.html` novos, com medidor, dB do fader, nível e pico (porta `ILevels`; clique zera o canal, duplo clique zera todos).
+- Animações das faixas e do navegador com as durações e curvas do design, com opção de desligar.
+- Automação: só os controles do cabeçalho, desabilitados (não há backend). Sem linha na timeline.
+
 ## Arquivos
 
 - `ui/timeline/TimelinePanel.{h,cpp}` (compõe régua, cabeçalhos, pistas)

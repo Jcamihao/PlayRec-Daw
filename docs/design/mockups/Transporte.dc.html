@@ -27,7 +27,7 @@ h1,h2,h3,p{margin:0}
 <sc-if value="{{comTitulo}}" hint-placeholder-val="{{ true }}"><div style="flex: none; height: 24px; box-sizing: border-box; padding: 0 0 0 10px; display: flex; align-items: center; gap: 8px; background: var(--fundo)">
 <h1 style="font-size: calc(15px * var(--escala-titulo)); line-height: 1; color: var(--marca); white-space: nowrap; font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-stretch: var(--largura-titulo); letter-spacing: var(--espaco-titulo)">PlayRec <span style="color: var(--texto-apoio)">DAW</span></h1>
 <svg width="16" height="16" viewBox="0 0 64 64" aria-hidden="true" style="flex: none; display: block; margin-right: 2px"><path d="M0 4h8v56H0z" fill="var(--faixa-1)"></path><path d="M12 60h8L32 4h-8z" fill="var(--faixa-2)"></path><path d="M32 44a16 16 0 1 0 32 0a16 16 0 1 0 -32 0zM42 44a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z" fill="var(--faixa-1)" fill-rule="evenodd"></path><path d="M42 44a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z" fill="var(--gravacao)"></path></svg>
-<button data-liso="" aria-label="Menu do projeto" style="height: 22px; padding: 0 8px; gap: 7px; border-radius: calc(1px * var(--cantos)); background: {{menuBg}}; font-weight: 600"><sc-if value="{{naoSalvo}}" hint-placeholder-val="{{ true }}"><span style="width: 7px; height: 7px; border-radius: calc(4px * var(--cantos)); background: var(--aviso); flex: none"></span></sc-if>{{projeto}}<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--texto-apoio)" stroke-width="1.6" aria-hidden="true" style="flex: none"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
+<button data-liso="" aria-label="Menu do projeto" onClick="{abreMenu}" style="height: 22px; padding: 0 8px; gap: 7px; border-radius: calc(1px * var(--cantos)); background: {{menuBg}}; font-weight: 600"><sc-if value="{{naoSalvo}}" hint-placeholder-val="{{ true }}"><span style="width: 7px; height: 7px; border-radius: calc(4px * var(--cantos)); background: var(--aviso); flex: none"></span></sc-if>{{projeto}}<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--texto-apoio)" stroke-width="1.6" aria-hidden="true" style="flex: none"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
 <div style="flex: 1"></div>
 <div style="display: flex; color: var(--texto-apoio)"><button aria-label="Minimizar" style="width: 40px; height: 24px"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.300" aria-hidden="true"><path d="M1 5h8"></path></svg></button><button aria-label="Maximizar" style="width: 40px; height: 24px"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.300" aria-hidden="true"><path d="M1.500 1.500h7v7h-7z"></path></svg></button><button aria-label="Fechar" style="width: 40px; height: 24px"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M2 2 8 8M8 2 2 8"></path></svg></button></div></div></sc-if>
 <div role="toolbar" aria-label="Transporte" style="flex: none; height: 40px; box-sizing: border-box; padding: 0 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--borda)">
@@ -53,10 +53,14 @@ h1,h2,h3,p{margin:0}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1920, "height": 64}}'>
 class Component extends DCLogic {
+  // protótipo: o loop de 9 a 17 dura 20 s em 96 BPM. A posição anda sozinha, sem depender das animações.
+  onde(t) { const b = 8 + (t % 20000) / 2500, s = b * 2.5, q = Math.floor(b * 16); return { p: Math.floor(q / 16) + 1 + '.' + (Math.floor(q / 4) % 4 + 1) + '.' + (q % 4 + 1), t: '0:' + s.toFixed(3).padStart(6, '0') }; }
+  componentDidMount() { if (!this.props.corre) return; const t0 = performance.now(); this.rel = setInterval(() => this.setState({ tique: performance.now() - t0 + 1 }), 78); }
+  componentWillUnmount() { clearInterval(this.rel); }
   renderVals() {
 
 
-    const p = this.props, m = p.momento ?? '', vazio = p.estado === 'vazio', v = (n) => 'var(--' + n + ')', sem = p.estado === 'sementrada', mudo = m === 'semaudio';
+    const vivo = this.state && this.state.tique ? this.onde(this.state.tique) : null, p = this.props, m = p.momento ?? '', vazio = p.estado === 'vazio', v = (n) => 'var(--' + n + ')', sem = p.estado === 'sementrada', mudo = m === 'semaudio';
     const parado = m ? !['tocando', 'gravando', 'cpu', 'solto'].includes(m) : p.parado ?? ['vazio', 'exportando', 'naosalvo', 'dispositivos'].includes(p.estado);
     const ses = p.vista === 'session', tim = !ses && p.vista !== 'mixer', conta = m === 'contagem', semLoop = vazio || ses;
     const gravando = m ? m === 'gravando' : !parado && !sem && !['recolhido', 'expandido', 'selecao', 'ouvir', 'minima'].includes(p.takes ?? '');
@@ -66,10 +70,10 @@ class Component extends DCLogic {
     return {
       cl: p.compacta ? 'compacta' : '', comTitulo: p.so !== 'barra',
       projeto: vazio ? 'Sem título' : 'Estrada à noite', naoSalvo: !vazio, menuBg: p.estado === 'menu' || p.estado === 'seletor' ? v('controle-ativo') : 'transparent',
-      nav: lig(p.nav !== false), alterna: p.alternar, inf: lig(!ses && p.painel !== 'fechado'), lat: lig(false),
+      abreMenu: p.abremenu, nav: lig(p.nav !== false), alterna: p.alternar, inf: lig(!ses && p.painel !== 'fechado'), lat: lig(false),
       tap: k(m === 'bpm' ? 'pr' : 'n'), bpm: num(m === 'bpm' ? '128|' : '96,00', m === 'bpm' ? { bd: v('selecao'), fg: v('texto') } : {}), form: num('4/4'),
       met: lig(true), con: conta ? k('on') : k('n'), qua: k('n'),
-      seg: k(m === 'solto' ? 'd' : 'on', m === 'solto' ? { bd: v('destaque') } : {}), partes: (conta ? ['Conta 3'] : (parado ? '1.1.1' : '13.3.1').split(/(\.)/)).map((t) => ({ t, f: t === '.' || conta ? v('fonte-texto') : v('fonte-visor') })), tempo: parado ? '0:00.000' : '0:31.250',
+      seg: k(m === 'solto' ? 'd' : 'on', m === 'solto' ? { bd: v('destaque') } : {}), partes: (conta ? ['Conta 3'] : (vivo ? vivo.p : parado ? '1.1.1' : '13.3.1').split(/(\.)/)).map((t) => ({ t, f: t === '.' || conta ? v('fonte-texto') : v('fonte-visor') })), tempo: vivo ? vivo.t : parado ? '0:00.000' : '0:31.250',
       play: k(mudo ? 'x' : parado ? 'n' : 'play'), stop: k(mudo ? 'x' : 'n'), rec: k(mudo || sem ? 'x' : gravando || conta ? 'rec' : 'rg'),
       ini: num(vazio ? '1.1.1' : '9.1.1', semLoop ? { fg: v('texto-apoio') } : {}), loo: lig(!semLoop), dur: num(vazio ? '4.0.0' : '8.0.0', semLoop ? { fg: v('texto-apoio') } : {}),
       und: k(vazio ? 'x' : 'n'), red: k('x'), des: lig(m === 'notas'), tec: lig(m === 'notas'),
