@@ -1,0 +1,127 @@
+#include "engine/EngineContext.h"
+
+#include "engine/PluginWindow.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace daw {
+namespace {
+// Guarda os avisos do motor em vez de abrir diálogos; a única janela é a de plugin.
+class DawUIBehaviour : public tracktion::UIBehaviour {
+public:
+    explicit DawUIBehaviour(std::string& warning) : warning_(warning) {}
+
+    std::unique_ptr<juce::Component> createPluginWindow(tracktion::PluginWindowState& state) override
+    {
+        return makePluginWindow(state);
+    }
+
+    void showWarningAlert(const juce::String&, const juce::String& message) override { keep(message); }
+    void showWarningMessage(const juce::String& message) override { keep(message); }
+    // O render do Tracktion entrega a tarefa aqui; sem tela, roda até o fim na própria thread.
+    void runTaskWithProgressBar(tracktion::ThreadPoolJobWithProgress& task) override
+    {
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
+        }
+    }
+
+    bool showOkCancelAlertBox(const juce::String&, const juce::String& message,
+                              const juce::String&, const juce::String&) override
+    {
+        keep(message);
+        return false;
+    }
+
+private:
+    void keep(const juce::String& message) { warning_ = toUtf8(message); }
+
+    std::string& warning_;
+};
+
+class DawEngineBehaviour : public tracktion::EngineBehaviour {
+public:
+    bool canScanPluginsOutOfProcess() override { return true; }
+};
+}  // namespace
+
+EngineContext::EngineContext()
+    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
+{
+}
+
+EngineContext::~EngineContext()
+{
+    closeEdit();
+}
+
+void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
+{
+    closeEdit();
+    changed_ = false;
+    edit_ = std::move(edit);
+    if (edit_ != nullptr) {
+        // Tracktion cria estas listas sob demanda, com undo: criar antes para um undo nunca soltá-las.
+        edit_->getSceneList();
+        for (auto* track : tracktion::getAudioTracks(*edit_)) {
+            track->getClipSlotList();
+        }
+        edit_->getUndoManager().clearUndoHistory();
+        edit_->getUndoManager().addChangeListener(this);
+    }
+    notifyListeners();
+}
+
+void EngineContext::beginChange(tracktion::Edit& edit)
+{
+    edit.getUndoManager().beginNewTransaction();
+    markChanged();
+}
+
+bool EngineContext::hasUnsavedChanges() const
+{
+    if (edit_ == nullptr) {
+        return false;
+    }
+    edit_->getUndoManager().dispatchPendingMessages();
+    // Gravando, os clipes ainda não estão no Edit: há o que perder mesmo que nada mais mudou.
+    return changed_ || edit_->getTransport().isRecording() || edit_->hasChangedSinceSaved();
+}
+
+std::string EngineContext::takeWarning()
+{
+    return std::exchange(warning_, {});
+}
+
+void EngineContext::addListener(IChangeListener& listener)
+{
+    listeners_.push_back(&listener);
+}
+
+void EngineContext::removeListener(IChangeListener& listener)
+{
+    std::erase(listeners_, &listener);
+}
+
+void EngineContext::changeListenerCallback(juce::ChangeBroadcaster*)
+{
+    notifyListeners();
+}
+
+void EngineContext::closeEdit()
+{
+    if (edit_ == nullptr) {
+        return;
+    }
+    edit_->getUndoManager().removeChangeListener(this);
+    edit_->getTransport().stop(false, true);
+    edit_.reset();
+}
+
+void EngineContext::notifyListeners()
+{
+    for (auto* listener : listeners_) {
+        listener->projectChanged();
+    }
+}
+}  // namespace daw

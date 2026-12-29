@@ -1,0 +1,28 @@
+#pragma once
+
+namespace daw {
+class CommandRegistry;
+class IClips;
+class IDevices;
+class IExporter;
+class IHistory;
+class IMixer;
+class INotes;
+class IPlugins;
+class IProject;
+class ISession;
+class ITracks;
+class ITransport;
+
+void registerProjectCommands(CommandRegistry& registry, IProject& project);
+void registerTransportCommands(CommandRegistry& registry, ITransport& transport);
+void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
+void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
+void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
+void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
+void registerClipCommands(CommandRegistry& registry, IClips& clips);
+void registerNoteCommands(CommandRegistry& registry, INotes& notes);
+void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
+void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"
+void registerExportCommands(CommandRegistry& registry, IExporter& exporter);
+}  // namespace daw

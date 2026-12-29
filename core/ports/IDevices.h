@@ -1,0 +1,18 @@
+#pragma once
+
+#include "core/DeviceInfo.h"
+#include "core/Result.h"
+#include "core/Status.h"
+#include <string>
+#include <vector>
+
+namespace daw {
+class IDevices {
+public:
+    virtual ~IDevices() = default;
+    virtual Result<std::vector<DeviceInfo>> list() const = 0;
+    virtual Status selectOutput(const std::string& name) = 0;
+    virtual Status selectInput(const std::string& name) = 0;
+    virtual Status enableMidiInput(const std::string& name) = 0;
+};
+}  // namespace daw

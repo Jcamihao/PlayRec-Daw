@@ -1,0 +1,22 @@
+#pragma once
+
+#include "core/ports/ITracks.h"
+
+namespace daw {
+class EngineContext;
+
+class TracktionTracks : public ITracks {
+public:
+    explicit TracktionTracks(EngineContext& context) : context_(context) {}
+
+    Result<Id> add(TrackKind kind, const std::string& name) override;
+    Status remove(Id track) override;
+    Status rename(Id track, const std::string& name) override;
+    Status move(Id track, int index) override;
+    Status arm(Id track, bool armed) override;
+    Result<std::vector<TrackInfo>> list() const override;
+
+private:
+    EngineContext& context_;
+};
+}  // namespace daw

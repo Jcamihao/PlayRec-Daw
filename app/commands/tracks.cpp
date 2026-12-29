@@ -1,0 +1,115 @@
+#include "app/Arguments.h"
+#include "app/CommandRegistry.h"
+#include "app/commands/Commands.h"
+#include "core/ports/ITracks.h"
+
+#include <iostream>
+
+namespace daw {
+namespace {
+const std::string addUsage = "track add audio|midi [nome]";
+const std::string removeUsage = "track rm <id>";
+const std::string renameUsage = "track rename <id> <nome>";
+const std::string moveUsage = "track move <id> <posição, 0 = primeira>";
+const std::string armUsage = "track arm <id> on|off";
+const std::string listUsage = "track ls";
+
+Status addTrack(ITracks& tracks, const Arguments& args)
+{
+    const bool validKind = !args.empty() && (args[0] == "audio" || args[0] == "midi");
+    if (!validKind || args.size() > 2) {
+        return usageError(addUsage);
+    }
+    const auto kind = args[0] == "midi" ? TrackKind::midi : TrackKind::audio;
+    const auto added = tracks.add(kind, args.size() == 2 ? args[1] : std::string{});
+    if (!added.ok()) {
+        return added.error();
+    }
+    std::cout << "faixa " << added.value() << '\n';
+    return Status{std::monostate{}};
+}
+
+Status removeTrack(ITracks& tracks, const Arguments& args)
+{
+    const auto id = args.size() == 1 ? parseId(args[0]) : std::nullopt;
+    return id ? tracks.remove(*id) : usageError(removeUsage);
+}
+
+Status renameTrack(ITracks& tracks, const Arguments& args)
+{
+    const auto id = args.size() == 2 ? parseId(args[0]) : std::nullopt;
+    return id ? tracks.rename(*id, args[1]) : usageError(renameUsage);
+}
+
+Status moveTrack(ITracks& tracks, const Arguments& args)
+{
+    const auto id = args.size() == 2 ? parseId(args[0]) : std::nullopt;
+    const auto index = args.size() == 2 ? parseInteger(args[1]) : std::nullopt;
+    return id && index ? tracks.move(*id, *index) : usageError(moveUsage);
+}
+
+Status armTrack(ITracks& tracks, const Arguments& args)
+{
+    const auto id = args.size() == 2 ? parseId(args[0]) : std::nullopt;
+    const auto armed = args.size() == 2 ? parseSwitch(args[1]) : std::nullopt;
+    return id && armed ? tracks.arm(*id, *armed) : usageError(armUsage);
+}
+
+Status printTracks(ITracks& tracks, const Arguments& args)
+{
+    if (!args.empty()) {
+        return usageError(listUsage);
+    }
+    const auto list = tracks.list();
+    if (!list.ok()) {
+        return list.error();
+    }
+    int index = 0;
+    for (const auto& track : list.value()) {
+        std::cout << index++ << ": id " << track.id << (track.kind == TrackKind::midi ? " midi  \"" : " audio \"")
+                  << track.name << "\" gain " << track.gain.value() << " dB pan " << track.pan.value()
+                  << (track.mute ? " mute" : "") << (track.solo ? " solo" : "") << (track.armed ? " armada" : "")
+                  << '\n';
+    }
+    return Status{std::monostate{}};
+}
+
+using Subcommand = Status (*)(ITracks&, const Arguments&);
+
+Subcommand findSubcommand(const std::string& name)
+{
+    if (name == "add") {
+        return addTrack;
+    }
+    if (name == "rm") {
+        return removeTrack;
+    }
+    if (name == "rename") {
+        return renameTrack;
+    }
+    if (name == "move") {
+        return moveTrack;
+    }
+    if (name == "arm") {
+        return armTrack;
+    }
+    if (name == "ls") {
+        return printTracks;
+    }
+    return nullptr;
+}
+}  // namespace
+
+void registerTrackCommands(CommandRegistry& registry, ITracks& tracks)
+{
+    const auto help = addUsage + " | " + removeUsage + " | " + renameUsage + " | " + moveUsage + " | " + armUsage
+                      + " | " + listUsage;
+    registry.add("track", help, [&tracks, help](const Arguments& args) {
+        const auto subcommand = args.empty() ? nullptr : findSubcommand(args[0]);
+        if (subcommand == nullptr) {
+            return usageError(help);
+        }
+        return subcommand(tracks, Arguments(args.begin() + 1, args.end()));
+    });
+}
+}  // namespace daw

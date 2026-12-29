@@ -1,0 +1,43 @@
+#include "app/CommandRegistry.h"
+#include "app/ConsoleInput.h"
+#include "app/commands/Commands.h"
+#include "engine/Backend.h"
+#include "engine/PluginScan.h"
+
+#include <iostream>
+#include <string>
+
+int main(int argc, char* argv[])
+{
+    // Argumentos só chegam do processo pai no scan de plugins.
+    std::string commandLine;
+    for (int i = 1; i < argc; ++i) {
+        commandLine += (i > 1 ? " " : "") + std::string{argv[i]};
+    }
+    if (daw::runPluginScanWorker(commandLine)) {
+        return 0;
+    }
+    daw::useUtf8Console();
+
+    daw::Backend backend;
+    daw::CommandRegistry registry;
+    daw::registerProjectCommands(registry, backend.project());
+    daw::registerTransportCommands(registry, backend.transport());
+    daw::registerHistoryCommands(registry, backend.history());
+    daw::registerDeviceCommands(registry, backend.devices());
+    daw::registerTrackCommands(registry, backend.tracks());
+    daw::registerMixerCommands(registry, backend.mixer());
+    daw::registerClipCommands(registry, backend.clips());
+    daw::registerNoteCommands(registry, backend.notes());
+    daw::registerPluginCommands(registry, backend.plugins());
+    daw::registerSessionCommands(registry, backend.session(), backend.transport());
+    daw::registerExportCommands(registry, backend.exporter());
+
+    std::cout << "DAW: help lista os comandos" << std::endl;
+    registry.run(backend.eventLoop());
+    // Fim da entrada (inclusive Ctrl+Z+Enter no Windows) e quit! saem sem salvar.
+    if (backend.project().hasUnsavedChanges()) {
+        std::cerr << "aviso: alterações não salvas foram descartadas" << std::endl;
+    }
+    return 0;
+}

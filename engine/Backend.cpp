@@ -1,0 +1,49 @@
+#include "engine/Backend.h"
+
+#include "engine/EngineContext.h"
+#include "engine/TracktionClips.h"
+#include "engine/TracktionDevices.h"
+#include "engine/TracktionExporter.h"
+#include "engine/TracktionHistory.h"
+#include "engine/TracktionMixer.h"
+#include "engine/TracktionNotes.h"
+#include "engine/TracktionPlugins.h"
+#include "engine/TracktionProject.h"
+#include "engine/TracktionSession.h"
+#include "engine/TracktionTracks.h"
+#include "engine/TracktionTransport.h"
+
+namespace daw {
+struct Backend::Impl {
+    EventLoop eventLoop;  // primeiro: inicializa o JUCE antes do motor
+    EngineContext context;
+    TracktionProject project{context};
+    TracktionTransport transport{context};
+    TracktionHistory history{context};
+    TracktionDevices devices{context};
+    TracktionTracks tracks{context};
+    TracktionMixer mixer{context};
+    TracktionClips clips{context};
+    TracktionNotes notes{context};
+    TracktionPlugins plugins{context};
+    TracktionSession session{context};
+    TracktionExporter exporter{context};
+};
+
+Backend::Backend() : impl_(std::make_unique<Impl>()) {}
+
+Backend::~Backend() = default;
+
+EventLoop& Backend::eventLoop() { return impl_->eventLoop; }
+IProject& Backend::project() { return impl_->project; }
+ITransport& Backend::transport() { return impl_->transport; }
+IHistory& Backend::history() { return impl_->history; }
+IDevices& Backend::devices() { return impl_->devices; }
+ITracks& Backend::tracks() { return impl_->tracks; }
+IMixer& Backend::mixer() { return impl_->mixer; }
+IClips& Backend::clips() { return impl_->clips; }
+INotes& Backend::notes() { return impl_->notes; }
+IPlugins& Backend::plugins() { return impl_->plugins; }
+ISession& Backend::session() { return impl_->session; }
+IExporter& Backend::exporter() { return impl_->exporter; }
+}  // namespace daw
