@@ -1,4 +1,5 @@
 #include "ui/shell/MainView.h"
+#include "ui/timeline/TimelineView.h"
 
 #include "core/Bpm.h"
 #include "engine/Backend.h"
@@ -599,6 +600,12 @@ void MainView::applyPreview(Preview preview)
             forcedNoInput_ = true;
             refresh();
             break;
+        case Preview::groupOpen: central_.timeline().applyScene(TimelineView::Scene::none); break;
+        case Preview::groupCollapsed: central_.timeline().applyScene(TimelineView::Scene::groupCollapsed); break;
+        case Preview::groupMenu: central_.timeline().applyScene(TimelineView::Scene::groupMenu); break;
+        case Preview::colourTrack: central_.timeline().applyScene(TimelineView::Scene::colourTrack); break;
+        case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
+        case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
     }
     resized();
 }

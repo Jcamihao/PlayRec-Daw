@@ -15,6 +15,7 @@ public:
     explicit CentralView(Backend& backend);
 
     void setView(const juce::String& viewName, bool projectOpen);
+    TimelineView& timeline() { return timeline_; }
     void paint(juce::Graphics& g) override;
     void resized() override;
 
