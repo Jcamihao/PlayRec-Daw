@@ -12,6 +12,7 @@ const std::string removeUsage = "track rm <id>";
 const std::string renameUsage = "track rename <id> <nome>";
 const std::string moveUsage = "track move <id> <posição, 0 = primeira>";
 const std::string armUsage = "track arm <id> on|off";
+const std::string inputUsage = "track in <id> <nome da entrada> | track in <id> padrao";
 const std::string listUsage = "track ls";
 
 Status addTrack(ITracks& tracks, const Arguments& args)
@@ -55,6 +56,21 @@ Status armTrack(ITracks& tracks, const Arguments& args)
     return id && armed ? tracks.arm(*id, *armed) : usageError(armUsage);
 }
 
+Status setTrackInput(ITracks& tracks, const Arguments& args)
+{
+    if (args.size() != 2) {
+        return usageError(inputUsage);
+    }
+    const auto id = parseId(args[0]);
+    if (!id) {
+        return usageError(inputUsage);
+    }
+    if (args[1] == "padrao") {
+        return tracks.setInput(*id, std::nullopt);
+    }
+    return tracks.setInput(*id, args[1]);
+}
+
 // Árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos.
 void printLevel(const std::vector<TrackInfo>& tracks, std::optional<Id> group, const std::string& indent)
 {
@@ -71,6 +87,9 @@ void printLevel(const std::vector<TrackInfo>& tracks, std::optional<Id> group, c
                   << (track.solo ? " solo" : "") << (track.armed ? " armada" : "");
         if (track.colour) {
             std::cout << " cor " << track.colour->hex();
+        }
+        if (track.input) {
+            std::cout << " entrada \"" << *track.input << "\"";
         }
         std::cout << '\n';
         if (track.kind == TrackKind::group) {
@@ -110,6 +129,9 @@ Subcommand findSubcommand(const std::string& name)
     }
     if (name == "arm") {
         return armTrack;
+    }
+    if (name == "in") {
+        return setTrackInput;
     }
     if (name == "ls") {
         return printTracks;

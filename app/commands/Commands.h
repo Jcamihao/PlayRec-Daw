@@ -9,6 +9,7 @@ class IExporter;
 class IHistory;
 class IMixer;
 class INotes;
+class ILevels;
 class IPlugins;
 class IProject;
 class ISession;
@@ -22,6 +23,7 @@ void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
 void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
+void registerLevelCommands(CommandRegistry& registry, ILevels& levels, ITracks& tracks);  // "level ls|reset"
 void registerClipCommands(CommandRegistry& registry, IClips& clips);
 void registerGroupCommands(CommandRegistry& registry, IGroups& groups);
 void registerTakeCommands(CommandRegistry& registry, ITakes& takes);  // "take ls|use|rename|rm"

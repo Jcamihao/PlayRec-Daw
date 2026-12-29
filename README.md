@@ -62,6 +62,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track rename <id> <nome>` | Renomeia a faixa |
 | `track move <id> <posição>` | Reordena entre os irmãos do mesmo nível (0 = primeira); não muda de grupo |
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
+| `track in <id> <nome>\|padrao` | Entrada desta faixa (nome como em `devices`; MIDI para faixas MIDI). Sem escolha: áudio usa a entrada padrão (`in`) e MIDI, todas as ativas. Tem undo |
 | `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
 | `group add <nome> <faixa> [faixa...]` | Cria grupo (submix) com as faixas, na ordem atual, na posição da primeira; mostra o id. Faixa já em grupo ou id repetido recusa |
 | `group rm <grupo>` | Desagrupa: as faixas voltam ao nível de cima, na mesma posição e ordem; o grupo some |
@@ -100,6 +101,8 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `mute <id> on\|off` | Silencia a faixa |
 | `solo <id> on\|off` | Solo da faixa |
 | `master <dB>` | Volume master (-100 a +6) |
+| `level ls` | Nível e pico em dB por faixa e master. O nível se mexe com o transporte tocando; o pico fica até `level reset` |
+| `level reset <id\|master>` | Zera o pico de uma faixa ou do master |
 | `export <arquivo.wav>` | Exporta a timeline em WAV 24 bits (sem os slots; não sobrescreve; transporte parado) |
 | `undo` | Desfaz |
 | `redo` | Refaz |

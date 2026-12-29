@@ -6,6 +6,7 @@
 #include "engine/TracktionExporter.h"
 #include "engine/TracktionGroups.h"
 #include "engine/TracktionHistory.h"
+#include "engine/TracktionLevels.h"
 #include "engine/TracktionMixer.h"
 #include "engine/TracktionNotes.h"
 #include "engine/TracktionPlugins.h"
@@ -26,6 +27,7 @@ struct Backend::Impl {
     TracktionTracks tracks{context};
     TracktionGroups groups{context};
     TracktionMixer mixer{context};
+    TracktionLevels levels{context};
     TracktionClips clips{context};
     TracktionNotes notes{context};
     TracktionPlugins plugins{context};
@@ -45,6 +47,7 @@ IHistory& Backend::history() { return impl_->history; }
 IDevices& Backend::devices() { return impl_->devices; }
 ITracks& Backend::tracks() { return impl_->tracks; }
 IMixer& Backend::mixer() { return impl_->mixer; }
+ILevels& Backend::levels() { return impl_->levels; }
 IClips& Backend::clips() { return impl_->clips; }
 IGroups& Backend::groups() { return impl_->groups; }
 INotes& Backend::notes() { return impl_->notes; }

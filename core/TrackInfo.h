@@ -20,5 +20,6 @@ struct TrackInfo {
     bool armed;
     std::optional<Id> group;      // grupo do nível de cima; nullopt no topo
     std::optional<Colour> colour;  // cor própria; nullopt = padrão
+    std::optional<std::string> input;  // entrada desta faixa; nullopt = padrão
 };
 }  // namespace daw

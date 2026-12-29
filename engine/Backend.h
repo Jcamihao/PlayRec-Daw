@@ -5,6 +5,7 @@
 #include "core/ports/IExporter.h"
 #include "core/ports/IGroups.h"
 #include "core/ports/IHistory.h"
+#include "core/ports/ILevels.h"
 #include "core/ports/IMixer.h"
 #include "core/ports/INotes.h"
 #include "core/ports/IPlugins.h"
@@ -30,6 +31,7 @@ public:
     IDevices& devices();
     ITracks& tracks();
     IMixer& mixer();
+    ILevels& levels();
     IClips& clips();
     IGroups& groups();
     INotes& notes();

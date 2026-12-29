@@ -34,7 +34,8 @@ TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
                      track.isSolo(false),
                      isArmed(track),
                      group,
-                     colourOf(track.state)};
+                     colourOf(track.state),
+                     inputOf(track)};
 }
 
 // Ordem de árvore: cada faixa seguida dos membros, se for grupo.
@@ -131,6 +132,29 @@ Status TracktionTracks::setColour(Id id, std::optional<Colour> colour)
         context_.beginChange(edit);
         writeColour(track.state, colour, edit.getUndoManager());
         return success();
+    });
+}
+
+Status TracktionTracks::setInput(Id id, std::optional<std::string> device)
+{
+    return withAnyTrack(context_, id, [this, &device](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        if (track.isFolderTrack()) {
+            return Error{"grupo não tem entrada; escolha em cada faixa"};
+        }
+        if (device && !device->empty()) {
+            if (!inputDeviceExists(edit.engine, *device, kindOf(track) == TrackKind::midi)) {
+                return Error{"entrada não encontrada: " + *device};
+            }
+        } else {
+            device = std::nullopt;
+        }
+        context_.beginChange(edit);
+        track.state.setProperty(inputProperty, device ? toJuceString(*device) : juce::String{},
+                                &edit.getUndoManager());
+        const auto connected = connectArmedInputs(edit);  // vale já para a gravação
+        edit.restartPlayback();
+        context_.notifyListeners();
+        return connected;
     });
 }
 
