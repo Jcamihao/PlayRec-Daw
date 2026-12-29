@@ -9,8 +9,8 @@ class TracktionMixer : public IMixer {
 public:
     explicit TracktionMixer(EngineContext& context) : context_(context) {}
 
-    Status setGain(Id track, GainDb gain) override;
-    Status setPan(Id track, Pan pan) override;
+    Status setGain(Id track, GainDb gain, bool continuing) override;
+    Status setPan(Id track, Pan pan, bool continuing) override;
     Status setMute(Id track, bool muted) override;
     Status setSolo(Id track, bool soloed) override;
     Status setMasterGain(GainDb gain) override;

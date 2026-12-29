@@ -80,6 +80,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     };
     title_.onClose = [this] { requestQuit(); };
 
+    central_.timeline().onStatus = [this](const daw::Status& status) { reportStatus(status); };
     bar_.onAction = [this](TransportBar::Action action) { handleAction(action); };
     bar_.onTempo = [this](double value) {
         if (const auto bpm = Bpm::from(value)) {
@@ -240,13 +241,21 @@ void MainView::resized()
 
 bool MainView::keyPressed(const juce::KeyPress& key)
 {
+    auto& timeline = central_.timeline();
     if (key == juce::KeyPress::escapeKey) {
+        if (modal_ == nullptr && timeline.isVisible() && timeline.overlayOpen()) {
+            return timeline.keyPressed(key);
+        }
         closePopovers();
         closeModal();
         return true;
     }
     if (modal_ != nullptr) {
         return false;
+    }
+    // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui
+    if (timeline.isVisible() && timeline.keyPressed(key)) {
+        return true;
     }
     const auto modifiers = key.getModifiers();
     if (key == juce::KeyPress::spaceKey) {
@@ -423,11 +432,12 @@ void MainView::newProject()
 
 void MainView::addTrack(daw::TrackKind kind)
 {
-    const auto added = backend_.tracks().add(kind, {});
-    if (!added.ok()) {
-        reportStatus(daw::Error{added.error().message});
+    if (!view_.projectOpen) {
+        return;
     }
+    timelineView_ = true;
     refresh();
+    central_.timeline().addTrack(kind);
 }
 
 void MainView::requestOpen()
@@ -605,6 +615,8 @@ void MainView::applyPreview(Preview preview)
         case Preview::groupMenu: central_.timeline().applyScene(TimelineView::Scene::groupMenu); break;
         case Preview::colourTrack: central_.timeline().applyScene(TimelineView::Scene::colourTrack); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
+        case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
+        case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
     }
     resized();

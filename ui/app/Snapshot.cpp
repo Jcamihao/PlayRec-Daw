@@ -61,6 +61,8 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::groupMenu, "grupo-menu"});
     shots.push_back({"espaco", 1920, 1080, Preview::colourTrack, "cor-faixa"});
     shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
+    shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
+    shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};

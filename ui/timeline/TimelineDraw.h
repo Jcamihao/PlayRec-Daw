@@ -1,9 +1,13 @@
 #pragma once
 
+#include "ui/theme/ThemeStore.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <memory>
 #include <string>
 
 // Helpers de desenho do mockup Faixas (medidas em px lógicos, tema espaco; escala de texto 1).
@@ -18,6 +22,7 @@ constexpr float kMeterColX = 290.0f;
 constexpr float kMeterColW = 50.0f;
 constexpr float kBeatsPerBar = 4.0f;
 constexpr float kSpine = 24.0f;      // recuo das faixas dentro do grupo
+constexpr float kExpandida = 184.0f; // faixa expandida (no mínimo)
 constexpr float kBars = 32.0f;
 
 inline const juce::String kMinus = juce::String::fromUTF8("\xe2\x88\x92");
@@ -69,21 +74,47 @@ inline std::string hexOf(juce::Colour colour)
     return "#" + colour.toDisplayString(false).toStdString();
 }
 
-// SVG do mockup (conteúdo de <path>) numa caixa; currentColor vira a cor dada.
+// SVG do mockup (conteúdo de <path>) numa caixa; currentColor vira a cor dada. O retângulo invisível
+// do tamanho do viewBox impede o JUCE de esticar o desenho até a caixa; o resultado fica em cache.
 inline void drawSvg(juce::Graphics& g, juce::Rectangle<float> box, float viewW, float viewH, const std::string& root,
                     const std::string& inner, juce::Colour colour)
 {
+    static std::map<std::string, std::unique_ptr<juce::Drawable>> cache;
     std::string body = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + std::to_string(viewW) + " " +
-                       std::to_string(viewH) + "\" " + root + ">" + inner + "</svg>";
+                       std::to_string(viewH) + "\"><rect x=\"0\" y=\"0\" width=\"" + std::to_string(viewW) + "\" height=\"" +
+                       std::to_string(viewH) + "\" fill=\"none\"/><g " + root + ">" + inner + "</g></svg>";
     const auto hex = hexOf(colour);
     for (auto at = body.find("currentColor"); at != std::string::npos; at = body.find("currentColor", at)) {
         body.replace(at, 12, hex);
     }
-    const auto xml = juce::XmlDocument::parse(juce::String{body});
-    if (xml != nullptr) {
-        if (const auto drawable = juce::Drawable::createFromSVG(*xml)) {
-            drawable->drawWithin(g, box, juce::RectanglePlacement::fillDestination, 1.0f);
+    auto& drawable = cache[body];
+    if (drawable == nullptr) {
+        if (const auto xml = juce::XmlDocument::parse(juce::String{body})) {
+            drawable = juce::Drawable::createFromSVG(*xml);
         }
+    }
+    if (drawable != nullptr) {
+        drawable->drawWithin(g, box, juce::RectanglePlacement::stretchToFit, 1.0f);
+    }
+}
+
+// Botão .tecla do mockup: contorno de 1 px; apertado ganha a lâmpada de 3 px na base.
+inline void drawKey(juce::Graphics& g, juce::Rectangle<float> area, juce::Colour fill, bool pressed = false,
+                    float radius = 3.0f)
+{
+    g.setColour(fill);
+    g.fillRoundedRectangle(area, radius);
+    if (pressed) {
+        juce::Path clip;
+        clip.addRoundedRectangle(area, radius);
+        g.saveState();
+        g.reduceClipRegion(clip);
+        g.setColour(token("lampada"));
+        g.fillRect(area.withTop(area.getBottom() - 3.0f));
+        g.restoreState();
+    } else {
+        g.setColour(token("controle-ativo"));
+        g.drawRoundedRectangle(area.reduced(0.5f), radius, 1.0f);
     }
 }
 

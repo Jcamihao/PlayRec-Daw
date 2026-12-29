@@ -170,7 +170,7 @@ juce::Rectangle<float> ColourPicker::backButton() const
 
 juce::Rectangle<float> ColourPicker::closeButton() const
 {
-    return {265.0f, 14.0f, 20.0f, 20.0f};
+    return {264.0f, 12.0f, 24.0f, 24.0f};
 }
 
 void ColourPicker::pick(std::optional<juce::Colour> colour)
@@ -193,15 +193,16 @@ void ColourPicker::paint(juce::Graphics& g)
     g.fillRoundedRectangle(box, 5.0f);
     g.setColour(token("controle-ativo"));
     g.drawRoundedRectangle(box.reduced(0.5f), 5.0f, 1.0f);
-    drawText(g, title_, {12.0f, 12.0f, 240.0f, 24.0f}, fonts::text(15.0f, 700), token("texto"), juce::Justification::centredLeft);
+    drawText(g, title_, {12.0f, 12.0f, 240.0f, 24.0f}, fonts::title(15.0f), token("texto"), juce::Justification::centredLeft);
 
     // fechar (X)
     const auto close = closeButton();
     juce::Path cross;
-    cross.startNewSubPath(close.getX() + 6.0f, close.getY() + 6.0f);
-    cross.lineTo(close.getRight() - 6.0f, close.getBottom() - 6.0f);
-    cross.startNewSubPath(close.getRight() - 6.0f, close.getY() + 6.0f);
-    cross.lineTo(close.getX() + 6.0f, close.getBottom() - 6.0f);
+    cross.startNewSubPath(close.getCentreX() - 3.0f, close.getCentreY() - 3.0f);
+    cross.lineTo(close.getCentreX() + 3.0f, close.getCentreY() + 3.0f);
+    cross.startNewSubPath(close.getCentreX() + 3.0f, close.getCentreY() - 3.0f);
+    cross.lineTo(close.getCentreX() - 3.0f, close.getCentreY() + 3.0f);
+    drawKey(g, close, token("controle"));
     g.setColour(token("texto"));
     g.strokePath(cross, juce::PathStrokeType{1.6f});
 
@@ -214,6 +215,12 @@ void ColourPicker::paint(juce::Graphics& g)
         if (current_ && current_->getARGB() == colour.getARGB()) {
             g.setColour(token("selecao"));
             g.drawRoundedRectangle(area.reduced(1.0f), 2.0f, 2.0f);
+            juce::Path check;
+            check.startNewSubPath(area.getCentreX() - 3.5f, area.getCentreY() + 0.3f);
+            check.lineTo(area.getCentreX() - 1.0f, area.getCentreY() + 2.8f);
+            check.lineTo(area.getCentreX() + 3.7f, area.getCentreY() - 2.5f);
+            g.setColour(token("paleta-" + juce::String(index + 1) + "-texto"));
+            g.strokePath(check, juce::PathStrokeType{2.0f});
         }
     }
 
@@ -238,7 +245,7 @@ void ColourPicker::paint(juce::Graphics& g)
     g.fillRect(sv);
     const float knobX = sv.getX() + sat_ * sv.getWidth();
     const float knobY = sv.getY() + (1.0f - val_) * sv.getHeight();
-    g.setColour(juce::Colours::white);
+    g.setColour(token("selecao"));
     g.drawEllipse(knobX - 6.0f, knobY - 6.0f, 12.0f, 12.0f, 2.0f);
 
     const auto bar = hue();
@@ -248,7 +255,7 @@ void ColourPicker::paint(juce::Graphics& g)
     }
     g.setGradientFill(rainbow);
     g.fillRect(bar);
-    g.setColour(juce::Colours::white);
+    g.setColour(token("selecao"));
     g.fillRect(bar.getX() + hue_ * bar.getWidth() - 1.5f, bar.getY() - 2.0f, 3.0f, bar.getHeight() + 4.0f);
 
     // cor livre aplicada pelo botão, com a moldura do valor digitado
@@ -256,7 +263,7 @@ void ColourPicker::paint(juce::Graphics& g)
     const auto applied = free();
     g.setColour(applied);
     g.fillRoundedRectangle(apply, 3.0f);
-    drawText(g, "Texto e onda", apply, fonts::text(12.0f, 700), applied.getBrightness() > 0.5f ? juce::Colours::black : juce::Colours::white,
+    drawText(g, "Texto e onda", apply, fonts::text(12.0f, 700), token(applied.getPerceivedBrightness() > 0.5f ? "cor-texto-escuro" : "cor-texto-claro"),
              juce::Justification::centred);
     g.setColour(token("borda"));
     g.drawRoundedRectangle(hex_->getBounds().toFloat(), 2.0f, 1.0f);

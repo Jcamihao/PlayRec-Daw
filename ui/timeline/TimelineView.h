@@ -1,11 +1,13 @@
 #pragma once
 
 #include "core/Id.h"
+#include "core/Status.h"
 #include "core/TrackKind.h"
 #include "ui/timeline/TimelineShapes.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -70,7 +72,10 @@ public:
         std::optional<Id> group;         // grupo do nível de cima
         bool child = false;
         bool lastChild = false;
-        bool collapsed = false;          // faixa recolhida (32 px) ou grupo recolhido
+        int mode = 1;                    // altura: 0 recolhida (32 px), 1 normal, 2 expandida
+        bool shut = false;               // grupo com as faixas escondidas
+        bool removing = false;           // saindo (animação); sem clique
+        float full = 0.0f;               // altura cheia, para a opacidade de quem sai
         int childCount = 0;
         float targetH = 0.0f;            // altura de destino (0 = escondida)
         float shown = 0.0f;              // altura atual, animada
@@ -79,7 +84,7 @@ public:
 
     enum class Overlay { none, colourTrack, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
@@ -101,7 +106,25 @@ public:
     float bodyHeight() const;
     std::optional<Id> selectedRow() const { return selectedRow_; }
     std::optional<Id> selectedClip() const { return selectedClip_; }
-    void selectRow(std::optional<Id> row);
+    void selectRow(Id row, const juce::ModifierKeys& mods);
+    void clearSelection();
+    void visibilityChanged() override;
+
+    std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
+
+    void setMute(Id track, bool muted);
+    void setSolo(Id track, bool solo);
+    void arm(Id track, bool armed);
+    bool setGain(Id track, double db, bool continuing);
+    bool setPan(Id track, double pan, bool continuing);
+    void resetPeak(Id track);
+    void resetAllPeaks();
+    void resizeTrack(Id track, float height);
+    void moveToGroup(Id track, std::optional<Id> group);
+    void openMenu(Id row);  // menu da faixa, do grupo ou da seleção
+    void groupSelection();
+    void ungroupSelection();
+    void removeSelection();
     void selectClip(std::optional<Id> clip);
 
     // Ações da tela
@@ -136,6 +159,9 @@ private:
     };
 
     void timerCallback() override;
+    float animated(const Anim& anim, double now) const;
+    void report(const daw::Status& status);
+    std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
     juce::String clipName(Id clip) const;
@@ -148,7 +174,10 @@ private:
     Backend& backend_;
     std::vector<RowPaint> rows_;
     std::set<Id> collapsedGroups_;
-    std::set<Id> collapsedTracks_;
+    std::map<Id, int> modes_;
+    std::set<Id> marked_;  // faixas selecionadas (Ctrl e Shift somam)
+    Id overlayTarget_ = 0;
+    juce::String drawn_;  // o que está na tela; só repinta quando muda
     std::map<Id, Anim> anims_;
     std::set<Id> known_;
     bool firstRefresh_ = true;
