@@ -1,11 +1,21 @@
 #include "ui/app/Snapshot.h"
 
+#include "core/Beats.h"
+#include "core/Bpm.h"
+#include "core/GainDb.h"
+#include "core/Pan.h"
+#include "core/TrackKind.h"
 #include "engine/Backend.h"
 #include "ui/shell/FitView.h"
 #include "ui/theme/ThemeStore.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <memory>
+#include <string>
 #include <vector>
 
 namespace daw::ui {
@@ -55,6 +65,87 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 960, 540, Preview::devices, "tela-960x540-audio-midi"});
     return shots;
 }
+
+// Escreve um WAV mudo: o clipe importado tem a duração do compasso (96 BPM, 4/4), e a forma de onda é a do design.
+bool writeSilence(const juce::File& file, double seconds)
+{
+    constexpr double kRate = 8000.0;
+    const int samples = static_cast<int>(std::lround(seconds * kRate));
+    auto* stream = new juce::FileOutputStream(file);
+    if (!stream->openedOk()) {
+        delete stream;
+        return false;
+    }
+    stream->setPosition(0);
+    stream->truncate();
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatWriter> writer{format.createWriterFor(stream, kRate, 1, 16, {}, 0)};
+    if (writer == nullptr) {
+        return false;
+    }
+    juce::AudioBuffer<float> silence{1, samples};
+    silence.clear();
+    return writer->writeFromAudioSampleBuffer(silence, 0, samples);
+}
+
+// Projeto de exemplo das telas (o mesmo do mockup Main, com 4 faixas). Só roda em projeto vazio.
+void populateSampleProject(Backend& backend, const juce::File& media)
+{
+    struct ClipSpec {
+        double bar;    // compasso inicial, a partir de 1
+        double bars;   // duração em compassos
+        const char* name;
+    };
+    struct TrackSpec {
+        const char* name;
+        bool midi;
+        double db;
+        double pan;
+        std::vector<ClipSpec> clips;
+    };
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || !tracks.value().empty()) {
+        return;
+    }
+    if (const auto tempo = daw::Bpm::from(96.0)) {
+        backend.transport().setTempo(*tempo);
+    }
+    backend.transport().setLoop(daw::Beats{32.0}, daw::Beats{64.0});
+    backend.transport().setLoopEnabled(true);
+    media.createDirectory();
+    const std::vector<TrackSpec> specs{
+        {"Bateria", false, -3.0, 0.0, {{1, 4, "bateria_intro"}, {5, 8, "bateria_verso"}, {13, 8, "bateria_verso"}, {21, 8, "bateria_refrão"}}},
+        {"Baixo", true, -5.5, 0.0, {{5, 8, ""}, {13, 8, ""}, {21, 8, ""}}},
+        {"Teclado", true, -8.0, -0.2, {{1, 8, ""}, {9, 8, ""}, {21, 8, ""}}},
+        {"Guitarra", false, -9.5, 0.35, {{5, 8, "guitarra_take2"}, {21, 10, "guitarra_refrão"}}},
+    };
+    for (const auto& spec : specs) {
+        const auto added = backend.tracks().add(spec.midi ? daw::TrackKind::midi : daw::TrackKind::audio, spec.name);
+        if (!added.ok()) {
+            std::cerr << "snapshot: faixa " << spec.name << ": " << added.error().message << std::endl;
+            continue;
+        }
+        const auto id = added.value();
+        if (const auto gain = daw::GainDb::from(spec.db)) {
+            backend.mixer().setGain(id, *gain);
+        }
+        if (const auto pan = daw::Pan::from(spec.pan)) {
+            backend.mixer().setPan(id, *pan);
+        }
+        for (const auto& clip : spec.clips) {
+            const daw::Beats at{(clip.bar - 1.0) * 4.0};
+            const daw::Beats length{clip.bars * 4.0};
+            if (spec.midi) {
+                backend.clips().addMidi(id, at, length);
+                continue;
+            }
+            const auto file = media.getChildFile(juce::String::fromUTF8(clip.name) + ".wav");
+            if (!writeSilence(file, clip.bars * 2.5) || !backend.clips().importAudio(id, toPath(file), at).ok()) {
+                std::cerr << "snapshot: clipe " << clip.name << " não importado" << std::endl;
+            }
+        }
+    }
+}
 }  // namespace
 
 int runSnapshot(const juce::File& outputDir)
@@ -72,6 +163,7 @@ int runSnapshot(const juce::File& outputDir)
         return 1;
     }
 
+    populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
     int written = 0;
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
