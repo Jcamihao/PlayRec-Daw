@@ -58,7 +58,11 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `clip mv <clipe> <faixa> <início>` | Move o clipe (faixa do mesmo tipo) |
 | `clip split <clipe> <posição>` | Corta o clipe na posição e mostra o id da segunda parte |
 | `clip rm <clipe>` | Apaga o clipe |
-| `clip ls` | Lista os clipes da timeline e dos slots (com a cena e a cor própria, se houver) |
+| `clip ls` | Lista os clipes da timeline e dos slots (com a cena, a cor própria e o take de origem, se houver) |
+| `take ls <faixa>` | Lista os takes da faixa (id, nome, início, duração) e, em " no comp", os trechos que o comp usa |
+| `take use <take> [<início> <duração>]` | Põe no comp o trecho do take (sem intervalo, o take inteiro). Substitui o que houver no intervalo do comp. Intervalo fora do take recusa |
+| `take rename <take> <nome>` | Renomeia o take (tem undo) |
+| `take rm <take>` | Remove o take; recusa se algum trecho do comp usa ele. Nunca apaga o arquivo de áudio |
 | `note add <clipe> <altura> <início> <duração> [velocidade]` | Cria nota (início relativo ao clipe; velocidade padrão 100) |
 | `note set <clipe> <nota> <altura> <início> <duração> <velocidade>` | Altera a nota |
 | `note rm <clipe> <nota>` | Apaga a nota |
@@ -92,6 +96,15 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `new!`, `open!`, `close!`, `quit!` | Igual, descartando alterações não salvas |
 
 Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da entrada (EOF; Ctrl+Z+Enter no Windows) sai mesmo assim, com aviso em stderr. Durante a gravação, `save`, `undo` e `redo` recusam e o projeto conta como não salvo. `export` recusa enquanto um áudio está sendo preparado; repita o comando.
+
+## Takes e comp
+
+- Toda gravação na timeline vira um take, nomeado "take N" (N cresce por faixa e nunca é reutilizado).
+- Gravar sobre um trecho ocupado corta o que havia nele. Antes de cortar, o clipe antigo que ainda não era take (importado, ou gravado antes) vira take. Nada é apagado.
+- Um `undo` desfaz a gravação inteira: o take e os cortes.
+- Takes e trechos persistem em `save`/`open`. `track rm` leva os takes (`undo` restaura). `clip mv` e `clip split` mantêm a ligação ao take.
+- `take ls`, `take use`, `take rename` e `take rm` recusam durante a gravação.
+- Takes MIDI guardam cópia das notas. A gravação MIDI não foi testada (o ambiente de teste não tem dispositivo MIDI).
 
 ## Estrutura
 
