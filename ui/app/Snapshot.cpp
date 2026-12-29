@@ -88,7 +88,7 @@ bool writeSilence(const juce::File& file, double seconds)
     return writer->writeFromAudioSampleBuffer(silence, 0, samples);
 }
 
-// Projeto de exemplo das telas (o mesmo do mockup Main, com 4 faixas). Só roda em projeto vazio.
+// Projeto de exemplo das telas (o mesmo do mockup Main, com 4 faixas). Só roda em projeto novo.
 void populateSampleProject(Backend& backend, const juce::File& media)
 {
     struct ClipSpec {
@@ -103,9 +103,11 @@ void populateSampleProject(Backend& backend, const juce::File& media)
         double pan;
         std::vector<ClipSpec> clips;
     };
-    const auto tracks = backend.tracks().list();
-    if (!tracks.ok() || !tracks.value().empty()) {
-        return;
+    // Projeto novo traz uma faixa padrão ("Track 1"): sai antes de montar o exemplo.
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            backend.tracks().remove(track.id);
+        }
     }
     if (const auto tempo = daw::Bpm::from(96.0)) {
         backend.transport().setTempo(*tempo);
@@ -156,6 +158,7 @@ int runSnapshot(const juce::File& outputDir)
     }
     Backend backend;
     const auto project = outputDir.getChildFile(juce::String::fromUTF8("Estrada à noite.tracktionedit"));
+    const bool fresh = !project.existsAsFile();
     const auto opened = project.existsAsFile() ? backend.project().open(toPath(project))
                                               : backend.project().create(toPath(project));
     if (!opened.ok()) {
@@ -163,7 +166,9 @@ int runSnapshot(const juce::File& outputDir)
         return 1;
     }
 
-    populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+    if (fresh) {
+        populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+    }
     int written = 0;
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
