@@ -26,7 +26,6 @@ namespace {
 constexpr double kAlturaMs = 180.0;  // altura (altura de faixa e recolher)
 constexpr double kGrupoMs = 200.0;   // grupo (faixas dentro do grupo)
 constexpr double kCriarMs = 200.0;   // criar faixa
-bool gAnimations = true;
 
 TimelineView::Tint tintOfToken(const juce::String& prefix, int number)
 {
@@ -77,12 +76,12 @@ juce::String hexName(const juce::Colour& colour)
 
 bool TimelineView::animationsEnabled()
 {
-    return gAnimations;
+    return ThemeStore::instance().animationsEnabled();
 }
 
 void TimelineView::setAnimationsEnabled(bool enabled)
 {
-    gAnimations = enabled;
+    ThemeStore::instance().setAnimationsEnabled(enabled);
 }
 
 TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::make_unique<TimelineBody>(*this))
@@ -228,7 +227,7 @@ void TimelineView::refresh()
     for (auto& row : rows) {
         present.insert(row.id);
         const float target = row.targetH;
-        const bool animate = gAnimations && !firstRefresh_;
+        const bool animate = animationsEnabled() && !firstRefresh_;
         if (known_.count(row.id) == 0) {
             known_.insert(row.id);
             if (animate && target > 0.0f) {

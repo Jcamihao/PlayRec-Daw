@@ -41,6 +41,17 @@ juce::String ThemeStore::description(const juce::String& id)
     return "Preto, branco e azul";
 }
 
+bool ThemeStore::animationsEnabled() const
+{
+    return settings_.getBoolValue("animacao", true);
+}
+
+void ThemeStore::setAnimationsEnabled(bool enabled)
+{
+    settings_.setValue("animacao", enabled);
+    settings_.saveIfNeeded();
+}
+
 void ThemeStore::select(const juce::String& id, bool persist)
 {
     for (size_t i = 0; i < themes_.size(); ++i) {
