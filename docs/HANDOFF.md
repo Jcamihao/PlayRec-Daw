@@ -33,8 +33,9 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch: nenhuma aberta (`feat/telas-base` e `feat/entrada-e-nivel` mergeadas na `develop` em 2026-12-29 e apagadas)
-- Base para a próxima: `develop`
+- Branch atual: `feat/telas-timeline` (tipo: feat; base: `develop`; criada em 2026-12-29, já enviada ao remoto `origin`)
+- Estado: só tem o commit do plano (`eb21d9f`); nenhum código da timeline escrito ainda
+- Próximo merge previsto: ao fim da fase 2, em `develop` com `--no-ff`
 
 ## 3. Stack
 
