@@ -102,6 +102,9 @@ Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da en
 - Toda gravação na timeline vira um take, nomeado "take N" (N cresce por faixa e nunca é reutilizado).
 - Gravar sobre um trecho ocupado corta o que havia nele. Antes de cortar, o clipe antigo que ainda não era take (importado, ou gravado antes) vira take. Nada é apagado.
 - Um `undo` desfaz a gravação inteira: o take e os cortes.
+- Com loop ligado, cada volta vira um take; o comp fica como se cada volta fosse gravada por cima da anterior (a última, mesmo parcial, por cima).
+- Se o clipe antigo foi movido, trocado de faixa ou teve notas editadas, o corte guarda um take novo com o conteúdo atual.
+- Durante a gravação, `seek`, `tempo`, `loop`, `track rm`, `in`, `out` e `midiin` recusam. Com loop ligado, `rec` exige o transporte parado.
 - Takes e trechos persistem em `save`/`open`. `track rm` leva os takes (`undo` restaura). `clip mv` e `clip split` mantêm a ligação ao take.
 - `take ls`, `take use`, `take rename` e `take rm` recusam durante a gravação.
 - Takes MIDI guardam cópia das notas. A gravação MIDI não foi testada (o ambiente de teste não tem dispositivo MIDI).

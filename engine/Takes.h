@@ -1,10 +1,14 @@
 #pragma once
 
 #include "core/Id.h"
+#include "core/Status.h"
+#include "engine/Clips.h"
 #include "engine/EngineContext.h"
+#include "engine/Tracks.h"
 
 #include <optional>
 #include <set>
+#include <vector>
 
 // Interno ao engine/: não incluir de app/.
 namespace daw {
@@ -14,8 +18,8 @@ inline const juce::Identifier takeType{"dawTakeEntry"};
 inline const juce::Identifier takeNoteType{"dawTakeNote"};
 inline const juce::Identifier takeIdProperty{"dawTakeId"};
 inline const juce::Identifier takeNameProperty{"dawTakeName"};
-inline const juce::Identifier takeStartProperty{"dawTakeStart"};    // segundos na timeline
-inline const juce::Identifier takeLengthProperty{"dawTakeLength"};  // segundos
+inline const juce::Identifier takeStartProperty{"dawTakeStart"};    // beats: acompanha o tempo, como os clipes
+inline const juce::Identifier takeLengthProperty{"dawTakeLength"};  // segundos no áudio, beats no MIDI
 inline const juce::Identifier takeOffsetProperty{"dawTakeOffset"};  // segundos na fonte (áudio)
 inline const juce::Identifier takeFileProperty{"dawTakeFile"};      // arquivo de áudio (áudio)
 inline const juce::Identifier takeNextProperty{"dawTakeNext"};      // próximo número: nunca reutilizado
@@ -40,11 +44,15 @@ inline double numberOf(const juce::ValueTree& node, const juce::Identifier& prop
     return static_cast<double>(node.getProperty(property));
 }
 
-inline tracktion::TimeRange takeRange(const juce::ValueTree& node)
+// Onde o take fica na timeline no tempo atual do projeto.
+inline tracktion::TimeRange takeRange(tracktion::Edit& edit, const juce::ValueTree& node)
 {
-    const auto start = numberOf(node, takeStartProperty);
-    return tracktion::TimeRange{tracktion::TimePosition::fromSeconds(start),
-                                tracktion::TimePosition::fromSeconds(start + numberOf(node, takeLengthProperty))};
+    const double beat = numberOf(node, takeStartProperty);
+    const double length = numberOf(node, takeLengthProperty);
+    const auto start = toTime(edit, Beats{beat});
+    const auto end = node.hasProperty(takeFileProperty) ? start + tracktion::TimeDuration::fromSeconds(length)
+                                                        : toTime(edit, Beats{beat + length});
+    return {start, end};
 }
 
 inline Id clipIdOf(const tracktion::Clip& clip)
@@ -65,16 +73,17 @@ inline std::optional<Id> takeOfClip(const tracktion::Clip& clip)
 // Take e faixa dele; nullopt se o id não existe.
 std::optional<TakeRef> findTake(tracktion::Edit& edit, Id id);
 
-// Ids dos clipes da timeline (sem os de slot).
-std::set<Id> timelineClipIds(tracktion::Edit& edit);
-
 // Cria o take a partir do clipe inteiro (fonte, offset e posição; MIDI: cópia das notas) e marca o clipe com ele.
 Id createTake(tracktion::Edit& edit, tracktion::AudioTrack& track, tracktion::Clip& clip);
 
-// Tira da timeline o trecho: clipes que não são takes viram take antes; keep ficam de fora.
+// Tira da timeline o trecho: clipe cujo conteúdo não está num take da faixa vira take antes; keep ficam de fora.
 void cutRegion(tracktion::Edit& edit, tracktion::AudioTrack& track, tracktion::TimeRange range,
                const std::set<Id>& keep);
 
-// Depois de parar uma gravação: clipes novos (não estavam em before) viram takes e cortam o que havia no trecho.
-void captureRecording(tracktion::Edit& edit, const std::set<Id>& before);
+// Põe no comp o trecho do take (dentro do take): áudio pelo arquivo com offset; MIDI com as notas recortadas.
+Status placeTake(tracktion::Edit& edit, tracktion::AudioTrack& track, const juce::ValueTree& node,
+                 tracktion::TimeRange range);
+
+// Depois de parar uma gravação: os clipes gravados viram takes (um por volta, com loop) e cortam o que havia no trecho.
+void captureRecording(tracktion::Edit& edit, const std::vector<Id>& recorded);
 }  // namespace daw

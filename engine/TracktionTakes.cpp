@@ -2,7 +2,6 @@
 
 #include "engine/Clips.h"
 #include "engine/EngineContext.h"
-#include "engine/NoteIds.h"
 #include "engine/Takes.h"
 #include "engine/Tracks.h"
 
@@ -33,55 +32,6 @@ std::vector<Span> usesOf(tracktion::Edit& edit, tracktion::AudioTrack& track, Id
     return uses;
 }
 
-// Põe no comp o trecho do take: áudio pelo arquivo com offset; MIDI com as notas recortadas no trecho.
-Status placeTake(tracktion::Edit& edit, tracktion::AudioTrack& track, Id id, const juce::ValueTree& node,
-                 tracktion::TimeRange range)
-{
-    auto& undo = edit.getUndoManager();
-    const auto name = node.getProperty(takeNameProperty).toString();
-    const auto whole = takeRange(node);
-
-    if (kindOf(track) == TrackKind::midi) {
-        auto clip = track.insertMIDIClip(name, range, nullptr);
-        if (clip == nullptr) {
-            return Error{"não foi possível criar o clipe do take"};
-        }
-        const double takeStart = toBeats(edit, whole.getStart()).value;
-        const double from = toBeats(edit, range.getStart()).value;
-        const double to = toBeats(edit, range.getEnd()).value;
-        for (int index = 0; index < node.getNumChildren(); ++index) {
-            const auto item = node.getChild(index);
-            const double noteStart = takeStart + numberOf(item, takeNoteStartProperty);
-            const double noteEnd = noteStart + numberOf(item, takeNoteLengthProperty);
-            const double first = std::max(noteStart, from);
-            const double last = std::min(noteEnd, to);
-            if (last - first <= timeTolerance) {
-                continue;
-            }
-            auto* added = clip->getSequence().addNote(static_cast<int>(item.getProperty(takeNotePitchProperty)),
-                                                      tracktion::BeatPosition::fromBeats(first - from),
-                                                      tracktion::BeatDuration::fromBeats(last - first),
-                                                      static_cast<int>(item.getProperty(takeNoteVelocityProperty)),
-                                                      0, &undo);
-            if (added != nullptr) {
-                assignNoteId(edit, *added);
-            }
-        }
-        clip->state.setProperty(clipTakeProperty, static_cast<juce::int64>(id), &undo);
-        return success();
-    }
-
-    const auto file = juce::File(node.getProperty(takeFileProperty).toString());
-    const double offset = numberOf(node, takeOffsetProperty) + (range.getStart().inSeconds() - whole.getStart().inSeconds());
-    auto clip = track.insertWaveClip(name, file,
-                                     tracktion::ClipPosition{range, tracktion::TimeDuration::fromSeconds(offset)},
-                                     false);
-    if (clip == nullptr) {
-        return Error{"não foi possível criar o clipe do take"};
-    }
-    clip->state.setProperty(clipTakeProperty, static_cast<juce::int64>(id), &undo);
-    return success();
-}
 }  // namespace
 
 Result<std::vector<TakeInfo>> TracktionTakes::list(Id trackId) const
@@ -100,7 +50,7 @@ Result<std::vector<TakeInfo>> TracktionTakes::list(Id trackId) const
         for (int index = 0; index < nodes.getNumChildren(); ++index) {
             const auto node = nodes.getChild(index);
             const auto id = takeIdOf(node);
-            const auto span = spanOf(edit, takeRange(node));
+            const auto span = spanOf(edit, takeRange(edit, node));
             takes.push_back(TakeInfo{id, trackId, node.getProperty(takeNameProperty).toString().toStdString(),
                                      span.start, span.length, usesOf(edit, *track.value(), id)});
         }
@@ -119,7 +69,7 @@ Status TracktionTakes::use(Id takeId, std::optional<Span> span)
         if (!found) {
             return Error{"take não encontrado"};
         }
-        const auto whole = takeRange(found->node);
+        const auto whole = takeRange(edit, found->node);
         auto range = whole;
         if (span) {
             if (!isValidPosition(span->start) || !isValidLength(span->length)) {
@@ -145,7 +95,7 @@ Status TracktionTakes::use(Id takeId, std::optional<Span> span)
         }
         context_.beginChange(edit);
         cutRegion(edit, *found->track, range, {});
-        return placeTake(edit, *found->track, takeId, found->node, range);
+        return placeTake(edit, *found->track, found->node, range);
     });
 }
 
@@ -180,9 +130,11 @@ Status TracktionTakes::remove(Id takeId)
         if (!found) {
             return Error{"take não encontrado"};
         }
-        for (auto* clip : found->track->getClips()) {
-            if (takeOfClip(*clip) == takeId) {
-                return Error{"o take está no comp; apague ou troque os trechos dele antes"};
+        for (auto* track : tracktion::getAudioTracks(edit)) {  // o clipe pode ter mudado de faixa
+            for (auto* clip : track->getClips()) {
+                if (takeOfClip(*clip) == takeId) {
+                    return Error{"o take está no comp; apague ou troque os trechos dele antes"};
+                }
             }
         }
         // Só sai o registro do take: o arquivo de áudio continua no disco.

@@ -70,7 +70,11 @@ Result<Id> TracktionTracks::add(TrackKind kind, const std::string& name)
 
 Status TracktionTracks::remove(Id id)
 {
-    return withAnyTrack(context_, id, [this](tracktion::Edit& edit, tracktion::Track& track) {
+    return withAnyTrack(context_, id, [this](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        const auto idle = checkNotRecording(edit);  // sem a faixa, o motor apagaria o arquivo gravado
+        if (!idle.ok()) {
+            return idle;
+        }
         context_.beginChange(edit);
         edit.deleteTrack(&track);  // grupo: as faixas dentro vão junto, num só undo
         return success();

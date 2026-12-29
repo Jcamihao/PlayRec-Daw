@@ -26,6 +26,18 @@ void disableAudioMonitoring(tracktion::Engine& engine)
     }
 }
 
+// O padrão do motor junta a gravação MIDI no clipe antigo; separada, ela vira take e o antigo é preservado.
+void recordMidiAsNewClips(tracktion::InputDevice& device)
+{
+    struct Access : tracktion::MidiInputDevice {
+        using MidiInputDevice::mergeRecordings;
+        using MidiInputDevice::replaceExistingClips;
+    };
+    auto& midi = static_cast<tracktion::MidiInputDevice&>(device);
+    midi.*(&Access::mergeRecordings) = false;
+    midi.*(&Access::replaceExistingClips) = false;
+}
+
 // A entrada padrão ou, sem ela, a primeira ativa: várias na mesma faixa sobreporiam clipes.
 tracktion::InputDeviceInstance* chooseWaveInput(tracktion::Engine& engine, const Instances& inputs)
 {
@@ -97,6 +109,7 @@ Status connectArmedInputs(tracktion::Edit& edit)
     }
     for (auto* input : inputs) {
         if (isMidiInput(*input)) {
+            recordMidiAsNewClips(input->getInputDevice());
             const auto connected = connect(*input, edit, TrackKind::midi);
             if (!connected.ok()) {
                 return connected;

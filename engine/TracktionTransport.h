@@ -1,17 +1,17 @@
 #pragma once
 
-#include "core/Id.h"
 #include "core/ports/ITransport.h"
 
-#include <optional>
-#include <set>
+#include <memory>
 
 namespace daw {
 class EngineContext;
+class RecordingCapture;
 
 class TracktionTransport : public ITransport {
 public:
-    explicit TracktionTransport(EngineContext& context) : context_(context) {}
+    explicit TracktionTransport(EngineContext& context);
+    ~TracktionTransport() override;
 
     Status play() override;
     Status stop() override;
@@ -26,6 +26,6 @@ public:
 
 private:
     EngineContext& context_;
-    std::optional<std::set<Id>> clipsBeforeRecording_;  // clipes da timeline antes de gravar
+    std::unique_ptr<RecordingCapture> capture_;  // transforma em takes o que for gravado
 };
 }  // namespace daw
