@@ -83,7 +83,7 @@ private:
     TitleRow title_;
     TransportBar bar_;
     Navigator navigator_;
-    CentralView central_;
+    CentralView central_{backend_};
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};
     MenuList projectMenu_;
