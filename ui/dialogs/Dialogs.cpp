@@ -48,7 +48,7 @@ void UnsavedDialog::paint(juce::Graphics& g)
 {
     paintPanel(g, *this);
     g.setColour(token("texto"));
-    g.setFont(fonts::text(20.0f, 700));
+    g.setFont(fonts::title(20.0f));
     g.drawText(juce::String::fromUTF8("Salvar as alterações?"), juce::Rectangle<int>{kPad, kPad, getWidth() - 2 * kPad, 26}.toFloat(),
                juce::Justification::centredLeft, false);
     const auto name = projectName_.isEmpty() ? juce::String{"O projeto"} : projectName_;
@@ -81,7 +81,7 @@ void ExportDialog::paint(juce::Graphics& g)
 {
     paintPanel(g, *this);
     g.setColour(token("texto"));
-    g.setFont(fonts::text(20.0f, 700));
+    g.setFont(fonts::title(20.0f));
     g.drawText("Exportando WAV", juce::Rectangle<float>{24.0f, 24.0f, 412.0f, 26.0f}, juce::Justification::centredLeft, false);
     g.setColour(token("campo"));
     g.fillRoundedRectangle(juce::Rectangle<float>{24.0f, 66.0f, 412.0f, 8.0f}, 2.0f);
@@ -280,7 +280,7 @@ void DevicesDialog::paint(juce::Graphics& g)
 {
     paintPanel(g, *this);
     g.setColour(token("texto"));
-    g.setFont(fonts::text(20.0f, 700));
+    g.setFont(fonts::title(20.0f));
     g.drawText(juce::String::fromUTF8("Áudio e MIDI"), juce::Rectangle<float>{24.0f, 24.0f, 400.0f, 26.0f}, juce::Justification::centredLeft, false);
     g.setFont(fonts::text(12.0f, 400));
     g.setColour(token("texto-apoio"));
