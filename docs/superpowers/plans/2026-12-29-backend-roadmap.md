@@ -16,6 +16,16 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 | 10 | Controlador MIDI mapeável | depende de o dono ter um controlador | pendente |
 | 11 | Trava de escala no piano roll | | pendente |
 | 12 | Step sequencer | Motor: StepClip | pendente |
+| 13 | Separação de stems: clipe vira grupo com uma faixa por stem | Stem-Machine: `python/separate.py`, `python/roformer.py`, como processo separado | pendente |
+| 14 | BPM e batidas do áudio importado | Stem-Machine: `python/beats.py`; ajuda a fase 9 | pendente |
+| 15 | Acordes e seções como marcadores na timeline | Stem-Machine: `python/chords.py`, `python/sections.py` | pendente |
+| 16 | Detecção de tom | Stem-Machine: `src/shared/key.ts`, reescrito em C++; alimenta a fase 11 | pendente |
+| 17 | Palco: setlist e preparação da próxima música | ideia do Stem-Machine | pendente |
+| 18 | Palco: pad contínuo, PAN L/R (click no retorno, música no PA) e metrônomo sem projeto | ideia do Stem-Machine | pendente |
+| 19 | Palco: controle remoto pelo celular na rede local, com PIN | ideia do Stem-Machine | pendente |
+| 20 | Download de áudio do YouTube | ideia do Stem-Machine; só conteúdo com permissão | pendente |
+
+O produto serve para produção e para palco (decisão do dono, 2026-12-29). Na fase 10, o "aprender" MIDI segue a lógica de `src/shared/midi.ts` do Stem-Machine. O Stem-Machine fica em `/home/caminhao/coding/praxis./stem-machine` (fork sob licença MIT).
 
 ## Fora do escopo
 
