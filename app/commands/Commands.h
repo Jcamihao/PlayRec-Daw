@@ -4,6 +4,7 @@ namespace daw {
 class CommandRegistry;
 class IClips;
 class IDevices;
+class IGroups;
 class IExporter;
 class IHistory;
 class IMixer;
@@ -21,6 +22,8 @@ void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
 void registerClipCommands(CommandRegistry& registry, IClips& clips);
+void registerGroupCommands(CommandRegistry& registry, IGroups& groups);
+void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& clips);  // "color track|clip"
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"

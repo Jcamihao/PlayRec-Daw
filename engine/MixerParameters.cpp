@@ -1,5 +1,7 @@
 #include "engine/MixerParameters.h"
 
+#include "engine/Tracks.h"
+
 namespace daw {
 namespace {
 void refresh(tracktion::VolumeAndPanPlugin& plugin)
@@ -23,8 +25,8 @@ void writePan(tracktion::VolumeAndPanPlugin& plugin, float pan)
 
 void refreshMixerParameters(tracktion::Edit& edit)
 {
-    for (auto* track : tracktion::getAudioTracks(edit)) {
-        if (auto* plugin = track->getVolumePlugin()) {
+    for (auto* track : tracktion::getAllTracks(edit)) {
+        if (auto* plugin = volumePluginOf(*track)) {
             refresh(*plugin);
         }
     }

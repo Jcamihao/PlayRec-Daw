@@ -2,6 +2,8 @@
 
 #include "core/ports/IClips.h"
 
+#include <optional>
+
 namespace daw {
 class EngineContext;
 
@@ -14,6 +16,7 @@ public:
     Status move(Id clip, Id track, Beats at) override;
     Result<Id> split(Id clip, Beats at) override;
     Status remove(Id clip) override;
+    Status setColour(Id clip, std::optional<Colour> colour) override;
     Result<std::vector<ClipInfo>> list() const override;
 
 private:

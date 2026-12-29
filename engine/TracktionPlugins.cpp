@@ -52,14 +52,17 @@ void logNewBlacklisted(const juce::StringArray& before, const juce::StringArray&
 }
 
 struct ExternalPluginRef {
-    tracktion::AudioTrack* track;
+    tracktion::Track* track;
     tracktion::ExternalPlugin* plugin;
 };
 
 // Só plugins externos: volume e medidor da faixa não são expostos.
 ExternalPluginRef findExternalPlugin(tracktion::Edit& edit, Id id)
 {
-    for (auto* track : tracktion::getAudioTracks(edit)) {
+    for (auto* track : tracktion::getAllTracks(edit)) {
+        if (!track->isAudioTrack() && !track->isFolderTrack()) {
+            continue;  // fixas (tempo, master...) não expõem plugins
+        }
         for (auto* plugin : track->pluginList) {
             auto* external = dynamic_cast<tracktion::ExternalPlugin*>(plugin);
             if (external != nullptr && external->itemID.getRawID() == id) {
@@ -83,9 +86,9 @@ Status withPlugin(const EngineContext& context, Id id, Operation&& operation)
 }
 
 // Instrumento abre a cadeia; efeito entra antes do volume da faixa.
-int insertionIndex(tracktion::AudioTrack& track, bool instrument)
+int insertionIndex(tracktion::Track& track, bool instrument)
 {
-    auto* volume = track.getVolumePlugin();
+    auto* volume = volumePluginOf(track);
     if (instrument) {
         return 0;
     }
@@ -117,7 +120,7 @@ Result<std::vector<PluginDesc>> TracktionPlugins::scan()
 Result<Id> TracktionPlugins::load(Id trackId, const std::string& identifier)
 {
     return context_.withEdit([this, trackId, &identifier](tracktion::Edit& edit) -> Result<Id> {
-        auto* track = findTrack(edit, trackId);
+        auto* track = findAnyTrack(edit, trackId);
         if (track == nullptr) {
             return Error{"faixa não encontrada"};
         }
@@ -176,7 +179,7 @@ Status TracktionPlugins::showWindow(Id id)
 Result<std::vector<PluginInfo>> TracktionPlugins::list(Id trackId) const
 {
     return context_.withEdit([trackId](tracktion::Edit& edit) -> Result<std::vector<PluginInfo>> {
-        auto* track = findTrack(edit, trackId);
+        auto* track = findAnyTrack(edit, trackId);
         if (track == nullptr) {
             return Error{"faixa não encontrada"};
         }

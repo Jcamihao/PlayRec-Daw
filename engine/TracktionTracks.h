@@ -14,6 +14,7 @@ public:
     Status rename(Id track, const std::string& name) override;
     Status move(Id track, int index) override;
     Status arm(Id track, bool armed) override;
+    Status setColour(Id track, std::optional<Colour> colour) override;
     Result<std::vector<TrackInfo>> list() const override;
 
 private:
