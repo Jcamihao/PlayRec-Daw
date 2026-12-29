@@ -70,6 +70,8 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 - Decisão do dono (2026-12-29): o app terá troca de tema, com vários temas. As telas nascem com todas as cores vindas de tokens nomeados por função, sem cor fixa no código.
 
+- Decisão do dono (2026-12-29): a lista lateral de faixas permite agrupar, desagrupar e recolher/expandir grupos. O backend ainda não tem grupos (provável base: `FolderTrack` do Tracktion, a confirmar nos headers). Precisa de `feat/` próprio antes das telas. Isso revoga "sem grupos" no mixer.
+
 ## 6. Onde parou
 
 Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view e exportação WAV. Conferência feita só com `g++ -fsyntax-only` no WSL.
