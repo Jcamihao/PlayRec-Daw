@@ -25,6 +25,11 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 | 19 | Palco: controle remoto pelo celular na rede local, com PIN | ideia do Stem-Machine | pendente |
 | 20 | Download de áudio do YouTube | ideia do Stem-Machine; só conteúdo com permissão | pendente |
 
+| 21 | Canal de entrada por faixa (hoje todas gravam a mesma entrada) | antes da fase 2 das telas | pendente |
+| 22 | Automação de volume, pan e parâmetros de plugin, desenhada na timeline | decidido pelo dono em 2026-12-29; cabeçalho da faixa escolhe o alvo | pendente |
+
+O cabeçalho de cada faixa tem (pedido do dono, 2026-12-29): alvo de automação (dispositivo e parâmetro), canal de entrada, ativar/mudo, solo, armar, volume e pan.
+
 O produto serve para produção e para palco (decisão do dono, 2026-12-29). Na fase 10, o "aprender" MIDI segue a lógica de `src/shared/midi.ts` do Stem-Machine. O Stem-Machine fica em `/home/caminhao/coding/praxis./stem-machine` (fork sob licença MIT).
 
 ## Fora do escopo
@@ -33,4 +38,4 @@ Sintetizadores próprios, Max for Live, Ableton Link, Push, MPE, ARA 2, busca po
 
 ## Sem decisão
 
-Automação e sends/retornos: propostos, aguardando o dono. O design de 2026-12-28 os deixa fora das telas.
+Sends/retornos: propostos, aguardando o dono. Automação: aprovada (fase 22). O design de 2026-12-28 os deixa fora das telas.
