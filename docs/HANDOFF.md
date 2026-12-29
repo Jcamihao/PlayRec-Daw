@@ -72,6 +72,9 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 - Decisão do dono (2026-12-29): a lista lateral de faixas permite agrupar, desagrupar e recolher/expandir grupos. O backend ainda não tem grupos (provável base: `FolderTrack` do Tracktion, a confirmar nos headers). Precisa de `feat/` próprio antes das telas. Isso revoga "sem grupos" no mixer.
 
+- Pedido do dono (2026-12-29): takes e comping. Regravar empilha a tentativa anterior e o usuário monta a faixa com trechos de vários takes. O Tracktion tem `CompManager` (`model/clips/tracktion_CompManager.h`); o backend ainda não usa.
+- Pedido do dono (2026-12-29): o usuário escolhe a cor de cada faixa e de cada clipe gravado; a cor aparece na timeline, Session view, mixer e lista lateral. Falta no backend.
+
 ## 6. Onde parou
 
 Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispositivos, faixas/mixer, clipes/notas/gravação, VST3, Session view e exportação WAV. Conferência feita só com `g++ -fsyntax-only` no WSL.
