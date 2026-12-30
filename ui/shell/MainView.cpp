@@ -759,6 +759,9 @@ void MainView::applyPreview(Preview preview)
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;
+        case Preview::autoW: central_.timeline().applyScene(TimelineView::Scene::autoW); break;
+        case Preview::autoH: central_.timeline().applyScene(TimelineView::Scene::autoH); break;
+        case Preview::autoWH: central_.timeline().applyScene(TimelineView::Scene::autoWH); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
         case Preview::panelClosed: panelOpen_ = false; break;
         case Preview::mixerFull: setMixerFull(true); break;

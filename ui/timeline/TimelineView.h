@@ -87,7 +87,7 @@ public:
 
     enum class Overlay { none, colourTrack, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
@@ -135,6 +135,11 @@ public:
     double scrollBars() const { return zoom_.scrollBars(); }
     // Ctrl (zoom) ou Shift (rolagem) com a roda: true se consumiu o evento; campo de texto fica com a roda
     bool wheelZoomOrScroll(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
+    // W (largura: zoom do compasso 1 ao fim do último clipe) e H (altura: faixas divididas pela área)
+    bool autoWidth() const { return autoW_; }
+    bool autoHeight() const { return autoH_; }
+    void toggleAutoWidth();
+    void toggleAutoHeight();
 
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
 
@@ -226,6 +231,8 @@ private:
     void zoomByKey(double factor);                 // agulha visível fica parada; senão, o centro
     void scrollView(double bars);
     void applyView();
+    void scrollEnd();     // Shift+roda para baixo: vai ao fim
+    void applyWidthFit(); // W: vista do compasso 1 ao fim do último clipe
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
@@ -273,6 +280,15 @@ private:
     juce::Rectangle<float> importButton_;
     TimelineZoom zoom_;
     double extentBars_ = TimelineZoom::kDefaultBars;  // fim do último clipe mais folga
+    double lastEndBars_ = 0.0;     // fim do último clipe (compassos), sem folga
+    bool autoW_ = false;           // W ligado: some quando há zoom ou rolagem
+    bool autoH_ = false;           // H ligado: faixas dividem a área visível
+    double antesIni_ = 0.0;        // zoom de antes do W (volta ao apagar)
+    double antesVis_ = TimelineZoom::kDefaultBars;
+    std::map<Id, int> antesModes_; // alturas de antes do H
+    int lastFitH_ = -1;            // altura da área na última conta do H
+    juce::Rectangle<float> wButton_;
+    juce::Rectangle<float> hButton_;
 
     std::map<Id, float> targets_;
     friend class TimelineBody;

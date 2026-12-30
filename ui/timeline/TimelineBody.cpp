@@ -164,9 +164,10 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
 void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width)
 {
     const bool group = row.type == TimelineView::RowType::group;
-    const bool compact = row.mode == 0;   // recolhida: tudo numa linha
+    // altura pelo conteúdo (design FolhaTamanhos): até 55 px, uma linha; 56 a 75, duas; 76 ou mais, três
+    const bool compact = row.mode == 0 || (!group && row.mode == 1 && height < 56.0f);  // recolhida: tudo numa linha
     const bool expanded = row.mode == 2;  // expandida: entrada e automação em linhas próprias
-    const bool modern = !group && row.mode == 1;  // faixa normal: cabeçalho do design Faixas
+    const bool modern = !group && row.mode == 1 && !compact;  // faixa normal: cabeçalho do design Faixas
     const float shift = row.child ? kSpine : 0.0f;
     const auto text = token("texto");
     const auto apoio = token("texto-apoio");
@@ -479,6 +480,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     const float y1 = top + 10.0f;   // linha 1: entrada, número, S, R
     const float y2 = top + 42.0f;   // linha 2: monitor, dB, pan
     const float y3 = top + 74.0f;   // linha 3: automação
+    const int lines = height < 76.0f ? 2 : 3;  // design FolhaTamanhos: 56 a 75 px, duas linhas; 76 ou mais, três
 
     // bloco de cor: seta e nome em cima, ícone e menu embaixo
     g.setColour(colourBg);
@@ -491,10 +493,12 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     hits_.push_back({{shift + 4.0f, top + 9.0f, 18.0f, 20.0f}, Act::trackChevron, row.id, 0});
     drawText(g, row.name, {shift + 26.0f, top + 9.0f, blockW - 31.0f, 20.0f}, fonts::text(13.0f, 700), ink,
              juce::Justification::centredLeft);
-    drawSvg(g, {shift + 9.0f, top + 77.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
+    // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
+    const float rowB = lines == 3 ? top + 75.0f : top + height - 26.0f;
+    drawSvg(g, {shift + 9.0f, rowB + 2.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
             row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
-    const juce::Rectangle<float> menuButton{shift + blockW - 29.0f, top + 75.0f, 24.0f, 18.0f};
-    drawSvg(g, {menuButton.getX() + 5.0f, top + 82.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, text);
+    const juce::Rectangle<float> menuButton{shift + blockW - 29.0f, rowB, 24.0f, 18.0f};
+    drawSvg(g, {menuButton.getX() + 5.0f, rowB + 7.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, text);
     hits_.push_back({menuButton, Act::menu, row.id, 0});
 
     // linha 1: número (mudo ao clicar), S, R; à esquerda, entrada (sumida no estreito)
@@ -546,6 +550,9 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
                    : "<path d=\"M1.5 6H4l3.5-3v10L4 10H1.5z\" fill=\"currentColor\"/><path d=\"M10.5 6l4 4M14.5 6l-4 4\"/>",
                 colour);
     };
+    // estreito com duas linhas: não há lugar para o monitor (sem acerto escondido)
+    const bool monitorShown = !narrow || lines == 3;
+    if (monitorShown) {
     g.setColour(token("campo"));
     g.fillRoundedRectangle(monitor, 2.0f);
     const bool semEntrada = row.noInput && row.kind != TrackKind::midi;  // design: sem entrada, monitor apagado e Off
@@ -594,6 +601,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     }
 
     g.restoreState();
+    }
 
     // dB do fader (barra embaixo = nível do fader) e pan (só fora do estreito)
     const juce::Rectangle<float> db = narrow ? juce::Rectangle<float>{colX, y2, number.getWidth(), 20.0f}
@@ -616,13 +624,15 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
 
     // linha 3: automação (sem backend ainda: só a aparência) e o valor da curva
     if (narrow) {
-        drawSvg(g, {solo.getX() + 5.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath, apoio);
+        if (lines == 3) {
+            drawSvg(g, {solo.getX() + 5.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath, apoio);
+        }
         const juce::Rectangle<float> pill{solo.getX(), y2, rightEnd - solo.getX(), 20.0f};
         g.setColour(token("visor"));
         g.fillRoundedRectangle(pill, 10.0f);
         g.setColour(borda);
         g.drawRoundedRectangle(pill.reduced(0.5f), 10.0f, 1.0f);
-    } else {
+    } else if (lines == 3) {
         const juce::Rectangle<float> autoButton{numX0, y3, colX - 9.0f - numX0, 20.0f};
         drawSvg(g, {autoButton.getX() + 4.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath, apoio);
         drawText(g, juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o"), autoButton.withTrimmedLeft(22.0f), fonts::text(12.0f, 500), apoio,

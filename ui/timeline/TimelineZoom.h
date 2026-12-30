@@ -72,6 +72,14 @@ public:
         clampScroll(extentBars);
     }
 
+    // Vista exata (W e voltar ao zoom de antes): limita visível e rolagem aos mesmos limites do zoom
+    void show(double scroll, double visible, double extentBars)
+    {
+        visible_ = std::clamp(visible, kMinVisibleBars, kMaxVisibleBars);
+        scroll_ = scroll;
+        clampScroll(extentBars);
+    }
+
     // Rolagem entre o início e o fim da extensão (ou 0 se a vista já cobre tudo).
     void clampScroll(double extentBars)
     {

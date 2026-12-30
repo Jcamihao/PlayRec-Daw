@@ -74,6 +74,11 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
+    // W e H (design AjusteW, AjusteH, AjusteMuitas): altura por quantidade de faixas (3 = três linhas, 8 = duas, 16 = uma)
+    shots.push_back({"espaco", 1920, 1080, Preview::autoW, "ajuste-w"});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-3", -1, 3});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-8", -1, 8});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoWH, "ajuste-wh-16", -1, 16});
     // Mixer: painel fechado, solo, tela cheia (MixerTela) em 1920x1080 e 1280x720
     shots.push_back({"espaco", 1920, 1080, Preview::panelClosed, "painel-fechado"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerSolo, "mixer-solo"});

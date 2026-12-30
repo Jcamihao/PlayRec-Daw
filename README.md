@@ -42,7 +42,9 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+E` | Corta o clipe selecionado no ponto em que você clicou nele |
 | `Ctrl+=` / `Ctrl+-` (ou os do numérico) | Zoom da timeline; a agulha fica parada se estiver visível, senão o centro |
 | `Ctrl` + roda | Zoom da timeline com o compasso sob o mouse parado (para cima aproxima) |
-| `Shift` + roda | Rola a timeline na horizontal: para baixo avança em direção ao fim, para cima volta ao início |
+| `Shift` + roda | Rola a timeline na horizontal: para cima volta um passo; para baixo vai direto ao fim |
+| `W` | Ajusta a largura: do compasso 1 ao fim do último clipe (folga de 4%). Fica aceso enquanto vale; zoom ou rolagem apagam; de novo volta ao zoom de antes |
+| `H` | Ajusta a altura: as faixas dividem a área visível (32 a 160 px; recolhida fica em 32). Fica aceso; abrir painel ou criar faixa reajusta; de novo volta às alturas de antes |
 
 O app abre sempre com um projeto vazio "Sem título"; o primeiro salvar pergunta o nome e leva junto o que foi gravado.
 

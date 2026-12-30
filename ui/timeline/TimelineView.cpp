@@ -257,9 +257,30 @@ void TimelineView::refresh()
     }
 
     // alturas de destino; grupos mudam a linha de todo o projeto (83 px, como no mockup Main)
+    // H ligado: as faixas dividem a área visível (32 a 160 px); recolhida fica em 32 e as outras dividem o resto
+    float fitH = 0.0f;
+    if (autoH_) {
+        int fixed = 0;
+        int free = 0;
+        for (auto& row : rows) {
+            if (row.child && row.group && collapsedGroups_.count(*row.group) > 0) {
+                continue;
+            }
+            if (row.mode == 0) {
+                ++fixed;
+            } else {
+                ++free;
+                row.mode = 1;  // H não tem expandida: a faixa fica no cabeçalho normal, com a altura que couber
+            }
+        }
+        const float area = static_cast<float>(viewport_.getHeight());
+        const float share = (area - kRecolhida * static_cast<float>(fixed)) / static_cast<float>(std::max(1, free));
+        fitH = std::clamp(std::floor(share), kRecolhida, 160.0f);
+        lastFitH_ = viewport_.getHeight();
+    }
     for (auto& row : rows) {
         const bool groupShut = row.child && row.group && collapsedGroups_.count(*row.group) > 0;
-        row.full = row.mode == 0 ? kRecolhida : row.mode == 2 ? std::max(kExpandida, linha_) : linha_;
+        row.full = row.mode == 0 ? kRecolhida : autoH_ ? fitH : row.mode == 2 ? std::max(kExpandida, linha_) : linha_;
         row.targetH = groupShut ? 0.0f : row.full;
     }
 
@@ -385,6 +406,10 @@ void TimelineView::refresh()
     }
     extentBars_ = TimelineZoom::extentFor(lastEnd);
     zoom_.clampScroll(extentBars_);
+    lastEndBars_ = lastEnd;
+    if (autoW_) {
+        applyWidthFit();
+    }
 
     juce::String state;
     state << getWidth() << ' ' << cursorBars_ << ' ' << (loopOn_ ? 1 : 0) << ' ' << loopFrom_ << ' ' << loopTo_ << ' '
@@ -689,6 +714,18 @@ void TimelineView::paint(juce::Graphics& g)
         x += w + 8.0f;
     }
 
+    // W e H: ajustes da timeline, na ponta direita do topo; aceso enquanto vale
+    const float keyW = 24.0f;
+    hButton_ = {width - 10.0f - keyW, 13.0f, keyW, 24.0f};
+    wButton_ = {hButton_.getX() - 4.0f - keyW, 13.0f, keyW, 24.0f};
+    for (const bool isW : {true, false}) {
+        const bool on = isW ? autoW_ : autoH_;
+        const auto area = isW ? wButton_ : hButton_;
+        drawKey(g, area, token(on ? "destaque" : "superficie-2"), on, 2.0f);
+        drawText(g, juce::String{isW ? "W" : "H"}, area, fonts::text(12.0f, 700), token(on ? "texto-inverso" : "texto"),
+                 juce::Justification::centred);
+    }
+
     paintBarRuler(g);
     paintMaster(g);
     paintTimeRuler(g);
@@ -743,7 +780,8 @@ void TimelineView::paintBarRuler(juce::Graphics& g)
     }
     const double pxPerBar = area / visibleBars();
     const int tickStep = TimelineZoom::ruleStep(pxPerBar, 6.0);
-    const int labelStep = TimelineZoom::ruleStep(pxPerBar, 90.0);  // design: rótulo a cada 2 compassos
+    // design FolhaTamanhos: número de 1 em 1 até 18 compassos na tela, de 2 em 2 até 36, de 4 em 4 acima
+    const int labelStep = visibleBars() <= 18.0 ? 1 : visibleBars() <= 36.0 ? 2 : 4;
     const double last = scrollBars() + visibleBars();
     g.setColour(token("texto-desabilitado"));
     for (auto k = TimelineZoom::firstIndex(scrollBars(), tickStep); static_cast<double>(k * tickStep) <= last; ++k) {
@@ -849,6 +887,9 @@ void TimelineView::resized()
     const int top = static_cast<int>(kTopH);
     const int bottom = static_cast<int>(kMasterH + kTimeH);
     viewport_.setBounds(0, top, getWidth(), std::max(0, getHeight() - top - bottom));
+    if (autoH_ && viewport_.getHeight() != lastFitH_) {
+        refresh();  // H acompanha a altura da área (painel de baixo, janela)
+    }
     const int height = static_cast<int>(std::ceil(bodyHeight()));
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
     edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerX()) - 3, 0, 6, getHeight()});
@@ -879,6 +920,14 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
     }
     if (importButton_.contains(e.position)) {
         importAudio();
+        return;
+    }
+    if (wButton_.contains(e.position)) {
+        toggleAutoWidth();
+        return;
+    }
+    if (hButton_.contains(e.position)) {
+        toggleAutoHeight();
         return;
     }
     const float area = areaWidth();
@@ -933,6 +982,7 @@ void TimelineView::beginOverview(float x)
     } else {
         ovDrag_ = OvDrag::move;
         if (x < left || x > right) {  // clique fora da moldura: centraliza a vista no ponto
+            autoW_ = false;
             zoom_.scrollBy(x / area * extent - visibleBars() / 2.0 - scrollBars(), extentBars_);
             applyView();
             ovStartX_ = x;
@@ -957,6 +1007,7 @@ void TimelineView::dragOverview(float x)
         const double next = std::max(TimelineZoom::kMinVisibleBars, m - scrollBars());
         zoomView(next / vis, 0.0);  // borda esquerda parada
     } else if (ovDrag_ == OvDrag::move) {
+        autoW_ = false;
         zoom_.scrollBy(ovStartScroll_ + (x - ovStartX_) / area * extent - scrollBars(), extentBars_);
         applyView();
     }
@@ -1016,13 +1067,18 @@ bool TimelineView::wheelZoomOrScroll(const juce::MouseEvent& e, const juce::Mous
         const double anchor = area > 0.0f ? std::clamp(static_cast<double>(e.position.x) / area, 0.0, 1.0) : 0.5;
         zoomView(up ? 1.0 / TimelineZoom::kWheelStep : TimelineZoom::kWheelStep, anchor);
     } else {
-        scrollView(up ? -zoom_.scrollStep() : zoom_.scrollStep());  // pedido do dono: para baixo vai ao fim
+        if (up) {
+            scrollView(-zoom_.scrollStep());
+        } else {
+            scrollEnd();  // pedido do dono: Shift+roda para baixo vai ao fim
+        }
     }
     return true;
 }
 
 void TimelineView::zoomView(double factor, double anchor)
 {
+    autoW_ = false;
     zoom_.zoom(factor, anchor, extentBars_);
     applyView();
 }
@@ -1035,8 +1091,50 @@ void TimelineView::zoomByKey(double factor)
 
 void TimelineView::scrollView(double bars)
 {
+    autoW_ = false;
     zoom_.scrollBy(bars, extentBars_);
     applyView();
+}
+
+void TimelineView::scrollEnd()
+{
+    autoW_ = false;
+    zoom_.scrollBy(extentBars_, extentBars_);  // a rolagem para no fim da extensão
+    applyView();
+}
+
+// W: do compasso 1 ao fim do último clipe, com folga de 4% (no mínimo 1 compasso)
+void TimelineView::applyWidthFit()
+{
+    const double folga = std::max(1.0, lastEndBars_ * 0.04);
+    zoom_.show(0.0, lastEndBars_ + folga, extentBars_);
+}
+
+void TimelineView::toggleAutoWidth()
+{
+    if (autoW_) {
+        autoW_ = false;
+        zoom_.show(antesIni_, antesVis_, extentBars_);  // de novo: volta ao zoom de antes
+    } else {
+        antesIni_ = zoom_.scrollBars();
+        antesVis_ = zoom_.visibleBars();
+        autoW_ = true;
+        applyWidthFit();
+    }
+    applyView();
+}
+
+// H: a altura visível dividida pelas faixas; a conta fica no refresh (também ao abrir painel ou criar faixa)
+void TimelineView::toggleAutoHeight()
+{
+    if (autoH_) {
+        autoH_ = false;
+        modes_ = antesModes_;  // de novo: volta às alturas de antes
+    } else {
+        antesModes_ = modes_;
+        autoH_ = true;
+    }
+    refresh();
 }
 
 void TimelineView::applyView()
@@ -1054,6 +1152,20 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
     if (key == juce::KeyPress::F2Key && selectedRow_) {
         beginRename(*selectedRow_);
         return true;
+    }
+    // W e H: ajustam a timeline à tela; não agem com Ctrl/Alt nem com campo de texto focado
+    const auto mods = key.getModifiers();
+    if (!mods.isCtrlDown() && !mods.isAltDown() && !mods.isCommandDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        const auto letter = juce::CharacterFunctions::toUpperCase(key.getTextCharacter());
+        if (letter == 'W') {
+            toggleAutoWidth();
+            return true;
+        }
+        if (letter == 'H') {
+            toggleAutoHeight();
+            return true;
+        }
     }
     // Ctrl+= e Ctrl+- (e os do numérico): zoom; não agem com campo de texto focado
     if (key.getModifiers().isCtrlDown() && !key.getModifiers().isAltDown()
@@ -1273,6 +1385,7 @@ void TimelineView::toggleTrackCollapsed(Id track)
 
 void TimelineView::resizeTrack(Id track, float height)
 {
+    autoH_ = false;  // alterar uma altura à mão tira o H
     const int mode = height < 50.0f ? 0 : height < 135.0f ? 1 : 2;  // encaixes do design
     if (mode != (modes_.count(track) ? modes_[track] : 1)) {
         modes_[track] = mode;
@@ -1686,6 +1799,9 @@ void TimelineView::applyScene(Scene scene)
     modes_.clear();
     marked_.clear();
     selectedRow_.reset();
+    // cenas do W e do H: a flag vale já na conta de alturas e de zoom abaixo
+    autoW_ = scene == Scene::autoW || scene == Scene::autoWH;
+    autoH_ = scene == Scene::autoH || scene == Scene::autoWH;
     if (scene == Scene::groupCollapsed && group) {
         collapsedGroups_.insert(*group);
     }
