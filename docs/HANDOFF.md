@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S04 reverb tela feita (2026-12-30)
+
+- Feito: `Spec` do Reverb em `fxSpecs()` (`ui/fx/FxModel.h`): Tamanho, Amortecimento (curto "Amortec."), Largura e Mistura, todos em % (`Map::percent`, motor = mostrado / 100). Peça: Tamanho, Amortec., Mistura, Largura (`cardOrder` {0,1,3,2}); janela: os 4 numa linha. Pré-atraso fica de fora (D1), cauda e largura ficam para S04b.
+- Verificado: `tests/*.cpp` verdes (`fx_model_test` com `Map::percent` ida e volta); build Windows EXIT=0; `efeitos-snap.bat` EXIT=0, `fx-reverb-cadeia.png` e `fx-reverb-janela*.png` gerados e olhados (peça e janela com os 4 botões nas posições certas, valores 50% / 40% / 100% / 25%).
+- Diferenças do design: o mockup mostra o preset "Sala grande" (72% / 62% / 80% / 32%) e a janela tem 5 botões e dois desenhos; aqui os botões abrem no padrão (50 / 40 / 100 / 25) porque o preset não é aplicado como ação (mesma situação das fatias anteriores); pré-atraso e desenhos de fora (D1, S04b).
+- Não verificado: o áudio do reverb em cada valor (proibido: dispositivo de áudio); comparação pixel a pixel com o mockup (a referência em `ref-reverb.png` foi renderizada com Chrome headless, mas o snapshot do app é de tela inteira, não recortado na mesma escala).
+- Próximo: S04b (cauda no tempo e largura, desenho) ou S05 (delay), conforme o dono quiser.
+
 ## feat/telas-efeitos: S03 reverb `mix` feita (2026-12-30)
 
 - Feito: parâmetro `mix` (Mistura, 0 a 1, sem unidade) só no reverb. `core/Effect.h`: `reverbLevelsOf` (mistura para wet e dry) e `reverbMixOf` (volta). `engine/TracktionEffects.cpp`: `params` lista `mix`; `setParam` grava wet-level e dry-level num só passo de desfazer. `wet-level` e `dry-level` continuam na lista.

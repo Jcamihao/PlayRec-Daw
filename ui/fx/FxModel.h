@@ -16,7 +16,7 @@
 namespace daw::ui::fx {
 enum class Unit { db, ratio, ms, hz, percent };
 // Como o valor mostrado vira o valor de IEffects.
-enum class Map { identity, dbToAmp, inverse };
+enum class Map { identity, dbToAmp, inverse, percent };
 // Desenho grande da peça e da janela.
 enum class Graph { none, compressor };
 
@@ -88,6 +88,14 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
+        {EffectKind::reverb, "Reverb", "Sala grande", Graph::none,
+         {{"room-size", "Tamanho", Unit::percent, 0.0, 100.0, 50.0, 72.0, false, false, Map::percent},
+          {"damping", "Amortecimento", Unit::percent, 0.0, 100.0, 40.0, 62.0, false, false, Map::percent, "Amortec."},
+          {"width", "Largura", Unit::percent, 0.0, 100.0, 100.0, 80.0, false, false, Map::percent},
+          {"mix", "Mistura", Unit::percent, 0.0, 100.0, 25.0, 32.0, false, false, Map::percent}},
+         {0, 1, 3, 2},
+         false,
+         0},
     };
     return specs;
 }
@@ -107,6 +115,7 @@ inline double toEngine(Map map, double shown)
     switch (map) {
         case Map::dbToAmp: return std::pow(10.0, shown / 20.0);
         case Map::inverse: return 1.0 / shown;
+        case Map::percent: return shown / 100.0;
         case Map::identity: break;
     }
     return shown;
@@ -117,6 +126,7 @@ inline double fromEngine(Map map, double value)
     switch (map) {
         case Map::dbToAmp: return 20.0 * std::log10(std::max(value, 1e-6));
         case Map::inverse: return 1.0 / std::max(value, 1e-6);
+        case Map::percent: return value * 100.0;
         case Map::identity: break;
     }
     return value;

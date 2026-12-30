@@ -37,6 +37,7 @@ int main()
     }
     check(near(toEngine(Map::dbToAmp, -40.0), 0.01), "limiar mínimo do motor");
     check(near(toEngine(Map::inverse, 4.0), 0.25), "razão vira inclinação");
+    check(near(toEngine(Map::percent, 25.0), 0.25) && near(fromEngine(Map::percent, 0.25), 25.0), "porcento vira fração");
 
     check(format(Unit::db, -18.0) == "\xe2\x88\x92" "18,0 dB", "dB negativo");
     check(format(Unit::db, 4.0, true) == "+4,0 dB", "dB com sinal");
