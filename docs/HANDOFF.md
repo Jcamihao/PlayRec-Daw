@@ -4,13 +4,9 @@
 
 ## Ponto de retomada imediato
 
-A fase 2 das telas (timeline e lista de faixas) está implementada e revisada na branch `feat/telas-timeline`, enviada ao remoto e **sem merge**. O próximo passo é o dono conferir o app e aprovar o merge em `develop` (o plano manda parar e mostrar ao fim desta fase). Detalhes em "Telas, fase 2" na seção 6.
+Fases 1 e 2 das telas (casca e timeline) e a entrada por faixa com nível/pico estão na `develop`. Executável: `C:\Users\johnm\dev\myDAW\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`. Compilar com `C:\Users\johnm\build-feat.bat` (um app aberto trava o link).
 
-A fase 1 das telas e o item 1 do `docs/PROMPT-CONTINUAR.md` (entrada por faixa e nível/pico) estão na `develop`. Console: `build\Release\daw_console.exe`; app: `build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`, no clone `C:\Users\johnm\dev\myDAW`. Compilar com VS Build Tools 2022. Submódulos com o Git do Windows (`git -c core.longpaths=true submodule update --init --depth 1`). Projetos de teste só em `C:\Users\johnm\dev\daw-test`.
-
-Fluxo que fechou o loop nesta máquina (WSL + Windows do dono): código no repo WSL e push; no Windows `git pull --ff-only \\wsl.localhost\Ubuntu\home\caminhao\coding\myDAW <branch>` (o git do Windows não tem chave SSH; host keys do GitHub gravados em `C:\Users\johnm\.ssh\known_hosts` com fingerprint conferido); build com `C:\Users\johnm\build-feat.bat` chamado por `cmd.exe`; console exercitado por PowerShell via stdin/stdout (padrão `smoke2.ps1`; nunca chamar `ReadLineAsync` com tarefa anterior pendurada).
-
-Não verificado: escala do Windows 125-200%, troca de monitor, redimensionar ao vivo, mouse e teclado reais, ícone no Explorer; o dono ainda não conferiu o app. Lista de plugins do navegador desligada (o scan trava a tela).
+Próximo: fase 3 das telas, mixer. Decisão aberta do dono: rótulo "Sem ent." ou "Padrão" para faixa sem entrada escolhida (grava da entrada padrão).
 
 ## Requisitos do dono para as telas (2026-12-29)
 
@@ -33,9 +29,9 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/telas-timeline` (tipo: feat; base: `develop`; criada em 2026-12-29, enviada ao remoto `origin`)
-- Estado: timeline implementada e revisada; build Release verde; aguarda conferência do dono
-- Próximo merge previsto: em `develop` com `--no-ff`, depois que o dono aprovar
+- Branch: nenhuma aberta. `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3), build Release verde no Windows, e apagada.
+- O dono testou o app e aprovou: criar faixas, fader/pan com desfazer, renomear, agrupar, arrastar clipe, gravar e tocar.
+- Próximo: fase 3 das telas (mixer). Base: `develop`.
 
 ## 3. Stack
 
