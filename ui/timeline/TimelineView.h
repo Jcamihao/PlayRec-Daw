@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/stems/StemsBar.h"
+
 #include "core/Id.h"
 #include "core/Status.h"
 #include "core/TrackKind.h"
@@ -149,6 +151,7 @@ public:
     void moveClip(Id clip, Id track, double startBars);
     void ungroupTrack(Id track);
     void openOverlay(Overlay kind, Id target);
+    void openStemsDialog(Id clip);  // "Separar Stems": janelinha de opções sobre a timeline
     void applyScene(Scene scene);
     void closeOverlay(juce::Component* which = nullptr);  // nullptr = todas as camadas
     bool overlayOpen() const { return !overlays_.empty(); }
@@ -185,6 +188,7 @@ private:
     void chooseFile();
 
     Backend& backend_;
+    std::unique_ptr<ui::StemsBar> stemsBar_;  // progresso da separação, canto inferior direito
     std::vector<RowPaint> rows_;
     std::set<Id> collapsedGroups_;
     std::map<Id, int> modes_;

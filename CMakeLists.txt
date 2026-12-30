@@ -62,6 +62,8 @@ add_library(daw_engine STATIC
     engine/TracktionSession.cpp
     engine/TracktionStepClips.cpp
     engine/TracktionSamplers.cpp
+    engine/StemRunner.cpp
+    engine/TracktionStems.cpp
     engine/TracktionTracks.cpp
     engine/TracktionTransport.cpp
     engine/Takes.cpp
@@ -90,6 +92,7 @@ add_executable(daw_console
     app/commands/session.cpp
     app/commands/steps.cpp
     app/commands/samplers.cpp
+    app/commands/stems.cpp
     app/commands/takes.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)
@@ -128,6 +131,8 @@ target_sources(PlayRecDAW PRIVATE
     ui/session/SessionModel.cpp
     ui/session/SessionView.cpp
     ui/shell/CentralView.cpp
+    ui/stems/StemsBar.cpp
+    ui/stems/StemsDialog.cpp
     ui/shell/MainView.cpp
     ui/shell/Navigator.cpp
     ui/shell/ThemePicker.cpp

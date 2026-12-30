@@ -15,6 +15,7 @@
 #include "core/ports/IPlugins.h"
 #include "core/ports/IProject.h"
 #include "core/ports/ISampler.h"
+#include "core/ports/IStems.h"
 #include "core/ports/ISession.h"
 #include "core/ports/IStepClips.h"
 #include "core/ports/ITakes.h"
@@ -44,6 +45,7 @@ public:
     INotes& notes();
     IStepClips& stepClips();
     ISampler& samplers();
+    IStems& stems();
     IPlugins& plugins();
     ISession& session();
     IExporter& exporter();

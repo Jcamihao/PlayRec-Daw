@@ -38,6 +38,7 @@ int main(int argc, char* argv[])
     daw::registerNoteCommands(registry, backend.notes());
     daw::registerStepCommands(registry, backend.stepClips());
     daw::registerSamplerCommands(registry, backend.samplers());
+    daw::registerStemCommands(registry, backend.stems());
     daw::registerPluginCommands(registry, backend.plugins());
     daw::registerEffectCommands(registry, backend.effects());
     daw::registerSessionCommands(registry, backend.session(), backend.transport());

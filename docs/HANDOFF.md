@@ -34,6 +34,12 @@ Relato do dono sobre ASIO (no build `myDAW-asio`, antes da integração): `laten
 
 - Fase 4 (2026-12-30): sampler e drum rack. `core/Sampler.h` (teste `tests/sampler_zone_test.cpp`), porta `ISampler`, adaptador `TracktionSamplers` (SamplerPlugin, zonas com undo). Comandos `sampler add|zone|rm|ls`. Limites: caminho absoluto do arquivo (não copiado para o projeto); sem DrumSamplerPlugin no Tracktion desta versão. Não verificado: som e undo no console Windows.
 
+- Fase 13 (2026-12-30, branch `feat/stems`): separação de stems. Script próprio `tools/stems/separar_stems.py` (processo separado), modelos `roformer_hybrid` (padrão) e `htdemucs_6s`. Core `core/StemJob.h` e `core/JsonLine.h` (teste `tests/stem_job_test.cpp`). Engine `StemRunner` (thread, sem thread de áudio) e `TracktionStems` (grupo, faixas, clipes e mute num único undo). Console `stems sep|status|cancel|config`. UI: "Separar Stems" no menu do clipe, janelinha de opções, barra de progresso com cancelar. Testes Python: `python3 tests/stems/teste_separar_stems.py` (verde). Não verificado: demucs de verdade, build Windows, UI real.
+- Fases 14, 15 e 16 canceladas (Stem-Machine não entra no DAW). Fases 17 a 19 (palco) suspensas pelo dono. Fase 6 (capture MIDI) pulada: sem CaptureManager no Tracktion desta versão.
+- Stems: licença dos PESOS (decisão do dono antes de distribuir). Código do demucs MIT. Autor do demucs: a licença dos pesos do htdemucs "não é clara" (dados do MusDB só para pesquisa); o htdemucs_6s provavelmente é CC-BY-NC. Pesos do motor de voz (MelBandRoformer, HuggingFace KimberleyJSN) indicam MIT no card, README vazio. Código vendorizado (Music-Source-Separation-Training e BS-RoFormer) é MIT; ver `tools/stems/vendor/README.md`. Verificado pela web em 2026-12-30; não baixado nem instalado.
+- Instalar (o dono roda; não foi rodado aqui): `pip install torch torchaudio demucs numpy einops beartype rotary-embedding-torch`. Pesos do roformer (~913 MB) baixam na primeira separação com voz, para `%USERPROFILE%\.playrec\modelos`.
+- Configurar o caminho do separador no console: `stems config python=<python> script=<pasta do repo>\tools\stems\separar_stems.py`.
+
 ## Requisitos do dono para as telas (2026-12-29)
 
 - Telas idênticas ao design (`docs/design/mockups/`).

@@ -11,6 +11,7 @@
 #include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/stems/StemsDialog.h"
 #include "ui/timeline/TimelineBody.h"
 #include "ui/timeline/TimelineDraw.h"
 #include "ui/timeline/TimelinePopups.h"
@@ -129,6 +130,8 @@ TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::mak
     headerW_ = headerPref_;
     edge_ = std::make_unique<HeaderEdge>(*this);
     addAndMakeVisible(*edge_);  // por cima da viewport: é ela que recebe o arrasto
+    stemsBar_ = std::make_unique<ui::StemsBar>(backend_);
+    addAndMakeVisible(*stemsBar_);
 }
 
 TimelineView::~TimelineView()
@@ -690,6 +693,11 @@ void TimelineView::resized()
     const int height = static_cast<int>(std::ceil(bodyHeight()));
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
     edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerW_) - 3, 0, 6, getHeight()});
+    if (stemsBar_ != nullptr) {
+        stemsBar_->setBounds(juce::Rectangle<int>{getWidth() - ui::StemsBar::kWidth - 16,
+                                                  getHeight() - ui::StemsBar::kHeight - 16, ui::StemsBar::kWidth,
+                                                  ui::StemsBar::kHeight});
+    }
 }
 
 void TimelineView::setHeaderWidth(float width, bool persist)
@@ -1186,6 +1194,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
                              report(backend_.clips().setColour(clip, std::nullopt));
                              refresh();
                          }});
+        items.push_back({"Separar Stems", "", true, false, [this, clip] { openStemsDialog(clip); }});
         items.push_back({"Apagar clipe", "Del", true, false, [this, clip] { removeClip(clip); }});
         auto menu = std::make_unique<MenuPanel>(std::move(items));
         auto* raw = menu.get();
@@ -1214,6 +1223,22 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         });
     };
     showOverlay(std::move(menu), {x, rowY + dy});
+}
+
+void TimelineView::openStemsDialog(Id clip)
+{
+    auto dialog = std::make_unique<ui::StemsDialog>(backend_, clip);
+    auto* raw = dialog.get();
+    dialog->setSize(320, dialog->getHeight());
+    juce::Component::SafePointer<juce::Component> safe{raw};
+    dialog->onDone = [this, safe] {
+        juce::MessageManager::callAsync([this, safe] {
+            if (safe != nullptr) {
+                closeOverlay(safe.getComponent());
+            }
+        });
+    };
+    showOverlay(std::move(dialog), {80, 60});
 }
 
 juce::String TimelineView::clipName(Id clip) const

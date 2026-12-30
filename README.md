@@ -109,6 +109,10 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `sampler zone <sampler> <arquivo> <nota baixa> <nota raiz> <nota alta>` | Adiciona zona (arquivo de áudio tocado naquela faixa de notas). Drum rack: baixa = raiz = alta, uma zona por pad. Até 64 zonas |
 | `sampler rm <sampler> <zona>` | Apaga a zona |
 | `sampler ls <sampler>` | Lista as zonas |
+| `stems sep <clipe> [model=roformer_hybrid ou htdemucs_6s] [keep=vocals,drums,...] [mute=on ou off] [gpu=on ou off]` | Separa o clipe de áudio em stems (roda em segundo plano). Cria grupo com uma faixa por stem |
+| `stems status` | Andamento e resultado da separação |
+| `stems cancel` | Cancela a separação em andamento |
+| `stems config [python=<caminho>] [script=<caminho de tools/stems/separar_stems.py>]` | Python e script usados pelo separador |
 | `plugin scan` | Procura plugins VST3 e lista os identificadores |
 | `plugin load <faixa> <identificador>` | Carrega o plugin na faixa e mostra o id |
 | `plugin rm <id>` | Remove o plugin |
@@ -194,6 +198,8 @@ Limites conhecidos:
 - Frequência, ganho e Q têm suavização de 20 ms (em passos de 32 amostras). Trocar tipo, inclinação ou ligada faz um crossfade de 10 ms. `fx on|off` é o bypass do motor, sem rampa.
 - A curva de resposta (`fx resp`) é a do ajuste atual, não considera a suavização.
 - Reverb: usa o algoritmo e os parâmetros do `ReverbPlugin` do motor, em uma classe própria (`engine/DawReverbPlugin.h`, tipo `dawReverb`). O original parava de processar quando um bloco saía quieto, mesmo com eco ainda nos atrasos, e sons de poucos milissegundos perdiam a cauda. A cópia processa sempre.
+
+Separação de stems: clique direito no clipe de áudio na timeline, "Separar Stems" (ou o comando `stems sep`). Precisa do Python com as bibliotecas do separador (ver docs/HANDOFF.md, seção Stems). Testes do separador: `python3 tests/stems/teste_separar_stems.py`.
 
 Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
 
