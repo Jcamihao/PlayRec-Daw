@@ -46,10 +46,83 @@ NamAmpPlugin::NamAmpPlugin(tracktion::PluginCreationInfo info) : tracktion::Plug
     }
 }
 
-NamAmpPlugin::~NamAmpPlugin() { notifyListenersOfDeletion(); }
+NamAmpPlugin::~NamAmpPlugin()
+{
+    cancelLoad();
+    notifyListenersOfDeletion();
+}
+
+void NamAmpPlugin::startLoad(const juce::String& path, std::function<void()> commit)
+{
+    cancelLoad();
+    loadError_.clear();
+    job_ = std::make_unique<Job>();
+    job_->path = path;
+    job_->rate = sampleRate_;
+    job_->commit = std::move(commit);
+    notifier_.run = [this] { finishLoad(); };
+    loading_ = true;
+    job_->thread = std::thread([job = job_.get(), notifier = &notifier_, file = pathOf(juce::File(path))] {
+        job->model = AmpModel::load(file, job->rate, job->error, &job->control);
+        notifier->triggerAsyncUpdate();
+    });
+}
+
+void NamAmpPlugin::cancelLoad()
+{
+    if (job_ == nullptr) {
+        return;
+    }
+    job_->control.cancel = true;
+    job_->thread.join();
+    notifier_.cancelPendingUpdate();
+    job_.reset();
+    loading_ = false;
+}
+
+void NamAmpPlugin::finishLoad()
+{
+    if (job_ == nullptr) {
+        return;
+    }
+    job_->thread.join();
+    const auto job = std::move(job_);
+    loading_ = false;
+    if (job->model == nullptr) {
+        loadError_ = job->error;
+        return;
+    }
+    if (!state.getParent().isValid()) {
+        return;  // o efeito saiu da cadeia enquanto carregava
+    }
+    job->commit();
+    loadedPath_ = job->path;
+    loadedRate_ = job->rate;
+    error_.clear();
+    std::unique_ptr<AmpModel> next = std::move(job->model);
+    {
+        const juce::SpinLock::ScopedLockType lock(lock_);
+        model_.swap(next);
+    }
+    modelPath_ = job->path;
+    syncModel();  // a taxa pode ter mudado no meio
+}
+
+ModelLoad NamAmpPlugin::loadState() const
+{
+    ModelLoad load;
+    load.error = loadError_;
+    if (job_ != nullptr) {
+        load.active = true;
+        load.percent = job_->control.percent;
+        load.path = toUtf8(job_->path);
+    }
+    return load;
+}
 
 void NamAmpPlugin::setModelPath(const juce::String& path)
 {
+    cancelLoad();
     modelPath_ = path;
     syncModel();
 }
@@ -133,7 +206,7 @@ void NamAmpPlugin::clearState()
     outGain_ = gainOf(output_.getCurrentValue());
 }
 
-void NamAmpPlugin::processChunk(juce::AudioBuffer<float>& dest, int start, int n, int channels)
+void NamAmpPlugin::processChunk(juce::AudioBuffer<float>& dest, int start, int n, int channels, bool bypass)
 {
     float* mono = mono_.data();
     const float inEnd = gainOf(input_.getCurrentValue());
@@ -151,7 +224,7 @@ void NamAmpPlugin::processChunk(juce::AudioBuffer<float>& dest, int start, int n
     }
     const auto toDb = [](float value) { return value > 1e-5f ? 20.0f * std::log10(value) : -100.0f; };
     inDb_.store(toDb(peak));
-    if (model_ == nullptr) {
+    if (model_ == nullptr || bypass) {
         outDb_.store(toDb(peak));
         gateDb_.store(0.0f);
         blocks_.fetch_add(1);
@@ -201,7 +274,7 @@ void NamAmpPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
     const int channels = juce::jlimit(1, 2, fc.destBuffer->getNumChannels());
     for (int done = 0; done < fc.bufferNumSamples; done += chunk) {
         const int n = std::min(chunk, fc.bufferNumSamples - done);
-        processChunk(*fc.destBuffer, fc.bufferStartSample + done, n, channels);
+        processChunk(*fc.destBuffer, fc.bufferStartSample + done, n, channels, loading_ && !fc.isRendering);
     }
 }
 

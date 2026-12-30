@@ -31,6 +31,7 @@ const juce::Rectangle<float> kFolder{157.0f, 427.0f, 82.0f, 26.0f};
 const juce::Rectangle<float> kBox{245.0f, 69.0f, 646.0f, 48.0f};
 const juce::Rectangle<float> kResponse{245.0f, 123.0f, 374.0f, 216.0f};
 const juce::Rectangle<float> kInput{625.0f, 123.0f, 266.0f, 216.0f};
+const juce::Rectangle<float> kCancel{803.0f, 80.0f, 79.0f, 26.0f};
 const juce::Rectangle<float> kGate{794.0f, 128.0f, 92.0f, 22.0f};  // canto do desenho da entrada
 constexpr int kKnobTop = 345, kKnobW = 103, kKnobH = 106;
 
@@ -207,7 +208,7 @@ void AmpWindow::reloadList()
 void AmpWindow::fillList()
 {
     const auto root = ampLibrary().getFullPathName().toStdString();
-    const juce::File current{utf8(irPath_)};
+    const juce::File current{utf8(shownPath())};
     std::vector<nam::ModelItem> items;
     for (const auto& file : library_) {
         if (const auto item = nam::makeItem(root, file.getFullPathName().toStdString())) {
@@ -232,9 +233,9 @@ void AmpWindow::fillList()
         List::Row row;
         row.text = utf8(item.name);
         row.file = juce::File{utf8(item.path)};
-        row.current = !irPath_.empty() && row.file == current;
-        row.missing = row.current && irState_ == fx::IrState::missing;
-        row.invalid = row.current && irState_ == fx::IrState::invalid;
+        row.current = !shownPath().empty() && row.file == current;
+        row.missing = row.current && !loading() && irState_ == fx::IrState::missing;
+        row.invalid = row.current && !loading() && irState_ == fx::IrState::invalid;
         row.meta = row.missing ? utf8("Ausente") : row.invalid ? utf8("Inv\xc3\xa1lido") : gearOf(row.file);
         rows.push_back(row);
     }
@@ -246,7 +247,7 @@ void AmpWindow::fillList()
 void AmpWindow::readExtra()
 {
     // refresh() lê o arquivo depois daqui: a lista acompanha no desenho seguinte
-    const auto key = irPath_ + '|' + std::to_string(static_cast<int>(irState_));
+    const auto key = shownPath() + '|' + std::to_string(static_cast<int>(irState_)) + (loading() ? "c" : "");
     if (key != listed_) {
         listed_ = key;
         fillList();
@@ -272,6 +273,10 @@ void AmpWindow::resized()
 
 void AmpWindow::paintModel(juce::Graphics& g) const
 {
+    if (loading()) {
+        paintLoading(g);
+        return;
+    }
     const bool empty = irState_ == fx::IrState::empty;
     const bool loaded = irState_ == fx::IrState::loaded;
     const bool missing = irState_ == fx::IrState::missing;
@@ -342,6 +347,30 @@ void AmpWindow::paintModel(juce::Graphics& g) const
     if (missing) {
         button(buttons.action, "Procurar", true);
     }
+}
+
+// Caixa do modelo enquanto carrega: nome, porcentagem, Cancelar e a barra embaixo.
+void AmpWindow::paintLoading(juce::Graphics& g) const
+{
+    g.setColour(token("superficie-2"));
+    g.fillRoundedRectangle(kBox, 1.0f);
+    g.setColour(token("texto"));
+    g.strokePath(juce::Drawable::parseSVGPath(
+                     "M1.5 2h13v10.5h-13zM1.5 5.5h13M4 3.75v.2M6.5 3.75v.2M9 3.75v.2M4.5 8v2M8 8v2M11.5 8v2"),
+                 juce::PathStrokeType{1.5f}, juce::AffineTransform::translation(kBox.getX() + 13.0f, kBox.getCentreY() - 7.0f));
+    const float x = kBox.getX() + 40.0f;
+    const float width = kCancel.getX() - x - 11.0f;
+    draw::drawText(g, juce::File{utf8(loadPath_)}.getFileName(), {x, kBox.getY() + 7.0f, width, 17.0f}, fonts::text(14.0f, 600),
+                   token("texto"), juce::Justification::centredLeft);
+    draw::drawText(g, "Carregando, " + juce::String(loadPercent_) + "%", {x, kBox.getY() + 26.0f, width, 15.0f},
+                   fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
+    g.setColour(token("controle"));
+    g.fillRoundedRectangle(kCancel, 1.0f);
+    draw::drawText(g, "Cancelar", kCancel, fonts::text(12.0f, 600), token("texto"), juce::Justification::centred);
+    g.setColour(token("visor"));
+    g.fillRect(kBox.getX(), kBox.getBottom() - 4.0f, kBox.getWidth(), 4.0f);
+    g.setColour(token("lampada"));
+    g.fillRect(kBox.getX(), kBox.getBottom() - 4.0f, kBox.getWidth() * static_cast<float>(loadPercent_) / 100.0f, 4.0f);
 }
 
 void AmpWindow::paint(juce::Graphics& g)
@@ -418,7 +447,14 @@ void AmpWindow::paint(juce::Graphics& g)
 
     paintModel(g);
 
-    if (irState_ == fx::IrState::loaded) {
+    if (loading()) {
+        g.setColour(token("visor"));
+        g.fillRect(kResponse);
+        draw::drawText(g, "Carregando, " + juce::String(loadPercent_) + "%", kResponse.withTrimmedTop(84.0f).withHeight(20.0f),
+                       fonts::text(14.0f, 600), token("texto"), juce::Justification::centred);
+        draw::drawText(g, utf8("O som passa limpo at\xc3\xa9 terminar."), kResponse.withTrimmedTop(109.0f).withHeight(18.0f),
+                       fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centred);
+    } else if (irState_ == fx::IrState::loaded) {
         fxgraph::ampResponse(g, kResponse, response_, valueOf("bass"), valueOf("mid"), valueOf("treble"), on_);
     } else {
         g.setColour(token("visor"));
@@ -456,7 +492,7 @@ void AmpWindow::paint(juce::Graphics& g)
                    automated ? utf8("Bot\xc3\xa3o com losango segue a automa\xc3\xa7\xc3\xa3o. O risco de fora mostra at\xc3\xa9 onde ela vai.")
                              : utf8("Clique num modelo para ouvir. Arraste os bot\xc3\xb5" "es para cima ou para baixo."),
                    {11.0f, 453.0f, 620.0f, 26.0f}, fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
-    if (irState_ == fx::IrState::loaded) {
+    if (irState_ == fx::IrState::loaded && !loading()) {
         draw::drawText(g, utf8("Fundo: s\xc3\xb3 o modelo. Linha: com os bot\xc3\xb5" "es."), {640.0f, 453.0f, 250.0f, 26.0f},
                        fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredRight);
     }
@@ -486,7 +522,10 @@ void AmpWindow::toggleGate()
 void AmpWindow::mouseDown(const juce::MouseEvent& e)
 {
     const auto p = e.position;
-    const auto buttons = boxButtons(irState_);
+    auto buttons = boxButtons(irState_);
+    if (loading()) {
+        buttons = {};  // durante a carga a caixa só tem Cancelar
+    }
     dragging_ = false;
     if (kClose.contains(p)) {
         if (onClose) {
@@ -500,6 +539,8 @@ void AmpWindow::mouseDown(const juce::MouseEvent& e)
         showPresets();
     } else if (kGate.contains(p)) {
         toggleGate();
+    } else if (loading() && kCancel.contains(p)) {
+        cancelLoad();
     } else if (kDefaults.contains(p)) {
         apply(false);
     } else if (kMenu.contains(p)) {
@@ -515,7 +556,7 @@ void AmpWindow::mouseDown(const juce::MouseEvent& e)
     } else if (buttons.previous.contains(p) || buttons.next.contains(p)) {
         const auto files = siblingModels();
         if (const int count = files.size(); count > 0) {
-            const int at = files.indexOf(juce::File{utf8(irPath_)});
+            const int at = files.indexOf(juce::File{utf8(shownPath())});
             setFile(files[nam::step(count, at, buttons.next.contains(p) ? 1 : -1)]);
         }
     } else if (p.y < 31.0f) {

@@ -53,6 +53,18 @@ int main(int argc, char** argv)
     check(daw::AmpModel::load(broken, 48000.0, error) == nullptr && !error.empty(), "arquivo inválido");
     std::filesystem::remove(broken);
 
+    {
+        daw::AmpModel::LoadControl control;
+        error.clear();
+        check(daw::AmpModel::load(folder / "lstm.nam", 48000.0, error, &control) != nullptr && control.percent == 100,
+              "carga acompanhada chega a 100%");
+        daw::AmpModel::LoadControl stopped;
+        stopped.cancel = true;
+        error.clear();
+        check(daw::AmpModel::load(folder / "lstm.nam", 48000.0, error, &stopped) == nullptr && !error.empty(),
+              "carga cancelada não devolve modelo");
+    }
+
     for (const char* name : {"wavenet_a1_standard.nam", "lstm.nam", "A2.nam"}) {
         for (const double rate : {44100.0, 48000.0, 96000.0}) {
             const std::string label = std::string(name) + " a " + std::to_string(static_cast<int>(rate));

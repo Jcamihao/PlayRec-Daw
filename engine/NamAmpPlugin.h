@@ -8,8 +8,10 @@
 #include "engine/Conversions.h"
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 // Interno ao engine/: não incluir de app/.
@@ -28,6 +30,11 @@ public:
 
     // Grava o caminho no estado (undo) e carrega. Chamar só depois de checkNamFile.
     void setModelPath(const juce::String& path);
+    // Carrega em outra thread. Quando fica pronto, na thread de mensagens: chama commit (abre o passo de desfazer),
+    // grava o caminho e troca o modelo. Enquanto carrega o som passa limpo (o render segue com o modelo atual).
+    void startLoad(const juce::String& path, std::function<void()> commit);
+    void cancelLoad();  // o modelo e o caminho de antes ficam
+    ModelLoad loadState() const;
     // Carrega o modelo do caminho salvo se o caminho ou a taxa mudaram. Thread de mensagens.
     void syncModel();
     IrInfo modelInfo() const;
@@ -54,8 +61,24 @@ public:
 private:
     static constexpr int chunk = AmpModel::kMaxBlock;
 
+    // Uma carga em andamento. thread escreve model e error; a de mensagens só os lê depois do join.
+    struct Job {
+        std::thread thread;
+        AmpModel::LoadControl control;
+        juce::String path;
+        double rate = 0.0;
+        std::unique_ptr<AmpModel> model;
+        std::string error;
+        std::function<void()> commit;
+    };
+    struct Notifier : juce::AsyncUpdater {
+        std::function<void()> run;
+        void handleAsyncUpdate() override { run(); }
+    };
+    void finishLoad();
+
     void clearState();
-    void processChunk(juce::AudioBuffer<float>& dest, int start, int n, int channels);
+    void processChunk(juce::AudioBuffer<float>& dest, int start, int n, int channels, bool bypass);
 
     tracktion::ParameterWithStateValue input_, bass_, mid_, treble_, gate_, output_;  // automatizáveis
     juce::CachedValue<juce::String> modelPath_;                                       // com undo, salvo no projeto
@@ -73,5 +96,9 @@ private:
     float inGain_ = 1.0f, outGain_ = 1.0f;  // suavizados (linear)
     std::atomic<float> inDb_{-100.0f}, outDb_{-100.0f}, gateDb_{0.0f};  // entrada, depois do gate e ganho do gate
     std::atomic<unsigned> blocks_{0};
+    std::unique_ptr<Job> job_;
+    Notifier notifier_;
+    std::atomic<bool> loading_{false};
+    std::string loadError_;  // motivo da última carga em outra thread que falhou
 };
 }  // namespace daw

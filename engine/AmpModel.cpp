@@ -60,8 +60,24 @@ void describe(const nam::dspData& data, double rate, std::string& detail, std::s
 AmpModel::AmpModel() = default;
 AmpModel::~AmpModel() = default;
 
-std::unique_ptr<AmpModel> AmpModel::load(const std::filesystem::path& file, double hostRate, std::string& error)
+std::unique_ptr<AmpModel> AmpModel::load(const std::filesystem::path& file, double hostRate, std::string& error,
+                                         LoadControl* control)
 {
+    // false: pediram para desistir
+    const auto at = [control, &error](int percent) {
+        if (control == nullptr) {
+            return true;
+        }
+        control->percent = percent;
+        if (!control->cancel) {
+            return true;
+        }
+        error = "carga do modelo cancelada";
+        return false;
+    };
+    if (!at(5)) {
+        return nullptr;
+    }
     std::error_code ignored;
     if (!std::filesystem::is_regular_file(file, ignored)) {
         error = "modelo NAM não encontrado: " + utf8Of(file);
@@ -75,14 +91,23 @@ std::unique_ptr<AmpModel> AmpModel::load(const std::filesystem::path& file, doub
             error = "modelo NAM inválido (precisa ser mono): " + utf8Of(file);
             return nullptr;
         }
+        if (!at(40)) {
+            return nullptr;
+        }
         const double expected = model->dsp_->GetExpectedSampleRate();
         model->modelRate_ = expected >= 8000.0 ? expected : 48000.0;  // modelos antigos não dizem a taxa
         model->hostRate_ = hostRate;
         model->bridge_.init(hostRate, model->modelRate_, kMaxBlock);
         model->output_.assign(static_cast<std::size_t>(model->bridge_.maxInnerBlock()), 0.0f);
         model->dsp_->Reset(model->modelRate_, model->bridge_.maxInnerBlock());
-        model->measure();
+        if (!at(60) || !model->measure(control)) {
+            error = "carga do modelo cancelada";
+            return nullptr;
+        }
         describe(data, model->modelRate_, model->detail_, model->brief_);
+        if (!at(100)) {
+            return nullptr;
+        }
         return model;
     } catch (const std::exception& e) {
         error = "modelo NAM inválido: " + utf8Of(file) + " (" + e.what() + ")";
@@ -91,7 +116,7 @@ std::unique_ptr<AmpModel> AmpModel::load(const std::filesystem::path& file, doub
 }
 
 // Só na carga, fora da thread de áudio: passa a varredura pela rede na taxa dela e a zera de volta.
-void AmpModel::measure()
+bool AmpModel::measure(LoadControl* control)
 {
     const auto sweep = makeSweep(modelRate_);
     auto in = sweep;
@@ -103,9 +128,16 @@ void AmpModel::measure()
         float* input[1] = {in.data() + done};
         float* output[1] = {out.data() + done};
         dsp_->process(input, output, n);
+        if (control != nullptr) {
+            control->percent = 60 + static_cast<int>(39 * (done + static_cast<std::size_t>(n)) / kSweepFft);
+            if (control->cancel) {
+                return false;
+            }
+        }
     }
     transfer_ = transferPower(sweep, out);
     dsp_->Reset(modelRate_, block);
+    return true;
 }
 
 std::vector<double> AmpModel::response(const std::vector<double>& freqs) const

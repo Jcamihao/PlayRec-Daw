@@ -104,6 +104,14 @@ struct IrInfo {
     double seconds = 0.0;
 };
 
+// Carga de um modelo de amp em outra thread. error: motivo da última que falhou.
+struct ModelLoad {
+    bool active = false;
+    int percent = 0;
+    std::string path;  // o arquivo que está carregando
+    std::string error;
+};
+
 struct EffectInfo {
     Id id = 0;
     EffectKind kind = EffectKind::eq;

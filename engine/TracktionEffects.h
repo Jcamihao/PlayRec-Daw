@@ -16,6 +16,9 @@ public:
     Status setEnabled(Id effect, bool enabled) override;
     Status setIr(Id effect, const std::string& path) override;
     Result<IrInfo> ir(Id effect) const override;
+    Status loadModel(Id effect, const std::string& path) override;
+    Result<ModelLoad> modelLoad(Id effect) const override;
+    Status cancelModelLoad(Id effect) override;
     Result<std::vector<EffectInfo>> list(Id track) const override;
     Result<std::vector<EffectParamInfo>> params(Id effect) const override;
     Status setParam(Id effect, const std::string& key, double value, bool continuing = false) override;

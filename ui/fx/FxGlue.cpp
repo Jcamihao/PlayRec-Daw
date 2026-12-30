@@ -123,16 +123,54 @@ bool FxGlue::refresh()
             }
         }
     }
+    const bool wasLoading = loading();
+    readLoad();
     readExtra();
     showKnobState();
     repaint();
+    if (wasLoading && !loading()) {
+        changed();  // o caminho novo entrou no projeto (por último: quem ouve relê a tela)
+    }
     return true;
+}
+
+// Andamento da carga do modelo; ao terminar com erro, o motivo vai para a barra de status.
+void FxGlue::readLoad()
+{
+    if (spec_.graph != fx::Graph::amp) {
+        return;
+    }
+    if (demoLoading) {
+        loadPercent_ = 40;
+        loadPath_ = irPath_;
+        return;
+    }
+    const auto load = backend_.effects().modelLoad(effect_);
+    if (!load.ok()) {
+        return;
+    }
+    const bool was = loading();
+    loadPercent_ = load.value().active ? load.value().percent : -1;
+    loadPath_ = load.value().path;
+    if (was && !loading() && !load.value().error.empty() && onStatus) {
+        onStatus(daw::Status{daw::Error{load.value().error}});
+    }
+}
+
+void FxGlue::cancelLoad()
+{
+    const auto status = backend_.effects().cancelModelLoad(effect_);
+    if (status.ok()) {
+        refresh();
+    } else if (onStatus) {
+        onStatus(status);
+    }
 }
 
 // Botões apagados com o efeito desligado e no amp sem modelo (o som passa limpo).
 void FxGlue::showKnobState()
 {
-    const bool silent = spec_.graph == fx::Graph::amp && irState_ != fx::IrState::loaded;
+    const bool silent = spec_.graph == fx::Graph::amp && (irState_ != fx::IrState::loaded || loading());
     for (auto& knob : knobs_) {
         knob->setOn(on_ && !silent);
     }
@@ -296,6 +334,7 @@ void FxGlue::showMenu()
 
 juce::File FxGlue::libraryOverride;
 bool FxGlue::demoSignal = false;
+bool FxGlue::demoLoading = false;
 
 // Palhetadas que decaem, como no desenho; a saída fecha abaixo de -50 dB. O snapshot não toca áudio.
 void FxGlue::fillDemoSignal()
@@ -343,8 +382,8 @@ juce::Array<juce::File> FxGlue::libraryModels()
 // Lista das setas e do menu: a biblioteca inteira (sem modelo, ou modelo dentro dela); fora dela, os .nam da pasta do modelo.
 juce::Array<juce::File> FxGlue::siblingModels() const
 {
-    const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
-    if (irPath_.empty() || current.isAChildOf(ampLibrary())) {
+    const juce::File current{juce::String::fromUTF8(shownPath().c_str())};
+    if (shownPath().empty() || current.isAChildOf(ampLibrary())) {
         return libraryModels();
     }
     juce::Array<juce::File> files;
@@ -406,10 +445,15 @@ void FxGlue::chooseFile()
 void FxGlue::setFile(const juce::File& file)
 {
     // Arquivo inválido: o motor recusa e o caminho antigo continua; o erro vai para a barra de status.
-    const auto status = backend_.effects().setIr(effect_, file.getFullPathName().toStdString());
+    // O modelo do amp carrega em segundo plano: changed() sai quando terminar (refresh).
+    const bool amp = spec_.graph == fx::Graph::amp;
+    const auto path = file.getFullPathName().toStdString();
+    const auto status = amp ? backend_.effects().loadModel(effect_, path) : backend_.effects().setIr(effect_, path);
     if (status.ok()) {
         refresh();
-        changed();
+        if (!amp) {
+            changed();
+        }
     } else if (onStatus) {
         onStatus(status);
     }

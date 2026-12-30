@@ -468,6 +468,47 @@ Status TracktionEffects::setIr(Id id, const std::string& path)
     });
 }
 
+Status TracktionEffects::loadModel(Id id, const std::string& path)
+{
+    return withEffect(context_, id, [this, &path](tracktion::Edit&, tracktion::Plugin& plugin) -> Status {
+        auto* amp = dynamic_cast<NamAmpPlugin*>(&plugin);
+        if (amp == nullptr) {
+            return Error{"o efeito não é um amp"};
+        }
+        const auto text = toJuceString(path);
+        const auto file = juce::File::isAbsolutePath(text) ? juce::File(text)
+                                                            : juce::File::getCurrentWorkingDirectory().getChildFile(text);
+        if (!file.existsAsFile()) {
+            return Error{"modelo NAM não encontrado: " + path};
+        }
+        amp->startLoad(file.getFullPathName(), [this, amp] { context_.beginChange(amp->edit); });
+        return success();
+    });
+}
+
+Result<ModelLoad> TracktionEffects::modelLoad(Id id) const
+{
+    return context_.withEdit([id](tracktion::Edit& edit) -> Result<ModelLoad> {
+        const auto* amp = dynamic_cast<const NamAmpPlugin*>(findEffect(edit, id).plugin);
+        if (amp == nullptr) {
+            return Error{"o efeito não é um amp"};
+        }
+        return amp->loadState();
+    });
+}
+
+Status TracktionEffects::cancelModelLoad(Id id)
+{
+    return withEffect(context_, id, [](tracktion::Edit&, tracktion::Plugin& plugin) -> Status {
+        auto* amp = dynamic_cast<NamAmpPlugin*>(&plugin);
+        if (amp == nullptr) {
+            return Error{"o efeito não é um amp"};
+        }
+        amp->cancelLoad();
+        return success();
+    });
+}
+
 Result<IrInfo> TracktionEffects::ir(Id id) const
 {
     return context_.withEdit([id](tracktion::Edit& edit) -> Result<IrInfo> {

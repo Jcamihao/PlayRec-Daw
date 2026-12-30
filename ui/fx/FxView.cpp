@@ -733,6 +733,13 @@ FxView::AmpAreas FxView::ampAreas() const
 bool FxView::ampClick(juce::Point<float> p)
 {
     const auto a = ampAreas();
+    if (loading()) {
+        if (a.load.contains(p)) {
+            cancelLoad();
+            return true;
+        }
+        return false;
+    }
     if (irState_ == fx::IrState::empty) {
         if (!a.box.contains(p)) {
             return false;
@@ -764,9 +771,46 @@ bool FxView::ampClick(juce::Point<float> p)
     return false;
 }
 
+// Peça com o modelo carregando: nome, porcentagem, barra e Cancelar.
+void FxView::paintAmpLoading(juce::Graphics& g, const AmpAreas& a) const
+{
+    g.setColour(token("superficie"));
+    g.fillRoundedRectangle(a.box, 2.0f);
+    g.setColour(token("texto"));
+    const juce::Rectangle<float> icon{a.box.getX() + 10.0f, a.box.getY() + 10.0f, 13.0f, 11.0f};
+    g.drawRect(icon, 1.2f);
+    g.fillRect(icon.getX(), icon.getY() + 3.0f, 13.0f, 1.0f);
+    draw::drawText(g, juce::File{juce::String::fromUTF8(loadPath_.c_str())}.getFileName(),
+                   a.name.withTrimmedLeft(31.0f).withTrimmedRight(28.0f), fonts::text(13.0f, 700), token("texto"),
+                   juce::Justification::centredLeft);
+    const juce::String percent = "Carregando, " + juce::String(loadPercent_) + "%";
+    draw::drawText(g, "Carregando", {a.box.getX() + 10.0f, a.load.getY(), 120.0f, a.load.getHeight()}, fonts::text(11.0f, 400),
+                   token("texto-apoio"), juce::Justification::centredLeft);
+    g.setColour(token("controle"));
+    g.fillRoundedRectangle(a.load, 2.0f);
+    draw::drawText(g, "Cancelar", a.load, fonts::text(12.0f, 700), token("texto"), juce::Justification::centred);
+    g.setColour(token("visor"));
+    g.fillRect(a.box.getX(), a.box.getBottom() - 4.0f, a.box.getWidth(), 4.0f);
+    g.setColour(token("lampada"));
+    g.fillRect(a.box.getX(), a.box.getBottom() - 4.0f, a.box.getWidth() * static_cast<float>(loadPercent_) / 100.0f, 4.0f);
+
+    g.setColour(token("visor"));
+    g.fillRect(a.graph);
+    draw::drawText(g, percent, a.graph.withTrimmedTop(a.graph.getHeight() * 0.5f - 24.0f).withHeight(20.0f),
+                   fonts::text(14.0f, 700), token("texto"), juce::Justification::centred);
+    draw::drawText(g, utf8("O som passa limpo at\xc3\xa9 terminar."),
+                   a.graph.withTrimmedTop(a.graph.getHeight() * 0.5f + 1.0f).withHeight(18.0f), fonts::text(12.0f, 400),
+                   token("texto-apoio"), juce::Justification::centred);
+    fxgraph::ampInput(g, a.meter, meter_.inDb, valueOf("gate"));
+}
+
 void FxView::paintAmp(juce::Graphics& g) const
 {
     const auto a = ampAreas();
+    if (loading()) {
+        paintAmpLoading(g, a);
+        return;
+    }
     const bool empty = irState_ == fx::IrState::empty;
     const bool loaded = irState_ == fx::IrState::loaded;
     const bool bad = !empty && !loaded;

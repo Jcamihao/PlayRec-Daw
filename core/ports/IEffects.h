@@ -22,6 +22,11 @@ public:
     // path vazio remove o arquivo ou o modelo (o som passa limpo).
     virtual Status setIr(Id effect, const std::string& path) = 0;
     virtual Result<IrInfo> ir(Id effect) const = 0;
+    // Só amp: como setIr, mas em segundo plano. O caminho é gravado (um passo de desfazer) quando a carga termina;
+    // até lá o som passa limpo. Precisa do laço de mensagens rodando.
+    virtual Status loadModel(Id effect, const std::string& path) = 0;
+    virtual Result<ModelLoad> modelLoad(Id effect) const = 0;
+    virtual Status cancelModelLoad(Id effect) = 0;  // o modelo de antes fica
     virtual Result<std::vector<EffectInfo>> list(Id track) const = 0;
     virtual Result<std::vector<EffectParamInfo>> params(Id effect) const = 0;
     // value na unidade de EffectParamInfo::unit; fora do intervalo devolve erro.

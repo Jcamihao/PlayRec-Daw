@@ -104,6 +104,15 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - Média de 100 Hz a 5 kHz em 0 dB: mostra o formato, não o ganho do modelo.
 - Limite: o amp não é linear, então a curva vale para esse nível de teste; harmônicos entram um pouco na conta.
 
+## A9: carga em segundo plano
+
+- Portas novas em `IEffects`: `loadModel`, `modelLoad`, `cancelModelLoad`. A tela usa essas; o console segue com `setIr`, que espera a carga.
+- O caminho só é gravado (um passo de desfazer) quando a carga termina. Cancelar mantém o modelo e o caminho de antes. Erro vai para a barra de status.
+- Como no desenho, o som passa limpo enquanto carrega; render e exportação seguem com o modelo atual.
+- A porcentagem anda por etapas (leitura 40, preparo 60, varredura até 99): o NAM não informa o andamento da leitura. Cancelar durante a leitura espera a etapa acabar.
+- Abrir projeto continua carregando de forma síncrona.
+- Cena `fx-amp-carregando-{cadeia,janela}` é fingida (`FxGlue::demoLoading`, 40%).
+
 ## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.

@@ -34,6 +34,7 @@ private:
     void toggleGate();
     void fillList();
     void paintModel(juce::Graphics& g) const;
+    void paintLoading(juce::Graphics& g) const;
 
     juce::TextEditor search_;
     juce::Viewport view_;

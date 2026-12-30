@@ -96,6 +96,7 @@ private:
     AmpAreas ampAreas() const;
     bool ampClick(juce::Point<float> p);
     void paintAmp(juce::Graphics& g) const;
+    void paintAmpLoading(juce::Graphics& g, const AmpAreas& a) const;
 
     int bandSel_ = 5;      // banda escolhida (EQ 8 e gráficos), 0 = banda 1
     static constexpr int kMaxBands = 31;

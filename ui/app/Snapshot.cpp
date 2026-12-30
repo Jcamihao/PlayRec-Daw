@@ -45,6 +45,7 @@ struct Shot {
     int ir = 0;          // gabinete: 1 com arquivo, 2 arquivo sumido, 3 arquivo inválido
     bool automate = false;  // dois parâmetros do efeito (fx) ganham curva de automação
     bool signal = false;    // a tela do efeito nasce com um sinal de exemplo (gate e amp)
+    bool loading = false;   // o amp aparece carregando
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -162,6 +163,10 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", 1024, 600, Preview::fxChain, name + "-cadeia-1024x600", -1, 0, 0, 0, false, i});
         shots.push_back({"espaco", 1024, 600, Preview::fxWindow, name + "-janela-1024x600", -1, 0, 0, 0, false, i});
         const auto automatable = fx::fxSpecs()[static_cast<std::size_t>(i)].kind;
+        if (automatable == EffectKind::amp) {
+            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-carregando-janela", -1, 0, 0, 0, false, i, 0, false, false, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-carregando-cadeia", -1, 0, 0, 0, false, i, 0, false, false, true});
+        }
         if (automatable == EffectKind::gate || automatable == EffectKind::amp) {
             shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-sinal-janela", -1, 0, 0, 0, false, i, 0, false, true});
             shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-sinal-cadeia", -1, 0, 0, 0, false, i, 0, false, true});
@@ -698,6 +703,7 @@ int runSnapshot(const juce::File& outputDir)
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
         FxView::demoSignal = shot.signal;
+        FxView::demoLoading = shot.loading;
         if (shot.sample) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }

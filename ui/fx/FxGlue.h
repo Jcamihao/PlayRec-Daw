@@ -33,6 +33,7 @@ public:
     static juce::Array<juce::File> libraryModels();  // os .nam dela, na ordem da lista
     static juce::File libraryOverride;               // só o snapshot usa: outra pasta no lugar
     static bool demoSignal;                          // só o snapshot usa: telas nascem com um sinal de exemplo
+    static bool demoLoading;                         // só o snapshot usa: o amp aparece carregando, em 40%
 
     std::function<void(const daw::Status&)> onStatus;
     std::function<void()> onChanged;  // fim de um gesto que escreveu no projeto
@@ -68,6 +69,10 @@ protected:
     void chooseFile();
     void setFile(const juce::File& file);
     void removeFile();
+    void cancelLoad();
+    bool loading() const { return loadPercent_ >= 0; }  // amp carregando em segundo plano
+    const std::string& shownPath() const { return loading() ? loadPath_ : irPath_; }
+    void readLoad();
 
     Backend& backend_;
     Id effect_;
@@ -87,6 +92,8 @@ protected:
     std::string irError_;
     std::string irDetail_;  // modelo do amp: linha da janela
     std::string irBrief_;   // e da peça
+    int loadPercent_ = -1;  // -1: nada carregando
+    std::string loadPath_;
     std::string irInfoText_;  // taxa e duração do IR carregado
     std::unique_ptr<juce::FileChooser> chooser_;
     std::vector<double> response_;  // dB de cada frequência de fx::eqFreqs() (EQ), lido do motor

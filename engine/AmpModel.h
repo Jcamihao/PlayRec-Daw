@@ -2,6 +2,7 @@
 
 #include "core/RateBridge.h"
 
+#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -16,10 +17,17 @@ namespace daw {
 // Um modelo .nam carregado, rodando na taxa dele dentro de um fluxo em outra taxa.
 class AmpModel {
 public:
+    // Acompanha uma carga feita em outra thread: andamento de 0 a 100 e pedido de desistência.
+    struct LoadControl {
+        std::atomic<int> percent{0};
+        std::atomic<bool> cancel{false};
+    };
+
     static constexpr int kMaxBlock = 512;  // maior bloco por chamada de process
 
     // Aloca e aquece a rede: nunca chamar na thread de áudio. Nulo com o motivo em error.
-    static std::unique_ptr<AmpModel> load(const std::filesystem::path& file, double hostRate, std::string& error);
+    static std::unique_ptr<AmpModel> load(const std::filesystem::path& file, double hostRate, std::string& error,
+                                          LoadControl* control = nullptr);
     ~AmpModel();
 
     // Mono, no lugar, n <= kMaxBlock. Não aloca.
@@ -39,7 +47,7 @@ public:
 
 private:
     AmpModel();
-    void measure();
+    bool measure(LoadControl* control);  // false: desistiram
 
     std::unique_ptr<nam::DSP> dsp_;
     RateBridge bridge_;
