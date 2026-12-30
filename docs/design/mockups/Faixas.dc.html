@@ -287,12 +287,16 @@ class Component extends DCLogic {
     const mestre = medida('mestre', estado === 'vazio' ? 0 : this.props.modo === 'solo' ? 55 : NIVEL_MESTRE);
     if (this.props.poucas) FAIXAS.length = 4; if (this.props.doismix) FAIXAS.length = 2;
     if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; });
+    // efeitos do PlayRec que só moram na aba de plugins; EQ gráfico e Amp NAM também abrem janela
+    const SOABA = ['EQ 3', 'Compressor', 'Reverb', 'Delay', 'Gabinete IR', 'Overdrive', 'Gate'];
+    // ícone de instrumento de cada faixa do projeto; icones="tipo" volta para áudio e MIDI
+    const ICN = { Bateria: 'Bateria', Baixo: 'Baixo', Teclado: 'Teclado', Guitarra: 'Guitarra', Pad: 'Sintetizador', Voz: 'Microfone de estúdio', Coro: 'Coro', 'Percussão': 'Conga', 'Guitarra 2': 'Guitarra', Cordas: 'Violino', Metais: 'Naipe de metais', Lead: 'Sintetizador', Arpejo: 'Sintetizador', 'Voz 2': 'Microfone de estúdio', 'Voz dobra': 'Microfone de estúdio', 'Violão': 'Violão', Palmas: 'Palma', Sub: 'Sintetizador', 'Órgão': 'Órgão', 'Ruído': 'Ambiente' };
+    if ((this.props.icones ?? '') !== 'tipo') FAIXAS.forEach((t) => { if (!t.g && t.ic === undefined && ICN[t.name]) t.ic = ICN[t.name]; });
     const N0 = FAIXAS.length + 1, gravaOn = vivo.grava !== false;
     (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push(tipo.copia ? { ...tipo.copia, n: N0 + k, nova: true } : { n: N0 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (N0 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true }));
     if (vivo.corF) FAIXAS.forEach((t) => { if (vivo.corF[t.n] !== undefined) t.c = vivo.corF[t.n]; });
     // ÍCONE da faixa: o que a pessoa escolheu; sem escolha, o do tipo. 'nenhum' deixa o lugar vazio
-    const ICPROJ = (vivo.icoProj ?? this.props.icones === 'projeto') ? { 1: 'Bateria', 2: 'Baixo', 3: 'Piano', 4: 'Guitarra', 5: 'Sintetizador', 6: 'Microfone de estúdio', 7: 'Coro' } : {};
-    const iconeDe = (t) => (vivo.icones ?? {})[t.n] ?? t.ic ?? ICPROJ[t.n] ?? (t.midi ? 'MIDI' : 'Áudio'), desenhoIc = (nome) => { const [s, f, r] = ICONES[nome] ?? ['', '', 0]; return { s, f, r: r ? 'rotate(' + r + ' 12 12)' : '' }; };
+    const iconeDe = (t) => (vivo.icones ?? {})[t.n] ?? t.ic ?? ((this.props.icones ?? '') !== 'tipo' && !t.g ? ICN[t.name] : undefined) ?? (t.midi ? 'MIDI' : 'Áudio'), desenhoIc = (nome) => { const [s, f, r] = ICONES[nome] ?? ['', '', 0]; return { s, f, r: r ? 'rotate(' + r + ' 12 12)' : '' }; };
     if (vivo.edc) FAIXAS.forEach((t) => { if (vivo.edc[t.n]) t.clips = vivo.edc[t.n]; });
     FAIXAS.forEach((t) => { if ((vivo.cadeia ?? {})[t.n]) t.plugs = [...vivo.cadeia[t.n]]; t.tb = (vivo.tbInfo ?? {})[t.n] ?? null; });
     const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };

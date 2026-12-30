@@ -2576,6 +2576,159 @@
       "w": 1920,
       "x": 0,
       "y": 7860
+    },
+    "CadeiaGuitarra.dc.html": {
+      "expand": "fill",
+      "h": 240,
+      "page": "amp",
+      "title": "Cadeia completa de guitarra",
+      "w": 3480,
+      "x": 0,
+      "y": 0
+    },
+    "AmpCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Cadeia de guitarra: Gate, Overdrive, Amp NAM e Gabinete IR",
+      "w": 1920,
+      "x": 0,
+      "y": 360
+    },
+    "AmpCadeiaFim.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "A mesma cadeia: EQ gráfico, Delay e Reverb",
+      "w": 1920,
+      "x": 2000,
+      "y": 360
+    },
+    "AmpTiras.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Os sete efeitos à vista, com o Amp NAM aberto",
+      "w": 1920,
+      "x": 4000,
+      "y": 360
+    },
+    "AmpJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Amp NAM em janela",
+      "w": 1920,
+      "x": 6000,
+      "y": 360
+    },
+    "AmpLista.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Lista de modelos aberta na cadeia",
+      "w": 1920,
+      "x": 0,
+      "y": 1560
+    },
+    "AmpAusente.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Modelo ausente, na cadeia",
+      "w": 1920,
+      "x": 2000,
+      "y": 1560
+    },
+    "AmpAusenteJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Modelo ausente, na janela",
+      "w": 1920,
+      "x": 4000,
+      "y": 1560
+    },
+    "AmpMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "A cadeia de guitarra no Mixer em tela cheia",
+      "w": 1920,
+      "x": 6000,
+      "y": 1560
+    },
+    "AmpRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Amp NAM no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 2760
+    },
+    "AmpMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Amp NAM no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 2760
+    },
+    "AmpRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "amp",
+      "title": "Amp NAM no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 2760
+    },
+    "AmpMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "amp",
+      "title": "1024x600: Amp NAM na cadeia",
+      "w": 1024,
+      "x": 0,
+      "y": 3960
+    },
+    "AmpMinimaJanela.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "amp",
+      "title": "1024x600: Amp NAM em janela",
+      "w": 1024,
+      "x": 1104,
+      "y": 3960
+    },
+    "AmpMinimaGate.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "amp",
+      "title": "1024x600: Gate e Overdrive na cadeia",
+      "w": 1024,
+      "x": 2208,
+      "y": 3960
+    },
+    "AmpNam.dc.html": {
+      "expand": "fill",
+      "h": 480,
+      "page": "amp",
+      "title": "Janela do Amp NAM (peça)",
+      "w": 900,
+      "x": 3400,
+      "y": 3960
+    },
+    "FolhaAmp.dc.html": {
+      "expand": "fill",
+      "h": 4702,
+      "page": "amp",
+      "title": "Amp e pedais: estados e regras",
+      "w": 2080,
+      "x": 0,
+      "y": 4680
     }
   },
   "createdOnFiles": {
@@ -3021,7 +3174,24 @@
     "NavTbAusente.dc.html",
     "NavTbVazio.dc.html",
     "NavTbEstreito.dc.html",
-    "FolhaTimbres.dc.html"
+    "FolhaTimbres.dc.html",
+    "CadeiaGuitarra.dc.html",
+    "AmpCadeia.dc.html",
+    "AmpCadeiaFim.dc.html",
+    "AmpTiras.dc.html",
+    "AmpJanela.dc.html",
+    "AmpLista.dc.html",
+    "AmpAusente.dc.html",
+    "AmpAusenteJanela.dc.html",
+    "AmpMixer.dc.html",
+    "AmpRealeza.dc.html",
+    "AmpMarinho.dc.html",
+    "AmpRoyal.dc.html",
+    "AmpMinima.dc.html",
+    "AmpMinimaJanela.dc.html",
+    "AmpMinimaGate.dc.html",
+    "AmpNam.dc.html",
+    "FolhaAmp.dc.html"
   ],
   "pages": [
     {
@@ -3043,6 +3213,10 @@
     {
       "id": "guitarra",
       "name": "Gabinete IR e Overdrive"
+    },
+    {
+      "id": "amp",
+      "name": "Amp e pedais"
     },
     {
       "id": "timbres",
