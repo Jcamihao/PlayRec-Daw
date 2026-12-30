@@ -67,8 +67,8 @@ void MixerView::resized()
     layoutStrips();
 }
 
-// Canais de largura fixa: não esticam com a janela. Tela cheia: até 560 px de altura, do topo.
-// Painel inferior: a altura do próprio painel (140 px). Sem espaço, rola na horizontal.
+// Canais de largura fixa, sem esticar. Painel inferior: 140 px e a altura do painel.
+// Tela cheia: 120 px e até 560 px de altura, do topo. Sem espaço, rola na horizontal.
 void MixerView::layoutStrips()
 {
     const float width = static_cast<float>(getWidth());
@@ -76,17 +76,19 @@ void MixerView::layoutStrips()
     if (width <= 0.0f || height <= 0.0f) {
         return;
     }
+    const float stripW = tall_ ? mixer::kTallStripW : mixer::kBottomStripW;
+    const float masterW = tall_ ? mixer::kTallMasterW : mixer::kMasterW;
     const float bodyH = tall_ ? std::min(height, mixer::kTallMaxH) : height;
-    const float masterX = width - kEdge - mixer::kMasterW;
+    const float masterX = width - kEdge - masterW;
     const float areaX = tall_ ? 0.0f : kEdge;
     const float areaW = std::max(0.0f, masterX - kMasterGap - areaX);
     const float pad = tall_ ? mixer::kStripPad : 0.0f;
     const float count = static_cast<float>(channels_);
-    const float natural = channels_ > 0 ? pad + count * mixer::kStripW + (count - 1.0f) * mixer::kStripGap : areaW;
+    const float natural = channels_ > 0 ? pad + count * stripW + (count - 1.0f) * mixer::kStripGap : areaW;
 
     viewport_.setBounds(juce::roundToInt(areaX), 0, juce::roundToInt(areaW), juce::roundToInt(bodyH));
-    strips_.setGeometry(mixer::kStripW, tall_);
+    strips_.setGeometry(stripW, tall_);
     strips_.setSize(juce::roundToInt(natural), juce::roundToInt(bodyH));
-    master_.setBounds(juce::roundToInt(masterX), 0, juce::roundToInt(mixer::kMasterW), juce::roundToInt(bodyH));
+    master_.setBounds(juce::roundToInt(masterX), 0, juce::roundToInt(masterW), juce::roundToInt(bodyH));
 }
 }  // namespace daw::ui

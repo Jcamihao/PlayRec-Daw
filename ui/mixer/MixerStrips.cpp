@@ -51,42 +51,52 @@ void MixerStrips::paint(juce::Graphics& g)
 
 void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& ch)
 {
-    // painel inferior: cartão de 120 px com as peças do mixer em tamanho compacto (cabe nos 140 px)
-    const auto card = area.reduced(0.0f, compact::kCardInsetY);
+    // painel inferior (140 x 278): à esquerda, plugin, pan e M S R; à direita, pico, nível, fader e visor
     juce::Path path;
-    path.addRoundedRectangle(card, 4.0f);
+    path.addRoundedRectangle(area, 4.0f);
     g.setColour(token("superficie-2"));
     g.fillPath(path);
     g.saveState();
     g.reduceClipRegion(path);
 
-    const auto inner = card.reduced(compact::kInset);
-    const auto head = inner.withHeight(compact::kHeadH);
+    const auto inner = area.reduced(4.0f, 6.0f);  // 132 x 266
+    const float ix = inner.getX();
+    const float iy = inner.getY();
+    const float leftW = 60.0f;
+    const float rightX = ix + 64.0f;
+    const float rightW = 68.0f;
+    const auto head = inner.withHeight(22.0f);
     g.setColour(ch.muted ? token("faixa-muda") : ch.tint.bg);
     g.fillRect(head);
     const auto ink = ch.muted ? token("texto-inverso") : juce::Colour{ch.tint.ink};
     const juce::String title = ch.group ? ch.name : juce::String(ch.number) + " " + ch.name;
     drawText(g, title, head.reduced(6.0f, 0.0f), fonts::text(11.0f, 700), ink, juce::Justification::centredLeft);
 
-    const auto peak = drawCompactReadings(g, inner, ch.peakDb, ch.levelDb);
-    hits_.push_back({peak, MixAct::peak, ch.id, 0.0});
-
-    const auto fader = drawCompactFader(g, inner, ch.gainDb, ch.levelDb, ch.peakDb);
-    hits_.push_back({fader.expanded(6.0f, 0.0f), MixAct::fader, ch.id, ch.gainDb});
-
-    // pan (bolinha) e visor de dB
-    const juce::Rectangle<float> knob{inner.getX(), inner.getY() + compact::kPanY, compact::kRowH, compact::kRowH};
+    // esquerda: plugin (o primeiro), pan e M S R
+    const juce::Rectangle<float> slot{ix, iy + 28.0f, leftW, 22.0f};
+    if (ch.group) {
+        drawText(g, juce::String(ch.childCount) + (ch.childCount == 1 ? " faixa" : " faixas"), slot.reduced(2.0f, 0.0f),
+                 fonts::text(10.0f, 500), token("texto-apoio"), juce::Justification::centredLeft);
+    } else if (!ch.plugins.empty()) {
+        drawSlot(g, slot, ch.plugins.front(), 5.0f);
+    } else {
+        g.setColour(token("superficie"));
+        g.fillRoundedRectangle(slot, 2.0f);
+        drawText(g, "+", slot, fonts::text(14.0f, 500), token("texto-desabilitado"), juce::Justification::centred);
+    }
+    const juce::Rectangle<float> knob{ix, iy + 58.0f, 30.0f, 30.0f};
     drawPanKnob(g, knob, ch.pan, ch.muted ? token("faixa-muda") : ch.tint.fio);
     hits_.push_back({knob, MixAct::pan, ch.id, ch.pan});
-    drawCompactVisor(g, {knob.getRight() + 4.0f, knob.getY(), inner.getRight() - knob.getRight() - 4.0f, compact::kRowH},
-                     draw::dbLabel(ch.gainDb, true));
+    drawText(g, "Pan", {ix + 36.0f, iy + 60.0f, 24.0f, 12.0f}, fonts::text(10.0f, 500), token("texto-apoio"),
+             juce::Justification::centredLeft);
+    drawText(g, panLabel(ch.pan), {ix + 36.0f, iy + 74.0f, 26.0f, 16.0f}, fonts::number(12.0f, 500), token("texto"),
+             juce::Justification::centredLeft);
 
-    // M, S e R (grupo: só M e S)
+    const float keysY = iy + 242.0f;
     const int keys = ch.group ? 2 : 3;
-    const float keyW = (inner.getWidth() - 3.0f * static_cast<float>(keys - 1)) / static_cast<float>(keys);
+    const float keyW = (leftW - 3.0f * static_cast<float>(keys - 1)) / static_cast<float>(keys);
     const auto keyArea = [&](int index) {
-        return juce::Rectangle<float>{inner.getX() + static_cast<float>(index) * (keyW + 3.0f), inner.getY() + compact::kKeysY, keyW,
-                                      compact::kRowH};
+        return juce::Rectangle<float>{ix + static_cast<float>(index) * (keyW + 3.0f), keysY, keyW, 24.0f};
     };
     drawKeyButton(g, keyArea(0), "M", ch.muted ? "mute" : "controle", ch.muted, ch.muted ? "mute-texto" : "texto");
     hits_.push_back({keyArea(0), MixAct::mute, ch.id, 0.0});
@@ -98,6 +108,15 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
             hits_.push_back({keyArea(2), MixAct::arm, ch.id, 0.0});
         }
     }
+
+    // direita: pico, nível, fader com escala e medidor, e o visor de dB alinhado com M S R
+    const juce::Rectangle<float> peak{rightX, iy + 28.0f, rightW, 18.0f};
+    drawPeakMini(g, peak, ch.peakDb);
+    hits_.push_back({peak, MixAct::peak, ch.id, 0.0});
+    drawLevelMini(g, {rightX, iy + 50.0f, rightW, 18.0f}, ch.levelDb);
+    const auto fader = drawFaderZone(g, {rightX, iy + 74.0f, rightW, 158.0f}, ch.gainDb, ch.levelDb, ch.peakDb);
+    hits_.push_back({fader.expanded(6.0f, 0.0f), MixAct::fader, ch.id, ch.gainDb});
+    drawCompactVisor(g, {rightX, keysY, rightW, 24.0f}, draw::dbLabel(ch.gainDb, true));
     g.restoreState();
 }
 

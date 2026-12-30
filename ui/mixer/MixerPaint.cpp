@@ -194,40 +194,39 @@ void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::S
     drawText(g, label, area, fonts::text(11.0f, 700), token(ink), juce::Justification::centred);
 }
 
-juce::Rectangle<float> drawCompactReadings(juce::Graphics& g, juce::Rectangle<float> inner, std::optional<double> peakDb,
-                                           std::optional<double> levelDb)
+void drawPeakMini(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> peakDb)
 {
-    const float halfW = (inner.getWidth() - 4.0f) / 2.0f;
-    const juce::Rectangle<float> peak{inner.getX(), inner.getY() + compact::kReadY, halfW, compact::kRowH};
-    const juce::Rectangle<float> level{peak.getRight() + 4.0f, peak.getY(), halfW, compact::kRowH};
     const bool clip = clipping(peakDb);
-    const juce::String peakText = peakDb ? draw::dbLabel(*peakDb) : juce::String::fromUTF8("\xe2\x80\x94");
-    const juce::String levelText = levelDb ? draw::dbLabel(*levelDb) : juce::String::fromUTF8("\xe2\x80\x94");
     g.setColour(token(clip ? "gravacao" : "visor"));
-    g.fillRoundedRectangle(peak, 2.0f);
+    g.fillRoundedRectangle(area, 2.0f);
     const auto ink = token(clip ? "gravacao-texto" : "visor-texto");
-    drawText(g, clip ? "Clip" : "Pico", peak.withTrimmedLeft(4.0f), fonts::text(9.0f, 600), ink, juce::Justification::centredLeft);
-    drawText(g, peakText, peak.withTrimmedRight(4.0f), fonts::number(11.0f, 500), ink, juce::Justification::centredRight);
-    g.setColour(token("campo"));
-    g.fillRoundedRectangle(level, 2.0f);
-    const auto apoio = token("texto-apoio");
-    drawText(g, juce::String::fromUTF8("N\xc3\xadvel"), level.withTrimmedLeft(4.0f), fonts::text(9.0f, 500), apoio,
-             juce::Justification::centredLeft);
-    drawText(g, levelText, level.withTrimmedRight(4.0f), fonts::number(11.0f, 500), apoio, juce::Justification::centredRight);
-    return peak;
+    drawText(g, clip ? "Clip" : "Pico", area.withTrimmedLeft(4.0f), fonts::text(10.0f, 600), ink, juce::Justification::centredLeft);
+    const juce::String value = peakDb ? draw::dbLabel(*peakDb) : juce::String::fromUTF8("\xe2\x80\x94");
+    drawText(g, value, area.withTrimmedRight(4.0f), fonts::number(11.0f, 500), ink, juce::Justification::centredRight);
 }
 
-juce::Rectangle<float> drawCompactFader(juce::Graphics& g, juce::Rectangle<float> inner, double gainDb,
-                                        std::optional<double> levelDb, std::optional<double> peakDb)
+void drawLevelMini(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> levelDb)
 {
-    const float top = inner.getY() + compact::kZoneY;
-    // escala com a borda direita em inner.x + 20; medidor com 12 px na direita; fader no meio
-    drawScale(g, {inner.getX() + 4.0f, top, 16.0f, compact::kZoneH}, std::vector<int>{0, -12, -40, -100}, 10.0f);
-    const float meterX = inner.getRight() - 12.0f;
-    const float faderX = inner.getX() + 24.0f;
-    const juce::Rectangle<float> fader{faderX, top, meterX - 4.0f - faderX, compact::kZoneH};
-    drawFader(g, fader, gainDb, compact::kFaderThumbW, true);
-    drawMeterPair(g, {meterX, top, 12.0f, compact::kZoneH}, 5.0f, levelDb, peakDb, 4.0f);
+    g.setColour(token("campo"));
+    g.fillRoundedRectangle(area, 2.0f);
+    const auto apoio = token("texto-apoio");
+    drawText(g, juce::String::fromUTF8("N\xc3\xadvel"), area.withTrimmedLeft(4.0f), fonts::text(10.0f, 500), apoio,
+             juce::Justification::centredLeft);
+    const juce::String value = levelDb ? draw::dbLabel(*levelDb) : juce::String::fromUTF8("\xe2\x80\x94");
+    drawText(g, value, area.withTrimmedRight(4.0f), fonts::number(11.0f, 500), apoio, juce::Justification::centredRight);
+}
+
+juce::Rectangle<float> drawFaderZone(juce::Graphics& g, juce::Rectangle<float> zone, double gainDb, std::optional<double> levelDb,
+                                     std::optional<double> peakDb)
+{
+    const float x = zone.getX();
+    const float y = zone.getY();
+    const float h = zone.getHeight();
+    // escala com a borda direita em x+20 (rótulo de 24 px cabe "−100" sem cortar)
+    drawScale(g, {x + 4.0f, y, 16.0f, h}, std::vector<int>{6, 0, -6, -12, -24, -100}, 9.0f);
+    const juce::Rectangle<float> fader{x + 28.0f, y, 20.0f, h};
+    drawFader(g, fader, gainDb, 20.0f, true);
+    drawMeterPair(g, {x + 52.0f, y, 14.0f, h}, 6.0f, levelDb, peakDb, 4.0f);
     return fader;
 }
 

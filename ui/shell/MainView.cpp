@@ -259,7 +259,7 @@ void MainView::resized()
     navigator_.setWidth(std::clamp(navWidth_, Navigator::kMinWidth, cap));
     navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
     navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
-    // painel inferior: 38 px de abas e, aberto, 140 px de mixer; tela cheia do mixer troca a timeline por ele
+    // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
     // Session: o painel começa só nas abas, sem aba acesa (mockup)
     panel_.setTabLit(!sessionShown() || sessionPanelOpen_);
     panel_.setOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
