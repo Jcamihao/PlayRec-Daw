@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S02 eq3 feita (2026-12-30)
+
+- Feito: `Spec` do EQ 3 em `fxSpecs()` (`ui/fx/FxModel.h`): 3 ganhos bipolares (±12 dB) e 2 frequências em log (grave 50 Hz a 1 kHz, agudo 1 kHz a 18 kHz), 5 botões numa linha, peça com os 5 botões, sem desenho. Padrão 0 dB e 250 Hz / 2,5 kHz; preset 3 / -2,5 / 4 dB e 200 Hz / 3,2 kHz.
+- Verificado: `tests/*.cpp` verdes (incluindo `fx_model_test`); build Windows EXIT=0; snapshot `fx-eq3-cadeia.png`, `fx-eq3-janela*.png` olhados: peça e janela com os 5 botões, valores e unidades certos.
+- Diferenças do design: faixa do motor de ganho ±12 dB (design ±15); sem curva de resposta (S08); sem seletor de corte 24/48 dB por oitava e sem "Ligado/Cortado" por banda, porque o EQ 3 do motor é shelf + sino + shelf sem tipo nem inclinação ajustáveis (anotar, não criar controle morto); o botão "Ligado" da janela é o do efeito, não de banda.
+- Não verificado: a janela EQ 3 do mockup (o shim mostra o Compressor para `fx:EQ 3`, e `FolhaEq3.dc.html` traz só o card da aba de plugins); clique, arrasto e digitação no EQ 3 (proibido: dispositivo de áudio); o preset "Mais presença" não foi aplicado como preset real (só o valor de referência do `Spec`).
+- Próximo: S03 (reverb: parâmetro `mix` no motor).
+
 ## feat/telas-efeitos: S01 eq5 feita (2026-12-30)
 
 - Feito: `Spec` do EQ 5 em `fxSpecs()` (`ui/fx/FxModel.h`), 10 botões (5 ganhos bipolares, 5 frequências em log), janela em 5 colunas (2 linhas), peça com os 10 botões, sem desenho.

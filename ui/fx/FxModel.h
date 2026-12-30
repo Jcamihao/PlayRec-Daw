@@ -79,6 +79,15 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          5},
+        {EffectKind::eq3, "EQ 3", "Mais presença", Graph::none,
+         {{"b1-gain", "Grave", Unit::db, -12.0, 12.0, 0.0, 3.0, false, true},
+          {"b2-gain", "Médio", Unit::db, -12.0, 12.0, 0.0, -2.5, false, true},
+          {"b3-gain", "Agudo", Unit::db, -12.0, 12.0, 0.0, 4.0, false, true},
+          {"b1-freq", "Freq. grave", Unit::hz, 50.0, 1000.0, 250.0, 200.0, true, false},
+          {"b3-freq", "Freq. agudo", Unit::hz, 1000.0, 18000.0, 2500.0, 3200.0, true, false}},
+         {},
+         false,
+         0},
     };
     return specs;
 }
