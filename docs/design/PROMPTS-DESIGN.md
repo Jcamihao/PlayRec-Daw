@@ -45,7 +45,7 @@ No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componen
 Desenhe na Timeline: seleção de vários clipes de áudio (Ctrl+clique); marca do ponto do último clique, onde o corte acontece; clipe cortado em dois; vários clipes da mesma faixa antes e depois de consolidar (o vão vira silêncio); clipe e faixa recém-colados; várias faixas marcadas antes de agrupar.
 Menu de contexto do clipe e da faixa com o atalho ao lado de cada item: copiar (Ctrl+C), recortar (Ctrl+X, só clipe de áudio), colar (Ctrl+V), cortar aqui (Ctrl+E), consolidar (Ctrl+J), agrupar (Ctrl+G), desagrupar (Ctrl+Shift+G).
 Avisos quando a ação não pode ser feita: consolidar clipes de faixas diferentes; recortar uma faixa; agir durante a gravação.
-Atualize a folha de atalhos com: Tab (Session e Timeline), M (mixer em tela cheia), R (grava e para), Ctrl+B, Ctrl+T, Ctrl+Shift+T, Ctrl+Z, Ctrl+Y, Ctrl+G, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+J, Ctrl+E, Ctrl+= e Ctrl+- (zoom), Ctrl+roda (zoom), Shift+roda (rolagem horizontal).
+Atualize a folha de atalhos com: Tab (Session e Timeline), M (mixer em tela cheia), R (grava e para), Ctrl+B, Ctrl+T, Ctrl+Shift+T, Ctrl+Z, Ctrl+Y, Ctrl+G, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+J, Ctrl+E, Ctrl+= e Ctrl+- (zoom), Ctrl+roda (zoom), Shift+roda (rolagem horizontal: roda para baixo vai para o fim do projeto, roda para cima volta ao início), W (ajusta a largura), H (ajusta a altura das faixas). W e H só valem com "Teclas" desligado; mostre os dois também como botões, com o estado aceso enquanto o ajuste vale.
 ```
 
 ## 3A. Gabinete IR e overdrive
