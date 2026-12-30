@@ -14,6 +14,7 @@ const std::string moveUsage = "track move <id> <posição, 0 = primeira>";
 const std::string armUsage = "track arm <id> on|off";
 const std::string inputUsage = "track in <id> <nome da entrada> | track in <id> padrao";
 const std::string listUsage = "track ls";
+const std::string monitorUsage = "track monitor <id> off|auto|on";
 
 Status addTrack(ITracks& tracks, const Arguments& args)
 {
@@ -71,6 +72,24 @@ Status setTrackInput(ITracks& tracks, const Arguments& args)
     return tracks.setInput(*id, args[1]);
 }
 
+Status setTrackMonitor(ITracks& tracks, const Arguments& args)
+{
+    const auto id = args.size() == 2 ? parseId(args[0]) : std::nullopt;
+    if (!id) {
+        return usageError(monitorUsage);
+    }
+    if (args[1] == "off") {
+        return tracks.setMonitor(*id, MonitorMode::off);
+    }
+    if (args[1] == "auto") {
+        return tracks.setMonitor(*id, MonitorMode::automatic);
+    }
+    if (args[1] == "on") {
+        return tracks.setMonitor(*id, MonitorMode::on);
+    }
+    return usageError(monitorUsage);
+}
+
 // Árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos.
 void printLevel(const std::vector<TrackInfo>& tracks, std::optional<Id> group, const std::string& indent)
 {
@@ -90,6 +109,9 @@ void printLevel(const std::vector<TrackInfo>& tracks, std::optional<Id> group, c
         }
         if (track.input) {
             std::cout << " entrada \"" << *track.input << "\"";
+        }
+        if (track.monitor != MonitorMode::off) {
+            std::cout << (track.monitor == MonitorMode::on ? " monitor on" : " monitor auto");
         }
         std::cout << '\n';
         if (track.kind == TrackKind::group) {
@@ -133,6 +155,9 @@ Subcommand findSubcommand(const std::string& name)
     if (name == "in") {
         return setTrackInput;
     }
+    if (name == "monitor") {
+        return setTrackMonitor;
+    }
     if (name == "ls") {
         return printTracks;
     }
@@ -143,7 +168,7 @@ Subcommand findSubcommand(const std::string& name)
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks)
 {
     const auto help = addUsage + " | " + removeUsage + " | " + renameUsage + " | " + moveUsage + " | " + armUsage
-                      + " | " + listUsage;
+                      + " | " + inputUsage + " | " + monitorUsage + " | " + listUsage;
     registry.add("track", help, [&tracks, help](const Arguments& args) {
         const auto subcommand = args.empty() ? nullptr : findSubcommand(args[0]);
         if (subcommand == nullptr) {
