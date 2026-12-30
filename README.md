@@ -99,6 +99,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `note ls <clipe>` | Lista as notas |
 | `note quantise <clipe> <grade em batidas> [força 0..1]` | Puxa o início das notas para a grade (1 = semínima, 0.25 = semicolcheia; força 1 cola de vez) |
 | `note transpose <clipe> <semitons>` | Soma semitons; recusa tudo se alguma nota sair de 0..127 |
+| `note scale <clipe> <raiz 0..11> <escala>` | Puxa as notas para a escala mais perto (empate vai para baixo). Escalas: major, minor, harmonic-minor, dorian, mixolydian, pentatonic, minor-pentatonic. A trava visual é da tela |
 | `note humanise <clipe> <variação de tempo> <variação de velocidade> [semente]` | Sorteia desvio de início e de velocidade; mesma semente, mesmo resultado |
 | `plugin scan` | Procura plugins VST3 e lista os identificadores |
 | `plugin load <faixa> <identificador>` | Carrega o plugin na faixa e mostra o id |

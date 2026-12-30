@@ -28,6 +28,8 @@ Relato do dono sobre ASIO (no build `myDAW-asio`, antes da integração): `laten
 
 - Fase 5 (2026-12-30): ferramentas MIDI `note quantise|transpose|humanise`. Core `core/MidiTools.h` (teste standalone `tests/midi_tools_test.cpp`, verde no WSL). Engine `TracktionNotes` (uma transação de undo por operação). Syntax-check do engine e do console OK com os headers do Tracktion. Não verificado: execução no console Windows e efeito no som.
 
+- Fase 11 (2026-12-30): trava de escala no backend. `core/Scale.h` (teste `tests/scale_test.cpp`), comando `note scale`. A trava em si (bloquear e mostrar no piano roll) é da tela; a escala não é guardada no projeto ainda.
+
 ## Requisitos do dono para as telas (2026-12-29)
 
 - Telas idênticas ao design (`docs/design/mockups/`).

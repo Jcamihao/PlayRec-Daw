@@ -4,6 +4,7 @@
 #include "core/Id.h"
 #include "core/Note.h"
 #include "core/Result.h"
+#include "core/Scale.h"
 #include "core/Status.h"
 #include <cstdint>
 #include <vector>
@@ -20,5 +21,6 @@ public:
     virtual Status quantise(Id clip, Beats grid, double strength) = 0;       // core/MidiTools.h
     virtual Status transpose(Id clip, int semitones) = 0;
     virtual Status humanise(Id clip, Beats timing, int velocity, std::uint64_t seed) = 0;
+    virtual Status snapToScale(Id clip, int root, ScaleType type) = 0;  // core/Scale.h (trava de escala)
 };
 }  // namespace daw

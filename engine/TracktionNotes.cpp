@@ -4,6 +4,7 @@
 #include "engine/NoteIds.h"
 
 #include "core/MidiTools.h"
+#include "core/Scale.h"
 
 #include <algorithm>
 
@@ -220,6 +221,13 @@ Status TracktionNotes::humanise(Id clipId, Beats timing, int velocity, std::uint
 {
     return transformNotes(context_, clipId, [timing, velocity, seed](const Notes& notes) {
         return daw::humanise(notes, timing, velocity, seed);
+    });
+}
+
+Status TracktionNotes::snapToScale(Id clipId, int root, ScaleType type)
+{
+    return transformNotes(context_, clipId, [root, type](const Notes& notes) {
+        return daw::snapNotes(notes, root, type);
     });
 }
 }  // namespace daw

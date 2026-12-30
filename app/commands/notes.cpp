@@ -12,6 +12,7 @@ const std::string removeUsage = "note rm <clipe> <nota>";
 const std::string listUsage = "note ls <clipe>";
 const std::string quantiseUsage = "note quantise <clipe> <grade em batidas> [força 0..1]";
 const std::string transposeUsage = "note transpose <clipe> <semitons>";
+const std::string scaleUsage = "note scale <clipe> <raiz 0..11, 0 = dó> <major|minor|harmonic-minor|dorian|mixolydian|pentatonic|minor-pentatonic>";
 const std::string humaniseUsage = "note humanise <clipe> <variação de tempo em batidas> <variação de velocidade 0..127> [semente]";
 constexpr int defaultVelocity = 100;
 
@@ -97,6 +98,17 @@ Status humaniseNotes(INotes& notes, const Arguments& args)
     return notes.humanise(*clip, Beats{*timing}, *velocity, *seed);
 }
 
+Status scaleNotes(INotes& notes, const Arguments& args)
+{
+    const auto clip = args.size() == 3 ? parseId(args[0]) : std::nullopt;
+    const auto root = args.size() == 3 ? parseInteger(args[1]) : std::nullopt;
+    const auto type = args.size() == 3 ? scaleFromName(args[2]) : std::nullopt;
+    if (!clip || !root || *root < 0 || *root > 11 || !type) {
+        return usageError(scaleUsage);
+    }
+    return notes.snapToScale(*clip, *root, *type);
+}
+
 Status printNotes(INotes& notes, const Arguments& args)
 {
     const auto clip = args.size() == 1 ? parseId(args[0]) : std::nullopt;
@@ -118,9 +130,9 @@ Status printNotes(INotes& notes, const Arguments& args)
 void registerNoteCommands(CommandRegistry& registry, INotes& notes)
 {
     const auto help = addUsage + " | " + setUsage + " | " + removeUsage + " | " + listUsage + " | " + quantiseUsage
-        + " | " + transposeUsage + " | " + humaniseUsage;
+        + " | " + transposeUsage + " | " + humaniseUsage + " | " + scaleUsage;
     addSubcommands<INotes>(registry, "note", help, notes,
                            {{"add", addNote}, {"set", setNote}, {"rm", removeNote}, {"ls", printNotes},
-                            {"quantise", quantiseNotes}, {"transpose", transposeNotes}, {"humanise", humaniseNotes}});
+                            {"quantise", quantiseNotes}, {"transpose", transposeNotes}, {"humanise", humaniseNotes}, {"scale", scaleNotes}});
 }
 }  // namespace daw
