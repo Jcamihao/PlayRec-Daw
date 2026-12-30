@@ -2,6 +2,7 @@
 
 #include "core/Colour.h"
 #include "core/Id.h"
+#include "core/MonitorMode.h"
 #include "core/Result.h"
 #include "core/Status.h"
 #include "core/TrackInfo.h"
@@ -22,6 +23,8 @@ public:
     virtual Status setColour(Id track, std::optional<Colour> colour) = 0;  // nullopt = padrão
     // Entrada desta faixa (nome como em devices); nullopt = padrão. Só faixas de áudio e MIDI.
     virtual Status setInput(Id track, std::optional<std::string> device) = 0;
+    // Monitor de entrada da faixa de áudio ou MIDI (grupo recusa). Padrão off.
+    virtual Status setMonitor(Id track, MonitorMode mode) = 0;
     virtual Result<std::vector<TrackInfo>> list() const = 0;
 };
 }  // namespace daw

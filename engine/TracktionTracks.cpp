@@ -35,7 +35,8 @@ TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
                      isArmed(track),
                      group,
                      colourOf(track.state),
-                     inputOf(track)};
+                     inputOf(track),
+                     monitorOf(track)};
 }
 
 // Ordem de árvore: cada faixa seguida dos membros, se for grupo.
@@ -167,6 +168,19 @@ Status TracktionTracks::setInput(Id id, std::optional<std::string> device)
         edit.restartPlayback();
         context_.notifyListeners();
         return connected;
+    });
+}
+
+Status TracktionTracks::setMonitor(Id id, MonitorMode mode)
+{
+    return withAnyTrack(context_, id, [this, mode](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        if (track.isFolderTrack()) {
+            return Error{"grupo não tem monitor; escolha em cada faixa"};
+        }
+        context_.beginChange(edit);
+        track.state.setProperty(monitorProperty, monitorName(mode), &edit.getUndoManager());
+        context_.notifyListeners();
+        return success();
     });
 }
 

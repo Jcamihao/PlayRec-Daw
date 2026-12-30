@@ -3,6 +3,7 @@
 #include "core/Colour.h"
 #include "core/GainDb.h"
 #include "core/Id.h"
+#include "core/MonitorMode.h"
 #include "core/Pan.h"
 #include "core/TrackKind.h"
 #include <optional>
@@ -21,5 +22,6 @@ struct TrackInfo {
     std::optional<Id> group;      // grupo do nível de cima; nullopt no topo
     std::optional<Colour> colour;  // cor própria; nullopt = padrão
     std::optional<std::string> input;  // entrada desta faixa; nullopt = padrão
+    MonitorMode monitor;               // monitor de entrada: padrão off
 };
 }  // namespace daw
