@@ -1,3 +1,4 @@
+#include "engine/BandEqPlugin.h"
 #include "engine/EngineContext.h"
 
 #include "engine/PluginWindow.h"
@@ -48,6 +49,7 @@ public:
 EngineContext::EngineContext()
     : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
 {
+    registerBandEqTypes(engine_.getPluginManager());
 }
 
 EngineContext::~EngineContext()

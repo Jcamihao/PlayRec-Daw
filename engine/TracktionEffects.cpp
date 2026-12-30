@@ -1,5 +1,6 @@
 #include "engine/TracktionEffects.h"
 
+#include "engine/BandEqPlugin.h"
 #include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
 #include "engine/Tracks.h"
@@ -45,6 +46,9 @@ std::string unitOf(EffectKind kind, const std::string& key)
 {
     if (key.find("freq") != std::string::npos) {
         return "Hz";
+    }
+    if (bandLayoutOf(kind) != nullptr) {
+        return key.find("gain") != std::string::npos ? "dB" : "";
     }
     switch (kind) {
         case EffectKind::eq:
@@ -217,6 +221,9 @@ Result<std::vector<EffectParamInfo>> TracktionEffects::params(Id id) const
             params.push_back({"length", nameOf(kind, "length", {}), unitOf(kind, "length"), minDelayMs, maxDelayMs,
                               static_cast<double>(delay->lengthMs.get())});
         }
+        if (const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin)) {
+            band->listSettings(params);
+        }
         return params;
     });
 }
@@ -245,7 +252,39 @@ Status TracktionEffects::setParam(Id id, const std::string& key, double value)
             param->setParameter(static_cast<float>(value), juce::sendNotification);
             return success();
         }
+        if (auto* band = dynamic_cast<BandEqPlugin*>(&plugin); band != nullptr && band->isSetting(key)) {
+            if (const auto checked = band->checkSetting(key, value); !checked.ok()) {
+                return checked;
+            }
+            context_.beginChange(edit);
+            band->writeSetting(key, value);
+            return success();
+        }
         return Error{"parâmetro não encontrado (veja fx params)"};
+    });
+}
+
+Result<std::vector<double>> TracktionEffects::response(Id id, double sampleRate,
+                                                        const std::vector<double>& freqs) const
+{
+    return context_.withEdit([id, sampleRate, &freqs](tracktion::Edit& edit) -> Result<std::vector<double>> {
+        const auto ref = findEffect(edit, id);
+        if (ref.plugin == nullptr) {
+            return Error{"efeito não encontrado"};
+        }
+        const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin);
+        if (band == nullptr) {
+            return Error{"a curva de resposta vale só para EQ de bandas"};
+        }
+        const auto settings = band->currentSettings();
+        if (!(sampleRate >= 8000.0)) {
+            return Error{"taxa de amostragem inválida"};
+        }
+        std::vector<double> db;
+        for (const double f : freqs) {
+            db.push_back(responseDb(settings, sampleRate, f));
+        }
+        return db;
     });
 }
 }  // namespace daw

@@ -29,6 +29,7 @@ add_library(daw_engine STATIC
     engine/RecordingInputs.cpp
     engine/TracktionAutomation.cpp
     engine/TracktionClips.cpp
+    engine/BandEqPlugin.cpp
     engine/TracktionDevices.cpp
     engine/TracktionEffects.cpp
     engine/TracktionExporter.cpp

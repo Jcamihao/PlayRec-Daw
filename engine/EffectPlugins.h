@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Effect.h"
+#include "engine/BandEqPlugin.h"
 #include "engine/Tracks.h"
 
 #include <optional>
@@ -10,6 +11,9 @@ namespace daw {
 // Classe Tracktion de cada efeito interno; nullopt para os demais plugins (VST3, volume, medidor).
 inline std::optional<EffectKind> kindOfPlugin(const tracktion::Plugin& plugin)
 {
+    if (const auto* band = dynamic_cast<const BandEqPlugin*>(&plugin)) {
+        return band->kind();
+    }
     if (dynamic_cast<const tracktion::EqualiserPlugin*>(&plugin) != nullptr) {
         return EffectKind::eq;
     }
@@ -32,8 +36,10 @@ inline const char* typeOf(EffectKind kind)
         case EffectKind::compressor: return tracktion::CompressorPlugin::xmlTypeName;
         case EffectKind::reverb: return tracktion::ReverbPlugin::xmlTypeName;
         case EffectKind::delay: return tracktion::DelayPlugin::xmlTypeName;
+        default: break;
     }
-    return tracktion::EqualiserPlugin::xmlTypeName;
+    const auto* layout = bandLayoutOf(kind);
+    return layout != nullptr ? layout->xmlType.c_str() : tracktion::EqualiserPlugin::xmlTypeName;
 }
 
 // Plugin que a automação pode tocar: efeito interno ou VST3 (volume e medidor ficam de fora).

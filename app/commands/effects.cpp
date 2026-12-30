@@ -10,9 +10,10 @@
 
 namespace daw {
 namespace {
-const std::string helpText = "fx ls|add|rm|on|off|mv|params|set";
+const std::string helpText = "fx ls|add|rm|on|off|mv|params|set|resp";
 const std::string lsUsage = "fx ls <faixa>";
-const std::string addUsage = "fx add <faixa> eq|comp|reverb|delay";
+const std::string addUsage = "fx add <faixa> eq|comp|reverb|delay|eq3|eq5|geq10|geq15|geq31";
+const std::string respUsage = "fx resp <id> <taxa> <hz> [hz...]";
 const std::string rmUsage = "fx rm <id>";
 const std::string switchUsage = "fx on|off <id>";
 const std::string mvUsage = "fx mv <id> <posição>";
@@ -104,6 +105,31 @@ Status params(IEffects& effects, const Arguments& args)
     return Status{std::monostate{}};
 }
 
+Status resp(IEffects& effects, const Arguments& args)
+{
+    const auto id = args.size() >= 3 ? parseId(args[0]) : std::nullopt;
+    const auto rate = args.size() >= 3 ? parseNumber(args[1]) : std::nullopt;
+    if (!id || !rate) {
+        return usageError(respUsage);
+    }
+    std::vector<double> freqs;
+    for (std::size_t i = 2; i < args.size(); ++i) {
+        const auto hz = parseNumber(args[i]);
+        if (!hz) {
+            return usageError(respUsage);
+        }
+        freqs.push_back(*hz);
+    }
+    const auto db = effects.response(*id, *rate, freqs);
+    if (!db.ok()) {
+        return db.error();
+    }
+    for (std::size_t i = 0; i < freqs.size(); ++i) {
+        std::cout << number(freqs[i]) << " Hz " << number(db.value()[i]) << " dB\n";
+    }
+    return Status{std::monostate{}};
+}
+
 Status set(IEffects& effects, const Arguments& args)
 {
     const auto id = args.size() == 3 ? parseId(args[0]) : std::nullopt;
@@ -125,6 +151,7 @@ void registerEffectCommands(CommandRegistry& registry, IEffects& effects)
                               {"off", off},
                               {"mv", mv},
                               {"params", params},
-                              {"set", set}});
+                              {"set", set},
+                              {"resp", resp}});
 }
 }  // namespace daw
