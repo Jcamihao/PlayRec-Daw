@@ -137,6 +137,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/shell/Navigator.cpp
     ui/shell/ThemePicker.cpp
     ui/shell/TitleRow.cpp
+    ui/shortcuts/ShortcutsView.cpp
     ui/theme/Fonts.cpp
     ui/theme/Resources.cpp
     ui/theme/Theme.cpp

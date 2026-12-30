@@ -92,6 +92,10 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::editNotice, "ed-aviso"});
     shots.push_back({"espaco", 1024, 600, Preview::editNotice, "ed-aviso-1024x600"});
     shots.push_back({"espaco", 1920, 1080, Preview::editPasted, "ed-colado"});
+    for (const auto& theme : {juce::String{"espaco"}, juce::String{"realeza"}, juce::String{"marinho"}, juce::String{"royal"}}) {
+        shots.push_back({theme, 1920, 1080, Preview::shortcuts, juce::String{"atalhos-"} + theme});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::shortcuts, "atalhos-1024x600"});
     // W e H (design AjusteW, AjusteH, AjusteMuitas): altura por quantidade de faixas (3 = três linhas, 8 = duas, 16 = uma)
     shots.push_back({"espaco", 1920, 1080, Preview::autoW, "ajuste-w"});
     shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-3", -1, 3});

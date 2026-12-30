@@ -257,6 +257,9 @@ void MainView::reportStatus(const daw::Status& status)
 
 void MainView::resized()
 {
+    if (shortcuts_ != nullptr) {
+        shortcuts_->setBounds(getLocalBounds());
+    }
     const int w = getWidth();
     const int h = getHeight();
     title_.setBounds(0, 0, w, kTitleHeight);
@@ -331,6 +334,13 @@ void MainView::openQuantiseMenu()
 
 bool MainView::keyPressed(const juce::KeyPress& key)
 {
+    // atalhos de teclado abertos: Esc fecha; o resto não chega ao app
+    if (shortcuts_ != nullptr) {
+        if (key == juce::KeyPress::escapeKey) {
+            closeShortcuts();
+        }
+        return true;
+    }
     auto& timeline = central_.timeline();
     // menu de slot aberto: Esc e Del são dele
     if (modal_ == nullptr && sessionShown() && central_.session().handleKey(key)) {
@@ -517,6 +527,7 @@ void MainView::openProjectMenu()
         divider(),
         row(4, juce::String::fromUTF8("Áudio e MIDI")),
         row(5, "Tema", ThemeStore::instance().current().name()),
+        row(6, juce::String::fromUTF8("Atalhos de teclado")),
     });
     projectMenu_.setTopLeftPosition(kPopoverX, kPopoverY);
     projectMenu_.setVisible(true);
@@ -533,6 +544,7 @@ void MainView::onMenuPick(int id)
         case 3: saveProject(); break;
         case 4: openDevices(); break;
         case 5: openThemePicker(); break;
+        case 6: openShortcuts(); break;
         default: break;
     }
 }
@@ -734,9 +746,37 @@ void MainView::closeModal()
     repaint();
 }
 
+void MainView::openShortcuts()
+{
+    closePopovers();
+    if (shortcuts_ != nullptr) {
+        return;
+    }
+    shortcuts_ = std::make_unique<ShortcutsView>();
+    shortcuts_->onClose = [this] { closeShortcuts(); };
+    addAndMakeVisible(*shortcuts_);
+    shortcuts_->setBounds(getLocalBounds());
+    shortcuts_->toFront(false);
+    shortcuts_->grabKeyboardFocus();
+    repaint();
+}
+
+void MainView::closeShortcuts()
+{
+    if (shortcuts_ != nullptr) {
+        removeChildComponent(shortcuts_.get());
+        retired_.push_back(std::move(shortcuts_));
+    }
+    grabKeyboardFocus();
+    repaint();
+}
+
 void MainView::applyPreview(Preview preview)
 {
     switch (preview) {
+        case Preview::shortcuts:
+            openShortcuts();
+            break;
         case Preview::session:
         case Preview::sessionMidi:
         case Preview::sessionMenu:

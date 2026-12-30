@@ -7,6 +7,7 @@
 #include "ui/shell/Navigator.h"
 #include "ui/shell/ThemePicker.h"
 #include "ui/shell/TitleRow.h"
+#include "ui/shortcuts/ShortcutsView.h"
 #include "ui/transport/TransportBar.h"
 #include "ui/widgets/Banner.h"
 #include "ui/widgets/MenuList.h"
@@ -23,7 +24,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, editClip, editClips, editEmpty, editNotice, editPasted };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -85,6 +86,8 @@ private:
     void startExport(const juce::File& file);
     void openDevices();
 
+    void openShortcuts();  // Atalhos de teclado: tela cheia sobre o app
+    void closeShortcuts();
     void showModal(std::unique_ptr<juce::Component> component);
     void closeModal();
 
@@ -101,6 +104,7 @@ private:
     ThemePicker themePicker_;
     Scrim scrim_;
     std::unique_ptr<juce::Component> modal_;
+    std::unique_ptr<ShortcutsView> shortcuts_;
     std::vector<std::unique_ptr<juce::Component>> retired_;  // destruídos no próximo tique (não dentro do próprio clique)
     std::unique_ptr<juce::FileChooser> chooser_;
     TransportView view_;
