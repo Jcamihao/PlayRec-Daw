@@ -1,6 +1,8 @@
 #include "engine/TracktionEffects.h"
 
 #include "engine/BandEqPlugin.h"
+#include "engine/CabinetPlugin.h"
+#include "engine/DrivePlugin.h"
 #include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
 #include "engine/Tracks.h"
@@ -44,6 +46,18 @@ std::string keyOf(const juce::String& paramID)
 // Unidade de cada parâmetro. Reverb e o mix do delay não têm unidade: valor de 0 a 1.
 std::string unitOf(EffectKind kind, const std::string& key)
 {
+    if (kind == EffectKind::cabinet) {
+        if (key == "volume") {
+            return "dB";
+        }
+        return (key == "low-cut" || key == "high-cut") ? "Hz" : "";
+    }
+    if (kind == EffectKind::drive) {
+        if (key == "drive" || key == "level") {
+            return "dB";
+        }
+        return key == "tone" ? "Hz" : "";
+    }
     if (key.find("freq") != std::string::npos) {
         return "Hz";
     }
@@ -229,6 +243,9 @@ Result<std::vector<EffectParamInfo>> TracktionEffects::params(Id id) const
         if (const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin)) {
             band->listSettings(params);
         }
+        if (const auto* drive = dynamic_cast<const DrivePlugin*>(ref.plugin)) {
+            params.push_back({"type", "Tipo", "0 overdrive, 1 distortion", 0, 1, static_cast<double>(drive->type())});
+        }
         return params;
     });
 }
@@ -255,6 +272,14 @@ Status TracktionEffects::setParam(Id id, const std::string& key, double value)
             }
             context_.beginChange(edit);
             param->setParameter(static_cast<float>(value), juce::sendNotification);
+            return success();
+        }
+        if (auto* drive = dynamic_cast<DrivePlugin*>(&plugin); drive != nullptr && key == "type") {
+            if (!(value == 0 || value == 1)) {
+                return Error{"tipo fora de 0 e 1 (0 overdrive, 1 distortion)"};
+            }
+            context_.beginChange(edit);
+            drive->setType(static_cast<int>(value));
             return success();
         }
         if (auto* band = dynamic_cast<BandEqPlugin*>(&plugin); band != nullptr && band->isSetting(key)) {
@@ -290,6 +315,38 @@ Result<std::vector<double>> TracktionEffects::response(Id id, double sampleRate,
             db.push_back(responseDb(settings, sampleRate, f));
         }
         return db;
+    });
+}
+Status TracktionEffects::setIr(Id id, const std::string& path)
+{
+    return withEffect(context_, id, [this, &path](tracktion::Edit& edit, tracktion::Plugin& plugin) -> Status {
+        auto* cabinet = dynamic_cast<CabinetPlugin*>(&plugin);
+        if (cabinet == nullptr) {
+            return Error{"o efeito não é um gabinete IR"};
+        }
+        const auto text = toJuceString(path);
+        const auto file = juce::File::isAbsolutePath(text) ? juce::File(text)
+                                                            : juce::File::getCurrentWorkingDirectory().getChildFile(text);
+        // Arquivo inválido: erro antes de qualquer mudança, o caminho antigo continua.
+        if (const auto checked = checkIrFile(file); !checked.ok()) {
+            return checked;
+        }
+        context_.beginChange(edit);
+        cabinet->setIrPath(file.getFullPathName());
+        return success();
+    });
+}
+
+Result<IrInfo> TracktionEffects::ir(Id id) const
+{
+    return context_.withEdit([id](tracktion::Edit& edit) -> Result<IrInfo> {
+        const auto ref = findEffect(edit, id);
+        auto* cabinet = dynamic_cast<CabinetPlugin*>(ref.plugin);
+        if (cabinet == nullptr) {
+            return Error{"o efeito não é um gabinete IR"};
+        }
+        cabinet->syncIr();  // o caminho pode ter mudado por undo
+        return cabinet->irInfo();
     });
 }
 }  // namespace daw

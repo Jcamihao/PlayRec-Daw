@@ -1,5 +1,6 @@
 #include "engine/TracktionExporter.h"
 
+#include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
 #include "engine/MixerParameters.h"
 #include "engine/Slots.h"
@@ -107,6 +108,7 @@ Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& f
     const tracktion::Renderer::ScopedClipSlotDisabler slotsDisabled(edit, slotTracks);
 
     updateAutomationStreams(edit);  // uma mudança de andamento há pouco ainda não chegou ao cache
+    syncCabinets(edit);             // IR trocado por undo ou projeto aberto entra antes do render
     context.takeWarning();
     // Roda na thread do loop de mensagens, via DawUIBehaviour::runTaskWithProgressBar.
     const auto rendered = tracktion::Renderer::renderToFile(task, parameters);

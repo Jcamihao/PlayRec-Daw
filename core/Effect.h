@@ -7,7 +7,7 @@
 
 namespace daw {
 // Efeitos internos do motor (não são VST3).
-enum class EffectKind { eq, compressor, reverb, delay, eq3, eq5, geq10, geq15, geq31 };
+enum class EffectKind { eq, compressor, reverb, delay, eq3, eq5, geq10, geq15, geq31, cabinet, drive };
 
 // Nome do tipo no console ("fx add <faixa> eq|comp|reverb|delay").
 inline std::optional<EffectKind> parseEffectKind(const std::string& name)
@@ -39,6 +39,12 @@ inline std::optional<EffectKind> parseEffectKind(const std::string& name)
     if (name == "geq31") {
         return EffectKind::geq31;
     }
+    if (name == "ir") {
+        return EffectKind::cabinet;
+    }
+    if (name == "drive") {
+        return EffectKind::drive;
+    }
     return std::nullopt;
 }
 
@@ -54,9 +60,18 @@ inline std::string effectKindName(EffectKind kind)
         case EffectKind::geq10: return "geq10";
         case EffectKind::geq15: return "geq15";
         case EffectKind::geq31: return "geq31";
+        case EffectKind::cabinet: return "ir";
+        case EffectKind::drive: return "drive";
     }
     return "?";
 }
+
+// Estado do IR de um gabinete: caminho salvo no projeto, se foi carregado e, se não, o motivo.
+struct IrInfo {
+    std::string path;
+    bool loaded = false;
+    std::string error;
+};
 
 struct EffectInfo {
     Id id = 0;
