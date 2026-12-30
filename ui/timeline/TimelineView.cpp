@@ -155,7 +155,7 @@ void TimelineView::refresh()
                 if (clips.ok()) {
                     std::vector<ClipInfo> mine;
                     for (const auto& clip : clips.value()) {
-                        if (clip.track == track.id) {
+                        if (clip.track == track.id && !clip.scene) {  // clipes de slot ficam na Session
                             mine.push_back(clip);
                         }
                     }

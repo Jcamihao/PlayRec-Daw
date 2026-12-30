@@ -94,6 +94,9 @@ target_sources(PlayRecDAW PRIVATE
     ui/mixer/MixerStrips.cpp
     ui/mixer/MixerTela.cpp
     ui/mixer/MixerView.cpp
+    ui/session/SessionGrid.cpp
+    ui/session/SessionModel.cpp
+    ui/session/SessionView.cpp
     ui/shell/CentralView.cpp
     ui/shell/MainView.cpp
     ui/shell/Navigator.cpp

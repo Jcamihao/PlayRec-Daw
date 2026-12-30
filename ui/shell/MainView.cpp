@@ -1,4 +1,5 @@
 #include "ui/shell/MainView.h"
+#include "ui/session/SessionView.h"
 #include "ui/timeline/TimelineView.h"
 
 #include "core/Bpm.h"
@@ -234,7 +235,9 @@ void MainView::resized()
     navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
     navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
     // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
-    panel_.setOpen(panelOpen_);
+    // Session: o painel fica só nas abas (o mockup mostra a faixa de canais dentro da grade)
+    const bool sessionShown = !timelineView_ && !mixerFull_ && view_.projectOpen;
+    panel_.setOpen(panelOpen_ && !sessionShown);
     if (mixerFull_) {
         central_.timeline().closeOverlay();
         central_.setVisible(false);
@@ -638,8 +641,23 @@ void MainView::closeModal()
 
 void MainView::applyPreview(Preview preview)
 {
+    switch (preview) {
+        case Preview::session:
+        case Preview::sessionMidi:
+        case Preview::sessionMenu:
+        case Preview::sessionColour:
+        case Preview::sessionMany:
+        case Preview::sessionEmpty: timelineView_ = false; break;
+        default: break;
+    }
     refresh();
     switch (preview) {
+        case Preview::session:
+        case Preview::sessionMany:
+        case Preview::sessionEmpty: break;
+        case Preview::sessionMidi: central_.session().applyPreview(SessionView::Preview::midi, 1, 6); break;
+        case Preview::sessionMenu: central_.session().applyPreview(SessionView::Preview::menu, 2, 2); break;
+        case Preview::sessionColour: central_.session().applyPreview(SessionView::Preview::colour, 2, 2); break;
         case Preview::none: break;
         case Preview::menu: openProjectMenu(); break;
         case Preview::unsaved: showUnsaved([] {}); break;
