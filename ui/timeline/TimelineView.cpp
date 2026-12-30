@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <tuple>
 
@@ -858,27 +859,66 @@ void TimelineView::chooseFile()
                               if (!file.existsAsFile()) {
                                   return;
                               }
-                              // faixa de destino: a selecionada se for de áudio, senão a primeira de áudio; sem nenhuma, cria uma
-                              Id track = 0;
-                              bool found = false;
+                              // faixa de destino: a selecionada se for de áudio, senão a primeira de áudio
+                              std::optional<Id> track;
                               for (const auto& row : rows_) {
                                   if (row.type == RowType::track && row.kind == TrackKind::audio &&
-                                      (!found || (selectedRow_ && *selectedRow_ == row.id))) {
+                                      (!track || (selectedRow_ && *selectedRow_ == row.id))) {
                                       track = row.id;
-                                      found = true;
                                   }
                               }
-                              if (!found) {
-                                  if (const auto added = backend_.tracks().add(TrackKind::audio, "\xc3\x81udio 1"); added.ok()) {
-                                      track = added.value();
-                                  }
-                              }
-                              if (const auto clip = backend_.clips().importAudio(track, file.getFullPathName().toStdString(), Beats{0.0});
-                                  !clip.ok()) {
-                                  report(Error{clip.error().message});
-                              }
-                              refresh();
+                              importFile(file, track, 0.0);
                           });
+}
+
+void TimelineView::importFile(const juce::File& file, std::optional<Id> track, double bars)
+{
+    if (!track) {
+        const auto added = backend_.tracks().add(TrackKind::audio, file.getFileNameWithoutExtension().toStdString());
+        if (!added.ok()) {
+            report(Error{added.error().message});
+            return;
+        }
+        track = added.value();
+    }
+    // o caminho é UTF-8: passar std::string direto ao filesystem quebra nomes com acento no Windows
+    const auto utf8 = file.getFullPathName().toStdString();
+    const std::filesystem::path path{std::u8string{utf8.begin(), utf8.end()}};
+    if (const auto clip = backend_.clips().importAudio(*track, path, Beats{bars * kBeatsPerBar}); !clip.ok()) {
+        report(Error{clip.error().message});
+    }
+    refresh();
+}
+
+bool TimelineView::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    return std::any_of(files.begin(), files.end(), [](const juce::String& name) {
+        return juce::File{name}.hasFileExtension("wav;aif;aiff;flac;mp3;ogg");
+    });
+}
+
+void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
+{
+    // posição do mouse: tempo (início do compasso apontado) e faixa sob o cursor
+    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;
+    const double pointed = areaWidth > 0.0f ? (static_cast<float>(x) - headerW_) / areaWidth * draw::kBars : 0.0;
+    const double bars = std::max(0.0, std::floor(pointed));
+    const float inBody = static_cast<float>(y) - draw::kBarH + static_cast<float>(viewport_.getViewPositionY());
+    std::optional<Id> target;
+    float top = 0.0f;
+    for (const auto& row : rows_) {
+        if (inBody >= top && inBody < top + row.shown && row.type == RowType::track && row.kind == TrackKind::audio) {
+            target = row.id;
+        }
+        top += row.shown;
+    }
+    for (const auto& name : files) {
+        const juce::File dropped{name};
+        if (dropped.hasFileExtension("wav;aif;aiff;flac;mp3;ogg")) {
+            importFile(dropped, target, bars);
+            target.reset();  // os demais vão cada um para uma faixa nova
+        }
+    }
 }
 
 void TimelineView::toggleGroupCollapsed(Id group)
