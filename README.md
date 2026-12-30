@@ -31,6 +31,7 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+T` | Cria faixa de áudio vazia |
 | `Ctrl+Shift+T` | Cria faixa MIDI vazia |
 | Espaço | Tocar ou parar |
+| `Tab` | Alterna entre Session e Timeline |
 
 O app abre sempre com um projeto vazio "Sem título"; o primeiro salvar pergunta o nome e leva junto o que foi gravado.
 
@@ -114,6 +115,21 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `new!`, `open!`, `close!`, `quit!` | Igual, descartando alterações não salvas |
 
 Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da entrada (EOF; Ctrl+Z+Enter no Windows) sai mesmo assim, com aviso em stderr. Durante a gravação, `save`, `undo` e `redo` recusam e o projeto conta como não salvo. `export` recusa enquanto um áudio está sendo preparado; repita o comando.
+
+## Automação
+
+Cada faixa ou grupo pode ter uma linha de automação de um alvo: volume, pan ou parâmetro de um plugin externo. A linha toca na reprodução e no export. Os valores são de 0 a 1 (fração do intervalo do parâmetro).
+
+| Comando | Efeito |
+|---|---|
+| `auto ls <id>` | Lista os alvos da faixa (número, nome); `*` marca o selecionado |
+| `auto sel <id> off\|<número>` | Escolhe o alvo da linha (`off` esconde a linha) |
+| `auto pts <id>` | Lista os pontos do alvo selecionado (índice, posição em tempos, valor) |
+| `auto add <id> <tempo> <0..1>` | Cria um ponto; devolve o índice |
+| `auto mv <id> <ponto> <tempo> <0..1>` | Move um ponto (não passa dos vizinhos); devolve o índice |
+| `auto rm <id> <ponto>` | Apaga um ponto |
+
+As posições são em tempos e acompanham mudanças de andamento. Os pontos são ligados por trechos retos. Cada alteração é um passo de desfazer. O alvo fica salvo no projeto.
 
 ## Takes e comp
 

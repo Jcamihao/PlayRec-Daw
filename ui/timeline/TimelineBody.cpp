@@ -7,6 +7,7 @@
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
+#include "ui/widgets/LevelMeter.h"
 
 #include <algorithm>
 #include <array>
@@ -32,8 +33,8 @@ TimelineBody::TimelineBody(TimelineView& view) : view_(view) {}
 
 float TimelineBody::barX(double bars) const
 {
-    const float areaWidth = static_cast<float>(getWidth()) - kHeaderW;
-    return kHeaderW + static_cast<float>(bars) / kBars * areaWidth;
+    const float areaWidth = static_cast<float>(getWidth()) - view_.headerWidth();
+    return view_.headerWidth() + static_cast<float>(bars) / kBars * areaWidth;
 }
 
 void TimelineBody::paint(juce::Graphics& g)
@@ -86,7 +87,7 @@ void TimelineBody::paint(juce::Graphics& g)
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const auto& row = rows[index];
         if (!row.removing && row.shown >= 1.0f) {
-            hits_.push_back({{0.0f, view_.rowTop(index) + row.shown - 3.0f, kHeaderW, 7.0f}, Act::resize, row.id, 0});
+            hits_.push_back({{0.0f, view_.rowTop(index) + row.shown - 3.0f, view_.headerWidth(), 7.0f}, Act::resize, row.id, 0});
         }
     }
 
@@ -124,7 +125,7 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
     }
     const float cardW = total + 64.0f;
     const float cardH = 157.0f;
-    const float cardX = kHeaderW + (width - kHeaderW - cardW) / 2.0f;
+    const float cardX = view_.headerWidth() + (width - view_.headerWidth() - cardW) / 2.0f;
     const float cardY = (static_cast<float>(getHeight()) - cardH) / 2.0f;
     g.setColour(token("fundo"));
     g.fillRoundedRectangle(juce::Rectangle<float>{cardX, cardY, cardW, cardH}, 6.0f);
@@ -155,6 +156,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     const auto apoio = token("texto-apoio");
     const auto borda = token("borda");
     const bool muted = row.muted;
+    const float hw = view_.headerWidth();
 
     juce::Colour trackFio = row.tint.fio;
     if (row.group) {
@@ -173,8 +175,8 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
                         : group              ? token("superficie-2")
                                              : token("superficie");
     g.setColour(headBg);
-    g.fillRect(0.0f, top, kHeaderW, height);
-    hits_.push_back({{0.0f, top, kHeaderW, height}, Act::name, row.id, 0});
+    g.fillRect(0.0f, top, view_.headerWidth(), height);
+    hits_.push_back({{0.0f, top, view_.headerWidth(), height}, Act::name, row.id, 0});
 
     // recuo do grupo: trilho vertical e ramo horizontal
     if (row.child) {
@@ -211,7 +213,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     }
 
     const float y1 = top + 4.0f;
-    const float right = compact ? 316.0f : 283.0f;  // fim do conteúdo, antes da coluna do medidor
+    const float right = compact ? hw - 24.0f : hw - 57.0f;  // fim do conteúdo, antes da coluna do medidor
 
     // seta de recolher e nome
     drawSvg(g, {shift + 42.0f, top + 9.0f, 12.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(2.4f),
@@ -255,33 +257,10 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
                  clipping ? token("gravacao-texto") : token("visor-texto"), juce::Justification::centred);
         hits_.push_back({area, Act::peak, row.id, 0});
     };
-    // uma coluna do medidor: lâmpada de pico, barra acesa até o nível, traço do pico e divisões
+    // uma coluna do medidor (widget compartilhado com o mixer)
     const auto meter = [&](float x, float w, float lamp, float lampTop, float barTop, float barBottom) {
-        const float barHeight = barBottom - barTop;
-        const auto level = static_cast<float>(std::clamp(heightOfDb(row.level.levelDb), 0.0, 100.0) / 100.0);
-        const auto peak = static_cast<float>(std::min(97.0, heightOfDb(row.level.peakDb)) / 100.0);
-        g.setColour(token(clipping ? "medidor-pico" : "medidor-fundo"));
-        g.fillRoundedRectangle(juce::Rectangle<float>{x, lampTop, w, lamp}, 1.0f);
-        g.setColour(token("medidor-fundo"));
-        g.fillRoundedRectangle(juce::Rectangle<float>{x, barTop, w, barHeight}, 1.0f);
-        const auto band = [&](float from, float to, const char* colour) {
-            const float lit = std::min(to, level);
-            if (lit > from) {
-                g.setColour(token(colour));
-                g.fillRect(x, barBottom - lit * barHeight, w, (lit - from) * barHeight);
-            }
-        };
-        band(0.0f, 0.501f, "medidor");
-        band(0.501f, 0.708f, "medidor-alto");
-        band(0.708f, 1.0f, "medidor-pico");
-        if (peak > 0.0f) {
-            g.setColour(text);
-            g.fillRect(x, barBottom - peak * barHeight - 3.0f, w, 3.0f);
-        }
-        g.setColour(token("medidor-fundo"));
-        for (float d = 3.0f; d < barHeight; d += 5.0f) {
-            g.fillRect(x, std::max(barTop, barBottom - d - 2.0f), w, std::min(2.0f, barHeight - d));
-        }
+        drawMeter(g, {x, lampTop, w, lamp}, {x, barTop, w, barBottom - barTop}, row.level.levelDb, row.level.peakDb,
+                  clipping, text);
     };
 
     const float nameX = shift + 62.0f;
@@ -289,28 +268,31 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
 
     if (compact) {
         // recolhida: M, S, R, dB, pico e um medidor fino na mesma linha
-        float x = group ? 193.0f : 167.0f;
+        const float dbX = right - 97.0f;
+        float x = dbX - (group ? 26.0f : 52.0f);
         drawText(g, row.name, {nameX, y1, x - 30.0f - nameX, 22.0f}, nameFont, text, juce::Justification::centredLeft);
         toggle({x - 26.0f, y1 + 1.0f, 22.0f, 20.0f}, "M", muted, "mute", "mute-texto", Act::mute);
         toggle({x, y1 + 1.0f, 22.0f, 20.0f}, "S", row.solo, "ligado", "ligado-texto", Act::solo);
         if (!group) {
             armButton({x + 26.0f, y1 + 1.0f, 22.0f, 20.0f});
         }
-        dbBox({219.0f, y1, 45.0f, 22.0f});
+        dbBox({dbX, y1, 45.0f, 22.0f});
         peakBox({right - 48.0f, y1 + 1.0f, 48.0f, 20.0f});
-        for (const float columnX : {322.0f, 329.0f}) {
+        for (const float columnX : {hw - 18.0f, hw - 11.0f}) {
             meter(columnX, 5.0f, 3.0f, top + 3.0f, top + 8.0f, top + height - 4.0f);
         }
     } else {
         // linha 1: nome, entrada (só na altura normal) e menu
-        const float nameW = group || expanded ? std::min(140.0f, nameFont.getStringWidthFloat(row.name) + 1.0f) : 110.0f;
+        // o nome cede espaço à entrada (right-107) ou ao menu (right-24)
+        const float nameCap = group || expanded ? right - 28.0f - nameX : right - 111.0f - nameX;
+        const float nameW = std::min(group || expanded ? std::min(140.0f, nameFont.getStringWidthFloat(row.name) + 1.0f) : 110.0f, nameCap);
         drawText(g, row.name, {nameX, y1, nameW, 22.0f}, nameFont, text, juce::Justification::centredLeft);
         if (group) {
             drawText(g, juce::String(row.childCount) + " faixas", {nameX + nameW + 6.0f, y1, 80.0f, 22.0f},
                      fonts::text(11.0f, 500), apoio, juce::Justification::centredLeft);
         } else if (!expanded) {
-            const juce::Rectangle<float> entry{176.0f, y1, 80.0f, 22.0f};
-            field(entry, row.hasInput ? row.input : juce::String::fromUTF8("Sem ent."), row.hasInput ? text : apoio);
+            const juce::Rectangle<float> entry{right - 107.0f, y1, 80.0f, 22.0f};
+            field(entry, row.hasInput ? row.input : juce::String::fromUTF8("Padrão"), row.hasInput ? text : apoio);
             hits_.push_back({entry, Act::input, row.id, 0});
         }
         const juce::Rectangle<float> menuButton{right - 24.0f, y1, 24.0f, 22.0f};
@@ -342,7 +324,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         g.fillRect(thumbX - 1.0f, y2 + 2.0f, 2.0f, 18.0f);
         hits_.push_back({{faderX - 6.0f, y2, faderW + 12.0f, 22.0f}, Act::fader, row.id, 0});
 
-        dbBox({206.0f, y2, 45.0f, 22.0f});
+        dbBox({right - 77.0f, y2, 45.0f, 22.0f});
 
         // pan: arco do centro até o valor, bolinha e ponteiro (geometria do design, em 34 unidades)
         const double p = row.pan * 100.0;
@@ -350,7 +332,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         const double angle = (p * 1.35 - 90.0) * juce::MathConstants<double>::pi / 180.0;
         const auto panColour = muted ? token("faixa-muda") : row.tint.fio;
         g.saveState();
-        g.addTransform(juce::AffineTransform::scale(scale).translated(257.0f, y2 - 2.0f));
+        g.addTransform(juce::AffineTransform::scale(scale).translated(right - 26.0f, y2 - 2.0f));
         if (std::abs(p) >= 0.5) {
             // ângulos do JUCE: 0 é o topo, positivo no sentido horário
             const auto to = static_cast<float>(angle) + juce::MathConstants<float>::halfPi;
@@ -372,7 +354,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         g.setColour(text);
         g.strokePath(hand, juce::PathStrokeType{3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
         g.restoreState();
-        hits_.push_back({{257.0f, y2 - 2.0f, 26.0f, 26.0f}, Act::pan, row.id, 0});
+        hits_.push_back({{right - 26.0f, y2 - 2.0f, 26.0f, 26.0f}, Act::pan, row.id, 0});
 
         // automação sem backend: só a aparência dos campos, sem ação
         const float x0 = 38.0f + shift;
@@ -382,7 +364,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
                 drawText(g, "Entrada", {x0, top + 56.0f, 62.0f, 22.0f}, fonts::text(11.0f, 400), apoio,
                          juce::Justification::centredLeft);
                 const juce::Rectangle<float> entry{x0 + 66.0f, top + 56.0f, right - x0 - 66.0f - canal, 22.0f};
-                field(entry, row.hasInput ? row.input : juce::String::fromUTF8("Sem entrada"), row.hasInput ? text : apoio);
+                field(entry, row.hasInput ? row.input : juce::String::fromUTF8("Padrão"), row.hasInput ? text : apoio);
                 hits_.push_back({entry, Act::input, row.id, 0});
                 if (canal > 0.0f) {
                     field({right - 66.0f, top + 56.0f, 66.0f, 22.0f}, "Todos", text);  // sem porta de canal MIDI
@@ -404,20 +386,20 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
 
         // medidor: pico (zera ao clicar; duplo clique zera todos), duas colunas e nível
         const float levelTop = top + height - 1.0f - 4.0f - 15.0f;
-        peakBox({kMeterColX, y1, 45.0f, 20.0f});
-        for (const float columnX : {302.5f, 312.5f}) {
+        peakBox({hw - 50.0f, y1, 45.0f, 20.0f});
+        for (const float columnX : {hw - 37.5f, hw - 27.5f}) {
             meter(columnX, 8.0f, 4.0f, top + 27.0f, top + 33.0f, levelTop - 3.0f);
         }
-        drawText(g, dbLabel(row.level.levelDb), {kMeterColX, levelTop, 45.0f, 15.0f}, fonts::number(15.0f, 500), apoio,
+        drawText(g, dbLabel(row.level.levelDb), {hw - 50.0f, levelTop, 45.0f, 15.0f}, fonts::number(15.0f, 500), apoio,
                  juce::Justification::centred);
     }
 
     if (row.selected) {
         g.setColour(token("selecao"));
-        g.drawRect(juce::Rectangle<float>{0.0f, top, kHeaderW - 1.0f, height - 1.0f}, 2.0f);
+        g.drawRect(juce::Rectangle<float>{0.0f, top, view_.headerWidth() - 1.0f, height - 1.0f}, 2.0f);
     }
     g.setColour(borda);
-    g.fillRect(kHeaderW - 1.0f, top, 1.0f, height);
+    g.fillRect(view_.headerWidth() - 1.0f, top, 1.0f, height);
 
     // clipes da faixa, ou o resumo do grupo
     if (group) {
@@ -438,18 +420,21 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     }
 
     g.restoreState();
-    g.setColour(token("borda-fina"));
-    g.fillRect(0.0f, top + height - 1.0f, width, 1.0f);
+    // contorno da faixa (cabeçalho e pista), pedido do dono
+    g.setColour(borda);
+    g.drawRect(juce::Rectangle<float>{0.0f, top, width, height}, 1.0f);
 }
 
-float TimelineBody::faderLeft(const TimelineView::RowPaint& row)
+float TimelineBody::faderLeft(const TimelineView::RowPaint& row) const
 {
     return kFaderX + (row.child ? kSpine : 0.0f);
 }
 
-float TimelineBody::faderWidth(const TimelineView::RowPaint& row)
+float TimelineBody::faderWidth(const TimelineView::RowPaint& row) const
 {
-    return kFaderW - (row.child ? kSpine : 0.0f);
+    // o fader termina 10 px antes da caixa de dB (hw - 57 - 77): com cabeçalho estreito, ele encolhe
+    const float end = view_.headerWidth() - 57.0f - 77.0f - 10.0f;
+    return std::min(kFaderW - (row.child ? kSpine : 0.0f), end - faderLeft(row));
 }
 
 void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& clip, Id track, float top, float height,
@@ -688,7 +673,7 @@ void TimelineBody::mouseDrag(const juce::MouseEvent& e)
             repaint();
         }
     } else if (dragAct_ == Act::clip) {
-        const float areaWidth = static_cast<float>(getWidth()) - kHeaderW;
+        const float areaWidth = static_cast<float>(getWidth()) - view_.headerWidth();
         const double deltaBars = (static_cast<double>(e.position.x) - dragStart_.x) / areaWidth * kBars;
         const double target = std::max(0.0, std::round(dragClipStart_ + deltaBars));
         dragOffsetBars_ = target - dragClipStart_;

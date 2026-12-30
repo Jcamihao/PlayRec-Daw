@@ -35,6 +35,9 @@ TransportView readTransportView(Backend& backend)
     if (const auto countIn = backend.transport().countIn(); countIn.ok()) {
         view.countIn = countIn.value();
     }
+    if (const auto quantisation = backend.session().quantisation(); quantisation.ok()) {
+        view.quantisation = quantisation.value();
+    }
     if (const auto beats = backend.transport().beats(); beats.ok()) {
         view.beats = std::max(0.0, beats.value().value);  // contagem deixa a posição negativa
     }
@@ -51,6 +54,16 @@ TransportView readTransportView(Backend& backend)
     view.sampleRate = device.sampleRate;
     view.hasInput = !device.input.empty();
     return view;
+}
+
+juce::String quantisationLabel(Quantisation quantisation)
+{
+    switch (quantisation) {
+        case Quantisation::none: return "Nenhuma";
+        case Quantisation::beat: return "Tempo";
+        case Quantisation::bar: break;
+    }
+    return "Compasso";
 }
 
 juce::String formatPosition(double beats)

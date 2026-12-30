@@ -7,6 +7,7 @@ class IDevices;
 class IGroups;
 class IExporter;
 class IHistory;
+class IAutomation;
 class IMixer;
 class INotes;
 class ILevels;
@@ -23,6 +24,7 @@ void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
 void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
+void registerAutomationCommands(CommandRegistry& registry, IAutomation& automation);  // "auto ls|sel|pts|add|mv|rm"
 void registerLevelCommands(CommandRegistry& registry, ILevels& levels, ITracks& tracks);  // "level ls|reset"
 void registerClipCommands(CommandRegistry& registry, IClips& clips);
 void registerGroupCommands(CommandRegistry& registry, IGroups& groups);

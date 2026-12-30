@@ -4,6 +4,7 @@
 #include "core/Status.h"
 #include "core/TrackKind.h"
 #include "ui/timeline/TimelineShapes.h"
+#include "ui/widgets/Tint.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -27,11 +28,7 @@ class TimelineBody;
 class TimelineView : public juce::Component, private juce::Timer {
 public:
     // Cor de faixa ou clipe: token do tema (paleta padrão) ou cor escolhida pelo usuário.
-    struct Tint {
-        juce::Colour bg;
-        juce::Colour ink;
-        juce::Colour fio;
-    };
+    using Tint = daw::ui::Tint;
 
     struct ClipPaint {
         Id id = 0;
@@ -103,12 +100,17 @@ public:
     float loopFromBars() const { return loopFrom_; }
     float loopToBars() const { return loopTo_; }
     float linha() const { return linha_; }
+    bool groupShut(Id group) const { return collapsedGroups_.count(group) > 0; }  // mixer usa o mesmo estado
     float bodyHeight() const;
     std::optional<Id> selectedRow() const { return selectedRow_; }
     std::optional<Id> selectedClip() const { return selectedClip_; }
     void selectRow(Id row, const juce::ModifierKeys& mods);
     void clearSelection();
     void visibilityChanged() override;
+
+    // largura da coluna de cabeçalhos (310..480); persist grava nas preferências (ao soltar a borda)
+    float headerWidth() const { return headerW_; }
+    void setHeaderWidth(float width, bool persist);
 
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
 
@@ -158,6 +160,8 @@ private:
         bool outCurve = false;
     };
 
+    class HeaderEdge;
+
     void timerCallback() override;
     float animated(const Anim& anim, double now) const;
     void report(const daw::Status& status);
@@ -181,7 +185,7 @@ private:
     std::map<Id, Anim> anims_;
     std::set<Id> known_;
     bool firstRefresh_ = true;
-    float linha_ = 95.0f;
+    float linha_ = draw::kLinha;
     std::optional<Id> selectedRow_;
     std::optional<Id> selectedClip_;
     std::vector<std::unique_ptr<juce::Component>> overlays_;
@@ -191,6 +195,9 @@ private:
 
     juce::Viewport viewport_;
     std::unique_ptr<TimelineBody> body_;
+    std::unique_ptr<HeaderEdge> edge_;
+    float headerW_ = draw::kHeaderDefaultW;     // largura em uso (limitada pela janela)
+    float headerPref_ = draw::kHeaderDefaultW;  // largura pedida pelo usuário
     float cursorBars_ = 0.0f;
     bool loopOn_ = false;
     float loopFrom_ = 0.0f;

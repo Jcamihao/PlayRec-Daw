@@ -23,10 +23,12 @@ add_library(daw_engine STATIC
     engine/EngineContext.cpp
     engine/EventLoop.cpp
     engine/MixerParameters.cpp
+    engine/MonitorPlugin.cpp
     engine/NoteIds.cpp
     engine/PluginScan.cpp
     engine/PluginWindow.cpp
     engine/RecordingInputs.cpp
+    engine/TracktionAutomation.cpp
     engine/TracktionClips.cpp
     engine/TracktionDevices.cpp
     engine/TracktionExporter.cpp
@@ -34,6 +36,7 @@ add_library(daw_engine STATIC
     engine/TracktionHistory.cpp
     engine/TracktionLevels.cpp
     engine/TracktionMixer.cpp
+    engine/TracktionMonitor.cpp
     engine/TracktionNotes.cpp
     engine/TracktionPlugins.cpp
     engine/TracktionProject.cpp
@@ -48,6 +51,7 @@ add_executable(daw_console
     app/main.cpp
     app/CommandRegistry.cpp
     app/ConsoleInput.cpp
+    app/commands/automation.cpp
     app/commands/clips.cpp
     app/commands/colours.cpp
     app/commands/devices.cpp
@@ -87,6 +91,16 @@ target_sources(PlayRecDAW PRIVATE
     ui/app/PlayRecApplication.cpp
     ui/app/Snapshot.cpp
     ui/dialogs/Dialogs.cpp
+    ui/mixer/BottomPanel.cpp
+    ui/mixer/MixerMaster.cpp
+    ui/mixer/MixerPaint.cpp
+    ui/mixer/MixerRows.cpp
+    ui/mixer/MixerStrips.cpp
+    ui/mixer/MixerTela.cpp
+    ui/mixer/MixerView.cpp
+    ui/session/SessionGrid.cpp
+    ui/session/SessionModel.cpp
+    ui/session/SessionView.cpp
     ui/shell/CentralView.cpp
     ui/shell/MainView.cpp
     ui/shell/Navigator.cpp

@@ -2,6 +2,7 @@
 
 #include "engine/ScanDeadline.h"
 #include "engine/Tracks.h"
+#include "engine/TracktionMonitor.h"
 
 #include <chrono>
 #include <iostream>
@@ -90,7 +91,9 @@ int insertionIndex(tracktion::Track& track, bool instrument)
 {
     auto* volume = volumePluginOf(track);
     if (instrument) {
-        return 0;
+        // O monitor fica na frente: o instrumento entra logo depois dele.
+        auto* monitor = monitorPluginOf(track);
+        return monitor != nullptr ? track.pluginList.indexOf(monitor) + 1 : 0;
     }
     return volume != nullptr ? track.pluginList.indexOf(volume) : -1;
 }

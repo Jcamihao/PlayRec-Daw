@@ -3,6 +3,8 @@
 #include "engine/MixerParameters.h"
 #include "engine/Tracks.h"
 
+#include <algorithm>
+
 namespace daw {
 namespace {
 float toSliderPosition(GainDb gain)
@@ -53,16 +55,28 @@ Status TracktionMixer::setSolo(Id track, bool soloed)
     return setTrackFlag(track, "solo", soloed);
 }
 
-Status TracktionMixer::setMasterGain(GainDb gain)
+Status TracktionMixer::setMasterGain(GainDb gain, bool continuing)
 {
-    return context_.withEdit([this, gain](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this, gain, continuing](tracktion::Edit& edit) -> Status {
         const auto master = edit.getMasterVolumePlugin();
         if (master == nullptr) {
             return Error{"projeto sem volume master"};
         }
-        context_.beginChange(edit);
+        continuing ? context_.markChanged() : context_.beginChange(edit);
         writeVolume(*master, toSliderPosition(gain));
         return success();
+    });
+}
+
+Result<GainDb> TracktionMixer::masterGain() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<GainDb> {
+        const auto master = edit.getMasterVolumePlugin();
+        if (master == nullptr) {
+            return Error{"projeto sem volume master"};
+        }
+        const double db = std::clamp(static_cast<double>(master->getVolumeDb()), -100.0, 6.0);
+        return GainDb::from(db).value_or(*GainDb::from(0.0));
     });
 }
 

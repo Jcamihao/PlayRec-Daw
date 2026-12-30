@@ -4,9 +4,10 @@
 #include "ui/theme/ThemeStore.h"
 
 namespace daw::ui {
-CentralView::CentralView(Backend& backend) : timeline_(backend)
+CentralView::CentralView(Backend& backend) : timeline_(backend), session_(backend)
 {
     addChildComponent(timeline_);
+    addChildComponent(session_);
 }
 
 void CentralView::setView(const juce::String& viewName, bool projectOpen)
@@ -14,9 +15,14 @@ void CentralView::setView(const juce::String& viewName, bool projectOpen)
     viewName_ = viewName;
     projectOpen_ = projectOpen;
     const bool showTimeline = projectOpen && viewName == "Timeline";
+    const bool showSession = projectOpen && viewName == "Session";
     timeline_.setVisible(showTimeline);
+    session_.setVisible(showSession);
     if (showTimeline) {
         timeline_.refresh();
+    }
+    if (showSession) {
+        session_.refresh();
     }
     repaint();
 }
@@ -24,12 +30,13 @@ void CentralView::setView(const juce::String& viewName, bool projectOpen)
 void CentralView::resized()
 {
     timeline_.setBounds(getLocalBounds());
+    session_.setBounds(getLocalBounds());
 }
 
 void CentralView::paint(juce::Graphics& g)
 {
     g.fillAll(token("fundo"));
-    if (timeline_.isVisible()) {
+    if (timeline_.isVisible() || session_.isVisible()) {
         return;
     }
     const auto area = getLocalBounds();

@@ -26,7 +26,12 @@ private:
         Channel& operator=(const Channel&) = delete;
 
         void attach(tracktion::LevelMeasurer* measurer);
-        double levelDb() const;  // L/R, com nível MIDI como alternativa
+        // L/R, com nível MIDI como alternativa. A leitura zera o medidor do motor, e timeline e mixer
+        // leem no mesmo tick: o valor é guardado por um instante para os dois verem o mesmo.
+        double levelDb() const;
+        double read() const;
+        mutable double cachedDb = -100.0;
+        mutable juce::uint32 readAt = 0;
 
         juce::WeakReference<tracktion::LevelMeasurer> measurer;
         std::unique_ptr<tracktion::LevelMeasurer::Client> client;

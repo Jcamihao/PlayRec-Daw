@@ -1,6 +1,7 @@
 #include "engine/TracktionExporter.h"
 
 #include "engine/EngineContext.h"
+#include "engine/MixerParameters.h"
 #include "engine/Slots.h"
 
 namespace daw {
@@ -104,6 +105,7 @@ Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& f
     auto slotTracks = tracksPlayingSlots(edit);
     const tracktion::Renderer::ScopedClipSlotDisabler slotsDisabled(edit, slotTracks);
 
+    updateAutomationStreams(edit);  // uma mudança de andamento há pouco ainda não chegou ao cache
     context.takeWarning();
     // Roda na thread do loop de mensagens, via DawUIBehaviour::runTaskWithProgressBar.
     const auto rendered = tracktion::Renderer::renderToFile("exportar", timelineParameters(edit, file));
@@ -134,7 +136,9 @@ Status TracktionExporter::exportWav(const std::filesystem::path& path)
         if (edit.getLength() <= tracktion::TimeDuration{}) {
             return Error{"a timeline está vazia"};
         }
-        return render(context_, edit, file);
+        const auto rendered = render(context_, edit, file);
+        syncMonitors(edit);  // o render recria o contexto e, com ele, as instâncias de entrada
+        return rendered;
     });
 }
 }  // namespace daw

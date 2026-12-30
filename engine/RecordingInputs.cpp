@@ -1,6 +1,7 @@
 #include "engine/RecordingInputs.h"
 
 #include "engine/Tracks.h"
+#include "engine/TracktionMonitor.h"
 
 #include <algorithm>
 
@@ -16,14 +17,6 @@ bool isWaveInput(tracktion::InputDeviceInstance& input)
 bool isMidiInput(tracktion::InputDeviceInstance& input)
 {
     return input.getInputDevice().getDeviceType() == tracktion::InputDevice::physicalMidiDevice;
-}
-
-// A UMC2 é monitorada pelo Direct Monitor da própria placa.
-void disableAudioMonitoring(tracktion::Engine& engine)
-{
-    for (auto* device : engine.getDeviceManager().getWaveInputDevices()) {
-        device->setMonitorMode(tracktion::InputDevice::MonitorMode::off);
-    }
 }
 
 // O padrão do motor junta a gravação MIDI no clipe antigo; separada, ela vira take e o antigo é preservado.
@@ -141,12 +134,23 @@ Status connectArmedMidiTrack(tracktion::Edit& edit, const Instances& inputs, tra
 }
 }  // namespace
 
+tracktion::InputDeviceInstance* waveInputFor(tracktion::Engine& engine, const Instances& inputs,
+                                             const tracktion::Track& track)
+{
+    const auto desired = inputOf(track);
+    if (!desired) {
+        return chooseWaveInput(engine, inputs);
+    }
+    auto* input = findInput(inputs, toJuceString(*desired));
+    return input != nullptr && isWaveInput(*input) ? input : nullptr;
+}
+
 Status connectArmedInputs(tracktion::Edit& edit)
 {
     if (edit.getTransport().isRecording()) {
         return success();
     }
-    disableAudioMonitoring(edit.engine);
+    disableWaveMonitoring(edit.engine);
     // As instâncias de entrada só existem com o contexto de reprodução alocado.
     edit.getTransport().ensureContextAllocated();
     const auto inputs = edit.getAllInputDevices();

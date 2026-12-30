@@ -1,6 +1,7 @@
 #include "engine/Backend.h"
 
 #include "engine/EngineContext.h"
+#include "engine/TracktionAutomation.h"
 #include "engine/TracktionClips.h"
 #include "engine/TracktionDevices.h"
 #include "engine/TracktionExporter.h"
@@ -34,6 +35,7 @@ struct Backend::Impl {
     TracktionSession session{context};
     TracktionExporter exporter{context};
     TracktionTakes takes{context};
+    TracktionAutomation automation{context};
 };
 
 Backend::Backend() : impl_(std::make_unique<Impl>()) {}
@@ -55,4 +57,5 @@ IPlugins& Backend::plugins() { return impl_->plugins; }
 ISession& Backend::session() { return impl_->session; }
 IExporter& Backend::exporter() { return impl_->exporter; }
 ITakes& Backend::takes() { return impl_->takes; }
+IAutomation& Backend::automation() { return impl_->automation; }
 }  // namespace daw

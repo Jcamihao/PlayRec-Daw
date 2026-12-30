@@ -17,6 +17,10 @@ public:
     Status stopTrack(Id track) override;
     Status stopAll() override;
     Status setQuantisation(Quantisation quantisation) override;
+    Result<int> sceneCount() const override;
+    Result<Quantisation> quantisation() const override;
+    Result<std::vector<SlotLaunch>> launches() const override;
+    Result<std::vector<Id>> tracksInSession() const override;
 
 private:
     EngineContext& context_;
