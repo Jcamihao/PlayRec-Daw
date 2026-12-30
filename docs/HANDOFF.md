@@ -4,41 +4,44 @@
 
 ## Ponto de retomada imediato
 
-Monitor de entrada por faixa (branch `feat/monitor`, base `feat/telas-session` + `feat/automacao` mergeada com `--no-ff`). Estado: core (`MonitorMode`, `ITracks::setMonitor`, `track monitor`, campo `dawMonitor`) e gate puro (`core/MonitorGate.h`, teste em `tests/monitor_gate_test.cpp`, passa com g++ no WSL). SEM áudio.
+Monitor de entrada por faixa (branch `feat/monitor`, base `feat/telas-session` + `feat/automacao` mergeada com `--no-ff`). Estado: core (`MonitorMode`, `ITracks::setMonitor`, `track monitor`, campo `dawMonitor`) e gate puro (`core/MonitorGate.h`).
 
-Monitor de entrada por faixa (branch `feat/monitor`). Caminho A escolhido pelo dono: plugin interno próprio, sem alterar third_party.
+Caminho A escolhido pelo dono: plugin interno próprio, sem alterar third_party.
 
 Estado: core (`MonitorMode`, `ITracks::setMonitor`, `track monitor`, campo `dawMonitor`), gate puro (`core/MonitorGate.h`, teste `tests/monitor_gate_test.cpp`) e agora o áudio por faixa.
 
-Como funciona (verificado no código e no teste sintético):
+Como funciona (verificado no código e nos testes sintéticos):
 - `MonitorPlugin` (`engine/MonitorPlugin.h/.cpp`, tipo `dawMonitor`) fica no índice 0 de cada faixa de áudio, antes dos outros plugins. Instrumento entra depois dele. Não é `ExternalPlugin`, então some de `plugin ls` e das listas do console/UI. Faixa MIDI não recebe.
-- Entrada: o plugin registra um `InputDeviceInstance::Consumer` na instância de entrada cujo target é a faixa. `WaveInputDeviceInstance::acceptInputBuffer` chama os consumidores dentro de `consumeNextAudioBlock` (`DeviceManager.cpp:1544`), que roda antes de `fillNextNodeBlock` (grafo), no mesmo callback. O plugin soma o bloco atual: 0 blocos de latência extra, além da que o próprio dispositivo já tem.
-- Buffer: `engine/MonitorBlock.h` guarda só o último bloco (até 4096 frames, 2 canais, sem alocação). Se o grafo não lê um bloco, o próximo o substitui; a fila não cresce.
-- Gate: `monitorAudible(modo, tocando, sobre clipe)`. Os trechos dos clipes de áudio da faixa são publicados (3 cópias, leitura sem lock) por `syncMonitors` (`engine/TracktionMonitor.cpp`).
-- Quando `syncMonitors` roda: no fim de qualquer operação de `EngineContext::withEdit` que chamou `beginChange` (toda mudança de projeto, inclusive clipes), e em `notifyListeners` (abrir projeto, undo/redo). Leituras (níveis, transporte) não sincronizam.
+- Entrada: o plugin registra um `InputDeviceInstance::Consumer` na instância de entrada que a faixa usa (a de `track in`, ou a padrão sem escolha), com a faixa armada ou não. Modo `off` não registra nada. Havendo faixa com monitor ligado, o sync aloca o contexto de reprodução. `WaveInputDeviceInstance::acceptInputBuffer` chama os consumidores dentro de `consumeNextAudioBlock` (`DeviceManager.cpp:1544`), que roda antes de `fillNextNodeBlock` (grafo), no mesmo callback. O plugin soma o bloco atual: 0 blocos de latência extra, além da que o próprio dispositivo já tem.
+- Buffer: `engine/MonitorBlock.h` guarda só o último bloco (até 8192 frames, 2 canais, sem alocação). Se o grafo não lê um bloco, o próximo o substitui; a fila não cresce.
+- Gate: `monitorAudible(modo, tocando, sobre clipe)`. Os trechos dos clipes de áudio da faixa são publicados (buffer triplo: leitura sem lock e sem corrida com o escritor) por `syncMonitors` (`engine/TracktionMonitor.cpp`).
+- Quando `syncMonitors` roda: no fim de qualquer operação de `EngineContext::withEdit` que chamou `beginChange` (toda mudança de projeto, inclusive clipes), em `notifyListeners` (abrir projeto, undo/redo), e onde o motor recria as instâncias de entrada (sem isso o consumidor se perde): play, rec, export, religação das faixas armadas e reinício do dispositivo (`TracktionDevices` também escuta o `juce::AudioDeviceManager`, porque trocar buffer ou taxa não avisa pelo `DeviceManager` do Tracktion). Leituras (níveis, transporte) não sincronizam.
 - Monitor do dispositivo: `syncMonitors` mantém `setMonitorMode(off)` em todos os dispositivos de onda. Quem toca é o plugin. A UMC2 segue no Direct Monitor da placa, como antes.
 - Mono: mesmo sinal nos dois canais. Estéreo: L com L, R com R.
 - Export: `applyToBuffer` não faz nada quando `fc.isRendering`.
+- Projeto antigo: o plugin entra direto na árvore, sem UndoManager (`pluginList.insertPlugin` sempre usa o do Edit), e o primeiro sync roda antes de limpar o histórico. Abrir não marca o projeto como alterado nem cria passo de desfazer. Faixa nova recebe o plugin na mesma transação da criação.
 - Registro do tipo: `registerMonitorType` no construtor de `EngineContext`.
 - Modo independente por faixa, mesmo com a mesma entrada: cada plugin tem o seu modo.
 
 Testes:
-- `tests/monitor_block_test.cpp` (g++ -std=c++20 -Wall -Wextra -Werror): 18 checagens OK (latência zero, sub-blocos, mono e estéreo, bloco não lido, corte em 4096, trechos, gate com trechos).
-- Windows, clone `myDAW-session` (`build-session.bat`, exit 0). Teste sintético em `C:\Users\johnm\dev\daw-test\monitor-synth\monitor_synth_test.cpp` (fonte fora do repo; alvo ligado só no CMakeLists do clone). 28 checagens OK: índice 0, MIDI sem monitor, fora da lista de plugins, padrão off, on/off/auto, auto sobre clipe importado silencia e fora do clipe toca, render nunca tem entrada, mono, salvar/fechar/reabrir mantém índice 0 e modo. Entrada falsa entregue pelo mesmo consumidor (`inputConsumer()`). Nenhum dispositivo de áudio aberto, nenhuma captura, nenhum microfone.
+- `tests/monitor_block_test.cpp` (g++ -std=c++20 -Wall -Wextra -Werror): OK (latência zero, sub-blocos, mono e estéreo, bloco não lido, corte no máximo, trechos e buffer triplo, gate com trechos).
+- Windows, clone `myDAW-session` (`build-session.bat`, exit 0). Teste sintético em `C:\Users\johnm\dev\daw-test\monitor-synth\monitor_synth_test.cpp` (fonte fora do repo; alvo ligado só no CMakeLists do clone). 26 checagens OK: índice 0, MIDI sem monitor, fora da lista de plugins, padrão off, on/off/auto, auto sobre clipe importado silencia e fora do clipe toca, render nunca tem entrada, mono, salvar/fechar/reabrir mantém índice 0 e modo. Entrada falsa entregue pelo mesmo consumidor (`inputConsumer()`).
+- Integração: `daw-test\monitor-rev\monitor_rev_test.cpp` (fora do repo), 40 checagens OK. Usa o dispositivo virtual do Tracktion (`HostedAudioDevice`), o callback e o grafo reais: faixa não armada, off/on/auto, sobre clipe, armada sem duplicar, reconfiguração do dispositivo, export, undo/redo, projeto antigo, fechar com consumidor registrado.
+- ATENÇÃO para rodar qualquer teste que crie `EngineContext`: o motor abre o dispositivo padrão (inclusive o microfone) sozinho. Só no clone e só para o teste, sobrescrever em `DawEngineBehaviour` `autoInitialiseDeviceManager` e `addSystemAudioIODeviceTypes` retornando `false`, e restaurar depois. A execução anterior do teste sintético não fez isso, então a afirmação de que nenhum dispositivo foi aberto estava errada.
 
 NÃO verificado:
 - Som real, com fone. Latência só pelo código (0 blocos extra), não medida.
 - Gravação não mudou: só por código. Gravação usa o buffer do dispositivo, não a saída da faixa. Falta gravar de verdade e comparar.
-- Export completo de projeto com monitor on: só o render sintético (`isRendering`).
 - Duas faixas na mesma entrada com modos diferentes: por código, não rodado.
-- Troca de entrada com projeto aberto e reconexão de dispositivo.
+- Troca de placa real e reconexão física (só a reconfiguração do dispositivo virtual).
 
 Limites conhecidos:
 - Trecho de clipe decidido pelo início do bloco: bloco que cruza a borda segue a decisão do início.
 - Mais de 256 clipes de áudio por faixa: os excedentes não entram no gate.
-- Mais de 4096 frames por callback: cortados (no uso normal o DeviceManager manda blocos menores).
+- Mais de 8192 frames por callback: cortados (no uso normal o DeviceManager manda blocos menores).
 - Lock: o Tracktion já segura `consumerLock` dentro do callback. `addConsumer` no `syncMonitors` (thread de mensagens) pega o mesmo lock por instante, só quando o sync roda após mudança.
-- Duas publicações de trechos dentro do mesmo bloco podem trocar uma decisão de monitor (raro, só em edição rápida).
+- Faixa tocando slot da Session: o modo `auto` olha só os clipes da timeline.
+- Monitor `on` ou `auto` sem `track in` usa a entrada padrão, e um projeto salvo assim já abre monitorando (cuidado com caixa de som).
 
 Roteiro de teste de ouvido (com fone, volume baixo; monitor on com caixa de som causa microfonia):
 1. Build: `C:\Users\johnm\dev\daw-test\build-session.bat` no clone, ou o build normal do dono.
