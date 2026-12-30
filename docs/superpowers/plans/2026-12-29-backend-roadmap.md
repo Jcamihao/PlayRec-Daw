@@ -33,6 +33,7 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 | 26 | Tocador de samples SFZ para piano e outros instrumentos | sfizz (conferir a licença antes de embutir); piano Salamander Grand (CC-BY, exige crédito); depois da fase 4 | pendente |
 | 27 | Timbres prontos: salvar uma cadeia inteira (instrumento, amp, IR, EQ, compressor, efeitos) com nome e aplicar com um clique; presets para violão, guitarra e piano | depende das fases 3, 23, 25 e 26; só incluir no app material com licença de distribuição | pendente |
 | 28 | Baixa latência: ASIO, escolha do tamanho do buffer e modo de baixa latência do WASAPI, com a latência informada pelo dispositivo | o dono já tem ASIO4ALL; exige o SDK ASIO da Steinberg (conferir a licença antes de embutir); medido pelo dono em 2026-12-30: cerca de 10 ms no WASAPI | aprovado, começa quando um agente liberar |
+| 29 | Ícone por faixa e por grupo, escolhido pelo usuário, desenhado no bloco de cor do cabeçalho | ícones em `docs/design/mockups/FolhaMusica.dc.html`; salvar no projeto, com desfazer e comando no console; depois do layout da timeline (etapa 1b do plano das telas) | pendente |
 
 Animações (pedido do dono, 2026-12-29): abrir e fechar o navegador, e recolher/expandir, criar e remover faixas na timeline.
 

@@ -59,6 +59,13 @@ Overdrive e distortion (um efeito só): chave de tipo entre overdrive e distorti
 Estados comuns: padrão, ajustado, desligado, parâmetro com automação, valor sendo arrastado.
 ```
 
+## 3B. Escolha de ícone da faixa
+
+```text
+No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componentes das telas atuais. Nenhum estado depende só da cor, alvos de clique de pelo menos 22 px, números com vírgula decimal. Desenhe também o caso de janela 1024x600.
+Desenhe a janela de escolha do ícone da faixa, usando os ícones da folha de ícones de música: como abrir (clique no ícone do bloco de cor e item no menu da faixa), grade por categoria, busca por nome, ícone atual marcado, opção sem ícone. Mostre o ícone no cabeçalho nas alturas recolhida, normal e expandida, e no canal do mixer e da Session.
+```
+
 ## 4. Timbres prontos
 
 ```text
