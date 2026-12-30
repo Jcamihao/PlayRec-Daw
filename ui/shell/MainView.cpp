@@ -6,6 +6,7 @@
 #include "engine/Backend.h"
 #include "ui/chain/ChainView.h"
 #include "core/ports/ITracks.h"
+#include "ui/dialogs/timbres/TimbreDialogs.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
@@ -858,7 +859,152 @@ void MainView::applyPreview(Preview preview)
             central_.timeline().applyScene(TimelineView::Scene::groupCollapsed);
             setMixerFull(true);
             break;
+        case Preview::timbreNavegador:
+        case Preview::timbreNavBusca:
+        case Preview::timbreNavFavoritos:
+        case Preview::timbreNavNada:
+        case Preview::timbreNavVazio:
+        case Preview::timbreNavAusente:
+        case Preview::timbreSalva:
+        case Preview::timbreSalvaIgual:
+        case Preview::timbreTroca:
+        case Preview::timbreTrocaAusente:
+        case Preview::timbreApaga:
+        case Preview::timbreMinimaSalva:
+        case Preview::timbreMinimaTroca: applyTimbrePreview(preview); break;
     }
     resized();
+}
+
+namespace {
+std::vector<std::string> labelsOf(const std::vector<TimbrePlugin>& plugins)
+{
+    std::vector<std::string> out;
+    for (const auto& plugin : plugins) {
+        out.push_back(timbres::pluginName(plugin));
+    }
+    return out;
+}
+
+std::vector<std::string> missingLabelsOf(const std::vector<TimbrePlugin>& plugins)
+{
+    std::vector<std::string> out;
+    for (const auto& plugin : plugins) {
+        if (plugin.missing || !plugin.missingFile.empty()) {
+            out.push_back(timbres::pluginName(plugin));
+        }
+    }
+    return out;
+}
+}  // namespace
+
+// Cenas do navegador de timbres e dos diálogos, com os timbres e a cadeia que o snapshot prepara.
+void MainView::applyTimbrePreview(Preview preview)
+{
+    noInputDismissed_ = true;  // o mockup não mostra o aviso de entrada (o snapshot não tem dispositivo)
+    if (preview == Preview::timbreMinimaSalva || preview == Preview::timbreMinimaTroca) {
+        panelOpen_ = false;  // Minima: painel inferior fechado, navegador recolhido (o snapshot recolhe)
+        preview = preview == Preview::timbreMinimaSalva ? Preview::timbreSalvaIgual : Preview::timbreTroca;
+    }
+    refresh();
+    auto& timbres = backend_.timbres();
+    const auto listed = timbres.list();
+    const auto idNamed = [&listed](const std::string& name) -> std::string {
+        for (const auto& timbre : listed) {
+            if (timbre.name == name) {
+                return timbre.id;
+            }
+        }
+        return {};
+    };
+    const auto guitarra = [this]() -> std::optional<Id> {
+        if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+            for (const auto& track : tracks.value()) {
+                if (track.name == "Guitarra") {
+                    return track.id;
+                }
+            }
+        }
+        return std::nullopt;
+    }();
+    const auto nameOfId = [&listed](const std::string& id) -> std::string {
+        for (const auto& timbre : listed) {
+            if (timbre.id == id) {
+                return timbre.name;
+            }
+        }
+        return {};
+    };
+    const auto showNav = [this, guitarra](const juce::String& selected, const juce::String& search, bool favourites) {
+        if (guitarra) {
+            central_.timeline().selectRow(*guitarra, juce::ModifierKeys{});  // a faixa do "Aplicar em …" do design
+        }
+        navigator_.showCategory(Navigator::kTimbresCategory);
+        navigator_.setSearchText(search);
+        timbres_->setSearch(search);
+        timbres_->setFavoritesOnly(favourites);
+        timbres_->refresh();
+        timbres_->selectNamed(selected);
+        const auto selectedTrack = central_.timeline().selectedTrack();
+        juce::String trackName;
+        if (selectedTrack) {
+            if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+                for (const auto& track : tracks.value()) {
+                    if (track.id == *selectedTrack) {
+                        trackName = juce::String::fromUTF8(track.name.c_str());
+                    }
+                }
+            }
+        }
+        timbres_->setTrackName(trackName);
+    };
+    switch (preview) {
+        case Preview::timbreNavegador: showNav("Base de estrada", {}, false); break;
+        case Preview::timbreNavBusca: showNav("Piano de palco", "pia", false); break;
+        case Preview::timbreNavFavoritos: showNav("Base de estrada", {}, true); break;
+        case Preview::timbreNavNada: showNav({}, "sanfona", false); break;
+        case Preview::timbreNavVazio: showNav({}, {}, false); break;
+        case Preview::timbreNavAusente: showNav("Surf de mola", {}, false); break;
+        case Preview::timbreSalva:
+        case Preview::timbreSalvaIgual: {
+            if (!guitarra) {
+                break;
+            }
+            const auto track = timbres.onTrack(*guitarra);
+            const auto chain = track.ok() ? track.value().chain : std::vector<TimbrePlugin>{};
+            const juce::String initial = preview == Preview::timbreSalva ? "Base com mola" : "Base de estrada";
+            auto dialog = std::make_unique<SaveTimbreDialog>(juce::String{"Guitarra"}, listed, labelsOf(chain), initial);
+            dialog->onCancel = [this] { closeModal(); };
+            showModal(std::move(dialog));
+            break;
+        }
+        case Preview::timbreTroca:
+        case Preview::timbreTrocaAusente: {
+            if (!guitarra) {
+                break;
+            }
+            const auto track = timbres.onTrack(*guitarra);
+            if (!track.ok()) {
+                break;
+            }
+            const std::string enteringName = preview == Preview::timbreTroca ? "Solo sujo" : "Surf de mola";
+            const auto plan = timbres.preview(idNamed(enteringName), *guitarra);
+            const auto entering = plan.ok() ? plan.value().entering : std::vector<TimbrePlugin>{};
+            const std::string current = nameOfId(track.value().id);
+            auto dialog = std::make_unique<ReplaceChainDialog>(juce::String{"Guitarra"}, current, track.value().modified,
+                                                               labelsOf(track.value().chain), juce::String{enteringName},
+                                                               labelsOf(entering), missingLabelsOf(entering));
+            dialog->onCancel = [this] { closeModal(); };
+            showModal(std::move(dialog));
+            break;
+        }
+        case Preview::timbreApaga: {
+            auto dialog = std::make_unique<DeleteTimbreDialog>("Base de estrada");
+            dialog->onCancel = [this] { closeModal(); };
+            showModal(std::move(dialog));
+            break;
+        }
+        default: break;
+    }
 }
 }  // namespace daw::ui

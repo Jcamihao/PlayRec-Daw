@@ -7,14 +7,18 @@
 
 namespace daw::ui {
 namespace {
-constexpr int kTopRow = 44;  // botões de cima: Salvar e favoritos
-constexpr int kGroupHeight = 30;
-constexpr int kRowHeight = 30;
-constexpr int kIndent = 26;
+constexpr int kBand = 34;          // "Nome ▲" e a contagem (a faixa do navegador começa em 48 px)
+constexpr int kButtonsTop = 34;    // Favoritos e + Salvar
+constexpr int kButtonHeight = 22;
+constexpr int kListTop = 65;
+constexpr int kGroupHeight = 26;
+constexpr int kRowHeight = 26;
+constexpr int kIndent = 22;        // nome do timbre; a seta do grupo fica em x 10
 constexpr int kScrollbar = 10;
-constexpr int kPluginHeight = 24;
-constexpr int kButtonHeight = 32;
-constexpr int kMissingNote = 34;
+constexpr int kPluginHeight = 22;
+constexpr int kApplyHeight = 30;
+constexpr int kChainBase = 53;     // título, subtítulo e espaço até a primeira linha da cadeia
+constexpr int kMissingNote = 40;   // texto de "o resto funciona" (duas linhas)
 
 juce::String utf(const std::string& text)
 {
@@ -23,7 +27,7 @@ juce::String utf(const std::string& text)
 
 juce::Rectangle<int> starRect(juce::Rectangle<int> row)
 {
-    return {row.getRight() - 28, row.getY() + 4, 22, 22};
+    return {row.getRight() - 24, row.getY() + 2, 22, 22};
 }
 
 bool pluginMissing(const TimbrePlugin& plugin)
@@ -31,25 +35,10 @@ bool pluginMissing(const TimbrePlugin& plugin)
     return plugin.missing || !plugin.missingFile.empty();
 }
 
-// Mesmo rótulo da cadeia: o tipo do plugin; VST3 mostra o nome dele.
-juce::String pluginLabel(const TimbrePlugin& plugin)
-{
-    return utf(plugin.kind == "vst" ? plugin.name : plugin.kind);
-}
-
 int chainHeightFor(const TimbreInfo& timbre)
 {
-    const int notes = daw::anyMissing(timbre.plugins) ? kMissingNote : 0;
-    return 12 + 20 + 4 + 16 + 8 + static_cast<int>(timbre.plugins.size()) * kPluginHeight + notes + 8 + kButtonHeight + 12;
-}
-
-void drawButton(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& text)
-{
-    g.setColour(token("controle"));
-    g.fillRoundedRectangle(area.toFloat(), 2.0f);
-    g.setColour(token("texto"));
-    g.setFont(fonts::text(13.0f, 600));
-    g.drawText(text, area, juce::Justification::centred, true);
+    const int missing = daw::anyMissing(timbre.plugins) ? kMissingNote : 0;
+    return kChainBase + static_cast<int>(timbre.plugins.size()) * kPluginHeight + missing + 8 + kApplyHeight + 10;
 }
 }  // namespace
 
@@ -65,24 +54,38 @@ private:
 
 TimbresPanel::TimbresPanel(ITimbres& timbres) : timbres_(timbres), body_(std::make_unique<Body>(*this))
 {
-    favourites_.setParts({KeyButton::Part::ofIcon(Icon::star, 14.0f)});
-    favourites_.setTooltip("Mostrar só os favoritos");
+    favourites_.setParts({KeyButton::Part::ofIcon(Icon::star, 12.0f), KeyButton::Part::ofText("Favoritos")});
+    favourites_.setTooltip(juce::String::fromUTF8("Mostrar só os favoritos"));
+    favourites_.setPadding(8);
+    favourites_.setTextPx(12.0f);
     favourites_.onClick = [this] {
         state_.favoritesOnly = !state_.favoritesOnly;
         rebuild();
     };
     save_.setParts({KeyButton::Part::ofText("+ Salvar")});
-    save_.setPadding(14);
-    save_.setTextPx(13.0f);
-    apply_.setParts({KeyButton::Part::ofText("Aplicar")});
-    apply_.setPadding(14);
+    save_.setPadding(10);
+    save_.setTextPx(12.0f);
+    save_.onClick = [this] {
+        if (onSave) {
+            onSave();
+        }
+    };
+    apply_.setPadding(10);
     apply_.setTextPx(13.0f);
-    apply_.setRole(KeyButton::Role::disabled);
-    apply_.setVisible(false);
+    apply_.setRole(KeyButton::Role::solid);
+    apply_.onClick = [this] {
+        if (onApply) {
+            onApply();
+        }
+    };
+    menu_.setParts({KeyButton::Part::ofText("...")});
+    menu_.setPadding(6);
+    menu_.setTextPx(13.0f);
+    menu_.setRole(KeyButton::Role::normal);
 
-    addAndMakeVisible(favourites_);
-    addAndMakeVisible(save_);
-    addAndMakeVisible(apply_);
+    for (auto* button : {&favourites_, &save_, &apply_, &menu_}) {
+        addAndMakeVisible(*button);
+    }
     viewport_.setViewedComponent(body_.get(), false);
     viewport_.setScrollBarThickness(kScrollbar);
     addAndMakeVisible(viewport_);
@@ -113,6 +116,28 @@ void TimbresPanel::setSearch(const juce::String& text)
     rebuild();
 }
 
+void TimbresPanel::setFavoritesOnly(bool on)
+{
+    state_.favoritesOnly = on;
+    rebuild();
+}
+
+void TimbresPanel::selectNamed(const juce::String& name)
+{
+    for (const auto& timbre : all_) {
+        if (utf(timbre.name) == name) {
+            selected_ = timbre.id;
+        }
+    }
+    rebuild();
+}
+
+void TimbresPanel::setTrackName(const juce::String& track)
+{
+    trackName_ = track;
+    resized();
+}
+
 int TimbresPanel::bodyWidth() const
 {
     return std::max(0, getWidth() - kScrollbar);
@@ -121,6 +146,7 @@ int TimbresPanel::bodyWidth() const
 void TimbresPanel::rebuild()
 {
     const auto shown = timbres::visibleTimbres(all_, state_);
+    shownCount_ = static_cast<int>(shown.size());
     groups_ = timbres::groupsOf(all_, state_, collapsed_);
     empty_ = timbres::emptyStateOf(all_.size(), shown.size(), state_);
 
@@ -139,8 +165,9 @@ void TimbresPanel::rebuild()
             emptyAction_ = "Salvar a cadeia da faixa";
             break;
         case timbres::Empty::noSearch:
-            emptyTitle_ = "Nenhum timbre com “" + utf(state_.search) + "”";
-            emptyText_ = state_.favoritesOnly ? "O filtro Favoritos também está ligado." : "A busca procura no nome do timbre.";
+            emptyTitle_ = juce::String::fromUTF8("Nenhum timbre com “") + utf(state_.search) + juce::String::fromUTF8("”");
+            emptyText_ = state_.favoritesOnly ? juce::String::fromUTF8("O filtro Favoritos também está ligado.")
+                                              : juce::String::fromUTF8("A busca procura no nome do timbre.");
             emptyAction_ = "Limpar";
             break;
         case timbres::Empty::noFavorites:
@@ -161,10 +188,17 @@ void TimbresPanel::resized()
     const int w = getWidth();
     const int h = getHeight();
     chainHeight_ = chain_ ? chainHeightFor(*chain_) : 0;
-    favourites_.setBounds(w - 8 - 36, 6, 36, 32);
-    save_.setBounds(8, 6, std::max(0, w - 8 - 36 - 6 - 8), 32);
-    viewport_.setBounds(0, kTopRow, w, std::max(0, h - kTopRow - chainHeight_));
-    apply_.setBounds(8, h - 12 - kButtonHeight, std::max(0, w - 16), kButtonHeight);
+    const int saveWidth = 74;
+    const int favWidth = 84;
+    save_.setBounds(w - 8 - saveWidth, kButtonsTop, saveWidth, kButtonHeight);
+    favourites_.setBounds(save_.getX() - 6 - favWidth, kButtonsTop, favWidth, kButtonHeight);
+    viewport_.setBounds(0, kListTop, w, std::max(0, h - kListTop - chainHeight_));
+    const int top = h - chainHeight_;
+    menu_.setBounds(w - 8 - 26, top + 9, 26, 24);
+    menu_.setVisible(chain_.has_value());
+    apply_.setBounds(10, h - 10 - kApplyHeight, std::max(0, w - 20), kApplyHeight);
+    apply_.setParts({KeyButton::Part::ofText(trackName_.isEmpty() ? juce::String{"Aplicar"} : "Aplicar em " + trackName_)});
+    apply_.setRole(trackName_.isEmpty() ? KeyButton::Role::disabled : KeyButton::Role::solid);
     apply_.setVisible(chain_.has_value());
     layoutList();
 }
@@ -175,7 +209,8 @@ void TimbresPanel::layoutList()
     const int width = bodyWidth();
     int y = 0;
     if (empty_ != timbres::Empty::none) {
-        hits_.push_back({Kind::action, {12, 104, std::max(0, width - 24), kButtonHeight}, -1, -1});
+        const int actionWidth = static_cast<int>(fonts::text(13.0f, 600).getStringWidthFloat(emptyAction_)) + 28;
+        hits_.push_back({Kind::action, {(width - actionWidth) / 2, 124, actionWidth, kButtonHeight + 4}, -1, -1});
         listHeight_ = 0;
     } else {
         for (int g = 0; g < static_cast<int>(groups_.size()); ++g) {
@@ -201,9 +236,31 @@ void TimbresPanel::layoutList()
 void TimbresPanel::paint(juce::Graphics& g)
 {
     g.fillAll(token("fundo"));
+    paintHeader(g);
     if (chain_) {
         paintChain(g);
     }
+}
+
+void TimbresPanel::paintHeader(juce::Graphics& g) const
+{
+    const int w = getWidth();
+    g.setColour(token("superficie"));
+    g.fillRect(0, 0, w, kBand);
+    g.setColour(token("borda"));
+    g.fillRect(0, kBand - 1, w, 1);
+    g.setColour(token("texto"));
+    g.setFont(fonts::text(12.0f, 600));
+    g.drawText("Nome", juce::Rectangle<int>{10, 0, 60, kBand}, juce::Justification::centredLeft, false);
+    juce::Path arrow;
+    arrow.startNewSubPath(56.0f, 15.0f);
+    arrow.lineTo(62.0f, 15.0f);
+    arrow.lineTo(59.0f, 11.0f);
+    arrow.closeSubPath();
+    g.setColour(token("texto-apoio"));
+    g.fillPath(arrow);
+    g.setFont(fonts::text(12.0f, 500));
+    g.drawText(juce::String{shownCount_}, juce::Rectangle<int>{w - 40, 0, 32, kBand}, juce::Justification::centredRight, false);
 }
 
 void TimbresPanel::paintChain(juce::Graphics& g) const
@@ -218,28 +275,36 @@ void TimbresPanel::paintChain(juce::Graphics& g) const
 
     g.setColour(token("texto"));
     g.setFont(fonts::text(14.0f, 600));
-    g.drawFittedText(utf(timbre.name), {12, top + 12, w - 24, 20}, juce::Justification::centredLeft, 1, 0.9f);
+    g.drawFittedText(utf(timbre.name), {10, top + 9, w - 46, 20}, juce::Justification::centredLeft, 1, 0.9f);
     g.setColour(token("texto-apoio"));
     g.setFont(fonts::text(12.0f, 400));
     const auto sub = utf(timbre.group) + ", " + juce::String(static_cast<int>(timbre.plugins.size())) + " plugins";
-    g.drawFittedText(sub, {12, top + 34, w - 24, 16}, juce::Justification::centredLeft, 1, 0.9f);
+    g.drawFittedText(sub, {10, top + 31, w - 20, 16}, juce::Justification::centredLeft, 1, 0.9f);
 
-    int y = top + 54;
-    for (const auto& plugin : timbre.plugins) {
-        const juce::Rectangle<int> line{8, y, std::max(0, w - 16), 22};
-        if (pluginMissing(plugin)) {
-            g.setColour(token("aviso-fundo"));
-            g.fillRoundedRectangle(line.toFloat(), 2.0f);
-        }
+    int y = top + kChainBase;
+    for (std::size_t i = 0; i < timbre.plugins.size(); ++i) {
+        const auto& plugin = timbre.plugins[i];
+        const juce::Rectangle<int> line{8, y, std::max(0, w - 16), kPluginHeight};
+        g.setColour(token(pluginMissing(plugin) ? "aviso-fundo" : "campo"));
+        g.fillRect(line);
+        g.setColour(token(pluginMissing(plugin) ? "aviso" : "texto-apoio"));
+        g.setFont(fonts::text(11.0f, 500));
+        g.drawText(juce::String{static_cast<int>(i + 1)}, line.withWidth(16).translated(2, 0), juce::Justification::centred, false);
         g.setColour(token("texto"));
         g.setFont(fonts::text(12.0f, 400));
-        g.drawFittedText(pluginLabel(plugin), line.withTrimmedLeft(26), juce::Justification::centredLeft, 1, 0.9f);
+        g.drawFittedText(utf(timbres::pluginName(plugin)), line.withTrimmedLeft(22).withTrimmedRight(pluginMissing(plugin) ? 56 : 4),
+                         juce::Justification::centredLeft, 1, 0.9f);
+        if (pluginMissing(plugin)) {
+            g.setColour(token("aviso"));
+            g.setFont(fonts::text(11.0f, 600));
+            g.drawText("Ausente", line.withTrimmedRight(6), juce::Justification::centredRight, false);
+        }
         y += kPluginHeight;
     }
     if (daw::anyMissing(timbre.plugins)) {
         g.setColour(token("texto-apoio"));
         g.setFont(fonts::text(12.0f, 400));
-        g.drawFittedText("O resto funciona. No lugar do ausente, o som passa direto.", {12, y + 6, w - 24, 28},
+        g.drawFittedText("O resto funciona. No lugar do ausente, o som passa direto.", {10, y + 8, w - 20, 32},
                          juce::Justification::topLeft, 2, 0.9f);
     }
 }
@@ -250,27 +315,27 @@ void TimbresPanel::paintList(juce::Graphics& g)
     if (empty_ != timbres::Empty::none) {
         const int width = bodyWidth() - 24;
         g.setColour(token("texto"));
-        g.setFont(fonts::title(16.0f));
-        g.drawFittedText(emptyTitle_, {12, 24, width, 22}, juce::Justification::centredLeft, 2, 0.8f);
+        g.setFont(fonts::title(15.0f));
+        g.drawFittedText(emptyTitle_, {12, 36, width, 40}, juce::Justification::centred, 2, 0.8f);
         g.setColour(token("texto-apoio"));
         g.setFont(fonts::text(13.0f, 400));
-        g.drawFittedText(emptyText_, {12, 50, width, 48}, juce::Justification::topLeft, 3);
+        g.drawFittedText(emptyText_, {12, 80, width, 36}, juce::Justification::centredTop, 2, 0.9f);
     }
     for (const auto& hit : hits_) {
         if (hit.kind == Kind::group) {
             const auto& group = groups_[static_cast<std::size_t>(hit.group)];
             const auto b = hit.bounds.toFloat();
-            const float cx = b.getX() + 14.0f;
+            const float cx = b.getX() + 13.0f;
             const float cy = b.getCentreY();
             juce::Path arrow;
             if (group.open) {
-                arrow.startNewSubPath(cx - 4.5f, cy - 2.0f);
+                arrow.startNewSubPath(cx - 4.0f, cy - 2.0f);
                 arrow.lineTo(cx, cy + 2.5f);
-                arrow.lineTo(cx + 4.5f, cy - 2.0f);
+                arrow.lineTo(cx + 4.0f, cy - 2.0f);
             } else {
-                arrow.startNewSubPath(cx - 2.0f, cy - 4.5f);
+                arrow.startNewSubPath(cx - 2.0f, cy - 4.0f);
                 arrow.lineTo(cx + 2.5f, cy);
-                arrow.lineTo(cx - 2.0f, cy + 4.5f);
+                arrow.lineTo(cx - 2.0f, cy + 4.0f);
             }
             g.setColour(token("texto-apoio"));
             g.strokePath(arrow, juce::PathStrokeType{1.6f});
@@ -287,21 +352,25 @@ void TimbresPanel::paintList(juce::Graphics& g)
             const bool missing = daw::anyMissing(timbre.plugins);
             if (selected) {
                 g.setColour(token("controle-ativo"));
-                g.fillRect(hit.bounds);
+                g.fillRect(hit.bounds.reduced(4, 0));
             }
             g.setColour(token("texto"));
-            g.setFont(fonts::text(13.0f, selected ? 600 : 400));
-            const int textRight = hit.bounds.getRight() - (missing ? 58 : 32);
-            g.drawFittedText(utf(timbre.name), {kIndent, hit.bounds.getY(), std::max(0, textRight - kIndent), hit.bounds.getHeight()},
-                             juce::Justification::centredLeft, 1, 0.9f);
+            g.setFont(fonts::text(13.0f, selected ? 600 : 500));
+            const int textLeft = kIndent + (missing ? 16 : 0);
+            const int textRight = hit.bounds.getRight() - 30;
             if (missing) {
-                drawIcon(g, Icon::warning, {static_cast<float>(hit.bounds.getRight() - 50), hit.bounds.getY() + 8.0f, 14.0f, 14.0f},
-                         token("aviso"));
+                drawIcon(g, Icon::warning, {static_cast<float>(kIndent), hit.bounds.getY() + 6.0f, 13.0f, 13.0f}, token("aviso"));
             }
-            drawIcon(g, timbre.favorite ? Icon::star : Icon::starLine, starRect(hit.bounds).toFloat().reduced(2.0f),
+            g.drawFittedText(utf(timbre.name), {textLeft, hit.bounds.getY(), std::max(0, textRight - textLeft), hit.bounds.getHeight()},
+                             juce::Justification::centredLeft, 1, 0.9f);
+            drawIcon(g, timbre.favorite ? Icon::star : Icon::starLine, starRect(hit.bounds).toFloat().reduced(3.0f),
                      timbre.favorite || selected ? token("texto") : token("texto-apoio"));
         } else if (hit.kind == Kind::action) {
-            drawButton(g, hit.bounds, emptyAction_);
+            g.setColour(token("controle"));
+            g.fillRoundedRectangle(hit.bounds.toFloat(), 2.0f);
+            g.setColour(token("texto"));
+            g.setFont(fonts::text(13.0f, 600));
+            g.drawText(emptyAction_, hit.bounds, juce::Justification::centred, true);
         }
     }
 }
@@ -359,7 +428,11 @@ void TimbresPanel::runEmptyAction()
             state_.favoritesOnly = false;
             rebuild();
             break;
-        case timbres::Empty::noTimbres:  // "Salvar" entra na fatia de salvar (T3)
+        case timbres::Empty::noTimbres:
+            if (onSave) {
+                onSave();
+            }
+            break;
         case timbres::Empty::none:
             break;
     }

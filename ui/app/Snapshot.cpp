@@ -17,8 +17,12 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "core/ports/ISampler.h"
+#include "core/ports/ITimbres.h"
+
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -105,6 +109,21 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFullSolo, "mixer-tela-cheia-solo"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFullGroup, "mixer-tela-cheia-grupo-aberto"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFullGroupShut, "mixer-tela-cheia-grupo-recolhido"});
+    // Navegador de timbres (mockup Navegador, modo timbres) e diálogos (Salvar, Trocar, Apagar), 1920x1080 do design
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreNavegador, "timbre-navegador"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreNavBusca, "timbre-navegador-busca"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreNavFavoritos, "timbre-navegador-favoritos"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreNavNada, "timbre-navegador-nada"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreNavVazio, "timbre-navegador-vazio"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreNavAusente, "timbre-navegador-ausente"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreNavegador, "timbre-navegador-estreito", -1, 0, 240});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreSalva, "timbre-salva"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreSalvaIgual, "timbre-salva-igual"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreTroca, "timbre-troca"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreTrocaAusente, "timbre-troca-ausente"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreApaga, "timbre-apaga"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreMinimaSalva, "timbre-minima-salva", 0, 0, 0, 250});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreMinimaTroca, "timbre-minima-troca", 0, 0, 0, 250});
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
@@ -173,7 +192,7 @@ std::vector<Shot> shotList()
 }
 
 // Escreve um WAV mudo: o clipe importado tem a duração do compasso (96 BPM, 4/4), e a forma de onda é a do design.
-bool writeSilence(const juce::File& file, double seconds)
+bool writeSilence(const juce::File& file, double seconds, bool impulse = false)
 {
     constexpr double kRate = 8000.0;
     const int samples = static_cast<int>(std::lround(seconds * kRate));
@@ -191,6 +210,9 @@ bool writeSilence(const juce::File& file, double seconds)
     }
     juce::AudioBuffer<float> silence{1, samples};
     silence.clear();
+    if (impulse) {
+        silence.setSample(0, 0, 1.0f);  // IR de um impulso: o gabinete aceita o arquivo
+    }
     return writer->writeFromAudioSampleBuffer(silence, 0, samples);
 }
 
@@ -204,6 +226,150 @@ juce::File silenceFile(const juce::File& media, const char* name, double seconds
 bool ensureSilence(const juce::File& file, double seconds)
 {
     return file.existsAsFile() || writeSilence(file, seconds);
+}
+
+// Biblioteca de timbres do snapshot: fica na pasta de saída se DAW_TIMBRES_DIR não veio do ambiente (nunca em Documentos).
+void ensureTimbreLibrary(const juce::File& outputDir)
+{
+    if (juce::SystemStats::getEnvironmentVariable("DAW_TIMBRES_DIR", {}).isNotEmpty()) {
+        return;
+    }
+    const auto folder = outputDir.getChildFile(juce::String::fromUTF8("timbres-lib"));
+    folder.createDirectory();
+#if JUCE_WINDOWS
+    _putenv_s("DAW_TIMBRES_DIR", folder.getFullPathName().toRawUTF8());
+#else
+    setenv("DAW_TIMBRES_DIR", folder.getFullPathName().toRawUTF8(), 1);
+#endif
+}
+
+void clearTimbres(Backend& backend)
+{
+    for (const auto& timbre : backend.timbres().list()) {
+        backend.timbres().remove(timbre.id);
+    }
+}
+
+// Os 15 timbres do design (mockup Navegador). Cada um é montado numa faixa temporária, salvo e a faixa sai.
+// Surf de mola aponta o gabinete para um arquivo que some depois de salvo: fica ausente, como no design.
+void seedTimbres(Backend& backend, const juce::File& outputDir)
+{
+    struct Seed {
+        const char* name;
+        const char* group;
+        bool favorite;
+        bool instrument;  // sampler: faixa MIDI
+        std::vector<EffectKind> chain;
+        bool missingIr;
+    };
+    using K = EffectKind;
+    const std::vector<Seed> seeds{
+        {"Violão de praia", "Violão", false, false, {K::eq3, K::reverb}, false},
+        {"Dedilhado seco", "Violão", false, false, {K::compressor, K::eq3}, false},
+        {"Quarto à tarde", "Violão", false, false, {K::reverb, K::delay}, false},
+        {"Base de estrada", "Guitarra", true, false, {K::drive, K::amp, K::cabinet, K::geq10, K::compressor}, false},
+        {"Limpo com eco", "Guitarra", false, false, {K::amp, K::delay}, false},
+        {"Solo sujo", "Guitarra", false, false, {K::drive, K::amp, K::cabinet, K::delay, K::reverb}, false},
+        {"Surf de mola", "Guitarra", false, false, {K::amp, K::cabinet, K::reverb}, true},
+        {"Rig de palco", "Guitarra", false, false, {K::drive, K::cabinet, K::compressor}, false},
+        {"Piano de palco", "Piano", false, true, {K::compressor, K::reverb}, false},
+        {"Piano de igreja", "Piano", true, true, {K::reverb}, false},
+        {"Piano de sala", "Piano", false, true, {K::eq3}, false},
+        {"Baixo redondo", "Outros", false, false, {K::eq5, K::compressor}, false},
+        {"Voz de frente", "Outros", true, false, {K::eq3, K::compressor, K::reverb}, false},
+        {"Bateria de sala", "Outros", false, false, {K::compressor, K::eq5}, false},
+        {"Kit de ensaio", "Outros", false, false, {K::compressor}, false},
+    };
+    clearTimbres(backend);
+    const auto ir = outputDir.getChildFile(juce::String::fromUTF8("ir-sumido.wav"));
+    for (const auto& seed : seeds) {
+        const auto added = backend.tracks().add(seed.instrument ? TrackKind::midi : TrackKind::audio, "Semente");
+        if (!added.ok()) {
+            std::cerr << "snapshot: semente " << seed.name << ": " << added.error().message << std::endl;
+            continue;
+        }
+        const auto track = added.value();
+        if (seed.instrument) {
+            backend.samplers().add(track);
+        }
+        for (const auto kind : seed.chain) {
+            const auto effect = backend.effects().add(track, kind);
+            if (!effect.ok()) {
+                std::cerr << "snapshot: semente " << seed.name << ": efeito " << effectKindName(kind) << " não adicionado" << std::endl;
+                continue;
+            }
+            if (seed.missingIr && kind == K::cabinet) {
+                writeSilence(ir, 0.1, true);
+                backend.effects().setIr(effect.value(), toPath(ir).string());
+            }
+        }
+        const auto saved = backend.timbres().save(track, seed.name, seed.group, seed.favorite, false);
+        if (!saved.ok()) {
+            std::cerr << "snapshot: timbre " << seed.name << ": " << saved.error().message << std::endl;
+        }
+        backend.tracks().remove(track);
+    }
+    ir.deleteFile();
+}
+
+Id trackNamed(Backend& backend, const char* name, bool& found)
+{
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            if (track.name == name) {
+                found = true;
+                return track.id;
+            }
+        }
+    }
+    found = false;
+    return Id{};
+}
+
+std::string timbreIdNamed(Backend& backend, const char* name)
+{
+    for (const auto& timbre : backend.timbres().list()) {
+        if (timbre.name == name) {
+            return timbre.id;
+        }
+    }
+    return {};
+}
+
+// Cadeia da faixa Guitarra nas cenas de diálogo: Salvar (Amplificador), Salvar igual (Base de estrada),
+// Trocar (Base de estrada alterada) e Trocar ausente (Amplificador, sem timbre). Nas outras cenas, a faixa fica sem plugins.
+void prepareTimbreScene(Backend& backend, Preview preview)
+{
+    bool found = false;
+    const auto guitarra = trackNamed(backend, "Guitarra", found);
+    if (!found) {
+        return;
+    }
+    if (const auto effects = backend.effects().list(guitarra); effects.ok()) {
+        for (const auto& effect : effects.value()) {
+            backend.effects().remove(effect.id);
+        }
+    }
+    const auto addAmp = [&] { backend.effects().add(guitarra, EffectKind::amp); };
+    switch (preview) {
+        case Preview::timbreSalva:
+        case Preview::timbreTrocaAusente: addAmp(); break;
+        case Preview::timbreSalvaIgual:
+        case Preview::timbreMinimaSalva: backend.timbres().apply(timbreIdNamed(backend, "Base de estrada"), guitarra); break;
+        case Preview::timbreTroca:
+        case Preview::timbreMinimaTroca: {
+            backend.timbres().apply(timbreIdNamed(backend, "Base de estrada"), guitarra);
+            // alteração na cadeia: o drive sobe 3 dB, então o timbre fica "alterado"
+            if (const auto effects = backend.effects().list(guitarra); effects.ok() && !effects.value().empty()) {
+                if (const auto* spec = fx::specOf(EffectKind::drive)) {
+                    const auto& control = spec->controls.front();
+                    backend.effects().setParam(effects.value().front().id, control.key, fx::toEngine(control.map, control.def + 3.0));
+                }
+            }
+            break;
+        }
+        default: backend.timbres().detach(guitarra); break;  // as outras cenas não mostram timbre na faixa
+    }
 }
 
 // Cenas da Session (mockup Grade): clipes de áudio (WAV mudo) e MIDI nas faixas do exemplo.
@@ -552,13 +718,23 @@ int runSnapshot(const juce::File& outputDir)
     if (fresh) {
         populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
     }
+    ensureTimbreLibrary(outputDir);
+    seedTimbres(backend, outputDir);
+    const auto only = juce::SystemStats::getEnvironmentVariable("DAW_SNAPSHOT_SOMENTE", {});  // só as cenas com este prefixo
     int written = 0;
     for (const auto& shot : shotList()) {
+        if (only.isNotEmpty() && !shot.name.startsWith(only)) {
+            continue;
+        }
         ThemeStore::instance().select(shot.theme, false);
+        if (shot.preview == Preview::timbreNavVazio) {
+            clearTimbres(backend);
+        }
         if (shot.sample) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         prepareScene(backend, shot.preview, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        prepareTimbreScene(backend, shot.preview);
         if (shot.fx >= 0) {
             setOnlyEffect(backend, fx::fxSpecs()[static_cast<std::size_t>(shot.fx)]);
         }
@@ -592,6 +768,9 @@ int runSnapshot(const juce::File& outputDir)
         }
         if (shot.tracks > 0) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        }
+        if (shot.preview == Preview::timbreNavVazio) {
+            seedTimbres(backend, outputDir);
         }
     }
     // a cena "vazio" tira as faixas: devolve o exemplo para o próximo snapshot

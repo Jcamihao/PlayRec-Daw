@@ -57,3 +57,26 @@ Branch `feat/timbres`. Feito: motor, porta, console e testes. Telas não feitas:
 - Não verificado: visual contra o mockup (sem cena de snapshot para diálogos de timbre ainda); texto do botão "Trocar" e
   aviso de plugin ausente são redação própria (o mockup só dá "Salvar a atual antes", "Substituir", "Salvar e trocar", "Apagar").
 - "Salvar e trocar" (fluxo de Salvar a atual antes) fica para a T3.
+
+## T1 e T2 visual (cenas timbre-*, snapshot)
+
+- Cenas: `timbre-navegador`, `-busca`, `-favoritos`, `-nada`, `-vazio`, `-ausente`, `-estreito` (240 px), `timbre-salva`, `-salva-igual`, `-troca`, `-troca-ausente`, `-apaga`, `timbre-minima-salva`, `-minima-troca`.
+- Biblioteca de exemplo: 15 timbres do design, montados e salvos pela própria cena (`seedTimbres`). Sem `DAW_TIMBRES_DIR` no ambiente, o snapshot usa `<saída>/timbres-lib`; nunca Documentos.
+- Filtro para rodar só um grupo: `DAW_SNAPSHOT_SOMENTE=timbre-`.
+- Ajustes feitos: cabeçalho "Nome ▲ N" no próprio painel; "Favoritos" e "+ Salvar" com texto; caixa da cadeia com "..." e "Aplicar em <faixa>"; estado vazio com botão abaixo do texto; Salvar com grupos em barra, cadeia em linhas e aviso; Trocar em duas colunas (Sai/Entra), aviso de ausente e texto que quebra linha; Apagar em vermelho (gravacao); fontes com acento (sem mojibake).
+
+## Diferenças do design (T1 e T2, verificadas no snapshot)
+
+- Rail de categorias (86 px, rótulo embaixo) é o do navegador geral; o mockup tem 128 px com ícone e nome ao lado. Não mexido nesta fatia (afeta todas as categorias).
+- Mockup tem "Lugares" (Biblioteca, Gravações, Downloads, + Pasta) no rail: o navegador ainda não tem.
+- "Surf de mola": o design tem "Reverb de mola" ausente (VST). A porta não cria VST ausente, então a cena usa o Gabinete IR com arquivo sumido. Mesmo aviso, outro plugin.
+- "Piano de palco": o design tem "Piano elétrico" e "Chorus". Na cena: "Sampler", "Compressor", "Reverb" (o motor não tem Chorus nem instrumentos com nome de piano).
+- Banner "Sem entrada de áudio" some nas cenas timbre (o snapshot não tem dispositivo; o mockup não tem o aviso).
+- Botão "Favoritos" ligado: fundo claro sólido; o mockup usa sublinhado laranja. Estilo "ligado" do KeyButton não ajustado.
+- Fonte: IBM Plex Sans; os PNG de referência do mockup offline saem em serifa (ignorado).
+- Cena "timbre-navegador-estreito" (240 px): só conferido de relance, sem ajuste fino.
+
+## Não verificado nesta fase
+
+- Comparação pixel a pixel: conferida a olho contra os PNG do Chrome headless (`daw-test/timbres/mock-*.png`).
+- Clique, teclado e arrasto: fora do snapshot (T3 em diante).

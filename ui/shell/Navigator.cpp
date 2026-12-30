@@ -220,9 +220,15 @@ bool Navigator::showingPanel() const
     return open_ && panel_ != nullptr && selected_ == panelCategory_;
 }
 
+void Navigator::showCategory(int index)
+{
+    select(index);
+}
+
 void Navigator::select(int index)
 {
     selected_ = index;
+    search_.setTextToShowWhenEmpty(index == kTimbresCategory ? "Buscar timbre" : "Buscar", token("texto-apoio"));
     if (!open_ && onToggle) {
         onToggle();  // categoria no trilho recolhido abre o painel nela
     } else {
@@ -289,6 +295,9 @@ void Navigator::paint(juce::Graphics& g)
     auto content = juce::Rectangle<int>{rail, kHeaderHeight, w - rail - 1, getHeight() - kHeaderHeight};
     g.setColour(token("fundo"));
     g.fillRect(content);
+    if (showingPanel()) {
+        return;  // o conteúdo da categoria desenha o próprio cabeçalho e o corpo
+    }
     auto header = content.removeFromTop(kContentHeaderHeight);
     g.setColour(token("superficie"));
     g.fillRect(header);
@@ -297,9 +306,6 @@ void Navigator::paint(juce::Graphics& g)
     g.setColour(token("texto"));
     g.setFont(fonts::title(16.0f));
     g.drawText(kCategories[static_cast<size_t>(selected_)].name, header.withTrimmedLeft(10), juce::Justification::centredLeft, true);
-    if (showingPanel()) {
-        return;  // o conteúdo da categoria é um componente próprio
-    }
 
     // Estado vazio, acima dos botões que resized() posicionou.
     const auto text = content.reduced(20, 0).toFloat();
@@ -327,8 +333,7 @@ void Navigator::resized()
     search_.setBounds(open_ ? juce::Rectangle<int>{40, 11, std::max(0, fieldWidth - 36), 26} : juce::Rectangle<int>{});
     search_.setVisible(open_);
     if (panel_ != nullptr) {
-        const int top = kHeaderHeight + kContentHeaderHeight;
-        panel_->setBounds(rail, top, std::max(0, w - rail - 1), std::max(0, getHeight() - top));
+        panel_->setBounds(rail, kHeaderHeight, std::max(0, w - rail - 1), std::max(0, getHeight() - kHeaderHeight));
         panel_->setVisible(showingPanel());
     }
     toggle_.setBounds(open_ ? juce::Rectangle<int>{w - 36, 8, 28, 32} : juce::Rectangle<int>{(w - 32) / 2, 8, 32, 32});

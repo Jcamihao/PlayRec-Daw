@@ -80,6 +80,20 @@ int main()
     check(emptyStateOf(5, 0, fav2) == Empty::noFavorites, "favoritos sem resultado");
     check(emptyStateOf(5, 1, fav2) == Empty::none, "com resultado não é vazio");
 
+    // Nome do plugin na cadeia: o do design; VST3 mostra o nome dele.
+    daw::TimbrePlugin p;
+    p.kind = "drive";
+    check(pluginName(p) == "Overdrive", "drive vira Overdrive");
+    p.kind = "ir";
+    check(pluginName(p) == "Gabinete IR", "ir vira Gabinete IR");
+    p.kind = "geq10";
+    check(pluginName(p) == "EQ gráfico", "geq10 vira EQ gráfico");
+    p.kind = "vst";
+    p.name = "Reverb de mola";
+    check(pluginName(p) == "Reverb de mola", "vst mostra o nome");
+    p.kind = "xyz";
+    check(pluginName(p) == "xyz", "tipo desconhecido fica cru");
+
     if (failures == 0) {
         std::cout << "timbre_list_test: ok\n";
     }
