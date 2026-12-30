@@ -138,8 +138,17 @@ void ChainView::rebuild()
         }
     }
     std::string signature = std::to_string(track_) + tag.name.toStdString() + std::to_string(tag.fill.getARGB());
-    const auto instrument = hasTrack_ ? backend_.instruments().on(track_) : std::nullopt;
-    signature += "|i" + std::to_string(instrument.value_or(0));
+    midi_ = tracks.ok() && std::any_of(tracks.value().begin(), tracks.value().end(), [this](const auto& info) {
+                return info.id == track_ && info.kind == TrackKind::midi;
+            });
+    const auto current = midi_ ? backend_.instruments().current(track_) : TrackInstrument{};
+    const auto* load = midi_ && controller_ != nullptr ? controller_->loadOn(track_) : nullptr;
+    // um VST abrindo toma o lugar do instrumento antigo, que segue tocando
+    const auto instrument = hasTrack_ && load == nullptr ? backend_.instruments().on(track_) : std::nullopt;
+    signature += "|i" + std::to_string(current.id) + current.name + (midi_ ? "m" : "");
+    if (load != nullptr) {
+        signature += "|l" + load->next.identifier + (load->failed ? "f" : load->slow(InstrumentController::now()) ? "s" : "c");
+    }
     for (const auto& effect : effects) {
         signature += "|" + std::to_string(effect.id) + (fx::specOf(effect.kind) ? "" : effect.enabled ? "+" : "-");
     }
@@ -160,6 +169,16 @@ void ChainView::rebuild()
         instrument_->setVisible(false);
         retired_.push_back(std::move(instrument_));
     }
+    if (card_) {
+        card_->setVisible(false);
+        retired_.push_back(std::move(card_));
+    }
+    if (!instrument) {
+        card_ = makeCard();
+        if (card_) {
+            content_.addAndMakeVisible(*card_);
+        }
+    }
     if (instrument) {
         instrument_ = makeInstrumentView(backend_, *instrument, false);
         if (instrument_) {
@@ -176,6 +195,11 @@ void ChainView::rebuild()
             instrument_->onOpen = [this, id = *instrument] {
                 if (onOpen) {
                     onOpen(id);
+                }
+            };
+            instrument_->onSwap = [this](juce::Point<int> at) {
+                if (onInstrumentMenu && instrument_) {
+                    onInstrumentMenu(track_, *instrument_, at);
                 }
             };
             content_.addAndMakeVisible(*instrument_);
@@ -214,15 +238,55 @@ void ChainView::rebuild()
     repaint();
 }
 
+std::unique_ptr<InstrumentCard> ChainView::makeCard()
+{
+    if (!midi_ || controller_ == nullptr) {
+        return nullptr;
+    }
+    const auto current = backend_.instruments().current(track_);
+    const auto* load = controller_->loadOn(track_);
+    if (load == nullptr && current.source != InstrumentSource::none && current.source != InstrumentSource::vst) {
+        return nullptr;
+    }
+    const auto mode = load != nullptr                         ? InstrumentCard::Mode::load
+                      : current.source == InstrumentSource::vst ? InstrumentCard::Mode::vst
+                                                                : InstrumentCard::Mode::empty;
+    auto card = std::make_unique<InstrumentCard>(mode, current, load != nullptr ? *load : InstrumentLoad{},
+                                                 InstrumentController::now());
+    auto* const raw = card.get();
+    const Id track = track_;
+    card->onSwap = [this, track, raw](juce::Point<int> at) {
+        if (onInstrumentMenu) {
+            onInstrumentMenu(track, *raw, at);
+        }
+    };
+    card->onPick = [this, track](const InstrumentChoice& choice) { controller_->choose(track, choice); };
+    card->onCancel = [this, track] { controller_->cancel(track); };
+    card->onRetry = [this, track] { controller_->retry(track); };
+    card->onOpenWindow = [this, id = current.id] {
+        const auto status = backend_.plugins().showWindow(id);
+        if (onStatus) {
+            onStatus(status);
+        }
+    };
+    return card;
+}
+
+juce::Component* ChainView::firstPiece() const
+{
+    return instrument_ ? static_cast<juce::Component*>(instrument_.get()) : card_.get();
+}
+
 int ChainView::firstPieceX() const
 {
-    return instrument_ ? kLeft + instrument_->preferredWidth() + kGap : kLeft;
+    const int width = instrument_ ? instrument_->preferredWidth() : card_ ? card_->preferredWidth() : 0;
+    return width > 0 ? kLeft + width + kGap : kLeft;
 }
 
 void ChainView::layout()
 {
-    if (instrument_) {
-        instrument_->setBounds(kLeft, 6, instrument_->preferredWidth(), InstrumentView::kCardHeight);
+    if (auto* first = firstPiece()) {
+        first->setBounds(kLeft, 6, firstPieceX() - kLeft - kGap, InstrumentView::kCardHeight);
     }
     int x = firstPieceX();
     for (auto& piece : pieces_) {

@@ -36,6 +36,7 @@ public:
     std::function<void()> onChanged;  // fim de um gesto que escreveu no projeto
     std::function<void()> onOpen;     // peça: abrir a janela
     std::function<void()> onClose;    // janela: fechar
+    std::function<void(juce::Point<int>)> onSwap;  // peça: trocar o instrumento; ponto onde o menu abre
 
     void paint(juce::Graphics& g) override;
     void resized() override { layoutBody(); }
@@ -84,6 +85,7 @@ private:
     juce::Rectangle<float> powerArea() const;
     juce::Rectangle<float> menuArea() const;
     juce::Rectangle<float> openArea() const;
+    juce::Rectangle<float> swapArea() const;
     juce::Rectangle<float> closeArea() const;
     juce::Rectangle<float> defaultsArea() const;
     void showMenu();

@@ -185,6 +185,39 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::instrumentMenu, "instrumento-menu", -1, 0, 0, 0, false, -1, 0, false, 9});
     shots.push_back({"espaco", 1024, 600, Preview::fxChain, "drum-cadeia-1024x600", -1, 0, 0, 0, false, -1, 0, false, 1});
     shots.push_back({"royal", 1920, 1080, Preview::fxWindow, "sfz-janela-royal", -1, 0, 0, 0, false, -1, 0, false, 4});
+    // escolha de instrumento (mockups Ins*, MenuInstrumento) e carga de VST (Car*)
+    struct Scene {
+        Preview preview;
+        const char* name;
+        int inst;
+    };
+    const Scene scenes[] = {{Preview::fxChain, "ins-sem-instrumento", 10},
+                            {Preview::fxChain, "ins-vst", 11},
+                            {Preview::instrumentPick, "ins-menu", 4},
+                            {Preview::instrumentPick, "ins-menu-sem", 10},
+                            {Preview::instrumentPick, "ins-menu-vst", 11},
+                            {Preview::instrumentSearch, "ins-busca", 4},
+                            {Preview::instrumentNotFound, "ins-nada", 4},
+                            {Preview::instrumentLoading, "car-trocando", 4},
+                            {Preview::instrumentLoading, "car-primeiro", 10},
+                            {Preview::instrumentSlow, "car-demora", 4},
+                            {Preview::instrumentFailed, "car-falha", 10},
+                            {Preview::noticePlaced, "ins-trocado", 4},
+                            {Preview::noticeRemoved, "ins-tirado", 10},
+                            {Preview::noticeFailed, "car-falhou", 4},
+                            {Preview::noticeAudio, "ins-faixa-audio", 4}};
+    for (const auto& scene : scenes) {
+        shots.push_back({"espaco", 1920, 1080, scene.preview, scene.name, -1, 0, 0, 0, false, -1, 0, false, scene.inst});
+    }
+    for (const auto* theme : {"realeza", "marinho", "royal"}) {
+        shots.push_back({theme, 1920, 1080, Preview::instrumentPick, juce::String{"ins-menu-"} + theme, -1, 0, 0, 0, false, -1,
+                         0, false, 4});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::fxChain, "ins-sem-1024x600", -1, 0, 0, 0, false, -1, 0, false, 10});
+    shots.push_back({"espaco", 1024, 600, Preview::instrumentPick, "ins-menu-1024x600", -1, 0, 0, 0, false, -1, 0, false, 4});
+    shots.push_back({"espaco", 1024, 600, Preview::instrumentLoading, "car-1024x600", -1, 0, 0, 0, false, -1, 0, false, 4});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFull, "ins-mixer", -1, 0, 0, 0, false, -1, 0, false, 4});
+    shots.push_back({"espaco", 1920, 1080, Preview::trackMenu, "ins-faixa-menu", -1, 0, 0, 0, false, -1, 0, false, 4});
     // Faixas: 1, 7 e 20, em 1024x600, 1920x1080 e 3840x2160 (no fim: o exemplo volta depois de cada cena)
     const std::vector<std::pair<int, int>> trackSizes{{1024, 600}, {1920, 1080}, {3840, 2160}};
     for (const int count : {1, 7, 20}) {
@@ -690,6 +723,16 @@ void setInstrument(Backend& backend, int state, const juce::File& media)
         return;
     }
     if (state == 9) {  // faixa MIDI ainda sem instrumento
+        return;
+    }
+    if (state == 10 || state == 11) {  // sem instrumento (10) ou com um VST (11), com um efeito
+        addEffectWithDefaults(backend, track.value(), EffectKind::delay);
+        for (const auto& plugin : backend.plugins().known()) {
+            if (state == 11 && plugin.instrument) {
+                backend.instruments().choose(track.value(), {InstrumentSource::vst, plugin.identifier, plugin.name});
+                return;
+            }
+        }
         return;
     }
     const auto added = backend.instruments().add(track.value(), drum ? InstrumentKind::drumRack : InstrumentKind::sfz);

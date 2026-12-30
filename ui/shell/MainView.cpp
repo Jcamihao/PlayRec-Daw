@@ -108,6 +108,31 @@ MainView::MainView(Backend& backend) : backend_(backend)
     panel_.onChanged = [this] { refresh(); };
     panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
     panel_.onOpenEffect = [this](Id effect) { openEffect(effect); };
+    panel_.setInstrumentController(&instrumentController_);
+    panel_.onInstrumentMenu = [this](Id track, juce::Component& source, juce::Point<int> at) {
+        showInstrumentMenu(track, getLocalPoint(&source, at));
+    };
+    instrumentController_.onChanged = [this] {
+        refresh();
+        central_.timeline().refresh();
+        panel_.refreshChain();
+    };
+    instrumentController_.onNotice = [this](const InstrumentNotice& notice) {
+        const auto text = [](const std::string& value) { return juce::String::fromUTF8(value.c_str()); };
+        toast_.onAction = [this, action = notice.action] {
+            instrumentController_.runNotice(action);
+            refresh();
+        };
+        toast_.show(text(notice.title), text(notice.detail), text(notice.button), text(notice.shortcut), notice.alert);
+        resized();
+    };
+    instrumentController_.onError = [this](const std::string& message) { reportStatus(daw::Error{message}); };
+    instrumentController_.onPlaced = [this] {
+        closeEffect();
+        if (!mixerFull_) {
+            panel_.showPlugins(true);
+        }
+    };
     panel_.onAddEffect = [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
         showAddEffect(track, source, area);
     };
@@ -150,6 +175,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     addAndMakeVisible(central_);
     addAndMakeVisible(panel_);
     addAndMakeVisible(errorBanner_);
+    addChildComponent(toast_);
     addAndMakeVisible(projectMenu_);
     addAndMakeVisible(themePicker_);
     addAndMakeVisible(scrim_);
@@ -339,12 +365,11 @@ void MainView::showAddEffect(Id track, juce::Component& source, juce::Rectangle<
     const bool midi = tracks.ok() && std::any_of(tracks.value().begin(), tracks.value().end(), [track](const auto& info) {
         return info.id == track && info.kind == TrackKind::midi;
     });
-    auto menu = std::make_unique<AddMenu>(midi && !backend_.instruments().on(track));
+    auto menu = std::make_unique<AddMenu>(midi && backend_.instruments().current(track).source == InstrumentSource::none);
     menu->onPickInstrument = [this, track](InstrumentKind kind) {
         closeOverlay();
-        const auto added = backend_.instruments().add(track, kind);
-        reportStatus(added.ok() ? daw::Status{std::monostate{}} : daw::Status{added.error()});
-        refresh();
+        instrumentController_.choose(track, builtInInstrument(kind == InstrumentKind::sfz ? InstrumentSource::sfz
+                                                                                          : InstrumentSource::drumRack));
     };
     menu->onPick = [this, track](EffectKind kind) {
         closeOverlay();
@@ -383,6 +408,25 @@ void MainView::showEffectList(Id track, juce::Component& source, juce::Rectangle
     list->onDismiss = [this] { closeOverlay(); };
     list->showOver(*this, anchor);
     overlay_ = std::move(list);
+}
+
+void MainView::showInstrumentMenu(Id track, juce::Point<int> at, const juce::String& query)
+{
+    closeOverlay();
+    const auto tag = trackTagOf(backend_, track);
+    auto menu = std::make_unique<InstrumentMenu>(tag.name, backend_.plugins().known(), backend_.instruments().current(track),
+                                                 query);
+    menu->onPick = [this, track](const InstrumentChoice& choice) {
+        closeOverlay();
+        instrumentController_.choose(track, choice);
+    };
+    menu->onOpenWindow = [this, id = backend_.instruments().current(track).id] {
+        closeOverlay();
+        reportStatus(backend_.plugins().showWindow(id));
+    };
+    menu->onDismiss = [this] { closeOverlay(); };
+    menu->showOver(*this, at);
+    overlay_ = std::move(menu);
 }
 
 void MainView::closeOverlay()
@@ -440,6 +484,9 @@ void MainView::resized()
     }
     bar_.setNavigatorOpen(navigatorOpen());
     bar_.update(view_, timelineView_);
+    // acima do painel de baixo (mockup: 72 px na Timeline, 48 com o mixer em tela cheia)
+    toast_.setBounds((w - Toast::kWidth) / 2,
+                     h - (mixerFull_ ? 48 : panel_.getHeight() + 44) - Toast::kHeight, Toast::kWidth, Toast::kHeight);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
     projectMenu_.setTopLeftPosition(kPopoverX, kPopoverY);
     themePicker_.setBounds(kPopoverX, kPopoverY, ThemePicker::kWidth, themePicker_.preferredHeight());
@@ -480,6 +527,10 @@ void MainView::openQuantiseMenu()
 
 bool MainView::keyPressed(const juce::KeyPress& key)
 {
+    if (key == juce::KeyPress::escapeKey && toast_.isVisible() && overlay_ == nullptr && modal_ == nullptr) {
+        toast_.dismiss();
+        return true;
+    }
     auto& timeline = central_.timeline();
     // menu de slot aberto: Esc e Del são dele
     if (modal_ == nullptr && sessionShown() && central_.session().handleKey(key)) {
@@ -882,6 +933,41 @@ void MainView::closeModal()
     repaint();
 }
 
+void MainView::applyInstrumentPreview(Preview preview)
+{
+    const auto tracks = backend_.tracks().list();
+    if (!tracks.ok() || tracks.value().empty()) {
+        return;
+    }
+    const auto track = tracks.value().front().id;
+    panel_.showPlugins(true);
+    resized();
+    const auto menuAt = juce::Point<int>{panel_.getX() + 40, panel_.getY() + 60};
+    const auto load = [this, track](bool failed, double age) {
+        const auto current = backend_.instruments().current(track);
+        const auto previous = current.source == InstrumentSource::none ? std::string{} : current.name;
+        instrumentController_.setPreviewLoad(track, {{InstrumentSource::vst, "cena", "Cordas"}, previous,
+                                                     InstrumentController::now() - age, failed});
+        panel_.refreshChain();
+        central_.timeline().refresh();
+    };
+    switch (preview) {
+        case Preview::instrumentPick: showInstrumentMenu(track, menuAt); break;
+        case Preview::instrumentSearch: showInstrumentMenu(track, menuAt, "sam"); break;
+        case Preview::instrumentNotFound: showInstrumentMenu(track, menuAt, "harpa"); break;
+        case Preview::instrumentLoading: load(false, 0.0); break;
+        case Preview::instrumentSlow: load(false, 11.0); break;
+        case Preview::instrumentFailed: load(true, 0.0); break;
+        case Preview::noticePlaced:
+            instrumentController_.onNotice(daw::noticePlaced("Sampler SFZ", "Teclado", "Drum rack"));
+            break;
+        case Preview::noticeRemoved: instrumentController_.onNotice(daw::noticeRemoved("Teclado")); break;
+        case Preview::noticeFailed: instrumentController_.onNotice(daw::noticeFailed("Cordas", "Sampler SFZ", "Teclado")); break;
+        case Preview::noticeAudio: instrumentController_.onNotice(daw::noticeAudioTrack("Guitarra")); break;
+        default: break;
+    }
+}
+
 void MainView::applyPreview(Preview preview)
 {
     switch (preview) {
@@ -940,6 +1026,16 @@ void MainView::applyPreview(Preview preview)
                 showAddEffect(tracks.value().front().id, panel_, panel_.getLocalBounds().withHeight(0).translated(40, 20));
             }
             break;
+        case Preview::instrumentPick:
+        case Preview::instrumentSearch:
+        case Preview::instrumentNotFound:
+        case Preview::instrumentLoading:
+        case Preview::instrumentSlow:
+        case Preview::instrumentFailed:
+        case Preview::noticePlaced:
+        case Preview::noticeRemoved:
+        case Preview::noticeFailed:
+        case Preview::noticeAudio: applyInstrumentPreview(preview); break;
         case Preview::fxWindow:
             panel_.showPlugins(true);
             if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {

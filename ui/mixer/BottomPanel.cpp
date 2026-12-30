@@ -36,6 +36,11 @@ BottomPanel::BottomPanel(Backend& backend, TimelineView& timeline)
             onOpenEffect(effect);
         }
     };
+    chain_.onInstrumentMenu = [this](Id track, juce::Component& source, juce::Point<int> at) {
+        if (onInstrumentMenu) {
+            onInstrumentMenu(track, source, at);
+        }
+    };
     chain_.onAddMenu = [this](Id track, juce::Component& source) {
         if (onAddEffect) {
             onAddEffect(track, source, source.getLocalBounds().withHeight(0));

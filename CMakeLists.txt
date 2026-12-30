@@ -128,6 +128,9 @@ target_sources(PlayRecDAW PRIVATE
     ui/chain/ChainOrder.cpp
     ui/chain/ChainView.cpp
     ui/drum/DrumView.cpp
+    ui/instrument/InstrumentCard.cpp
+    ui/instrument/InstrumentController.cpp
+    ui/instrument/InstrumentMenu.cpp
     ui/instrument/InstrumentView.cpp
     ui/instrument/InstrumentViews.cpp
     ui/sampler/SamplerView.cpp
@@ -172,7 +175,8 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/MenuList.cpp
     ui/widgets/Scrim.cpp
     ui/widgets/Segment.cpp
-    ui/widgets/Text.cpp)
+    ui/widgets/Text.cpp
+    ui/widgets/Toast.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(PlayRecDAW PRIVATE daw_engine PlayRecDAWAssets juce::juce_gui_basics)
 set_target_properties(PlayRecDAW PROPERTIES OUTPUT_NAME "PlayRecDAW")

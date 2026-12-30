@@ -1,6 +1,7 @@
 #include "ui/instrument/InstrumentView.h"
 
 #include "engine/Backend.h"
+#include "ui/instrument/SwapIcon.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
@@ -120,6 +121,11 @@ juce::Rectangle<float> InstrumentView::openArea() const
     return {static_cast<float>(getWidth()) - 52.0f, 3.0f, 22.0f, 21.0f};
 }
 
+juce::Rectangle<float> InstrumentView::swapArea() const
+{
+    return {static_cast<float>(getWidth()) - 78.0f, 3.0f, 22.0f, 21.0f};
+}
+
 juce::Rectangle<float> InstrumentView::closeArea() const
 {
     return {static_cast<float>(getWidth()) - 32.0f, 3.0f, 28.0f, 24.0f};
@@ -217,6 +223,7 @@ void InstrumentView::paint(juce::Graphics& g)
         g.drawRect(icon, 1.3f);
         g.fillRect(icon.withHeight(3.0f));
         draw::drawText(g, dots, menuArea(), fonts::text(13.0f, 700), token("texto"), juce::Justification::centred);
+        drawSwapIcon(g, swapArea(), token("texto"));
     }
     paintBody(g);
     g.setColour(token("controle-ativo"));
@@ -267,6 +274,12 @@ void InstrumentView::mouseDown(const juce::MouseEvent& e)
     if (window_ && defaultsArea().contains(p)) {
         report(backend_.instruments().resetDefaults(id_));
         changed();
+        return;
+    }
+    if (!window_ && swapArea().contains(p)) {
+        if (onSwap) {
+            onSwap(swapArea().getBottomLeft().toInt().translated(0, 3));
+        }
         return;
     }
     if (!window_ && openArea().contains(p)) {
