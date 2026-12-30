@@ -10,8 +10,9 @@ Uso (no WSL, com o build de teste sem dispositivo de áudio, ver docs/HANDOFF.md
       --win-dir 'C:\\Users\\johnm\\dev\\daw-test\\ui' \
       --console 'C:\\Users\\johnm\\dev\\myDAW-ui\\build-ui\\Release\\daw_console.exe'
 
-Os ids são os da sessão nova (faixas 1010, 1013, 1016; clipes 1020 a 1027). Se o console mudar a
-sequência de ids, o teste para na primeira checagem de id e avisa.
+Os ids não são fixos: uma primeira sessão só com a montagem lê os ids das faixas e dos clipes (eles
+mudam quando o motor passa a criar mais itens por faixa, como o plugin de monitor) e a sessão de teste,
+que repete a mesma montagem, usa os valores lidos.
 """
 import argparse
 import glob
@@ -111,32 +112,49 @@ def main():
 
     tag = "t" + str(int(time.time()))
     projeto = os.path.join(a.win_dir, f"t-{tag}.tracktionedit")
-    setup = [
-        f"new! {projeto}",
-        "paste clip 1010 0",
-        "paste track 1010",
-        "track add audio A",
-        "track add audio B",
-        "track add midi M",
-        f"clip import 1010 {t440} 0",
-        f"clip import 1010 {t880} 8",
-        f"clip import 1010 {t660} 16",
-        f"clip import 1013 {t440} 0",
-        "clip midi 1016 0 4",
-    ]
+
+    def montagem(arquivo, faixas, clipes_id):
+        return [
+            f"new! {arquivo}",
+            f"paste clip {faixas[0]} 0",
+            f"paste track {faixas[0]}",
+            "track add audio A",
+            "track add audio B",
+            "track add midi M",
+            f"clip import {faixas[0]} {t440} 0",
+            f"clip import {faixas[0]} {t880} 8",
+            f"clip import {faixas[0]} {t660} 16",
+            f"clip import {faixas[1]} {t440} 0",
+            f"clip midi {faixas[2]} 0 4",
+        ]
+
+    def ids(saida, prefixo, total):
+        achados = [int(m.group(1)) for m in (re.match(prefixo + r" (\d+)$", l) for l in saida) if m]
+        if len(achados) != total:
+            sys.exit(f"montagem: esperava {total} linhas '{prefixo} <id>', vieram {len(achados)}: {saida}")
+        return achados
+
+    sonda = os.path.join(a.win_dir, f"s-{tag}.tracktionedit")
+    # os ids das faixas saem primeiro; com eles, a mesma montagem cria os clipes
+    faixas = ids(console.rodar("sonda", montagem(sonda, [0, 0, 0], [])[:6] + ["quit!"]), "faixa", 3)
+    sonda2 = os.path.join(a.win_dir, f"s2-{tag}.tracktionedit")
+    clipes_id = ids(console.rodar("sonda", montagem(sonda2, faixas, []) + ["quit!"]), "clipe", 5)
+    fa, fb, fm = faixas
+    c440, c880, c660, cb, cm = clipes_id
+    setup = montagem(projeto, faixas, clipes_id)
     cenario = [
         # ids da sessão nova
         "clip ls",
         # área de transferência vazia
-        "copy clip 1024", "paste clip 1013 20", "cut clip 1024",
+        f"copy clip {c660}", f"paste clip {fb} 20", f"cut clip {c660}",
         "clip ls", "undo", "clip ls", "redo", "clip ls",
-        "paste clip 1013 30",
-        "copy track 1010", "paste clip 1013 40", "paste track 1013", "track ls",
+        f"paste clip {fb} 30",
+        f"copy track {fa}", f"paste clip {fb} 40", f"paste track {fb}", "track ls",
         # consolidação: erros primeiro
-        "clip join 1020 1026", "clip join 1020 1020", "clip join 1020 9999", "clip join 1020",
-        "cut clip 1027", "copy clip 1027", "copy track 9999", "paste clip 1016 0",
+        f"clip join {c440} {cb}", f"clip join {c440} {c440}", f"clip join {c440} 999999", f"clip join {c440}",
+        f"cut clip {cm}", f"copy clip {cm}", "copy track 999999", f"paste clip {fm} 0",
         # consolidação com clipe MIDI no projeto, leitura entre o join e o desfazer
-        "clip join 1020 1022", "clip ls", "undo", "clip ls", "redo", "clip ls",
+        f"clip join {c440} {c880}", "clip ls", "undo", "clip ls", "redo", "clip ls",
         "save", "close", f"open {projeto}", "clip ls", "track ls", "quit",
     ]
     saida = console.rodar("teste-edicao", setup + cenario)
@@ -144,9 +162,8 @@ def main():
     def linhas_com(prefixo):
         return [l for l in saida if l.startswith(prefixo)]
 
-    checa("ids de faixa e clipe da sessão", linhas_com("faixa 1010") and linhas_com("faixa 1013")
-          and linhas_com("faixa 1016") and "clipe 1020" in saida and "clipe 1027" in saida,
-          "console mudou a sequência de ids; ajuste o teste")
+    checa("ids da montagem iguais aos da sondagem",
+          all(f"faixa {i}" in saida for i in faixas) and all(f"clipe {i}" in saida for i in clipes_id))
     erros = [l for l in saida if l.startswith("erro")]
     checa("paste clip com área vazia recusa", "erro: área de transferência vazia" in saida)
     checa("paste track com área vazia recusa", saida.count("erro: área de transferência vazia") >= 2)
@@ -164,10 +181,10 @@ def main():
     # 6 após redo do join, 7 após save/close/open
     if len(blocos) >= 8:
         apos_paste = blocos[1]
-        checa("cut tira o clipe 1024 da timeline", 1024 not in blocos[1] and 1024 in blocos[2])
-        checa("undo do cut devolve o clipe 1024", 1024 in blocos[2])
-        checa("redo do cut tira o clipe 1024 de novo", 1024 not in blocos[3])
-        colado = [c for c in apos_paste.values() if c[0] == 1013 and c[1] == "tom660" and abs(c[2] - 20.0) < 1e-6]
+        checa("cut tira o clipe de 660 da timeline", c660 not in blocos[1] and c660 in blocos[2])
+        checa("undo do cut devolve o clipe de 660", c660 in blocos[2])
+        checa("redo do cut tira o clipe de 660 de novo", c660 not in blocos[3])
+        colado = [c for c in apos_paste.values() if c[0] == fb and c[1] == "tom660" and abs(c[2] - 20.0) < 1e-6]
         checa("paste clip cola cópia em faixa B, início 20", len(colado) == 1)
     else:
         checa("blocos de clip ls suficientes", False, f"achei {len(blocos)}")
@@ -188,10 +205,10 @@ def main():
     # join com clipe MIDI no projeto e leitura (clip ls) antes do undo
     if len(blocos) >= 8:
         checa("join cria clipe consolidado de 12 tempos (0 a 12) na faixa A",
-              any(c[1].startswith("Consolidado") and c[0] == 1010 and abs(c[2]) < 1e-6 and abs(c[3] - 12.0) < 1e-6
+              any(c[1].startswith("Consolidado") and c[0] == fa and abs(c[2]) < 1e-6 and abs(c[3] - 12.0) < 1e-6
                   for c in blocos[4].values()))
-        checa("undo do join devolve 1020 e 1022 e tira o consolidado (com clip ls antes)",
-              1020 in blocos[5] and 1022 in blocos[5] and not any(c[1].startswith("Consolidado") for c in blocos[5].values()))
+        checa("undo do join devolve os dois originais e tira o consolidado (com clip ls antes)",
+              c440 in blocos[5] and c880 in blocos[5] and not any(c[1].startswith("Consolidado") for c in blocos[5].values()))
         checa("redo do join refaz o consolidado", any(c[1].startswith("Consolidado") for c in blocos[6].values()))
     ultimo = blocos[-1] if blocos else {}
     checa("save, close e open mantêm o consolidado", any(c[1].startswith("Consolidado") for c in ultimo.values()))
