@@ -10,6 +10,7 @@
 #include "engine/TracktionExporter.h"
 #include "engine/TracktionGroups.h"
 #include "engine/TracktionHistory.h"
+#include "engine/TracktionInstruments.h"
 #include "engine/TracktionLevels.h"
 #include "engine/TracktionMixer.h"
 #include "engine/TracktionNotes.h"
@@ -41,6 +42,7 @@ struct Backend::Impl {
     TracktionNotes notes{context};
     TracktionStepClips stepClips{context};
     TracktionSamplers samplers{context};
+    TracktionInstruments instruments{context};
     TracktionStems stems{context};
     TracktionPlugins plugins{context};
     TracktionSession session{context};
@@ -68,6 +70,7 @@ IGroups& Backend::groups() { return impl_->groups; }
 INotes& Backend::notes() { return impl_->notes; }
 IStepClips& Backend::stepClips() { return impl_->stepClips; }
 ISampler& Backend::samplers() { return impl_->samplers; }
+IInstruments& Backend::instruments() { return impl_->instruments; }
 IStems& Backend::stems() { return impl_->stems; }
 IPlugins& Backend::plugins() { return impl_->plugins; }
 ISession& Backend::session() { return impl_->session; }

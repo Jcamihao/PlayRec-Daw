@@ -6,6 +6,7 @@
 #include "engine/DawDelayPlugin.h"
 #include "engine/DawReverbPlugin.h"
 #include "engine/DrivePlugin.h"
+#include "engine/InstrumentPlugin.h"
 #include "engine/PluginWindow.h"
 #include "engine/TracktionMonitor.h"
 
@@ -62,6 +63,7 @@ EngineContext::EngineContext()
     engine_.getPluginManager().createBuiltInType<DawDelayPlugin>();
     engine_.getPluginManager().createBuiltInType<CabinetPlugin>();
     engine_.getPluginManager().createBuiltInType<DrivePlugin>();
+    engine_.getPluginManager().createBuiltInType<InstrumentPlugin>();
 }
 
 EngineContext::~EngineContext()

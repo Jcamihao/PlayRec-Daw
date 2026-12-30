@@ -67,6 +67,7 @@ struct InstrumentInfo {
     Id id = 0;
     InstrumentKind kind = InstrumentKind::drumRack;
     bool enabled = true;
+    bool busy = false;  // há amostras sendo lidas
 
     std::array<PadInfo, kDrumPads> pads;  // drum rack
 

@@ -64,6 +64,8 @@ add_library(daw_engine STATIC
     engine/TracktionSession.cpp
     engine/TracktionStepClips.cpp
     engine/TracktionSamplers.cpp
+    engine/InstrumentPlugin.cpp
+    engine/TracktionInstruments.cpp
     engine/StemRunner.cpp
     engine/TracktionStems.cpp
     engine/TracktionTracks.cpp
