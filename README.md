@@ -172,7 +172,7 @@ Cada faixa ou grupo tem uma cadeia de efeitos internos do motor (sem VST), antes
 | Comando | Efeito |
 |---|---|
 | `fx ls <faixa>` | Lista os efeitos da faixa (posição, id, tipo, nome, ligado/desligado) |
-| `fx add <faixa> eq\|eq3\|eq5\|geq10\|geq15\|geq31\|comp\|reverb\|delay` | Cria o efeito e mostra o id |
+| `fx add <faixa> eq\|eq3\|eq5\|eq8\|geq10\|geq15\|geq31\|comp\|reverb\|delay` | Cria o efeito e mostra o id |
 | `fx rm <id>` | Remove o efeito (tem undo) |
 | `fx on\|off <id>` | Liga ou desliga (desligado = bypass, sem processar) |
 | `fx mv <id> <posição>` | Reordena entre os efeitos da faixa (0 = primeiro) |
@@ -182,11 +182,11 @@ Cada faixa ou grupo tem uma cadeia de efeitos internos do motor (sem VST), antes
 
 Tipos:
 - `eq`: EQ de 4 bandas do motor (chaves low-*, mid-*-1, mid-*-2, high-*; Hz, dB e Q).
-- `eq3` e `eq5`: bandas `b1` a `b3` (ou `b5`).
+- `eq3`, `eq5` e `eq8`: bandas `b1` a `b3` (`b5` ou `b8`).
 - `geq10`, `geq15`, `geq31`: gráfico de 10 oitavas ISO; 15 de dois em dois terços ISO de 31,5 Hz a 20 kHz; 31 terços de oitava de 20 Hz a 20 kHz.
 - `comp`, `reverb`, `delay`: parâmetros em `fx params`. Delay: tempo (`length`) de 1 a 2000 ms, sem automação.
 
-Cada banda de `eq3`, `eq5` e dos gráficos tem:
+Cada banda de `eq3`, `eq5`, `eq8` e dos gráficos tem:
 - `bN-freq` (20 a 20000 Hz), `bN-gain` (-12 a +12 dB), `bN-q` (0,1 a 18): automatizáveis.
 - `bN-type`: 0 sino, 1 shelf grave, 2 shelf agudo, 3 corta-graves, 4 corta-agudos, 5 notch.
 - `bN-slope`: 12, 24 ou 48 dB/oitava (só cortes). Cortes de 24 e 48 usam seções Butterworth: o Q vale só no corte de 12 dB.

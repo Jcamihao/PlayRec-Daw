@@ -34,7 +34,7 @@ No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componen
 Desenhe o EQ gráfico nativo, com curva, como peça compacta na cadeia de plugins (painel de 320 a 640 px) e como janela grande.
 Gráfico: 20 Hz a 20 kHz em escala logarítmica, -12 a +12 dB; curva somada em destaque e curva da banda selecionada preenchida; espectro de entrada e saída discreto ao fundo; um ponto numerado por banda (arrastar muda frequência e ganho, roda do mouse muda o Q, duplo clique zera o ganho, clique direito abre o menu da banda).
 Banda selecionada: ligar/desligar; tipo (sino, shelf grave, shelf agudo, corta-baixas, corta-altas, notch); frequência 20 Hz a 20 kHz; ganho ±12 dB (sem efeito nos cortes e no notch); Q 0,1 a 18; inclinação 12, 24 ou 48 dB por oitava (só nos cortes).
-Geral: 10, 15 ou 31 bandas; lista compacta das bandas, legível e clicável com 31; ganho de saída; bypass; comparar A/B; zerar tudo; presets.
+Geral: 8 bandas paramétricas, ou gráfico de 10, 15 ou 31 bandas; lista compacta das bandas, legível e clicável com 31; ganho de saída; bypass; comparar A/B; zerar tudo; presets.
 Estados: tudo zerado; várias bandas ajustadas; corta-baixas de 48 dB com notch estreito; banda desligada; 31 bandas; EQ desligado; Q sendo arrastado com o rótulo visível.
 ```
 

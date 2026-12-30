@@ -12,7 +12,7 @@ namespace daw {
 namespace {
 const std::string helpText = "fx ls|add|rm|on|off|mv|params|set|resp";
 const std::string lsUsage = "fx ls <faixa>";
-const std::string addUsage = "fx add <faixa> eq|comp|reverb|delay|eq3|eq5|geq10|geq15|geq31";
+const std::string addUsage = "fx add <faixa> eq|comp|reverb|delay|eq3|eq5|eq8|geq10|geq15|geq31";
 const std::string respUsage = "fx resp <id> <taxa> <hz> [hz...]";
 const std::string rmUsage = "fx rm <id>";
 const std::string switchUsage = "fx on|off <id>";
