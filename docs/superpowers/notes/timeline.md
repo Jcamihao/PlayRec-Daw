@@ -79,3 +79,22 @@ Diferenças que sobraram:
 - Se colar de novo antes de 2,5 s, o prazo vale do último colar (ids antigos somem junto).
 
 Ajuste temporário de snapshot: `autoInitialiseDeviceManager() false` no clone, feito e desfeito com rsync. Não commitado.
+
+## Fatia 2: sinal de marcado em vários clipes e faixas
+
+Feito:
+- Clipes: com 2 ou mais clipes marcados (`clipSelection()`), cada um leva um círculo de 15 px no fim do cabeçalho, cor do texto do clipe, check de 12 px na cor do clipe (`paintClip`).
+- Faixas: com 2 ou mais faixas marcadas (`trackSelection()`), círculo de 16 px no fim do bloco do nome, cor do texto da faixa (`paintTrackHeader`).
+- Tamanho da faixa: 16 px, como no mockup `Faixas.dc.html` (linha 54, t.marcada). O contrato dizia "o mesmo sinal" (15 px); segui o mockup.
+- Nome encurta quando há sinal, para não cobrir o texto.
+
+Verificado:
+- Build Windows `build-timeline.bat`: exit 0 antes e depois da restauração (`timeline/build-fatia2.log`).
+- Snapshot `timeline/fatia2/ed-menu-clipes.png`: sinal nos dois clipes marcados.
+- Snapshot `timeline/fatia2/selecao.png`: sinal nas duas faixas marcadas; bate com o mockup `EdSelecao` (`timeline/mock-selecao.png`).
+
+Diferenças que sobraram:
+- Não há mockup de seleção de clipes (EdSelecao é de faixas). O sinal de clipe foi conferido só pelo snapshot e pela geometria do Faixas.dc.html.
+- Mockup `EdFaixas` (`timeline/mock-faixas.png`) mostra o menu de 3 faixas por cima; o sinal fica coberto ali, então a conferência de faixa é o `selecao.png`.
+
+Ajuste temporário de snapshot feito e desfeito no clone (rsync). Não commitado.
