@@ -7,7 +7,6 @@
 namespace daw {
 namespace {
 constexpr double maxIrSeconds = 20.0;
-constexpr double maxIrWaitSeconds = 10.0;
 
 struct IrData {
     juce::AudioBuffer<float> buffer;
@@ -62,6 +61,14 @@ float smoothStep(float current, float target, int step, double sampleRate)
     const double k = 1.0 - std::exp(-static_cast<double>(step) / (0.02 * sampleRate));
     return static_cast<float>(current + (target - current) * k);
 }
+void sanitize(float* data, int n)
+{
+    for (int i = 0; i < n; ++i) {
+        if (!std::isfinite(data[i])) {
+            data[i] = 0.0f;
+        }
+    }
+}
 }  // namespace
 
 Status checkIrFile(const juce::File& file)
@@ -104,27 +111,32 @@ void CabinetPlugin::setIrPath(const juce::String& path)
 
 void CabinetPlugin::syncIr()
 {
-    const auto wanted = irPath_.get();
+    // Lê a árvore, não irPath_: num undo o changed() pode chegar antes de o CachedValue se atualizar.
+    const auto wanted = state.getProperty(juce::Identifier("ir_path")).toString();
     if (wanted == loadedPath_) {
         return;
     }
     loadedPath_ = wanted;
-    hasIr_ = false;
     error_.clear();
-    if (wanted.isEmpty()) {
-        return;
-    }
+
+    // Cada IR ganha um Convolution novo, pronto antes de ir para a thread de áudio: prepare() instala o IR
+    // na hora. Trocar o IR de um Convolution em uso só vale depois de process() e de uma thread dele.
+    std::unique_ptr<juce::dsp::Convolution> next;
     IrData data;
-    error_ = decodeIr(juce::File(wanted), data);
-    if (!error_.empty()) {
-        return;
+    if (wanted.isNotEmpty()) {
+        error_ = decodeIr(juce::File(wanted), data);
+        if (error_.empty()) {
+            next = std::make_unique<juce::dsp::Convolution>();
+            next->loadImpulseResponse(std::move(data.buffer), data.sampleRate, juce::dsp::Convolution::Stereo::yes,
+                                      juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
+            next->prepare({sampleRate_, static_cast<juce::uint32>(chunk), 2});
+        }
     }
-    irRate_ = data.sampleRate;
-    irLength_ = data.buffer.getNumSamples();
-    // Assíncrono: o IR fica ativo quando o Convolution o instala no próximo processamento.
-    convolution_.loadImpulseResponse(std::move(data.buffer), data.sampleRate, juce::dsp::Convolution::Stereo::yes,
-                                     juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
-    hasIr_ = true;
+    {
+        const juce::SpinLock::ScopedLockType lock(lock_);
+        convolution_.swap(next);
+    }
+    // O Convolution anterior é destruído aqui, fora da thread de áudio.
 }
 
 void CabinetPlugin::changed()
@@ -137,41 +149,42 @@ IrInfo CabinetPlugin::irInfo() const
 {
     IrInfo info;
     info.path = toUtf8(irPath_.get());
-    info.loaded = hasIr_ && irActive();
-    info.error = error_;
-    if (info.path.empty()) {
-        info.error = "nenhum arquivo de IR";
-    } else if (info.error.empty() && !info.loaded) {
-        info.error = "IR ainda carregando";
-    }
+    info.loaded = convolution_ != nullptr;
+    info.error = info.path.empty() ? "nenhum arquivo de IR" : error_;
     return info;
-}
-
-int CabinetPlugin::expectedIrSize() const
-{
-    return static_cast<int>(std::lround(irLength_ * sampleRate_ / irRate_));
-}
-
-// O motor instala o IR no processamento; o tamanho aceita pequena diferença de reamostragem.
-bool CabinetPlugin::irActive() const
-{
-    const int size = convolution_.getCurrentIRSize();
-    return hasIr_ && size > 0 && std::abs(size - expectedIrSize()) <= 2;
 }
 
 void CabinetPlugin::initialise(const tracktion::PluginInitialisationInfo& info)
 {
-    sampleRate_ = info.sampleRate;
-    convolution_.prepare({sampleRate_, static_cast<juce::uint32>(chunk), 2});
-    lowFilter_.reset();
-    highFilter_.reset();
+    syncIr();  // projeto recém-aberto
+    const juce::SpinLock::ScopedLockType lock(lock_);
+    if (sampleRate_ != info.sampleRate) {
+        sampleRate_ = info.sampleRate;
+        if (convolution_ != nullptr) {
+            convolution_->prepare({sampleRate_, static_cast<juce::uint32>(chunk), 2});
+        }
+    }
+    clearState();
 }
 
 void CabinetPlugin::reset()
 {
-    convolution_.reset();
+    const juce::SpinLock::ScopedLockType lock(lock_);
+    clearState();
+}
+
+// Zera as caudas e parte dos valores atuais, sem rampa a partir dos padrões.
+void CabinetPlugin::clearState()
+{
+    if (convolution_ != nullptr) {
+        convolution_->reset();
+    }
     lowFilter_.reset();
     highFilter_.reset();
+    lowHz_ = lowCut_.getCurrentValue();
+    highHz_ = highCut_.getCurrentValue();
+    gain_ = static_cast<float>(std::pow(10.0, volume_.getCurrentValue() / 20.0));
+    mix_ = std::clamp(mixParam_.getCurrentValue(), 0.0f, 1.0f);
 }
 
 void CabinetPlugin::runConvolution(int n)
@@ -181,24 +194,14 @@ void CabinetPlugin::runConvolution(int n)
     juce::dsp::AudioBlock<const float> inBlock(in, 2, static_cast<size_t>(n));
     juce::dsp::AudioBlock<float> outBlock(out, 2, static_cast<size_t>(n));
     juce::dsp::ProcessContextNonReplacing<float> context(inBlock, outBlock);
-    convolution_.process(context);
-}
-
-// Render offline: o IR entra só no primeiro processamento. Processa silêncio até ele ficar ativo.
-void CabinetPlugin::pumpUntilActive()
-{
-    dry_.clear();
-    const auto started = juce::Time::getMillisecondCounterHiRes();
-    while (!irActive() && juce::Time::getMillisecondCounterHiRes() - started < maxIrWaitSeconds * 1000.0) {
-        runConvolution(chunk);
-        juce::Thread::sleep(1);
-    }
+    convolution_->process(context);
 }
 
 void CabinetPlugin::processChunk(juce::AudioBuffer<float>& dest, int start, int n, int channels)
 {
     for (int c = 0; c < 2; ++c) {
         dry_.copyFrom(c, 0, dest, channels == 2 ? c : 0, start, n);  // mono vai para os dois canais do IR
+        sanitize(dry_.getWritePointer(c), n);    // NaN na entrada envenenaria o IR e os filtros para sempre
     }
     runConvolution(n);
 
@@ -211,10 +214,12 @@ void CabinetPlugin::processChunk(juce::AudioBuffer<float>& dest, int start, int 
         lowHz_ = smoothStep(static_cast<float>(lowHz_), static_cast<float>(lowTarget), step, sampleRate_);
         highHz_ = smoothStep(static_cast<float>(highHz_), static_cast<float>(highTarget), step, sampleRate_);
         BandSettings low;
+        low.enabled = lowHz_ > 20.5;  // no extremo o corte fica desligado, sem colorir o IR
         low.type = BandType::lowCut;
         low.freq = lowHz_;
         low.slopeDb = 12;
         BandSettings high;
+        high.enabled = highHz_ < 19999.0;
         high.type = BandType::highCut;
         high.freq = highHz_;
         high.slopeDb = 12;
@@ -254,14 +259,10 @@ void CabinetPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
         return;
     }
     const juce::ScopedNoDenormals noDenormals;
-    if (!hasIr_ || !irActive()) {
-        if (!fc.isRendering || !hasIr_) {
-            return;  // sem IR: passa limpo, sem esperar
-        }
-        pumpUntilActive();
-        if (!irActive()) {
-            return;
-        }
+    // O lock só fica ocupado durante a troca do IR; aí este bloco passa limpo.
+    const juce::SpinLock::ScopedTryLockType lock(lock_);
+    if (!lock.isLocked() || convolution_ == nullptr) {
+        return;
     }
     const int channels = juce::jlimit(1, 2, fc.destBuffer->getNumChannels());
     for (int done = 0; done < fc.bufferNumSamples; done += chunk) {
@@ -276,6 +277,9 @@ void CabinetPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
     lowCut_.setFromValueTree(v);
     highCut_.setFromValueTree(v);
     mixParam_.setFromValueTree(v);
+    if (v.hasProperty(juce::Identifier("ir_path"))) {
+        irPath_ = v.getProperty(juce::Identifier("ir_path")).toString();
+    }
     syncIr();
 }
 }  // namespace daw

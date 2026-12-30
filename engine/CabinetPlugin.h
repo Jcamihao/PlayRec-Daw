@@ -6,6 +6,8 @@
 #include "engine/Conversions.h"
 
 #include <cstddef>
+#include <memory>
+#include <string>
 
 // Interno ao engine/: não incluir de app/.
 namespace daw {
@@ -45,23 +47,20 @@ private:
     static constexpr int chunk = 512;      // tamanho máximo de processamento interno (preparado em initialise)
     static constexpr int filterStep = 32;  // passo de suavização dos cortes
 
-    bool irActive() const;
-    int expectedIrSize() const;
+    void clearState();
     void runConvolution(int n);
     void processChunk(juce::AudioBuffer<float>& dest, int start, int n, int channels);
-    void pumpUntilActive();
 
     tracktion::ParameterWithStateValue volume_, lowCut_, highCut_, mixParam_;  // automatizáveis
     juce::CachedValue<juce::String> irPath_;                             // com undo, salvo no projeto
 
-    juce::dsp::Convolution convolution_;
+    // Nulo sem IR válido. Só a thread de mensagens troca, sob lock_; a de áudio usa com tryLock.
+    std::unique_ptr<juce::dsp::Convolution> convolution_;
+    juce::SpinLock lock_;
     juce::AudioBuffer<float> dry_{2, chunk}, wet_{2, chunk};
     BandFilter lowFilter_, highFilter_;
     juce::String loadedPath_;      // último caminho tentado
-    bool hasIr_ = false;           // IR decodificado e enviado ao Convolution
     std::string error_;
-    double irRate_ = 0.0;
-    int irLength_ = 0;
     double sampleRate_ = 44100.0;
     double lowHz_ = 20.0, highHz_ = 20000.0;  // suavizados
     float gain_ = 1.0f, mix_ = 1.0f;          // suavizados (linear)

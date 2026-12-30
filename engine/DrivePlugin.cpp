@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace daw {
 namespace {
@@ -11,8 +12,9 @@ float overdriveShape(float x) noexcept { return std::tanh(x); }
 
 float distortionShape(float x) noexcept
 {
-    const float y = 1.5f * x - 0.5f * x * x * x;
-    return juce::jlimit(-1.0f, 1.0f, y);
+    // Limita a entrada, não a saída: acima de 1 a cúbica volta a descer e dobraria o sinal.
+    const float c = juce::jlimit(-1.0f, 1.0f, x);
+    return 1.5f * c - 0.5f * c * c * c;
 }
 
 std::unique_ptr<juce::dsp::Oversampling<float>> makeOversampling(size_t channels)
@@ -20,6 +22,27 @@ std::unique_ptr<juce::dsp::Oversampling<float>> makeOversampling(size_t channels
     return std::make_unique<juce::dsp::Oversampling<float>>(channels, oversamplingFactor,
                                                             juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,
                                                             false, true);
+}
+
+// Atraso de grupo em DC, medido pelo centroide da resposta ao impulso de subir e descer.
+// getLatencyInSamples() do JUCE informa 2 amostras a menos neste filtro IIR (medido no export).
+double measureLatency()
+{
+    constexpr int length = 256;
+    auto oversampling = makeOversampling(1);
+    oversampling->initProcessing(length);
+    juce::AudioBuffer<float> impulse(1, length);
+    impulse.clear();
+    impulse.setSample(0, 0, 1.0f);
+    juce::dsp::AudioBlock<float> block(impulse);
+    oversampling->processSamplesUp(block);
+    oversampling->processSamplesDown(block);
+    double sum = 0.0, weighted = 0.0;
+    for (int i = 0; i < length; ++i) {
+        sum += impulse.getSample(0, i);
+        weighted += i * static_cast<double>(impulse.getSample(0, i));
+    }
+    return std::round(weighted / sum);
 }
 }  // namespace
 
@@ -38,7 +61,7 @@ DrivePlugin::DrivePlugin(tracktion::PluginCreationInfo info) : tracktion::Plugin
         state.setProperty(juce::Identifier("od_type"), 0.0f, nullptr);
     }
     // Latência do oversampling em amostras não depende da taxa: medida uma vez aqui.
-    latencySamples_ = makeOversampling(1)->getLatencyInSamples();
+    latencySamples_ = measureLatency();
 }
 
 DrivePlugin::~DrivePlugin() { notifyListenersOfDeletion(); }
@@ -71,6 +94,12 @@ void DrivePlugin::processChunk(juce::AudioBuffer<float>& dest, int start, int n,
 {
     for (int c = 0; c < channels; ++c) {
         work_.copyFrom(c, 0, dest, c, start, n);
+        float* data = work_.getWritePointer(c);
+        for (int i = 0; i < n; ++i) {
+            if (!std::isfinite(data[i])) {
+                data[i] = 0.0f;  // NaN na entrada envenenaria o oversampling e o tom para sempre
+            }
+        }
     }
     // Pré-ganho por rampa linear dentro do bloco.
     const float preTarget = static_cast<float>(std::pow(10.0, drive_.getCurrentValue() / 20.0));
@@ -144,5 +173,8 @@ void DrivePlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
     drive_.setFromValueTree(v);
     tone_.setFromValueTree(v);
     level_.setFromValueTree(v);
+    if (v.hasProperty(juce::Identifier("od_type"))) {
+        type_ = static_cast<float>(v.getProperty(juce::Identifier("od_type")));
+    }
 }
 }  // namespace daw

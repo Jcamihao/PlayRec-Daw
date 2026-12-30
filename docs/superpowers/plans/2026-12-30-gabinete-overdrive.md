@@ -5,7 +5,7 @@ Branch: feat/cab-overdrive (criada de origin/feat/integracao). Sem telas.
 ## Decisões
 - Gabinete IR: efeito `ir`. `juce::dsp::Convolution` (uniforme, latência 0) com o .wav decodificado na thread de controle e carregado com `loadImpulseResponse` (assíncrono). Depois: corte de graves e agudos (`BandFilter` de core/EqDesign.h, 12 dB/oitava), volume (dB) e mistura com o seco.
 - Caminho do IR: salvo no estado do plugin (com undo). Troca só se o arquivo validar (existe, lê, mono/estéreo, até 20 s, sem NaN, não silencioso). Sem arquivo ou inválido: passa limpo e `fx ir` mostra o motivo.
-- Export offline: o IR só entra no motor no primeiro processamento, então o plugin espera o IR ativo (até 10 s) quando `isRendering`. Fora do render, sem IR ativo, passa limpo (nada de bloquear o áudio).
+- Troca de IR (revisado após medição): cada IR ganha um `Convolution` novo, preparado na thread de controle (`prepare()` instala na hora) e trocado sob `SpinLock`; a thread de áudio usa `tryLock`. Assim o export e a reprodução já começam com o IR certo, sem espera.
 - Overdrive/distortion: efeito `drive`. `juce::dsp::WaveShaper` (tanh no overdrive; cúbica com corte no distortion) dentro de `juce::dsp::Oversampling` 4x (IIR polifásico, latência inteira). Latência reportada por `getLatencySeconds` (PDC do Tracktion).
 - Parâmetros do drive: drive (dB), tom (Hz, LPF), nível (dB), automatizáveis. Tipo (0 overdrive, 1 distortion): ajuste com undo, sem automação.
 - Ganhos e mistura por rampa linear dentro do bloco; cortes com passos de 32 amostras (como o EQ de bandas). Sem alocação na thread de áudio: buffers e filtros criados em `initialise`.
