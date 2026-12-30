@@ -27,6 +27,9 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 
 | 21 | Canal de entrada por faixa (hoje todas gravam a mesma entrada) | antes da fase 2 das telas | pendente |
 | 22 | Automação de volume, pan e parâmetros de plugin, desenhada na timeline | decidido pelo dono em 2026-12-29; cabeçalho da faixa escolhe o alvo; a linha só aparece com um alvo selecionado | pendente |
+| 23 | Gabinete IR: efeito que carrega um `.wav` de resposta ao impulso, com volume, corte de graves, corte de agudos e mistura | `juce::dsp::Convolution`; o mesmo motor serve a um reverb por convolução; incluir só IRs com licença de distribuição; depois da fase 3 | pendente |
+| 24 | Overdrive e distortion próprios, com oversampling e filtro de tom | `juce::dsp::WaveShaper` e `Oversampling`; depois da fase 3 | pendente |
+| 25 | Amplificador com Neural Amp Modeler | NeuralAmpModelerCore (licença MIT); usar com a fase 23; depende do monitor por faixa | pendente |
 
 Animações (pedido do dono, 2026-12-29): abrir e fechar o navegador, e recolher/expandir, criar e remover faixas na timeline.
 
