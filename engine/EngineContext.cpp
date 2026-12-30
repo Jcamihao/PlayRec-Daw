@@ -49,12 +49,17 @@ private:
 
 class DawEngineBehaviour : public tracktion::EngineBehaviour {
 public:
+    explicit DawEngineBehaviour(bool openAudio) : openAudio_(openAudio) {}
+    bool autoInitialiseDeviceManager() override { return openAudio_; }
     bool canScanPluginsOutOfProcess() override { return true; }
+
+private:
+    bool openAudio_;
 };
 }  // namespace
 
-EngineContext::EngineContext()
-    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
+EngineContext::EngineContext(bool openAudio)
+    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>(openAudio))
 {
     registerMonitorType(engine_.getPluginManager());
     registerBandEqTypes(engine_.getPluginManager());

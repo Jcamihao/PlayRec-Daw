@@ -88,6 +88,7 @@ add_executable(daw_console
     app/commands/groups.cpp
     app/commands/levels.cpp
     app/commands/export.cpp
+    app/commands/instruments.cpp
     app/commands/history.cpp
     app/commands/mixer.cpp
     app/commands/notes.cpp

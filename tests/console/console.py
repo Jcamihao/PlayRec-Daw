@@ -6,8 +6,8 @@ import threading
 
 
 class Console:
-    def __init__(self, exe, env=None):
-        self.process = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8",
+    def __init__(self, exe, env=None, args=()):
+        self.process = subprocess.Popen([exe, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8",
                                         errors="replace", env=env)
         self.lines = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()

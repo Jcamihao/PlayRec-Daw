@@ -26,7 +26,8 @@ void syncMonitors(tracktion::Edit& edit);
 // Dono do motor e do Edit atual, compartilhado pelos adaptadores.
 class EngineContext : private juce::ChangeListener {
 public:
-    EngineContext();
+    // openAudio = false: não inicializa nenhum dispositivo (snapshot e testes; o export continua funcionando).
+    explicit EngineContext(bool openAudio = true);
     ~EngineContext() override;
 
     tracktion::Engine& engine() { return engine_; }

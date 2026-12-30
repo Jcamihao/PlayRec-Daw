@@ -29,7 +29,7 @@ namespace daw {
 // Fábrica do motor: monta os adaptadores e entrega as portas do core.
 class Backend {
 public:
-    Backend();
+    explicit Backend(bool openAudio = true);  // false: nenhum dispositivo de áudio (snapshot e testes)
     ~Backend();
 
     EventLoop& eventLoop();
