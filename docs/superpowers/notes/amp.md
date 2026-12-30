@@ -1,7 +1,6 @@
 # Amp NAM (bloco do prompt 5): notas
 
-Branch `feat/amp-nam`. Feito: o motor do amp e a peça básica na cadeia (a janela usa o molde genérico).
-O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
+Branch `feat/amp-nam`. Feito: motor, peça, janela do amp e efeito Gate (fatias A1 a A9 de `.superpowers/sdd/amp-nam/contrato.md`).
 
 ## Dependência
 
@@ -17,7 +16,8 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - Ordem do sinal: entrada, gate, modelo, grave/médio/agudo, saída. Mono: os dois canais são somados.
 - Sem modelo (nenhum, ausente ou inválido) o som passa limpo.
 - Taxa diferente da do modelo: reamostragem cúbica, sem filtro anti-aliasing (`core/RateBridge.h`).
-- O modelo é carregado e aquecido na thread de mensagens; a de áudio só tenta o lock.
+- O modelo é carregado em outra thread quando escolhido na tela (A9) e na de mensagens no console e ao abrir o
+  projeto; a de áudio só tenta o lock.
 
 ## Testes
 
@@ -30,21 +30,19 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 
 ## Diferenças do design
 
-- Janela: é a genérica (720 px), sem a lista lateral de modelos, o desenho de entrada no tempo, "Voltar ao
-  padrão", "Remover" e o botão do gate.
-- "Resposta" mostra só a curva do grave, médio e agudo; o motor não mede a resposta do modelo.
-- A linha de informação diz "Só o amp, 48 kHz"; o design diz "Só o amp, Standard" (tamanho da rede não é lido).
-- A lista (seta ao lado do nome) e as setas andam pelos `.nam` da mesma pasta, sem grupos por subpasta.
-- Sem modelo não há o botão "Lista" (a pasta de modelos ainda não existe) e o texto foi ajustado.
-- Sem estado "carregando" (a carga é síncrona) e sem marcas de automação.
-- Gate do amp com ataque, segura e soltura fixos (1, 50 e 150 ms). O efeito Gate separado não foi feito.
+- Ordem dos grupos da lista é alfabética; o desenho usa outra nos dados de exemplo.
+- A peça do Gate não tem o botão de recolher "<".
+- O Gate abre janela pela linha do mixer (genérica); no desenho ele vive só na aba.
+- O texto de rodapé sobre automação na janela do amp é meu, não do desenho.
+- No snapshot todas as linhas mostram "Só amp" porque são cópias do mesmo modelo.
+- Na peça a entrada segue como barra; o desenho no tempo fica só na janela (como no desenho).
 
 ## Não verificado
 
-- Som de verdade, uso de CPU e latência: nada foi tocado.
-- Console do efeito, salvar/abrir projeto, desfazer/refazer e exportação com o amp: não executados.
-- Cliques, soltar arquivo, lista, setas e seletor de arquivo na tela: não exercitados.
-- Estados "modelo não encontrado" e "inválido" na tela: sem snapshot.
+- Som de verdade, CPU, latência e estalos: nada foi tocado. Os desenhos com sinal e o "carregando" dos snapshots são fingidos.
+- Console, salvar/abrir projeto, desfazer/refazer e exportação com amp ou gate: não executados.
+- Cliques, arrastar arquivo, menus, seletor de arquivo, busca digitada e a carga em segundo plano rodando na tela: não exercitados.
+- As fatias que o contrato marca com revisor obrigatório (A3 motor, A6 thread de áudio) e a A9 (threads) não tiveram revisor separado.
 
 ## A1: pasta de modelos e lista com grupos
 
