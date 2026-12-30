@@ -12,7 +12,7 @@
 namespace daw::ui {
 namespace {
 constexpr int kWindowWidth = 720;
-constexpr int kFaderCellW = 36;   // peça do EQ gráfico: uma coluna por banda
+constexpr int kCardFaderW = 360;  // peça do EQ gráfico: faders, em uma ou duas linhas
 constexpr int kFaderH = 150;      // janela do EQ gráfico: faders embaixo da curva
 constexpr int kGeqWindowH = 472;  // curva (204), faders e dica
 constexpr int kEq8CardW = 681;         // 72 da banda escolhida + 600 de curva
@@ -114,7 +114,7 @@ FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
         knobs_.push_back(std::move(knob));
     }
     if (spec.bandFaders) {
-        faders_ = std::make_unique<FxBands>(spec.controls.size());
+        faders_ = std::make_unique<FxBands>(spec.controls.size(), fx::faderRows(spec, window));
         faders_->onSet = [this](int band, double shown, bool continuing) {
             knobs_[static_cast<std::size_t>(band)]->setValue(shown);  // o botão escondido segue o fader
             set(band, shown, continuing);
@@ -136,7 +136,7 @@ int FxView::preferredWidth() const
         return kEq8CardW;
     }
     if (spec_.bandFaders) {
-        return 3 + kCardGraphW + 3 + shownCount(spec_) * kFaderCellW + 3;
+        return 3 + kCardGraphW + 3 + kCardFaderW + 3;
     }
     const int cells = shownCount(spec_) + (spec_.meter ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
@@ -843,7 +843,7 @@ void FxView::resized()
         if (window_) {
             faders_->setBounds(9, kGraphTop, kWindowWidth - 18, kFaderH);
         } else {
-            faders_->setBounds(3 + kCardGraphW + 3, 30, shownCount(spec_) * kFaderCellW, 195);
+            faders_->setBounds(3 + kCardGraphW + 3, 30, kCardFaderW, 195);
         }
         return;
     }

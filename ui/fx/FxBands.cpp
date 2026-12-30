@@ -9,19 +9,21 @@
 
 namespace daw::ui {
 namespace {
-constexpr float kTopH = 22.0f;    // número da banda, em cima (bolinha de 17 px)
+constexpr float kTopH = 22.0f;   // número da banda, em cima (bolinha de 17 px)
 constexpr float kBadge = 17.0f;
 constexpr float kValueH = 16.0f;  // valor em dB, embaixo
-constexpr float kPad = 4.0f;      // folga da trilha até o nome e o valor
+constexpr float kPad = 4.0f;      // folga da trilha até o número e o valor
 constexpr float kTrackW = 4.0f;
 constexpr float kThumbW = 22.0f;
 constexpr float kThumbH = 6.0f;
+constexpr float kNarrow = 28.0f;  // coluna mais estreita que isso usa letra menor
 
 // Valor da banda na tela: sinal e uma casa, sem unidade (cabe numa coluna estreita).
 std::string gainText(double db) { return (db >= 0.05 ? "+" : "") + fx::decimal(db, 1); }
 }  // namespace
 
-FxBands::FxBands(std::size_t count) : values_(count, 0.0)
+FxBands::FxBands(std::size_t count, int rows)
+    : values_(count, 0.0), rows_(std::max(1, rows)), cols_(std::max(1, static_cast<int>((count + static_cast<std::size_t>(rows_) - 1) / static_cast<std::size_t>(rows_))))
 {
     setWantsKeyboardFocus(true);
 }
@@ -46,47 +48,59 @@ void FxBands::setOn(bool on)
     }
 }
 
-float FxBands::trackTop() const { return kTopH + kPad; }
-
-float FxBands::trackBottom() const { return static_cast<float>(getHeight()) - kValueH - kPad; }
-
-float FxBands::yOf(double db) const
+float FxBands::trackHeight() const
 {
+    return static_cast<float>(getHeight()) / static_cast<float>(rows_) - kTopH - kValueH - 2.0f * kPad;
+}
+
+float FxBands::yOf(int band, double db) const
+{
+    const auto cell = cellOf(band);
+    const float top = cell.getY() + kTopH + kPad;
+    const float bottom = cell.getBottom() - kValueH - kPad;
     const double t = std::clamp((12.0 - db) / 24.0, 0.0, 1.0);  // +12 em cima, -12 embaixo
-    return trackTop() + static_cast<float>(t) * (trackBottom() - trackTop());
+    return top + static_cast<float>(t) * (bottom - top);
 }
 
 juce::Rectangle<float> FxBands::cellOf(int band) const
 {
-    const float width = static_cast<float>(getWidth()) / static_cast<float>(values_.size());
-    return {static_cast<float>(band) * width, 0.0f, width, static_cast<float>(getHeight())};
+    const float width = static_cast<float>(getWidth()) / static_cast<float>(cols_);
+    const float height = static_cast<float>(getHeight()) / static_cast<float>(rows_);
+    return {static_cast<float>(band % cols_) * width, static_cast<float>(band / cols_) * height, width, height};
 }
 
 int FxBands::bandAt(juce::Point<float> p) const
 {
     const int count = static_cast<int>(values_.size());
-    if (count == 0 || p.x < 0.0f || p.x >= static_cast<float>(getWidth())) {
+    if (count == 0 || p.x < 0.0f || p.y < 0.0f || p.x >= static_cast<float>(getWidth()) || p.y >= static_cast<float>(getHeight())) {
         return -1;
     }
-    const float width = static_cast<float>(getWidth()) / static_cast<float>(count);
-    return std::min(count - 1, static_cast<int>(p.x / width));
+    const float width = static_cast<float>(getWidth()) / static_cast<float>(cols_);
+    const float height = static_cast<float>(getHeight()) / static_cast<float>(rows_);
+    const int col = std::min(cols_ - 1, static_cast<int>(p.x / width));
+    const int row = std::min(rows_ - 1, static_cast<int>(p.y / height));
+    const int band = row * cols_ + col;
+    return band < count ? band : -1;
 }
 
 void FxBands::paint(juce::Graphics& g)
 {
-    const float top = trackTop();
-    const float bottom = trackBottom();
-    const float zeroY = yOf(0.0);
     for (std::size_t i = 0; i < values_.size(); ++i) {
         const int band = static_cast<int>(i);
         const auto cell = cellOf(band);
+        const bool narrow = cell.getWidth() < kNarrow;
         const float cx = cell.getCentreX();
-        const float y = yOf(values_[i]);
-        const juce::Rectangle<float> badge{cx - kBadge / 2.0f, (kTopH - kBadge) / 2.0f, kBadge, kBadge};
+        const float top = cell.getY() + kTopH + kPad;
+        const float bottom = cell.getBottom() - kValueH - kPad;
+        const float zeroY = yOf(band, 0.0);
+        const float y = yOf(band, values_[i]);
+
+        const juce::Rectangle<float> badge{cx - kBadge / 2.0f, cell.getY() + (kTopH - kBadge) / 2.0f, kBadge, kBadge};
         g.setColour(token(on_ ? "lampada" : "texto-apoio"));
         g.fillEllipse(badge);
-        draw::drawText(g, juce::String{band + 1}, badge, fonts::text(11.0f, 700), token("texto-inverso"),
+        draw::drawText(g, juce::String{band + 1}, badge, fonts::text(narrow ? 9.0f : 11.0f, 700), token("texto-inverso"),
                        juce::Justification::centred);
+
         g.setColour(token("visor"));
         g.fillRect(juce::Rectangle<float>{cx - kTrackW / 2.0f, top, kTrackW, bottom - top});
         g.setColour(token("controle-ativo"));  // linha de 0 dB
@@ -98,8 +112,10 @@ void FxBands::paint(juce::Graphics& g)
         const bool focused = hasKeyboardFocus(false) && band == focus_;
         g.setColour(token(focused ? "foco" : (on_ ? "texto" : "texto-apoio")));
         g.fillRoundedRectangle(juce::Rectangle<float>{cx - kThumbW / 2.0f, y - kThumbH / 2.0f, kThumbW, kThumbH}, 2.0f);
-        draw::drawText(g, juce::String::fromUTF8(gainText(values_[i]).c_str()), {cell.getX(), static_cast<float>(getHeight()) - kValueH, cell.getWidth(), kValueH},
-                       fonts::text(11.0f, 600), token(on_ ? "texto" : "texto-apoio"), juce::Justification::centred);
+
+        draw::drawText(g, juce::String::fromUTF8(gainText(values_[i]).c_str()),
+                       {cell.getX(), cell.getBottom() - kValueH, cell.getWidth(), kValueH},
+                       fonts::text(narrow ? 9.0f : 11.0f, 600), token(on_ ? "texto" : "texto-apoio"), juce::Justification::centred);
     }
 }
 
@@ -135,7 +151,7 @@ void FxBands::mouseDrag(const juce::MouseEvent& e)
     }
     const bool continuing = moved_;
     moved_ = true;
-    change(band_, fx::faderGain(startDb_, dy, trackBottom() - trackTop(), e.mods.isShiftDown()), continuing);
+    change(band_, fx::faderGain(startDb_, dy, trackHeight(), e.mods.isShiftDown()), continuing);
 }
 
 void FxBands::mouseUp(const juce::MouseEvent&)

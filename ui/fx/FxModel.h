@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <optional>
 #include <string>
 #include <vector>
@@ -211,19 +212,76 @@ inline std::array<BandAjuste, kEqBands> eq8Preset()
     return out;
 }
 
-// EQ gráfico 10: 10 bandas nas frequências ISO do motor (BandEqPlugin). Só o ganho muda; frequência e Q ficam fixos.
-inline std::vector<Control> geq10Controls()
+// EQ gráfico: uma banda por frequência, ganho de -12 a +12 dB; frequência e Q ficam fixos no motor.
+// As frequências são as de engine/BandEqPlugin.cpp (ISO: 10 oitavas; 15 e 31 em terços e meios de oitava).
+inline const std::vector<double>& geq10Freqs()
 {
-    static const char* const gainKey[10] = {"b1-gain", "b2-gain", "b3-gain", "b4-gain", "b5-gain",
-                                            "b6-gain", "b7-gain", "b8-gain", "b9-gain", "b10-gain"};
-    static const char* const longName[10] = {"31,5 Hz", "63 Hz", "125 Hz", "250 Hz", "500 Hz",
-                                             "1 kHz",   "2 kHz", "4 kHz", "8 kHz",   "16 kHz"};
-    static const char* const shortName[10] = {"31,5", "63", "125", "250", "500", "1 k", "2 k", "4 k", "8 k", "16 k"};
+    static const std::vector<double> freqs{31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    return freqs;
+}
+
+inline const std::vector<double>& geq15Freqs()
+{
+    static const std::vector<double> freqs{31.5, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500, 20000};
+    return freqs;
+}
+
+inline const std::vector<double>& geq31Freqs()
+{
+    static const std::vector<double> freqs{20,   25,   31.5, 40,   50,   63,   80,   100,  125,  160,  200,
+                                           250,  315,  400,  500,  630,  800,  1000, 1250, 1600, 2000, 2500,
+                                           3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000};
+    return freqs;
+}
+
+// Nome curto da frequência, como no desenho: "31,5", "250", "1 k", "1,25 k", "16 k".
+inline std::string trimZeros(std::string text)
+{
+    if (text.find(',') != std::string::npos) {
+        while (!text.empty() && text.back() == '0') {
+            text.pop_back();
+        }
+        if (!text.empty() && text.back() == ',') {
+            text.pop_back();
+        }
+    }
+    return text;
+}
+
+inline std::string bandShortName(double hz)
+{
+    char buffer[32];
+    const double v = hz >= 1000.0 ? hz / 1000.0 : hz;
+    std::snprintf(buffer, sizeof buffer, "%.2f", v);
+    std::string text = buffer;
+    std::replace(text.begin(), text.end(), '.', ',');
+    text = trimZeros(text);
+    return hz >= 1000.0 ? text + " k" : text;
+}
+
+// Controles do EQ gráfico: bN-gain por banda. Os nomes ficam numa lista estática (ponteiros que duram o programa).
+inline std::vector<Control> geqControls(const std::vector<double>& freqs)
+{
+    static std::deque<std::string> names;  // deque: o endereço de cada nome não muda quando cresce
     std::vector<Control> out;
-    for (std::size_t i = 0; i < 10; ++i) {
-        out.push_back({gainKey[i], longName[i], Unit::db, -12.0, 12.0, 0.0, 0.0, false, true, Map::identity, shortName[i]});
+    for (std::size_t i = 0; i < freqs.size(); ++i) {
+        names.push_back("b" + std::to_string(i + 1) + "-gain");
+        const char* key = names.back().c_str();
+        const std::string shortText = bandShortName(freqs[i]);
+        const bool kilo = freqs[i] >= 1000.0;  // "1 k" -> "1 kHz"; "63" -> "63 Hz"
+        names.push_back(kilo ? shortText.substr(0, shortText.size() - 2) + " kHz" : shortText + " Hz");
+        const char* label = names.back().c_str();
+        names.push_back(shortText);
+        const char* shortLabel = names.back().c_str();
+        out.push_back({key, label, Unit::db, -12.0, 12.0, 0.0, 0.0, false, true, Map::identity, shortLabel});
     }
     return out;
+}
+
+// Faders do EQ gráfico: a janela usa uma linha; a peça parte em duas quando há mais de 15 bandas.
+inline int faderRows(const Spec& spec, bool window)
+{
+    return !window && spec.controls.size() > 15 ? 2 : 1;
 }
 
 // Fader de ganho: a trilha inteira vale 24 dB (de +12 a -12). dy = pixels arrastados para baixo; fine = Shift.
@@ -371,7 +429,9 @@ inline const std::vector<Spec>& fxSpecs()
          false,
          0},
         {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::eqResponse, eq8Controls(), {}, false, 8, false, false, true},
-        {EffectKind::geq10, "EQ gráfico 10", "Plano", Graph::eqResponse, geq10Controls(), {}, false, 10, false, false, false, true},
+        {EffectKind::geq10, "EQ gráfico 10", "Plano", Graph::eqResponse, geqControls(geq10Freqs()), {}, false, 10, false, false, false, true},
+        {EffectKind::geq15, "EQ gráfico 15", "Plano", Graph::eqResponse, geqControls(geq15Freqs()), {}, false, 15, false, false, false, true},
+        {EffectKind::geq31, "EQ gráfico 31", "Plano", Graph::eqResponse, geqControls(geq31Freqs()), {}, false, 31, false, false, false, true},
     };
     return specs;
 }

@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S11 EQ gráfico 15 e 31 feita (2026-12-30)
+
+- Feito: `EQ gráfico 15` e `EQ gráfico 31` (`geq15`, `geq31`) como Specs em `ui/fx/FxModel.h`, iguais ao 10 e com as frequências do motor (`geq10Freqs()`, `geq15Freqs()`, `geq31Freqs()`, espelhos de `engine/BandEqPlugin.cpp`). `geqControls(freqs)` gera os `bN-gain` e os nomes (curto e longo, ex.: "1,25 k", "1,25 kHz"). `faderRows(spec, window)`: a janela usa uma linha; a peça usa duas quando há mais de 15 bandas. `FxBands(count, rows)` reparte as colunas em linhas; a peça tem largura fixa de 360 px (`kCardFaderW`).
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test` com 15 e 31 bandas, linhas, nomes curtos e longos); build Windows EXIT=0 sem warning C (`build-s11.log`); `efeitos-snap.bat` EXIT=0; `fx-geq31-janela.png` e `fx-geq31-cadeia.png` olhados: 31 colunas em uma linha na janela; na peça, 16 + 15 em duas linhas, números 1 a 31, valores 0,0.
+- Diferenças do design: a janela e a peça não têm os botões de liga por banda nem o menu; a peça de 31 bandas fica com colunas de 22 px (letra de 9 pt nos valores e números). O rótulo de frequência não aparece em lugar nenhum da linha de faders (só os números); a curva tem só 100 Hz, 1 kHz e 10 kHz.
+- Não verificado: arrasto e setas em 15 e 31 no app (sem mouse nem teclado); comparação com o mockup `EqgCadeia/EqgJanela` (não renderizei a referência de 15 e 31 com o shim); legibilidade do valor em 22 px de coluna com "−12,0" (olhei só o 0,0).
+- Próximo: S12 (ganho de saída do EQ, `out` em `BandEqPlugin`, revisor obrigatório por causa da thread de áudio).
+
 ## feat/telas-efeitos: S10 EQ gráfico 10 (faders) feita (2026-12-30)
 
 - Feito: `EQ gráfico 10` (`EffectKind::geq10`) como Spec em `ui/fx/FxModel.h`: 10 controles `bN-gain` (-12 a +12 dB, padrão 0, bipolar), `Graph::eqResponse` (curva reaproveitada da S08), `Spec::bandFaders` (campo novo). `geq10Controls()`, `faderGain()` (trilha inteira = 24 dB, Shift = fino) e `faderStep()` (setas, 0,5 dB) são funções puras. Componente novo `ui/fx/FxBands.{h,cpp}`: uma coluna por banda, com o número da banda em bolinha, trilha, linha de 0 dB, maçaneta e valor em cima/embaixo. Arrastar (um passo de desfazer por gesto, `continuing`), duplo clique zera, setas sobem e descem 0,5 dB. `FxView` cria o `FxBands` quando `bandFaders`: escondo os `FxKnob` (continuam sendo o dado), o fader escreve pelo mesmo `set()` e `refresh()` lê os knobs. Janela: curva e faders embaixo (702 px de largura, 472 px de altura). Peça: 3 + 236 de curva + 360 de faders.

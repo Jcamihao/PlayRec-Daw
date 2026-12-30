@@ -192,6 +192,24 @@ int main()
               "setas: passo de 0,5 dB, limitado");
     }
 
+    {
+        const Spec* g15 = specOf(daw::EffectKind::geq15);
+        const Spec* g31 = specOf(daw::EffectKind::geq31);
+        check(g15 != nullptr && g15->controls.size() == 15 && faderRows(*g15, false) == 1 && windowColumns(*g15) == 15,
+              "EQ gráfico 15: 15 faders, uma linha na peça");
+        check(g31 != nullptr && g31->controls.size() == 31 && windowRows(*g31) == 1 && faderRows(*g31, true) == 1 &&
+                  faderRows(*g31, false) == 2,
+              "EQ gráfico 31: uma linha na janela, duas na peça");
+        check(g31 != nullptr && g31->controls[0].shortLabel == std::string("20") && g31->controls[2].shortLabel == std::string("31,5") &&
+                  g31->controls[30].shortLabel == std::string("20 k") && g31->controls[30].label == std::string("20 kHz") &&
+                  g31->controls[30].key == std::string("b31-gain"),
+              "EQ gráfico 31: nomes e chaves das bandas");
+        check(bandShortName(1250.0) == "1,25 k" && bandShortName(12500.0) == "12,5 k" && bandShortName(100.0) == "100" &&
+                  bandShortName(31.5) == "31,5" && bandShortName(16000.0) == "16 k",
+              "nomes curtos: vírgula, sem zeros sobrando");
+        check(faderRows(*specOf(daw::EffectKind::geq10), false) == 1, "EQ gráfico 10 cabe em uma linha");
+    }
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }
