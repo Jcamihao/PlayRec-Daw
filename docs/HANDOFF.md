@@ -4,6 +4,8 @@
 
 ## Ponto de retomada imediato
 
+**Branch `feat/layout` (2026-12-30), SEM merge, aguarda o dono.** Commits: mixer de largura fixa (`3afe268`), navegador redimensionável 240 a 460 (`2160caa`), cabeçalho da timeline 310 a 480 (`140a6a8`), correção do navegador em 240 px (`10fa85e`) e cenas de snapshot (`a30d6af`). Tela cheia do mixer: canais de 120 px, até 560 px do topo; painel inferior: 140 px com cartão compacto (sem plugins e sem slot de pan em tamanho grande; pan fica como bolinha). Session: colunas de 140 px fixas. Verificado por snapshot (`snap-layout`) em 1, 7 e 20 faixas, 1024x600 a 3840x2160. Não verificado: nome longo com reticências no mixer; arrasto real da borda (sem clique por coordenada, proibido); preferências gravadas ao soltar a borda (código, não rodado).
+
 Fases 1 e 2 das telas (casca e timeline) e a entrada por faixa com nível/pico estão na `develop`. A fase 4 (session) está na `feat/telas-session`, enviada ao remoto, SEM merge. Executável: `C:\Users\johnm\dev\myDAW\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`. Compilar com `C:\Users\johnm\build-feat.bat` (um app aberto trava o link).
 
 A fase 3 das telas (mixer) está na branch `feat/telas-mixer`, revisada e enviada ao remoto, ainda SEM merge: falta o dono conferir e aprovar (seção 9). O executável certo é o `PlayRecDAW.exe`; o `PlayRec DAW.exe` na mesma pasta é um artefato antigo.
