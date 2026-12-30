@@ -1,0 +1,81 @@
+#pragma once
+
+#include "core/Id.h"
+#include "core/Status.h"
+#include "ui/mixer/MixerRows.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <optional>
+#include <vector>
+
+namespace daw {
+class Backend;
+}
+
+// Mixer (mockup Mixer.dc.html): medidas em px de design (escala 1). Cores e fontes vêm dos tokens.
+namespace daw::ui::mixer {
+inline constexpr float kHeaderH = 26.0f;
+inline constexpr float kStripMinW = 178.0f;
+inline constexpr float kStripGap = 4.0f;
+inline constexpr float kMasterW = 136.0f;
+inline constexpr float kColW = 78.0f;  // coluna do fader; no modo alto cresce até 100 px (5,2vw)
+inline constexpr float kSlotH = 24.0f;
+inline constexpr float kThumbW = 34.0f;
+
+enum class MixAct { mute, solo, arm, pan, fader, peak };
+
+struct MixHit {
+    juce::Rectangle<float> area;
+    MixAct act = MixAct::mute;
+    Id row = 0;
+    double value = 0.0;  // valor atual (pan) para o arrasto
+};
+
+// Fader vertical: 0 dB em 70,8% da altura; mark desenha a marca de 0 dB.
+void drawFader(juce::Graphics& g, juce::Rectangle<float> area, double gainDb, float thumbW, bool mark);
+// Caixa do pico: "Pico" ou "Clip" (acima de 0 dB), valor ou "—" sem leitura.
+void drawPeak(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> peakDb);
+void drawLevel(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> levelDb);
+void drawVisor(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& text);
+// Medidor estéreo: duas colunas iguais (o motor mede um sinal só).
+void drawMeterPair(juce::Graphics& g, juce::Rectangle<float> area, float columnW, std::optional<double> levelDb,
+                   std::optional<double> peakDb);
+void drawScale(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<int>& marks);
+void drawPanKnob(juce::Graphics& g, juce::Rectangle<float> area, double pan, juce::Colour arc);
+juce::String panLabel(double pan);
+void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, const char* fill,
+                   bool pressed, const char* ink);
+
+// Base comum: áreas clicáveis e arrastos de fader e pan. Um arrasto = um passo de desfazer.
+class MixerSurface : public juce::Component {
+public:
+    explicit MixerSurface(Backend& backend);
+
+    std::function<void(const daw::Status&)> onStatus;
+
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
+
+protected:
+    virtual void onClick(const MixHit& hit) = 0;
+    virtual bool setGain(const MixHit& hit, double db, bool continuing) = 0;
+    virtual bool setPan(const MixHit& hit, double pan, bool continuing) = 0;
+    void resetPeaks(std::optional<Id> row);  // nullopt = todos (duplo clique)
+    void report(const daw::Status& status);
+
+    Backend& backend_;
+    std::vector<MixHit> hits_;
+
+private:
+    const MixHit* hitAt(juce::Point<float> at) const;
+
+    bool dragging_ = false;
+    bool dragMoved_ = false;
+    MixHit drag_;
+    float dragStartY_ = 0.0f;
+};
+}  // namespace daw::ui::mixer

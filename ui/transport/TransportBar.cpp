@@ -60,10 +60,11 @@ TransportBar::TransportBar()
         button->setFixedWidth(28);
         addAndMakeVisible(*button);
     }
-    bottomBtn_.setRole(Role::disabled);
     sideBtn_.setRole(Role::disabled);
     navBtn_.setTooltip("Navegador (Ctrl+B)");
     wire(navBtn_, Action::navigator);
+    wire(bottomBtn_, Action::bottomPanel);
+    bottomBtn_.setTooltip("Painel inferior");
     tapBtn_.setParts({Part::ofText("Tap")});
     tapBtn_.setFixedWidth(38);
     metroBtn_.setParts({Part::ofIcon(Icon::metronome, 17.0f)});
@@ -169,6 +170,7 @@ void TransportBar::update(const TransportView& view, bool timelineView)
     const bool loopUsable = open && timelineView;
 
     navBtn_.setRole(navigatorOpen_ ? Role::on : Role::dim);
+    bottomBtn_.setRole(panelOpen_ ? Role::on : Role::dim);
     form_.setDimmed(!open);
     tapBtn_.setRole(enabledRole(open, Role::normal));
     bpm_.setMain(open && view.tempoKnown ? formatTempo(view.tempo) : "--,--", fonts::number(18.0f));

@@ -2,6 +2,7 @@
 
 #include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
+#include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
 #include "ui/shell/Navigator.h"
 #include "ui/shell/ThemePicker.h"
@@ -22,7 +23,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -37,6 +38,7 @@ public:
 
     void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
     void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
+    void togglePanel();                  // painel inferior (mixer) aberto ou recolhido
 
     std::function<void()> onQuitAllowed;
 
@@ -84,6 +86,7 @@ private:
     TransportBar bar_;
     Navigator navigator_;
     CentralView central_{backend_};
+    BottomPanel panel_{backend_, central_.timeline()};
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};
     MenuList projectMenu_;
@@ -99,6 +102,8 @@ private:
     bool forcedNoInput_ = false;
     bool noInputDismissed_ = false;
     bool smallScreen_ = false;
+    bool panelOpen_ = true;
+    bool mixerFull_ = false;  // tela cheia do mixer (mockup MixerTela): sem timeline
     std::optional<bool> navigatorChoice_;
     juce::TooltipWindow tooltips_{this, 600};
     std::vector<double> taps_;

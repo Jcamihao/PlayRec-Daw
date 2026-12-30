@@ -63,6 +63,11 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
+    // Mixer: painel fechado, solo, tela cheia (MixerTela) em 1920x1080 e 1280x720
+    shots.push_back({"espaco", 1920, 1080, Preview::panelClosed, "painel-fechado"});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerSolo, "mixer-solo"});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFull, "mixer-tela-cheia"});
+    shots.push_back({"espaco", 1280, 720, Preview::mixerFull, "mixer-tela-cheia-1280x720"});
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
@@ -185,6 +190,15 @@ void prepareScene(Backend& backend, Preview preview)
             }
         }
         return;
+    }
+    // solo só na cena do mixer (Teclado); nas outras, nenhuma faixa fica em solo
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            const bool solo = preview == Preview::mixerSolo && track.name == "Teclado";
+            if (track.kind != TrackKind::group && track.solo != solo) {
+                backend.mixer().setSolo(track.id, solo);
+            }
+        }
     }
     const bool needGroup = preview == Preview::groupOpen || preview == Preview::groupCollapsed || preview == Preview::groupMenu;
     if (needGroup && !group && teclado && guitarra) {

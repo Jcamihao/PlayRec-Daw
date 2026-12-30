@@ -87,6 +87,12 @@ target_sources(PlayRecDAW PRIVATE
     ui/app/PlayRecApplication.cpp
     ui/app/Snapshot.cpp
     ui/dialogs/Dialogs.cpp
+    ui/mixer/BottomPanel.cpp
+    ui/mixer/MixerMaster.cpp
+    ui/mixer/MixerPaint.cpp
+    ui/mixer/MixerRows.cpp
+    ui/mixer/MixerStrips.cpp
+    ui/mixer/MixerView.cpp
     ui/shell/CentralView.cpp
     ui/shell/MainView.cpp
     ui/shell/Navigator.cpp

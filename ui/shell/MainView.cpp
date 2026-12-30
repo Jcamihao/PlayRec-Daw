@@ -81,6 +81,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
     title_.onClose = [this] { requestQuit(); };
 
     central_.timeline().onStatus = [this](const daw::Status& status) { reportStatus(status); };
+    panel_.onStatus = [this](const daw::Status& status) { reportStatus(status); };
+    panel_.onToggle = [this] { togglePanel(); };
+    panel_.onDevices = [this] { openDevices(); };
     bar_.onAction = [this](TransportBar::Action action) { handleAction(action); };
     bar_.onTempo = [this](double value) {
         if (const auto bpm = Bpm::from(value)) {
@@ -110,6 +113,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     addAndMakeVisible(statusBanner_);
     addAndMakeVisible(navigator_);
     addAndMakeVisible(central_);
+    addAndMakeVisible(panel_);
     addAndMakeVisible(errorBanner_);
     addAndMakeVisible(projectMenu_);
     addAndMakeVisible(themePicker_);
@@ -187,7 +191,9 @@ void MainView::refresh()
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
     title_.setMenuOpen(projectMenuOpen_);
     bar_.setNavigatorOpen(navigatorOpen());
+    bar_.setPanelOpen(panelOpen_);
     bar_.update(view_, timelineView_);
+    panel_.refresh(view_.hasInput);
     central_.setView(timelineView_ ? "Timeline" : "Session", view_.projectOpen);
 
     const bool showStatus = (forcedNoInput_ || !view_.hasInput) && !noInputDismissed_;
@@ -223,7 +229,19 @@ void MainView::resized()
     }
     navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
     navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
-    central_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top);
+    // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
+    panel_.setOpen(panelOpen_);
+    if (mixerFull_) {
+        central_.setVisible(false);
+        panel_.setTall(true);
+        panel_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top);
+    } else {
+        central_.setVisible(true);
+        panel_.setTall(false);
+        const int panelHeight = panel_.preferredHeight();
+        central_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top - panelHeight);
+        panel_.setBounds(navigator_.getRight(), h - panelHeight, w - navigator_.getRight(), panelHeight);
+    }
     bar_.setNavigatorOpen(navigatorOpen());
     bar_.update(view_, timelineView_);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
@@ -332,8 +350,15 @@ void MainView::handleAction(TransportBar::Action action)
         case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
         case TransportBar::Action::timeline: timelineView_ = true; break;
         case TransportBar::Action::session: timelineView_ = false; break;
+        case TransportBar::Action::bottomPanel: togglePanel(); break;
     }
     refresh();
+}
+
+void MainView::togglePanel()
+{
+    panelOpen_ = !panelOpen_;
+    resized();
 }
 
 void MainView::tapTempo()
@@ -618,6 +643,9 @@ void MainView::applyPreview(Preview preview)
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
+        case Preview::panelClosed: panelOpen_ = false; break;
+        case Preview::mixerFull: mixerFull_ = true; break;
+        case Preview::mixerSolo: break;      // o solo é posto pelo snapshot (prepareScene)
     }
     resized();
 }
