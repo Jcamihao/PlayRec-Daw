@@ -2315,6 +2315,267 @@
       "w": 1920,
       "x": 0,
       "y": 4320
+    },
+    "TimbreNav.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbres no navegador: clique mostra a cadeia, o botão aplica",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "TimbreArrasta.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Arrastando um timbre para a faixa Guitarra",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "TimbreAplicado.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbre aplicado: nome na faixa e na aba de plugins",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "TimbreTroca.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Aviso antes de trocar uma cadeia com alterações",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "TimbreAlterado.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbre alterado: asterisco e o menu do timbre",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "TimbreSalva.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Salvar a cadeia atual como timbre",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "TimbreSalvaIgual.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Salvar com um nome que já existe",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "TimbreMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Menu do timbre no navegador",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "TimbreRenomeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Renomear direto na lista",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "TimbreApaga.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Aviso antes de apagar um timbre",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "TimbreAusente.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbre com plugin ausente, já aplicado",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "TimbreTrocaAusente.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Aviso de troca com plugin ausente",
+      "w": 1920,
+      "x": 6000,
+      "y": 2400
+    },
+    "TimbreAlturas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbre nas faixas recolhida, normal e expandida",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "TimbreMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbre no Mixer em tela cheia: a cadeia trocada",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "TimbreRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbres no tema Realeza",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "TimbreMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbres no tema Marinho",
+      "w": 1920,
+      "x": 6000,
+      "y": 3600
+    },
+    "TimbreRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbres no tema Royal",
+      "w": 1920,
+      "x": 0,
+      "y": 4800
+    },
+    "TimbreMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "timbres",
+      "title": "1024x600: timbres no navegador",
+      "w": 1024,
+      "x": 0,
+      "y": 6000
+    },
+    "TimbreMinimaTroca.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "timbres",
+      "title": "1024x600: aviso de troca",
+      "w": 1024,
+      "x": 1104,
+      "y": 6000
+    },
+    "TimbreMinimaSalva.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "timbres",
+      "title": "1024x600: salvar timbre",
+      "w": 1024,
+      "x": 2208,
+      "y": 6000
+    },
+    "NavTimbres.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres",
+      "w": 320,
+      "x": 0,
+      "y": 6720
+    },
+    "NavTbBusca.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres: busca",
+      "w": 320,
+      "x": 400,
+      "y": 6720
+    },
+    "NavTbNada.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres: nada encontrado",
+      "w": 320,
+      "x": 800,
+      "y": 6720
+    },
+    "NavTbFav.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres: só favoritos",
+      "w": 320,
+      "x": 1200,
+      "y": 6720
+    },
+    "NavTbRenomeia.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres: renomeando",
+      "w": 320,
+      "x": 1600,
+      "y": 6720
+    },
+    "NavTbAusente.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres: plugin ausente",
+      "w": 320,
+      "x": 2000,
+      "y": 6720
+    },
+    "NavTbVazio.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres: nenhum ainda",
+      "w": 320,
+      "x": 2400,
+      "y": 6720
+    },
+    "NavTbEstreito.dc.html": {
+      "expand": "fill",
+      "h": 976,
+      "page": "timbres",
+      "title": "Timbres na largura mínima",
+      "w": 240,
+      "x": 2800,
+      "y": 6720
+    },
+    "FolhaTimbres.dc.html": {
+      "expand": "fill",
+      "h": 2442,
+      "page": "timbres",
+      "title": "Timbres: na faixa, regras e temas",
+      "w": 1920,
+      "x": 0,
+      "y": 7860
     }
   },
   "createdOnFiles": {
@@ -2731,7 +2992,36 @@
     "IcoRoyal.dc.html",
     "IcoMinima.dc.html",
     "IcoMinimaAlturas.dc.html",
-    "FolhaIcoFaixa.dc.html"
+    "FolhaIcoFaixa.dc.html",
+    "TimbreNav.dc.html",
+    "TimbreArrasta.dc.html",
+    "TimbreAplicado.dc.html",
+    "TimbreTroca.dc.html",
+    "TimbreAlterado.dc.html",
+    "TimbreSalva.dc.html",
+    "TimbreSalvaIgual.dc.html",
+    "TimbreMenu.dc.html",
+    "TimbreRenomeia.dc.html",
+    "TimbreApaga.dc.html",
+    "TimbreAusente.dc.html",
+    "TimbreTrocaAusente.dc.html",
+    "TimbreAlturas.dc.html",
+    "TimbreMixer.dc.html",
+    "TimbreRealeza.dc.html",
+    "TimbreMarinho.dc.html",
+    "TimbreRoyal.dc.html",
+    "TimbreMinima.dc.html",
+    "TimbreMinimaTroca.dc.html",
+    "TimbreMinimaSalva.dc.html",
+    "NavTimbres.dc.html",
+    "NavTbBusca.dc.html",
+    "NavTbNada.dc.html",
+    "NavTbFav.dc.html",
+    "NavTbRenomeia.dc.html",
+    "NavTbAusente.dc.html",
+    "NavTbVazio.dc.html",
+    "NavTbEstreito.dc.html",
+    "FolhaTimbres.dc.html"
   ],
   "pages": [
     {
@@ -2753,6 +3043,10 @@
     {
       "id": "guitarra",
       "name": "Gabinete IR e Overdrive"
+    },
+    {
+      "id": "timbres",
+      "name": "Timbres"
     },
     {
       "id": "edicao",
