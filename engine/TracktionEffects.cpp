@@ -78,6 +78,9 @@ std::string unitOf(EffectKind kind, const std::string& key)
         return "Hz";
     }
     if (bandLayoutOf(kind) != nullptr) {
+        if (key == "out") {
+            return "dB";
+        }
         return key.find("gain") != std::string::npos ? "dB" : "";
     }
     switch (kind) {

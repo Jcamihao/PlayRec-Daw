@@ -134,6 +134,8 @@ BandEqPlugin::BandEqPlugin(tracktion::PluginCreationInfo info, const BandLayout&
         band->on.referTo(state, juce::Identifier((id + "_on").c_str()), um, 1.0f);
         bands_.push_back(std::move(band));
     }
+    out_ = tracktion::ParameterWithStateValue(*this, "out", juce::Identifier("out_gain"), "Saída (dB)", 0.0f,
+                                              juce::NormalisableRange<float>(-12.0f, 12.0f));
 }
 
 BandEqPlugin::~BandEqPlugin() { notifyListenersOfDeletion(); }
@@ -238,6 +240,7 @@ void BandEqPlugin::reset()
         band->primed = false;  // força o cálculo no primeiro bloco, sem rampa nem crossfade
         band->filter.reset();
     }
+    outGain_.reset();
 }
 
 void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
@@ -280,6 +283,12 @@ void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
             done += step;
         }
     }
+    const double outDb = out_.getCurrentValue();
+    for (int done = 0; done < n; done += 32) {
+        const int step = juce::jmin(32, n - done);
+        float* const part[2] = {chans > 0 ? data[0] + done : nullptr, chans > 1 ? data[1] + done : nullptr};
+        outGain_.process(part, chans, step, outDb, sampleRate_);
+    }
 }
 
 void BandEqPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
@@ -289,5 +298,6 @@ void BandEqPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
         band->gain.setFromValueTree(v);
         band->q.setFromValueTree(v);
     }
+    out_.setFromValueTree(v);
 }
 }  // namespace daw

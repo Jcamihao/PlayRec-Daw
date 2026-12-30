@@ -127,6 +127,7 @@ private:
     EffectMeter meter_;
     fxgraph::History history_;
     std::vector<std::unique_ptr<FxKnob>> knobs_;
+    std::unique_ptr<FxKnob> outKnob_;  // EQ 8 e gráficos: ganho de saída
     juce::String trackLabel_;
     juce::Colour trackFill_, trackInk_;
     juce::ComponentDragger dragger_;

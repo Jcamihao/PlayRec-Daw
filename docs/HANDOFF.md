@@ -2,6 +2,13 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S12 ganho de saída do EQ (2026-12-30)
+
+- Feito: parâmetro `out` (-12 a +12 dB, automatizável) em `BandEqPlugin`, aplicado depois das bandas com rampa de 20 ms (`daw::OutputGain` em `core/EqDesign.h`); em 0 dB parado não toca no áudio. Botão "Saída" no EQ 8 e nos gráficos; "Padrão" zera.
+- Thread de áudio: sem alocação nem lock; `tests/eq_design_test.cpp` conta alocações durante o processamento (0) e mede o salto da rampa.
+- Verificado: testes verdes; build Windows EXIT=0; snapshot `fx-eq8-janela` e `fx-geq31-janela` olhados.
+- Não verificado: som; automação do `out` no app; a curva não soma o ganho de saída (mostra só as bandas).
+
 ## feat/telas-efeitos: revisão das fatias S10, S11, S17, S18, S20 e S21 (2026-12-30)
 
 - Achados e correções: o risco de destino do arrasto aparecia no lugar errado ao arrastar para a frente (agora `chainorder::riskX`, testado) e ficava atrás das peças; um clique simples no cabeçalho já apagava a peça (agora o arrasto começa depois de 4 px). Gabinete IR: a tela não seguia o desenho (faixa do arquivo de 56 px com Procurar/Trocar e Remover, aviso embaixo); "Remover" existe (`setIr` com caminho vazio, com desfazer); escolher de novo o mesmo caminho relê o arquivo; o disco só é consultado quando o motor não carregou.

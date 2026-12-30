@@ -196,6 +196,8 @@ Tipos:
 - `ir` (gabinete IR): `volume` (-24 a +12 dB), `low-cut` (20 a 1000 Hz), `high-cut` (2000 a 20000 Hz), `mix` (0 a 1). Cortes de 12 dB/oitava, só na saída do IR; no extremo (20 Hz e 20000 Hz) ficam desligados. O IR é um .wav mono ou estéreo de até 20 s, salvo no projeto. Sem IR, ou com IR ausente ou inválido, o som passa limpo e `fx ir` mostra o motivo. Sem IR de terceiros no repositório.
 - `drive` (overdrive ou distortion): `drive` (0 a 40 dB), `tone` (500 a 16000 Hz, passa-baixa depois da distorção), `level` (-30 a +6 dB) automatizáveis; `type` (0 overdrive, 1 distortion) com undo, sem automação. Oversampling 4x; a latência vai para o motor (compensação).
 
+Os EQs de bandas têm ainda `out` (ganho de saída, -12 a +12 dB, automatizável; em 0 dB não processa).
+
 Cada banda de `eq3`, `eq5`, `eq8` e dos gráficos tem:
 - `bN-freq` (20 a 20000 Hz), `bN-gain` (-12 a +12 dB), `bN-q` (0,1 a 18): automatizáveis.
 - `bN-type`: 0 sino, 1 shelf grave, 2 shelf agudo, 3 corta-graves, 4 corta-agudos, 5 notch.

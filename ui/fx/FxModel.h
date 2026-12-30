@@ -278,6 +278,13 @@ inline std::vector<Control> geqControls(const std::vector<double>& freqs)
     return out;
 }
 
+// Ganho de saída do EQ de bandas (chave "out" do motor). Fica fora de Spec::controls: não é de banda.
+inline const Control& outputControl()
+{
+    static const Control control{"out", "Saída", Unit::db, -12.0, 12.0, 0.0, 0.0, false, true};
+    return control;
+}
+
 // Faders do EQ gráfico: a janela usa uma linha; a peça parte em duas quando há mais de 15 bandas.
 inline int faderRows(const Spec& spec, bool window)
 {

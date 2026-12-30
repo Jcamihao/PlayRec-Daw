@@ -54,7 +54,7 @@ juce::Rectangle<float> FxView::eqArea() const
     if (spec_.bandButtons) {
         const float top = window_ ? 67.0f : 30.0f;
         const float x = (window_ ? 9.0f : 3.0f) + kColumnW + kGap;
-        return {x, top, window_ ? static_cast<float>(getWidth()) - x - 9.0f : 600.0f, window_ ? 204.0f : 142.0f};
+        return {x, top, window_ ? static_cast<float>(getWidth()) - x - 9.0f - 75.0f : 600.0f, window_ ? 204.0f : 142.0f};
     }
     return window_ ? juce::Rectangle<float>{9.0f, 67.0f, 702.0f, 204.0f} : juce::Rectangle<float>{3.0f, 30.0f, 236.0f, 195.0f};
 }
@@ -116,6 +116,7 @@ void FxView::layoutEq8()
         }
     }
     knobs_[static_cast<std::size_t>(bandSel_)]->setDead(!bandHasGain(bands_[static_cast<std::size_t>(bandSel_)].type));
+    outKnob_->setBounds(juce::Rectangle<float>{area.getRight() + kGap, area.getY(), kColumnW, cell}.toNearestInt());
 }
 
 void FxView::readEq()

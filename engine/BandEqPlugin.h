@@ -28,7 +28,7 @@ struct BandLayout {
 const BandLayout* bandLayoutOf(EffectKind kind);
 
 // EQ paramétrico de bandas (filtros RBJ e cortes Butterworth em core/EqDesign.h).
-// Automatizáveis: bN-freq, bN-gain, bN-q. Ajustes sem automação: bN-type, bN-slope, bN-on.
+// Automatizáveis: bN-freq, bN-gain, bN-q e out (ganho de saída). Ajustes sem automação: bN-type, bN-slope, bN-on.
 class BandEqPlugin : public tracktion::Plugin {
 public:
     BandEqPlugin(tracktion::PluginCreationInfo info, const BandLayout& layout);
@@ -67,6 +67,8 @@ private:
     const BandLayout& layout_;
     std::vector<std::unique_ptr<Band>> bands_;
     double sampleRate_ = 44100.0;
+    tracktion::ParameterWithStateValue out_;  // ganho de saída em dB, depois das bandas
+    OutputGain outGain_;
 };
 
 // Registra os tipos de EQ de bandas no motor (chamar uma vez, ao criar o EngineContext).

@@ -15,6 +15,7 @@ constexpr int kWindowWidth = 720;
 constexpr int kCardFaderW = 360;  // peça do EQ gráfico: faders, em uma ou duas linhas
 constexpr int kFaderH = 150;      // janela do EQ gráfico: faders embaixo da curva
 constexpr int kGeqWindowH = 472;  // curva (204), faders e dica
+constexpr int kOutputW = 75;           // coluna do botão "Saída" (72 + folga)
 constexpr int kEq8CardW = 681;         // 72 da banda escolhida + 600 de curva
 constexpr float kEq8WindowH = 361.0f;  // cabeçalho, curva, fileira de bandas e dica
 constexpr int kKnobRowH = 180;   // linha de botões na janela
@@ -122,6 +123,18 @@ FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
         faders_->onGestureEnd = [this] { changed(); };
         addAndMakeVisible(*faders_);
     }
+    if (spec.bandButtons || spec.bandFaders) {
+        outKnob_ = std::make_unique<FxKnob>(fx::outputControl(), false);
+        outKnob_->onSet = [this](double db, bool continuing) {
+            const auto status = backend_.effects().setParam(effect_, "out", db, continuing);
+            if (!status.ok() && onStatus) {
+                onStatus(status);
+            }
+            repaint();
+        };
+        outKnob_->onGestureEnd = [this] { changed(); };
+        addAndMakeVisible(*outKnob_);
+    }
     setSize(preferredWidth(), preferredHeight());
     refresh();
     startTimerHz(30);
@@ -133,10 +146,10 @@ int FxView::preferredWidth() const
         return kWindowWidth;
     }
     if (spec_.bandButtons) {
-        return kEq8CardW;
+        return kEq8CardW + kOutputW;
     }
     if (spec_.bandFaders) {
-        return 3 + kCardGraphW + 3 + kCardFaderW + 3;
+        return 3 + kCardGraphW + 3 + kCardFaderW + 3 + kOutputW;
     }
     const int cells = shownCount(spec_) + (spec_.meter ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
@@ -191,6 +204,9 @@ bool FxView::refresh()
         }
     }
     for (const auto& info : params.value()) {
+        if (outKnob_ && info.key == "out") {
+            outKnob_->setValue(info.value);
+        }
         if (info.key == "type") {
             driveType_ = static_cast<int>(info.value + 0.5);
         }
@@ -247,6 +263,9 @@ void FxView::timerCallback()
     if (faders_) {
         faders_->setOn(on_);
     }
+    if (outKnob_) {
+        outKnob_->setOn(on_);
+    }
     if (const auto meter = backend_.effects().meter(effect_); meter.ok()) {
         // blocos parados = transporte parado: os medidores caem
         const bool live = meter.value().blocks != meter_.blocks;
@@ -290,6 +309,10 @@ void FxView::apply(bool preset)
         knobs_[i]->setValue(shown);
         set(static_cast<int>(i), shown, i > 0);
     }
+    if (outKnob_) {
+        outKnob_->setValue(0.0);
+        backend_.effects().setParam(effect_, "out", 0.0, true);
+    }
     if (spec_.bandButtons) {
         applyBandSettings(backend_, effect_, preset, true);
     } else if (eqBands() > 0) {
@@ -313,6 +336,9 @@ bool FxView::matches(bool preset) const
             0.004) {
             return false;
         }
+    }
+    if (outKnob_ && std::abs(outKnob_->value()) >= 0.05) {
+        return false;
     }
     if (spec_.bandButtons) {
         const auto ajuste = preset ? fx::eq8Preset() : fx::eq8Padrao();
@@ -349,6 +375,9 @@ void FxView::toggle()
         }
         if (faders_) {
             faders_->setOn(on_);
+        }
+        if (outKnob_) {
+            outKnob_->setOn(on_);
         }
         repaint();
         changed();
@@ -923,9 +952,11 @@ void FxView::resized()
             knob->setVisible(false);  // os botões são só o dado: o fader é quem aparece
         }
         if (window_) {
-            faders_->setBounds(9, kGraphTop, kWindowWidth - 18, kFaderH);
+            faders_->setBounds(9, kGraphTop, kWindowWidth - 18 - kOutputW, kFaderH);
+            outKnob_->setBounds(kWindowWidth - 9 - 72, kGraphTop, 72, kCellH);
         } else {
             faders_->setBounds(3 + kCardGraphW + 3, 30, kCardFaderW, 195);
+            outKnob_->setBounds(getWidth() - 75, 30, 72, kCellH);
         }
         return;
     }
