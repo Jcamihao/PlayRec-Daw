@@ -6,20 +6,48 @@
 
 Monitor de entrada por faixa (branch `feat/monitor`, base `feat/telas-session` + `feat/automacao` mergeada com `--no-ff`). Estado: core (`MonitorMode`, `ITracks::setMonitor`, `track monitor`, campo `dawMonitor`) e gate puro (`core/MonitorGate.h`, teste em `tests/monitor_gate_test.cpp`, passa com g++ no WSL). SEM áudio.
 
-BLOQUEIO do áudio por faixa (verificado nos headers, sem alterar third_party):
-- A entrada ao vivo vira um nó fixo montado em `EditNodeBuilder::createLiveInputsNode` e somada ao clipe DENTRO do nó da faixa.
-- O modo de monitor é do dispositivo (`InputDevice::setMonitorMode`), não da faixa. Duas faixas na mesma entrada não podem ter modos diferentes.
-- `isLivePlayEnabled` só é consultado ao montar o grafo ("static node-type in the graph", `InputDevice.cpp`). Gate por clipe em tempo real pede reconstruir o grafo a cada borda de clipe, ou mudar third_party.
-- Decisão pendente do dono: (a) aceitar patch controlado em third_party (recomendado: menor risco); (b) reconstruir grafo nas bordas (glitch, custo alto); (c) auto só pelo estado armado (muda a regra dele). Não escolher sozinho.
-- Ao mesclar `feat/automacao`, `engine/RecordingInputs.cpp` ainda desliga o monitor do dispositivo a cada `connectArmedInputs`; isso não muda com o gate pronto.
+Monitor de entrada por faixa (branch `feat/monitor`). Caminho A escolhido pelo dono: plugin interno próprio, sem alterar third_party.
 
-Verificado nesta sessão:
-- Merge `feat/automacao` em `feat/monitor` (--no-ff, sem conflito).
-- Gate: `tests/monitor_gate_test.cpp` (g++ -std=c++20 -Wall -Wextra -Werror) passa: off/auto/on, sobre clipe, fora, bordas, parado e loop.
-- Build Windows: fontes do merge copiados para `C:\Users\johnm\dev\myDAW-session` (md5 conferido arquivo a arquivo) e `build-session.bat` terminou com exit 0; `daw_console.exe` e `PlayRecDAW.exe` regerados.
-- Export: o nó de entrada ao vivo só é montado fora de render (`EditNodeBuilder.cpp`: `if (! params.forRendering)`). Isso é leitura do código, não teste.
+Estado: core (`MonitorMode`, `ITracks::setMonitor`, `track monitor`, campo `dawMonitor`), gate puro (`core/MonitorGate.h`, teste `tests/monitor_gate_test.cpp`) e agora o áudio por faixa.
 
-NÃO verificado: ouvido do dono; monitor real com entrada e saída (não ligado de propósito, risco de microfonia); buffer sintético pelo nó (o nó não existe).
+Como funciona (verificado no código e no teste sintético):
+- `MonitorPlugin` (`engine/MonitorPlugin.h/.cpp`, tipo `dawMonitor`) fica no índice 0 de cada faixa de áudio, antes dos outros plugins. Instrumento entra depois dele. Não é `ExternalPlugin`, então some de `plugin ls` e das listas do console/UI. Faixa MIDI não recebe.
+- Entrada: o plugin registra um `InputDeviceInstance::Consumer` na instância de entrada cujo target é a faixa. `WaveInputDeviceInstance::acceptInputBuffer` chama os consumidores dentro de `consumeNextAudioBlock` (`DeviceManager.cpp:1544`), que roda antes de `fillNextNodeBlock` (grafo), no mesmo callback. O plugin soma o bloco atual: 0 blocos de latência extra, além da que o próprio dispositivo já tem.
+- Buffer: `engine/MonitorBlock.h` guarda só o último bloco (até 4096 frames, 2 canais, sem alocação). Se o grafo não lê um bloco, o próximo o substitui; a fila não cresce.
+- Gate: `monitorAudible(modo, tocando, sobre clipe)`. Os trechos dos clipes de áudio da faixa são publicados (3 cópias, leitura sem lock) por `syncMonitors` (`engine/TracktionMonitor.cpp`).
+- Quando `syncMonitors` roda: no fim de qualquer operação de `EngineContext::withEdit` que chamou `beginChange` (toda mudança de projeto, inclusive clipes), e em `notifyListeners` (abrir projeto, undo/redo). Leituras (níveis, transporte) não sincronizam.
+- Monitor do dispositivo: `syncMonitors` mantém `setMonitorMode(off)` em todos os dispositivos de onda. Quem toca é o plugin. A UMC2 segue no Direct Monitor da placa, como antes.
+- Mono: mesmo sinal nos dois canais. Estéreo: L com L, R com R.
+- Export: `applyToBuffer` não faz nada quando `fc.isRendering`.
+- Registro do tipo: `registerMonitorType` no construtor de `EngineContext`.
+- Modo independente por faixa, mesmo com a mesma entrada: cada plugin tem o seu modo.
+
+Testes:
+- `tests/monitor_block_test.cpp` (g++ -std=c++20 -Wall -Wextra -Werror): 18 checagens OK (latência zero, sub-blocos, mono e estéreo, bloco não lido, corte em 4096, trechos, gate com trechos).
+- Windows, clone `myDAW-session` (`build-session.bat`, exit 0). Teste sintético em `C:\Users\johnm\dev\daw-test\monitor-synth\monitor_synth_test.cpp` (fonte fora do repo; alvo ligado só no CMakeLists do clone). 28 checagens OK: índice 0, MIDI sem monitor, fora da lista de plugins, padrão off, on/off/auto, auto sobre clipe importado silencia e fora do clipe toca, render nunca tem entrada, mono, salvar/fechar/reabrir mantém índice 0 e modo. Entrada falsa entregue pelo mesmo consumidor (`inputConsumer()`). Nenhum dispositivo de áudio aberto, nenhuma captura, nenhum microfone.
+
+NÃO verificado:
+- Som real, com fone. Latência só pelo código (0 blocos extra), não medida.
+- Gravação não mudou: só por código. Gravação usa o buffer do dispositivo, não a saída da faixa. Falta gravar de verdade e comparar.
+- Export completo de projeto com monitor on: só o render sintético (`isRendering`).
+- Duas faixas na mesma entrada com modos diferentes: por código, não rodado.
+- Troca de entrada com projeto aberto e reconexão de dispositivo.
+
+Limites conhecidos:
+- Trecho de clipe decidido pelo início do bloco: bloco que cruza a borda segue a decisão do início.
+- Mais de 256 clipes de áudio por faixa: os excedentes não entram no gate.
+- Mais de 4096 frames por callback: cortados (no uso normal o DeviceManager manda blocos menores).
+- Lock: o Tracktion já segura `consumerLock` dentro do callback. `addConsumer` no `syncMonitors` (thread de mensagens) pega o mesmo lock por instante, só quando o sync roda após mudança.
+- Duas publicações de trechos dentro do mesmo bloco podem trocar uma decisão de monitor (raro, só em edição rápida).
+
+Roteiro de teste de ouvido (com fone, volume baixo; monitor on com caixa de som causa microfonia):
+1. Build: `C:\Users\johnm\dev\daw-test\build-session.bat` no clone, ou o build normal do dono.
+2. `new "C:\musica teste\monitor.tracktionedit"`, `track add audio voz`, `track in <id> <nome da entrada>` (a UMC2).
+3. `track monitor <id> on`: ouvir a entrada direto, sem gravar. `track monitor <id> off`: silêncio.
+4. `track monitor <id> auto`: parado, ouve. Com `play` sobre um clipe de áudio da faixa, silencia; fora do clipe, volta.
+5. Duas faixas na mesma entrada, uma `on` e outra `off`: só a `on` deve tocar.
+6. Faixa armada (`track arm <id> on`) e `rec`: a gravação deve sair igual à de antes desta mudança. Conferir o arquivo.
+7. `export` com monitor `on`: o WAV não contém a voz ao vivo.
 
 **Branch `feat/automacao` (2026-12-30), SEM merge.** Feito: porta `IAutomation` (core), adaptador `TracktionAutomation` (engine, curvas do Tracktion) e comandos `auto ls|sel|pts|add|mv|rm` (console, README). Verificado no Windows (clone `myDAW-session`, build `build-session` verde) com áudio gerado em `daw-test\auto`: export com rampa de volume 1.0 -> 0.0 confere por amostra (RMS por meio segundo), ponto extra muda o trecho, undo volta à rampa, remover todos os pontos volta ao fader (0.2503 RMS, 0 dB), salvar e reabrir mantém os pontos. Não feito: UI da linha de automação na timeline (seletor no cabeçalho, pontos, indicador), fader e pan seguindo a automação na tela, `--snapshot` com as cenas Auto*. Limites: parâmetro de plugin ao apagar a última curva fica no último valor (não há fader guardado); o Tracktion grava o valor automatizado no fader enquanto a curva toca (por isso o valor do fader é guardado na faixa, `dawAutoBase*`); reprodução normal (não só export) não foi conferida por áudio.
 
@@ -52,7 +80,7 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/monitor` (tipo feat, base `develop`). Contém `feat/telas-session` e `feat/automacao` (merge --no-ff). Enviada ao remoto (origin/feat/monitor) nesta sessão, SEM merge em develop.
+- Branch atual: `feat/monitor` (tipo feat, base `develop`). Contém `feat/telas-session` e `feat/automacao` (merge --no-ff) e agora o monitor por faixa (plugin interno). Enviada ao remoto (origin/feat/monitor), SEM merge em develop.
 - `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
 
 ## 3. Stack
