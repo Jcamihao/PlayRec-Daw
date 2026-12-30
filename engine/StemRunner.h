@@ -39,13 +39,17 @@ public:
     ~StemRunner() override;
 
     void start();
-    // Cria o arquivo "cancelar" na pasta de saída (o script para os filhos) e mata o processo.
+    // Cria o arquivo "cancelar" na pasta de saída (o script encerra os filhos e sai). Não bloqueia.
+    // Chamado de novo, mata o processo (script travado).
     void cancel();
     void join();
 
 private:
     void run() override;
-    void handleLine(const std::string& line, StemRunResult& result);
+    bool handleLine(const std::string& line, StemRunResult& result);
+    void kill();
+    // Entrada que não é WAV vira WAV dentro da pasta de saída (o separador só lê WAV).
+    juce::File asWave(const juce::File& input) const;
 
     StemRunRequest request_;
     Progress progress_;

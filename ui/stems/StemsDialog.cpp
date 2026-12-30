@@ -76,6 +76,10 @@ void StemsDialog::separate()
             options.keep.push_back(toggle->getButtonText().toStdString());
         }
     }
+    if (options.keep.empty()) {  // lista vazia significaria "todos" no backend
+        error_.setText("Marque pelo menos um stem.", juce::dontSendNotification);
+        return;
+    }
     options.muteOriginal = mute_.getToggleState();
     options.gpu = gpu_.getToggleState();
     const auto started = backend_.stems().start(clip_, options);

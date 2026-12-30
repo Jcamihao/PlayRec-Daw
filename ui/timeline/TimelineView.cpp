@@ -1194,7 +1194,13 @@ void TimelineView::openOverlay(Overlay kind, Id target)
                              report(backend_.clips().setColour(clip, std::nullopt));
                              refresh();
                          }});
-        items.push_back({"Separar Stems", "", true, false, [this, clip] { openStemsDialog(clip); }});
+        const bool isAudio = std::any_of(rows_.begin(), rows_.end(), [clip](const RowPaint& row) {
+            return row.type == RowType::track && row.kind == TrackKind::audio
+                   && std::any_of(row.clips.begin(), row.clips.end(), [clip](const ClipPaint& c) { return c.id == clip; });
+        });
+        if (isAudio) {
+            items.push_back({"Separar Stems", "", true, false, [this, clip] { openStemsDialog(clip); }});
+        }
         items.push_back({"Apagar clipe", "Del", true, false, [this, clip] { removeClip(clip); }});
         auto menu = std::make_unique<MenuPanel>(std::move(items));
         auto* raw = menu.get();
@@ -1231,10 +1237,11 @@ void TimelineView::openStemsDialog(Id clip)
     auto* raw = dialog.get();
     dialog->setSize(320, dialog->getHeight());
     juce::Component::SafePointer<juce::Component> safe{raw};
-    dialog->onDone = [this, safe] {
-        juce::MessageManager::callAsync([this, safe] {
-            if (safe != nullptr) {
-                closeOverlay(safe.getComponent());
+    juce::Component::SafePointer<TimelineView> self{this};
+    dialog->onDone = [self, safe] {
+        juce::MessageManager::callAsync([self, safe] {
+            if (self != nullptr && safe != nullptr) {
+                self->closeOverlay(safe.getComponent());
             }
         });
     };

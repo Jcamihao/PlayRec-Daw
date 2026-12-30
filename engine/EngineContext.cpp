@@ -64,6 +64,7 @@ EngineContext::~EngineContext()
 void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
 {
     closeEdit();
+    ++generation_;
     changed_ = false;
     edit_ = std::move(edit);
     if (edit_ != nullptr) {

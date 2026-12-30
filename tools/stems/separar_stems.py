@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEMS_POR_MODELO = {
@@ -56,9 +57,9 @@ def faltando(modulos):
 
 
 def checar_dependencias(modelo):
-    precisa = ["numpy", "torch", "demucs"]
+    precisa = ["numpy", "torch", "torchaudio", "demucs"]
     if modelo == "roformer_hybrid":
-        precisa += ["einops", "beartype", "rotary_embedding_torch"]
+        precisa += ["einops", "beartype", "rotary_embedding_torch", "packaging"]
     falta = faltando(precisa)
     if falta:
         emit(type="error", message="dependências ausentes: " + ", ".join(falta)
@@ -72,6 +73,40 @@ def cancelado(pasta_saida):
 
 def escala(pct, inicio, fim):
     return int(inicio + (fim - inicio) * max(0, min(100, int(pct))) / 100)
+
+
+def matar_filhos_junto():
+    """Windows: põe este processo num Job Object que morre com ele, levando os filhos junto
+    (o app encerra este processo com TerminateProcess, que sozinho deixaria os separadores rodando)."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Basico(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Estendido(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", Basico), ("IoInfo", ctypes.c_uint64 * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    job = kernel.CreateJobObjectW(None, None)
+    limites = Estendido()
+    limites.BasicLimitInformation.LimitFlags = 0x2000  # KILL_ON_JOB_CLOSE
+    if job and kernel.SetInformationJobObject(job, 9, ctypes.byref(limites), ctypes.sizeof(limites)):
+        kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess())
+    return job  # o handle fica aberto até o processo morrer
 
 
 def rodar(args, pasta_saida, mapear):
@@ -88,12 +123,18 @@ def rodar(args, pasta_saida, mapear):
     leitor = threading.Thread(target=drenar_erro, daemon=True)
     leitor.start()
     erros = []
-    try:
-        for linha in processo.stdout:
+
+    # O filho pode ficar minutos sem escrever (carregando o modelo): o cancelamento é vigiado à parte.
+    def vigiar():
+        while processo.poll() is None:
             if cancelado(pasta_saida):
                 processo.kill()
-                processo.wait()
-                raise Cancelado()
+                return
+            time.sleep(0.2)
+
+    threading.Thread(target=vigiar, daemon=True).start()
+    try:
+        for linha in processo.stdout:
             try:
                 evento = json.loads(linha)
             except ValueError:
@@ -108,6 +149,8 @@ def rodar(args, pasta_saida, mapear):
             processo.kill()
         processo.wait()
     leitor.join(2)
+    if cancelado(pasta_saida):
+        raise Cancelado()
     if processo.returncode != 0 or erros:
         motivo = erros[-1] if erros else (ultimas_linhas[-1] if ultimas_linhas else "código %d" % processo.returncode)
         raise Falha(motivo)
@@ -126,6 +169,7 @@ def main():
     ap.add_argument("--separador-voz", default=os.path.join(HERE, "roformer.py"), help=argparse.SUPPRESS)
     ap.add_argument("--sem-verificacao", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
+    job = matar_filhos_junto()  # noqa: F841 (manter a referência)
 
     if not os.path.isfile(args.input):
         emit(type="error", message="arquivo de entrada não encontrado")

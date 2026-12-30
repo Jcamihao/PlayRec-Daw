@@ -1,11 +1,14 @@
 import argparse
+import hashlib
 import json
+import os
 import struct
 import sys
 import time
-import wave
 
 import numpy as np
+
+import wav_io
 
 
 def emit(**kwargs):
@@ -24,31 +27,16 @@ def crash_message(e):
     low = msg.lower()
     if "no kernel image" in low or "invalid device function" in low:
         return (
-            "GPU engine incompatible with this GPU (compute capability not supported by the "
-            "installed engine) — update StemKit or turn off GPU acceleration in Settings"
+            "a GPU não é compatível com o torch instalado; desmarque 'Usar GPU' e separe de novo"
         )
     return msg[:400] or e.__class__.__name__
 
 
 def load_wav(path):
     try:
-        with wave.open(path, "rb") as w:
-            sr = w.getframerate()
-            channels = w.getnchannels()
-            width = w.getsampwidth()
-            frames = w.readframes(w.getnframes())
+        return wav_io.load_wav(path)
     except Exception as e:
-        fail(f"cannot read wav {path}: {e}")
-    if width == 2:
-        audio = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
-    elif width == 4:
-        audio = np.frombuffer(frames, dtype="<f4").astype(np.float32)
-    else:
-        fail(f"unsupported sample width {width}")
-    if channels == 0:
-        fail("empty wav")
-    audio = audio.reshape(-1, channels).T
-    return audio, sr
+        fail(f"não foi possível ler o WAV {path}: {e}")
 
 
 def save_wav_f32(path, data, sr):
@@ -66,6 +54,37 @@ def save_wav_f32(path, data, sr):
         f.write(payload)
 
 
+# Modelo -> arquivo oficial. O trecho depois do "-" é o começo do SHA-256, como publicado em
+# demucs/remote/files.txt
+DEMUCS_FILES = {
+    "htdemucs": "955717e8-8726e21a.th",
+    "htdemucs_6s": "5c90dfd2-34c22ccb.th",
+}
+
+
+def official_demucs_checkpoint(path):
+    if not isinstance(path, (str, os.PathLike)):
+        return False
+    name = os.path.basename(path)
+    if name not in DEMUCS_FILES.values():
+        return False
+    expected = name[:-len(".th")].split("-")[1]
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    if not digest.hexdigest().startswith(expected):
+        fail(f"checkpoint do demucs corrompido ou alterado: apague {path} e separe de novo")
+    return True
+
+
+def warn_download(torch, model):
+    name = DEMUCS_FILES.get(model)
+    if name and not os.path.isfile(os.path.join(torch.hub.get_dir(), "checkpoints", name)):
+        emit(type="progress", stage="model", pct=0,
+             message=f"Vai baixar o modelo {model} do site do demucs (pesos de terceiros)")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True)
@@ -80,16 +99,16 @@ def main():
     import torch
     import types
 
-    # torch>=2.6 defaults torch.load(weights_only=True), which rejects demucs's
-    # pickled full-model checkpoints (htdemucs.th / htdemucs_ft.th); restore
-    # the legacy behavior — the weights come from the official demucs releases
+    # Os checkpoints do demucs são pickles com o modelo inteiro e não abrem com
+    # weights_only=True. Carregar pickle executa código: o modo antigo só vale para
+    # os dois arquivos oficiais, conferidos pelo SHA-256; o resto usa o modo seguro
     _torch_load = torch.load
 
-    def _load_any(*a, **k):
-        k.setdefault("weights_only", False)
-        return _torch_load(*a, **k)
+    def _load_checked(f, *a, **k):
+        k["weights_only"] = not official_demucs_checkpoint(f)
+        return _torch_load(f, *a, **k)
 
-    torch.load = _load_any
+    torch.load = _load_checked
 
     import demucs.apply as dapply
 
@@ -152,10 +171,16 @@ def main():
     emit(type="progress", stage="model", pct=0, message=f"loading {args.model} on {device}")
 
     from demucs.apply import apply_model
-    from demucs.pretrained import get_model
+    from demucs.pretrained import REMOTE_ROOT, ROOT_URL
+    from demucs.repo import BagOnlyRepo, RemoteRepo
 
+    warn_download(torch, args.model)
+    # Não usa demucs.pretrained.get_model: o 4.1 procura primeiro no Hugging Face, sem revisão
+    # fixada, e importa a classe que o arquivo mandar. Só os dois checkpoints oficiais, por HTTPS
     try:
-        model = get_model(args.model)
+        remote = RemoteRepo({name.split("-")[0]: ROOT_URL + "hybrid_transformer/" + name
+                             for name in DEMUCS_FILES.values()})
+        model = BagOnlyRepo(REMOTE_ROOT, remote).get_model(args.model)
     except Exception as e:
         fail(f"model load failed: {e}")
     model.to(device)
@@ -171,6 +196,8 @@ def main():
         t = torchaudio.functional.resample(t, sr, target_sr)
         audio = t.numpy()
         sr = target_sr
+    if audio.shape[0] > 2:
+        audio = audio[:2]
     if audio.shape[0] == 1:
         audio = np.repeat(audio, 2, axis=0)
 
@@ -209,8 +236,6 @@ def main():
             )
         else:
             fail(f"separation failed: {e}")
-
-    import os
 
     wanted = None
     if args.only:

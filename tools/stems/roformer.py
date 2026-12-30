@@ -1,17 +1,23 @@
 import argparse
+import hashlib
 import json
 import os
 import struct
 import sys
 import time
 import urllib.request
-import wave
 
 import numpy as np
 import torch
 
+import wav_io
+
 CKPT_NAME = "MelBandRoformer.ckpt"
-CKPT_URL = "https://huggingface.co/KimberleyJSN/melbandroformer/resolve/main/MelBandRoformer.ckpt"
+# revisão, tamanho e SHA-256 fixados (metadados do Hugging Face em 2026-12-30)
+CKPT_URL = ("https://huggingface.co/KimberleyJSN/melbandroformer/resolve/"
+            "ac9b0614ab3cd7f77219e18ba494dfd93956c348/MelBandRoformer.ckpt")
+CKPT_BYTES = 913106900
+CKPT_SHA256 = "87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e"
 
 # KimberleyJensen mel-band roformer vocal model (SDR vocals 10.98 on Multisong).
 # https://github.com/ZFTurbo/Music-Source-Separation-Training
@@ -44,7 +50,6 @@ CHUNK_SIZE = 352800  # 8s at 44100
 NUM_OVERLAP = 2
 # batching >1 triggers pathological MPS paths (same runtime as fp32), so 1 it is
 BATCH_SIZE = 1
-MIN_CKPT_BYTES = 500_000_000
 
 
 def emit(**kwargs):
@@ -63,30 +68,16 @@ def crash_message(e):
     low = msg.lower()
     if "no kernel image" in low or "invalid device function" in low:
         return (
-            "GPU engine incompatible with this GPU (compute capability not supported by the "
-            "installed engine) — update StemKit or turn off GPU acceleration in Settings"
+            "a GPU não é compatível com o torch instalado; desmarque 'Usar GPU' e separe de novo"
         )
     return msg[:400] or e.__class__.__name__
 
 
 def load_wav(path):
     try:
-        with wave.open(path, "rb") as w:
-            sr = w.getframerate()
-            channels = w.getnchannels()
-            width = w.getsampwidth()
-            frames = w.readframes(w.getnframes())
+        return wav_io.load_wav(path)
     except Exception as e:
-        fail(f"cannot read wav {path}: {e}")
-    if width == 2:
-        audio = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
-    elif width == 4:
-        audio = np.frombuffer(frames, dtype="<f4").astype(np.float32)
-    else:
-        fail(f"unsupported sample width {width}")
-    if channels == 0:
-        fail("empty wav")
-    return audio.reshape(-1, channels).T, sr
+        fail(f"não foi possível ler o WAV {path}: {e}")
 
 
 def save_wav_f32(path, data, sr):
@@ -104,47 +95,56 @@ def save_wav_f32(path, data, sr):
         f.write(payload)
 
 
+def checkpoint_ok(path):
+    if os.path.getsize(path) != CKPT_BYTES:
+        return False
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest() == CKPT_SHA256
+
+
 def download_checkpoint(dest):
-    """download the checkpoint with resume support and progress emits"""
-    if os.path.exists(dest):
-        return
+    """baixa o checkpoint por HTTPS, com retomada; só aceita o arquivo com o hash fixado"""
     part = dest + ".part"
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    start = 0
-    headers = {"User-Agent": "stemkit"}
-    if os.path.exists(part):
-        start = os.path.getsize(part)
-        headers["Range"] = f"bytes={start}-"
-    req = urllib.request.Request(CKPT_URL, headers=headers)
-    last_emit = 0.0
-    try:
-        with urllib.request.urlopen(req, timeout=60) as res:
-            total = int(res.headers.get("Content-Length", 0)) + (
-                start if res.status == 206 else 0
-            )
-            mode = "ab" if res.status == 206 and start > 0 else "wb"
-            with open(part, mode) as f:
-                while True:
-                    chunk = res.read(1 << 20)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    now = time.time()
-                    if now - last_emit >= 1.0 and total > 0:
-                        pct = int(f.tell() / total * 100)
-                        emit(
-                            type="progress",
-                            stage="separate",
-                            pct=0,
-                            message=f"Downloading vocals engine ({total // (1024 * 1024)}MB): {pct}%",
-                        )
-                        last_emit = now
-    except Exception as e:
-        fail(f"vocals engine download failed: {e}")
-    if os.path.getsize(part) < MIN_CKPT_BYTES:
-        fail(f"vocals engine download incomplete ({os.path.getsize(part)} bytes)")
+    start = os.path.getsize(part) if os.path.exists(part) else 0
+    if start < CKPT_BYTES:
+        headers = {"User-Agent": "playrec-daw"}
+        if start:
+            headers["Range"] = f"bytes={start}-"
+        req = urllib.request.Request(CKPT_URL, headers=headers)
+        last_emit = 0.0
+        try:
+            with urllib.request.urlopen(req, timeout=60) as res:
+                if not res.geturl().startswith("https://"):
+                    fail("download recusado: o servidor redirecionou para um endereço sem HTTPS")
+                mode = "ab" if res.status == 206 and start > 0 else "wb"
+                with open(part, mode) as f:
+                    while True:
+                        chunk = res.read(1 << 20)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        if f.tell() > CKPT_BYTES:
+                            break
+                        now = time.time()
+                        if now - last_emit >= 1.0:
+                            emit(type="progress", stage="separate", pct=0,
+                                 message="Baixando o motor de voz (%d MB): %d%%"
+                                 % (CKPT_BYTES // (1024 * 1024), f.tell() * 100 // CKPT_BYTES))
+                            last_emit = now
+        except Exception as e:
+            fail(f"falha no download do motor de voz: {e}")
+    size = os.path.getsize(part)
+    if size < CKPT_BYTES:
+        fail(f"download do motor de voz incompleto ({size} bytes); separe de novo para continuar")
+    if not checkpoint_ok(part):
+        os.remove(part)
+        fail("o arquivo baixado não confere com o hash esperado e foi apagado")
     os.replace(part, dest)
-    emit(type="progress", stage="separate", pct=0, message="Vocals engine downloaded")
+    emit(type="progress", stage="separate", pct=0, message="Motor de voz baixado")
 
 
 def resolve_device():
@@ -159,7 +159,7 @@ def load_model(ckpt_path, device, use_half):
     from models.bs_roformer.mel_band_roformer import MelBandRoformer
 
     model = MelBandRoformer(**PARAMS)
-    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     if isinstance(ckpt, dict) and "state_dict" in ckpt:
         ckpt = ckpt["state_dict"]
     model.load_state_dict(ckpt, strict=True)
@@ -241,8 +241,10 @@ def main():
 
     ckpt_path = os.path.join(args.ckpt_dir, CKPT_NAME)
     if not os.path.exists(ckpt_path):
-        emit(type="progress", stage="separate", pct=0, message="Downloading vocals engine (913MB, one time)")
+        emit(type="progress", stage="separate", pct=0, message="Vai baixar o motor de voz (913 MB, uma vez, pesos de terceiros)")
         download_checkpoint(ckpt_path)
+    elif not checkpoint_ok(ckpt_path):
+        fail(f"o motor de voz em disco não confere com o hash esperado: apague {ckpt_path} e separe de novo")
 
     if args.device == "auto":
         device, use_half = resolve_device()
@@ -260,6 +262,13 @@ def main():
     audio, sr = load_wav(args.input)
     if audio.shape[0] == 1:
         audio = np.repeat(audio, 2, axis=0)
+    elif audio.shape[0] > 2:
+        audio = audio[:2]
+    if sr != PARAMS["sample_rate"]:
+        import torchaudio
+
+        audio = torchaudio.functional.resample(torch.from_numpy(audio), sr, PARAMS["sample_rate"]).numpy()
+        sr = PARAMS["sample_rate"]
     mix = torch.from_numpy(audio).to(device)
 
     last_emit = 0.0

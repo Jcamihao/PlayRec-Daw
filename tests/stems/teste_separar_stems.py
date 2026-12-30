@@ -29,6 +29,21 @@ def executar(args, env_extra=None, tmp=None):
     return p.returncode, eventos
 
 
+def esperar(condicao, segundos=10):
+    fim = time.time() + segundos
+    while time.time() < fim:
+        if condicao():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def vivo(pid):
+    saida = subprocess.run(["tasklist", "/FI", "PID eq %s" % int(pid), "/NH"], capture_output=True,
+                           timeout=TIMEOUT).stdout
+    return str(int(pid)).encode() in saida.split()
+
+
 def base_args(saida, entrada, extra):
     return ["--input", entrada, "--out", saida, "--sem-verificacao",
             "--separador-demucs", FALSO, "--separador-voz", FALSO, "--pasta-modelos", saida] + extra
@@ -99,6 +114,38 @@ def main():
             if p.poll() is None:
                 p.kill()
                 p.wait()
+
+        # 9. cancelar com o separador calado (carregando modelo) não espera a próxima linha
+        saida = os.path.join(tmp, "s9")
+        pid_arquivo = os.path.join(tmp, "pid9")
+        ambiente = dict(os.environ, FALSO_SILENCIO="30", FALSO_PID=pid_arquivo)
+        p = subprocess.Popen([sys.executable, ORQUESTRADOR] + base_args(saida, entrada, ["--model", "htdemucs_6s"]),
+                             stdout=subprocess.PIPE, text=True, env=ambiente)
+        try:
+            check(esperar(lambda: os.path.exists(pid_arquivo)), "separador calado começou")
+            open(os.path.join(saida, "cancelar"), "w").close()
+            p.wait(timeout=10)
+            check(p.returncode == 3, "cancelar com separador calado gera código 3")
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+
+        # 10. Windows: encerrar o orquestrador à força leva o separador junto
+        if os.name == "nt":
+            saida = os.path.join(tmp, "s10")
+            pid_arquivo = os.path.join(tmp, "pid10")
+            ambiente = dict(os.environ, FALSO_SILENCIO="30", FALSO_PID=pid_arquivo)
+            p = subprocess.Popen([sys.executable, ORQUESTRADOR] + base_args(saida, entrada, ["--model", "htdemucs_6s"]),
+                                 stdout=subprocess.PIPE, text=True, env=ambiente)
+            try:
+                check(esperar(lambda: os.path.exists(pid_arquivo) and os.path.getsize(pid_arquivo)), "filho começou")
+                with open(pid_arquivo) as f:
+                    filho = f.read()
+            finally:
+                p.kill()
+                p.wait()
+            check(esperar(lambda: not vivo(filho)), "filho morre junto com o orquestrador")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

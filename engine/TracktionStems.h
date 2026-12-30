@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/ports/IChangeListener.h"
 #include "core/ports/IStems.h"
 #include "engine/StemRunner.h"
 
@@ -13,7 +14,7 @@ namespace daw {
 class EngineContext;
 
 // Separação de stems: roda o separador em segundo plano e, no fim, cria o grupo com uma faixa por stem.
-class TracktionStems : public IStems {
+class TracktionStems : public IStems, private IChangeListener {
 public:
     explicit TracktionStems(EngineContext& context);
     ~TracktionStems() override;
@@ -24,7 +25,10 @@ public:
     StemStatus status() const override;
 
 private:
+    void projectChanged() override;     // cancela se o projeto foi trocado ou fechado
     void finish(StemRunResult result);  // thread de mensagens
+    // O projeto sem título foi salvo durante a separação: leva a pasta junto.
+    bool followProject();
     Result<Id> apply(Id clip, const StemOptions& options, const std::string& source,
                      const std::map<std::string, std::string>& paths);
     void updateProgress(double fraction, const std::string& message);
@@ -33,7 +37,8 @@ private:
     mutable std::mutex mutex_;
     StemStatus status_;
     std::string python_ = "python";
-    std::string script_ = "tools/stems/separar_stems.py";
+    std::string script_;  // vazio = procura tools/stems/separar_stems.py a partir do executável
+    unsigned long long generation_ = 0;  // projeto da separação atual
     StemOptions options_;
     std::string source_;
     juce::File outDir_;
