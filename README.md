@@ -118,7 +118,7 @@ Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da en
 
 ## Automação
 
-Cada faixa ou grupo pode ter uma linha de automação de um alvo: volume, pan ou parâmetro de um plugin externo. A linha toca na reprodução e no export. Os valores são de 0 a 1 (fração do intervalo do parâmetro).
+Cada faixa ou grupo pode ter uma linha de automação de um alvo: volume, pan, parâmetro de um efeito interno ou de um plugin externo. A linha toca na reprodução e no export. Os valores são de 0 a 1 (fração do intervalo do parâmetro).
 
 | Comando | Efeito |
 |---|---|
@@ -130,6 +130,40 @@ Cada faixa ou grupo pode ter uma linha de automação de um alvo: volume, pan ou
 | `auto rm <id> <ponto>` | Apaga um ponto |
 
 As posições são em tempos e acompanham mudanças de andamento. Os pontos são ligados por trechos retos. Cada alteração é um passo de desfazer. O alvo fica salvo no projeto.
+
+## Efeitos
+
+Cada faixa ou grupo tem uma cadeia de efeitos internos do motor (sem VST), antes do fader. Efeito novo entra no fim da cadeia. O master não tem efeitos ainda.
+
+| Comando | Efeito |
+|---|---|
+| `fx ls <faixa>` | Lista os efeitos da faixa (posição, id, tipo, nome, ligado/desligado) |
+| `fx add <faixa> eq\|eq3\|eq5\|geq10\|geq15\|geq31\|comp\|reverb\|delay` | Cria o efeito e mostra o id |
+| `fx rm <id>` | Remove o efeito (tem undo) |
+| `fx on\|off <id>` | Liga ou desliga (desligado = bypass, sem processar) |
+| `fx mv <id> <posição>` | Reordena entre os efeitos da faixa (0 = primeiro) |
+| `fx params <id>` | Lista chave, nome, valor, unidade e intervalo de cada parâmetro |
+| `fx set <id> <chave> <valor>` | Ajusta um parâmetro, na unidade de `fx params` |
+| `fx resp <id> <taxa> <hz...>` | Ganho em dB da curva de um EQ de bandas, nas frequências dadas |
+
+Tipos:
+- `eq`: EQ de 4 bandas do motor (chaves low-*, mid-*-1, mid-*-2, high-*; Hz, dB e Q).
+- `eq3` e `eq5`: bandas `b1` a `b3` (ou `b5`).
+- `geq10`, `geq15`, `geq31`: gráfico de 10 oitavas ISO; 15 de dois em dois terços ISO de 31,5 Hz a 20 kHz; 31 terços de oitava de 20 Hz a 20 kHz.
+- `comp`, `reverb`, `delay`: parâmetros em `fx params`. Delay: tempo (`length`) de 1 a 2000 ms, sem automação.
+
+Cada banda de `eq3`, `eq5` e dos gráficos tem:
+- `bN-freq` (20 a 20000 Hz), `bN-gain` (-12 a +12 dB), `bN-q` (0,1 a 18): automatizáveis.
+- `bN-type`: 0 sino, 1 shelf grave, 2 shelf agudo, 3 corta-graves, 4 corta-agudos, 5 notch.
+- `bN-slope`: 12, 24 ou 48 dB/oitava (só cortes). Cortes de 24 e 48 usam seções Butterworth: o Q vale só no corte de 12 dB.
+- `bN-on`: 0 desligada, 1 ligada.
+
+Gráficos: padrão em sinos nas frequências ISO com Q pela largura da banda, ganho 0 (transparente).
+
+Limites conhecidos:
+- Tipo, inclinação e ligada mudam sem rampa: podem dar um clique. Frequência, ganho e Q têm suavização de 20 ms.
+- A curva de resposta (`fx resp`) é a do ajuste atual, não considera a suavização.
+- Reverb: o motor corta a cauda quando a entrada já está em silêncio e a saída cai abaixo de -78 dB (`ReverbPlugin` no third_party). Som muito curto (clique de 5 ms) perde a cauda quase de imediato; com uma rajada de 0,2 s a cauda dura segundos. Não corrigido, porque é o código do motor.
 
 ## Takes e comp
 
