@@ -92,7 +92,9 @@ int FxView::preferredWidth() const
     }
     const int cells = static_cast<int>(spec_.controls.size()) + (spec_.meter ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
-    return 3 + graph + (cells + 1) / 2 * (kCellW + 3);
+    // Cabeçalho (nome, predefinição, ícones) precisa de 3 colunas de células, senão se sobrepõe.
+    const int cellsW = std::max((cells + 1) / 2, 3) * (kCellW + 3);
+    return 3 + graph + cellsW;
 }
 
 int FxView::preferredHeight() const
@@ -610,7 +612,7 @@ void FxView::resized()
     }
     const int slots = count + (spec_.meter ? 1 : 0);
     const int columns = (slots + 1) / 2;
-    const int left = getWidth() - columns * (kCellW + 3);
+    const int left = (spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3) + 3;  // células logo após o desenho
     for (int slot = 0; slot < count; ++slot) {
         const auto at = static_cast<std::size_t>(slot);
         const auto index = spec_.cardOrder.empty() ? at : static_cast<std::size_t>(spec_.cardOrder[at]);

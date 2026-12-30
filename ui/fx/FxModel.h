@@ -14,7 +14,7 @@
 // Lógica das telas de efeito, sem JUCE (testada em tests/fx_model_test.cpp).
 // Um efeito novo entra quase só como mais um FxSpec em fxSpecs().
 namespace daw::ui::fx {
-enum class Unit { db, ratio, ms, hz, percent };
+enum class Unit { db, ratio, ms, hz, percent, cutHz };  // cutHz: corte de filtro, 20 Hz ou 20 kHz = "Desligado"
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
@@ -186,6 +186,14 @@ inline const std::vector<Spec>& fxSpecs()
          0,
          false,
          true},
+        {EffectKind::cabinet, "Gabinete IR", "Caixa fechada", Graph::none,
+         {{"volume", "Volume", Unit::db, -24.0, 12.0, 0.0, -2.5, false, true},
+          {"low-cut", "Corte de graves", Unit::cutHz, 20.0, 1000.0, 20.0, 85.0, true, false, Map::identity, "Graves"},
+          {"high-cut", "Corte de agudos", Unit::cutHz, 2000.0, 20000.0, 20000.0, 6800.0, true, false, Map::identity, "Agudos"},
+          {"mix", "Mistura", Unit::percent, 0.0, 100.0, 100.0, 85.0, false, false, Map::percent}},
+         {},
+         false,
+         0},
     };
     return specs;
 }
@@ -261,6 +269,11 @@ inline std::string format(Unit unit, double v, bool sign = false)
             }
             return v >= 999.5 ? decimal(v / 1000.0, 1) + " kHz" : decimal(v, 0) + " Hz";
         case Unit::percent: return decimal(v, 0) + "%";
+        case Unit::cutHz:
+            if (v <= 20.5 || v >= 19999.5) {
+                return "Desligado";
+            }
+            return format(Unit::hz, v);
     }
     return {};
 }
@@ -281,7 +294,7 @@ inline std::optional<double> parse(Unit unit, std::string text)
     while (*end == ' ') {
         ++end;
     }
-    if ((unit == Unit::hz && (*end == 'k' || *end == 'K')) || (unit == Unit::ms && *end == 's')) {
+    if (((unit == Unit::hz || unit == Unit::cutHz) && (*end == 'k' || *end == 'K')) || (unit == Unit::ms && *end == 's')) {
         value *= 1000.0;
     }
     return value;

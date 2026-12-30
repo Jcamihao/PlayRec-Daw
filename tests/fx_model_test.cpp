@@ -52,6 +52,10 @@ int main()
     check(format(Unit::ms, 1000.0) == "1,00 s", "segundos");
     check(format(Unit::hz, 85.0) == "85 Hz" && format(Unit::hz, 6800.0) == "6,8 kHz", "Hz");
     check(format(Unit::percent, 85.0) == "85%", "porcento");
+    check(format(Unit::cutHz, 20.0) == "Desligado" && format(Unit::cutHz, 20000.0) == "Desligado", "corte nos extremos é Desligado");
+    check(format(Unit::cutHz, 85.0) == "85 Hz" && format(Unit::cutHz, 6800.0) == "6,8 kHz", "corte entre os extremos mostra Hz");
+    check(parse(Unit::cutHz, "6,8 k") == 6800.0, "digitar kHz num corte");
+    check(specOf(daw::EffectKind::cabinet) != nullptr && specOf(daw::EffectKind::cabinet)->controls.size() == 4, "gabinete tem 4 controles");
 
     check(parse(Unit::db, "\xe2\x88\x92" "12,5 dB") == -12.5, "digitar com vírgula");
     check(parse(Unit::hz, "6,8 k") == 6800.0, "digitar kHz");
