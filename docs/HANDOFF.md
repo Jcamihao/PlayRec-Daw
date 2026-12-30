@@ -2,6 +2,18 @@
 
 Última atualização: 2026-12-30
 
+## Branch atual: feat/telas-efeitos (worktree /home/caminhao/coding/myDAW-efeitos)
+
+- Base: origin/develop (design 1798651714-ac45). Remoto: `origin/feat/telas-efeitos` (push -u feito).
+- Clone Windows: `C:\Users\johnm\dev\myDAW-efeitos` (third_party copiado de myDAW-d2). Build: `C:\Users\johnm\dev\daw-test\build-efeitos.bat`.
+- Item 0 FEITO: merge --no-ff de origin/feat/cab-overdrive e origin/feat/eq8 (conflitos em README, HANDOFF, Effect.h, effects.cpp, fx_redo_test.py resolvidos com os dois lados). Build Windows exit 0. Testes de core (`tests/*.cpp`) verdes no WSL. `fx_redo_test.py` e console NÃO rodados nesta branch.
+- Itens 1 a 4 (telas de efeito, EQ gráfico, menu de adicionar, ordem por arrasto): NÃO iniciados. Não há UI de efeito no repo (`ui/` não tem janela de efeito).
+- Pendente: ler o design novo (FolhaGabinete, FolhaOverdrive, Gab*, Ovd*, MenuEfeitos, JanelaFx, Add*, Ef*, Eqg*) depois dos merges de design; regra do dono: tela idêntica ao mockup, sem controle morto.
+
+---
+
+Última atualização: 2026-12-30
+
 ## Branch atual: feat/telas-design-2 (2026-12-30)
 
 - Worktree: `/home/caminhao/coding/myDAW-d2`. Clone de build no Windows: `C:\Users\johnm\dev\myDAW-d2` (sincronizar copiando os arquivos alterados; origin do clone é o caminho do worktree). Build: `C:\Users\johnm\dev\daw-test\build-d2.bat`. Snapshot: `d2-snap.bat <nome>`; referência do mockup: `d2-shot.bat` com o servidor `tools/mockserve/server.py` (porta 8731).
