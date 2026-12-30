@@ -14,7 +14,7 @@ constexpr int kTopBarH = 44;
 constexpr int kRightCol = 156;      // coluna pinada (cenas e master) mais a folga
 constexpr int kWideWidth = 1440;    // abaixo disto a contagem de cenas some (classe larga do mockup)
 constexpr int kMaxScenes = 256;
-constexpr int kTickHz = 10;
+constexpr int kScrollBar = 8;
 
 juce::String trackName(TrackKind kind, int count)
 {
@@ -76,16 +76,19 @@ void SessionView::Empty::paint(juce::Graphics& g)
                juce::Justification::centred, false);
     g.setColour(token("texto-apoio"));
     g.setFont(fonts::text(14.0f, 400));
-    g.drawText("Cada faixa vira uma coluna, e cada cena é uma linha.",
+    g.drawText(juce::String::fromUTF8("Cada faixa vira uma coluna, e cada cena \xc3\xa9 uma linha."),
                juce::Rectangle<float>{0.0f, centre - 22.0f, area.getWidth(), 20.0f}, juce::Justification::centred, false);
 }
 
 void SessionView::Empty::resized()
 {
     const auto area = getLocalBounds();
-    const int y = area.getCentreY() + 14;
-    audio_.setBounds(area.getCentreX() - 150, y, 150, 36);
-    midi_.setBounds(area.getCentreX() + 8, y, 150, 36);
+    const int y = area.getCentreY() + 18;
+    const int audioW = audio_.preferredWidth() + 10;
+    const int midiW = midi_.preferredWidth() + 10;
+    const int x = area.getCentreX() - (audioW + 8 + midiW) / 2;
+    audio_.setBounds(x, y, audioW, 36);
+    midi_.setBounds(x + audioW + 8, y, midiW, 36);
 }
 
 SessionView::SessionView(Backend& backend)
@@ -101,6 +104,7 @@ SessionView::SessionView(Backend& backend)
 
     scroll_.setViewedComponent(&grid_, false);
     scroll_.setScrollBarsShown(true, true);
+    scroll_.setScrollBarThickness(kScrollBar);
     addAndMakeVisible(scroll_);
     scroll_.onMoved = [this] {
         grid_.setView(scroll_.getViewArea());
@@ -113,18 +117,17 @@ SessionView::SessionView(Backend& backend)
 
     grid_.onStatus = [this](const daw::Status& status) { report(status); };
     grid_.onChanged = [this] { refresh(); };
-    startTimerHz(kTickHz);
 }
 
 SessionView::~SessionView()
 {
-    stopTimer();
+    scroll_.setViewedComponent(nullptr, false);
 }
 
-void SessionView::timerCallback()
+void SessionView::visibilityChanged()
 {
-    if (isShowing()) {
-        refresh();
+    if (!isVisible()) {
+        grid_.closePopups();  // nada fica aberto na vista escondida
     }
 }
 
@@ -138,7 +141,27 @@ void SessionView::report(const daw::Status& status)
 void SessionView::refresh()
 {
     const auto device = backend_.devices().status();
-    grid_.setModel(session::readSession(backend_, !device.input.empty()));
+    const auto path = backend_.project().path();
+    const auto project = path.ok() ? juce::String{path.value().c_str()} : juce::String{};
+    if (project != project_) {
+        project_ = project;
+        grid_.closePopups();
+    }
+    auto model = session::readSession(backend_, !device.input.empty());
+    if (demo_) {
+        demo_(model);
+    }
+    mutedTrack_.clear();
+    for (const auto& track : model.tracks) {
+        if (mutedTrack_.isEmpty() && model.timelineMuted(track.id)) {
+            mutedTrack_ = track.name;
+        }
+    }
+    for (auto* bar : {&scroll_.getHorizontalScrollBar(), &scroll_.getVerticalScrollBar()}) {
+        bar->setColour(juce::ScrollBar::thumbColourId, token("controle-ativo"));
+        bar->setColour(juce::ScrollBar::trackColourId, token("superficie"));
+    }
+    grid_.setModel(std::move(model));
     scenes_ = grid_.model().scenes;
     projectOpen_ = grid_.model().projectOpen;
     empty_.setVisible(projectOpen_ && grid_.model().tracks.empty());
@@ -150,8 +173,17 @@ void SessionView::refresh()
 
 void SessionView::layoutContent()
 {
-    const auto size = grid_.contentSize(scroll_.getWidth(), scroll_.getHeight());
-    grid_.setSize(std::max(size.x, scroll_.getWidth()), std::max(size.y, scroll_.getHeight()));
+    // a barra de rolagem tira espaço do trecho visível
+    int w = scroll_.getWidth();
+    int h = scroll_.getHeight();
+    if (grid_.contentSize(w, h).y > h) {
+        w -= kScrollBar;
+    }
+    if (grid_.contentSize(w, h).x > w) {
+        h -= kScrollBar;
+    }
+    const auto size = grid_.contentSize(w, h);
+    grid_.setSize(std::max(size.x, w), std::max(size.y, h));
 }
 
 void SessionView::resized()
@@ -189,7 +221,7 @@ void SessionView::addScene()
         report(Error{"número de cenas inválido (1 a 256)"});
         return;
     }
-    report(backend_.session().ensureScenes(scenes_ + 1));
+    report(backend_.session().ensureScenes(scenes_ + 1));  // conta a partir das linhas na tela
     refresh();
 }
 
@@ -219,5 +251,24 @@ void SessionView::paint(juce::Graphics& g)
         g.drawText(juce::String{scenes_} + " cenas de " + juce::String{kMaxScenes},
                    juce::Rectangle<int>{addScene_.getRight() + 12, 0, 220, kTopBarH}, juce::Justification::centredLeft, false);
     }
+    if (mutedTrack_.isEmpty()) {
+        return;
+    }
+    // aviso centrado no espaço que sobra depois da contagem de cenas
+    const float left = static_cast<float>(addScene_.getRight() + (wide_ ? 140 : 8));
+    const auto text = mutedTrack_ + juce::String::fromUTF8(": timeline muda at\xc3\xa9 voc\xc3\xaa parar o transporte.");
+    const auto font = fonts::text(12.0f, 500);
+    const float space = static_cast<float>(getWidth()) - 8.0f - left;
+    const float width = std::min(space, std::ceil(font.getStringWidthFloat(text)) + 45.0f);
+    auto badge = juce::Rectangle<float>{left + (space - width) / 2.0f, 8.0f, width, 28.0f};
+    g.setColour(token("aviso-fundo"));
+    g.fillRoundedRectangle(badge, 3.0f);
+    badge.reduce(11.0f, 0.0f);
+    draw::drawSvg(g, badge.removeFromLeft(14.0f).withSizeKeepingCentre(14.0f, 14.0f), 14.0f, 14.0f,
+                  std::string{draw::kStroke} + draw::strokeWidth(1.6f), "<path d=\"M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v0\"/>", token("aviso"));
+    badge.removeFromLeft(8.0f);
+    g.setFont(font);
+    g.setColour(token("texto"));
+    g.drawText(text, badge, juce::Justification::centredLeft, true);
 }
 }  // namespace daw::ui

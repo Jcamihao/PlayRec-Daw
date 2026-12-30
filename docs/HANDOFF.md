@@ -1,6 +1,6 @@
 # Handoff
 
-Última atualização: 2026-12-29
+Última atualização: 2026-12-30
 
 ## Ponto de retomada imediato
 
@@ -100,15 +100,30 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 Código em `ui/session/` (`SessionModel`: leitura do backend; `SessionGrid`: grade de slots, cenas, faixas e canais; `SessionView`: barra superior, rolagem e estado vazio). Integração em `ui/shell/CentralView` e `MainView`. Leituras novas no port `ISession` (cenas, quantização, lançamentos, faixas na session), implementadas em `engine/TracktionSession`. A timeline deixou de mostrar clipes de slot. Plano: `docs/superpowers/plans/2026-12-30-telas-session.md`.
 
+Revisão da fase 4 (2026-12-30). Corrigido:
+
+- Menus do slot ("Novo clipe MIDI", "Cor", "Apagar clipe") não respondiam ao clique: o fundo do cartão engolia o clique antes dos botões.
+- Textos com acento quebrados, abas e botão do painel acesos na Session, barras de rolagem sem tema (e a horizontal sobrando).
+- Estado do canal ("Session, cena N", "Timeline", "Timeline muda") e o aviso na barra, que o backend já permitia.
+- Projeto novo não tem cenas: a tela mostra no mínimo 8 linhas e cria a cena na primeira ação no slot (ler não altera o projeto).
+- Quantização de lançamento ligada na barra de transporte (Nenhuma, Tempo, Compasso).
+- Clique sob o cabeçalho, a faixa de canais ou a coluna de cenas não alcança mais o que está rolado por baixo.
+- Menu e seletor fecham quando a faixa, a cena ou o clipe somem, ao trocar de vista ou de projeto; Esc e Del agem no menu aberto; Ctrl+T não sai mais da Session.
+- A grade só desenha o que está visível (consumo de CPU no nível do da timeline).
+- Snapshot com os dados do mockup (7 faixas, tocando, na fila, parando). Esses estados são injetados só no `--snapshot`.
+
 Verificado em 2026-12-30:
 
-- Build Release Windows verde no clone próprio `C:\Users\johnm\dev\myDAW-session` (pasta de build `build-session`). O clone do dono em `C:\Users\johnm\dev\myDAW` não foi tocado.
-- `--snapshot` gerou `C:\Users\johnm\dev\daw-test\snap-session\run1` (inclui `session-*`, 4 temas, 1024x600 a 3840x2160).
-- Mockups renderizados pelo shim (Chrome headless) em `snap-session\mock-session-*.png`.
+- Build Release Windows no clone próprio `C:\Users\johnm\dev\myDAW-session` (`build-session`); o clone do dono não foi tocado.
+- PNGs em `C:\Users\johnm\dev\daw-test\snap-session\rev-final`, comparados com o mockup pelo shim.
+- Por código temporário dentro do próprio processo (não versionado): lançar clipe e cena, fila, parada, parar o transporte, ler 200 vezes sem mexer no desfazer, salvar e reabrir slots e quantização, criar clipe pelo menu, remover faixa ou clipe com menu aberto, trocar de projeto e de vista.
+- No app aberto, por UI Automation: Session, Timeline, "+ Faixa", "+ Cena", quantização e desfazer.
+- Console: faixas, ganho, mudo, solo, master, desfazer, refazer, slot MIDI, lançar, parar, salvar, fechar e reabrir.
+- `ui/` sem Tracktion e sem cor literal.
 
-Diferenças conhecidas do mockup: dados de exemplo diferentes da grade completa do Grade.dc.html; rótulo do canal mostra "Timeline" onde o mockup mostra "Session, cena 1" (estado de seleção não implementado); "Timeline muda", gravando, preparando, "Entra no N" e progresso de loop sem backend; piano roll desabilitado; arrastar do navegador para slot não implementado.
+Diferenças que restam em relação ao mockup, por falta de backend: progresso de loop ("Loop 3 de 4", "Entra no 14"), gravando, preparando, arquivo ausente, "Abrir no piano roll" (desabilitado), arrastar do navegador para o slot, e o slot vazio de faixa armada ("gravar neste slot"), que fica sem ação.
 
-Não verificado: comparação pixel a pixel completa; interação real no app; áudio real nos slots.
+Não verificado: clique e teclado reais, importar áudio pelo diálogo de arquivo, audição do áudio dos slots, escala do Windows de 125% a 200%.
 
 ### Telas, fase 3: mixer (branch `feat/telas-mixer`, 2026-12-29)
 

@@ -195,7 +195,7 @@ void MainView::refresh()
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
     title_.setMenuOpen(projectMenuOpen_);
     bar_.setNavigatorOpen(navigatorOpen());
-    bar_.setPanelOpen(panelOpen_);
+    bar_.setPanelOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
     bar_.setMixerFull(mixerFull_);
     bar_.update(view_, timelineView_);
     panel_.refresh(view_.hasInput);
@@ -235,9 +235,9 @@ void MainView::resized()
     navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
     navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
     // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
-    // Session: o painel fica só nas abas (o mockup mostra a faixa de canais dentro da grade)
-    const bool sessionShown = !timelineView_ && !mixerFull_ && view_.projectOpen;
-    panel_.setOpen(panelOpen_ && !sessionShown);
+    // Session: o painel começa só nas abas, sem aba acesa (mockup)
+    panel_.setTabLit(!sessionShown() || sessionPanelOpen_);
+    panel_.setOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
     if (mixerFull_) {
         central_.timeline().closeOverlay();
         central_.setVisible(false);
@@ -265,9 +265,38 @@ void MainView::resized()
     }
 }
 
+bool MainView::sessionShown() const
+{
+    return !timelineView_ && !mixerFull_ && view_.projectOpen;
+}
+
+void MainView::openQuantiseMenu()
+{
+    const auto current = backend_.session().quantisation();
+    if (!current.ok()) {
+        return;
+    }
+    juce::PopupMenu menu;
+    menu.setLookAndFeel(&lookAndFeel_);
+    for (const auto value : {Quantisation::none, Quantisation::beat, Quantisation::bar}) {
+        menu.addItem(static_cast<int>(value) + 1, quantisationLabel(value), true, value == current.value());
+    }
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(bar_.quantiseButton()),
+                       [safe = juce::Component::SafePointer<MainView>{this}](int picked) {
+                           if (safe != nullptr && picked > 0) {
+                               safe->reportStatus(safe->backend_.session().setQuantisation(static_cast<Quantisation>(picked - 1)));
+                               safe->refresh();
+                           }
+                       });
+}
+
 bool MainView::keyPressed(const juce::KeyPress& key)
 {
     auto& timeline = central_.timeline();
+    // menu de slot aberto: Esc e Del são dele
+    if (modal_ == nullptr && sessionShown() && central_.session().handleKey(key)) {
+        return true;
+    }
     if (key == juce::KeyPress::escapeKey) {
         if (modal_ == nullptr && timeline.isVisible() && timeline.overlayOpen()) {
             return timeline.keyPressed(key);
@@ -358,6 +387,7 @@ void MainView::handleAction(TransportBar::Action action)
         case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
         case TransportBar::Action::timeline: timelineView_ = true; setMixerFull(false); break;
         case TransportBar::Action::session: timelineView_ = false; setMixerFull(false); break;
+        case TransportBar::Action::quantise: openQuantiseMenu(); break;
         case TransportBar::Action::bottomPanel: togglePanel(); break;
     }
     refresh();
@@ -370,7 +400,8 @@ void MainView::togglePanel()
         setMixerFull(false);
         return;
     }
-    panelOpen_ = !panelOpen_;
+    bool& open = sessionShown() ? sessionPanelOpen_ : panelOpen_;
+    open = !open;
     resized();
     refresh();
 }
@@ -480,6 +511,10 @@ void MainView::newProject()
 void MainView::addTrack(daw::TrackKind kind)
 {
     if (!view_.projectOpen) {
+        return;
+    }
+    if (sessionShown()) {
+        central_.session().addTrack(kind);
         return;
     }
     timelineView_ = true;

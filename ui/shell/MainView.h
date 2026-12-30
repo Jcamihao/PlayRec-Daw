@@ -35,6 +35,7 @@ public:
     void start();                        // liga o refresco e o teclado
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
     void applyPreview(Preview preview);  // só para o snapshot
+    SessionView& session() { return central_.session(); }  // só para o snapshot
 
     void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
     void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
@@ -57,6 +58,8 @@ private:
     void reportStatus(const daw::Status& status);
     void handleAction(TransportBar::Action action);
     void tapTempo();
+    void openQuantiseMenu();    // quantização de lançamento: nenhuma, tempo ou compasso
+    bool sessionShown() const;
     bool navigatorOpen() const { return navigatorChoice_.value_or(!smallScreen_); }
 
     void toggleProjectMenu();
@@ -103,6 +106,7 @@ private:
     bool forcedNoInput_ = false;
     bool noInputDismissed_ = false;
     bool smallScreen_ = false;
+    bool sessionPanelOpen_ = false;  // Session nasce com o painel fechado (mockup): os canais estão na grade
     bool panelOpen_ = true;
     bool mixerFull_ = false;  // tela cheia do mixer (mockup MixerTela): sem timeline
     std::optional<bool> navigatorChoice_;

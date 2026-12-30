@@ -82,8 +82,10 @@ void BottomPanel::paint(juce::Graphics& g)
     float x = 8.0f;
     const float mixerW = tabFont.getStringWidthFloat(juce::String{"Mixer"}) + 24.0f;
     mixerTab_ = {x, kTabY, mixerW, kTabH};
-    g.setColour(token("controle-ativo"));
-    g.fillRoundedRectangle(mixerTab_, 3.0f);
+    if (tabLit_) {
+        g.setColour(token("controle-ativo"));
+        g.fillRoundedRectangle(mixerTab_, 3.0f);
+    }
     drawText(g, "Mixer", {x, kTabY, mixerW, kTabH}, tabFont, token("texto"), juce::Justification::centred);
     x += mixerW + 4.0f;
     for (const char* name : {"Piano roll", "Plugins"}) {

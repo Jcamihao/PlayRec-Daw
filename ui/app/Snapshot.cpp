@@ -8,14 +8,17 @@
 #include "core/Pan.h"
 #include "core/TrackKind.h"
 #include "engine/Backend.h"
+#include "ui/session/SessionView.h"
 #include "ui/shell/FitView.h"
 #include "ui/theme/ThemeStore.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <memory>
 #include <string>
@@ -176,6 +179,72 @@ void populateSessionSlots(Backend& backend, const juce::File& media)
     }
 }
 
+bool isSessionPreview(Preview preview)
+{
+    return preview == Preview::session || preview == Preview::sessionMidi || preview == Preview::sessionMenu ||
+           preview == Preview::sessionColour || preview == Preview::sessionMany;
+}
+
+// As faixas que só o mockup Grade tem (Pad, Voz armada, Coro muda) e os clipes delas.
+void addSessionTracks(Backend& backend, const juce::File& media)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || std::any_of(tracks.value().begin(), tracks.value().end(), [](const auto& t) { return t.name == "Coro"; })) {
+        return;
+    }
+    const auto pad = backend.tracks().add(daw::TrackKind::midi, "Pad");
+    const auto voice = backend.tracks().add(daw::TrackKind::audio, "Voz");
+    const auto choir = backend.tracks().add(daw::TrackKind::audio, "Coro");
+    if (!pad.ok() || !voice.ok() || !choir.ok()) {
+        return;
+    }
+    for (const int scene : {0, 1, 2, 3, 5, 6}) {
+        backend.session().addMidiClip(pad.value(), scene, daw::Beats{8.0});
+    }
+    const auto file = media.getChildFile(juce::String::fromUTF8("coro_refr\xc3\xa3o.wav"));
+    if (writeSilence(file, 2.5)) {
+        for (const int scene : {2, 5}) {
+            backend.session().importAudio(choir.value(), scene, toPath(file));
+        }
+    }
+    backend.tracks().arm(voice.value(), true);
+    backend.mixer().setMute(choir.value(), true);
+}
+
+// Nomes dos clipes MIDI (não há porta de renomear) e os estados que pedem o transporte rodando.
+void demoSession(session::SessionModel& model)
+{
+    const std::map<juce::String, std::vector<const char*>> names{
+        {"Baixo", {"", "Baixo verso", "Baixo refr\xc3\xa3o", "Baixo ponte", "Baixo verso", "Baixo refr\xc3\xa3o"}},
+        {"Teclado", {"Teclado A", "Teclado A", "Teclado B", "", "Teclado A", "Teclado B", "Teclado fim"}},
+        {"Pad", {"Pad", "Pad", "Pad", "Pad", "", "Pad", "Pad fim"}}};
+    for (const auto& track : model.tracks) {
+        const auto found = names.find(track.name);
+        for (int scene = 0; found != names.end() && scene < static_cast<int>(found->second.size()); ++scene) {
+            const auto clip = model.clips.find({track.id, scene});
+            if (clip != model.clips.end()) {
+                clip->second.name = juce::String::fromUTF8(found->second[static_cast<std::size_t>(scene)]);
+            }
+        }
+        const auto launch = [&model, &track](int scene, LaunchState state) {
+            if (model.clipAt(track.id, scene) != nullptr) {
+                model.launches[{track.id, scene}] = state;
+                model.inSession.insert(track.id);
+            }
+        };
+        if (track.name == "Bateria" || track.name == "Teclado") {
+            launch(1, LaunchState::playing);
+        } else if (track.name == "Baixo") {
+            launch(1, LaunchState::stopping);
+            launch(2, LaunchState::queued);
+        } else if (track.name == "Pad") {
+            launch(1, LaunchState::stopping);
+        } else if (track.name == "Coro") {
+            model.inSession.insert(track.id);
+        }
+    }
+}
+
 // Projeto de exemplo das telas (o mesmo do mockup Main, com 4 faixas). Só roda em projeto novo.
 void populateSampleProject(Backend& backend, const juce::File& media)
 {
@@ -240,8 +309,11 @@ void populateSampleProject(Backend& backend, const juce::File& media)
 }  // namespace
 
 // Grupo "Harmonia" (Teclado e Guitarra) só nas cenas de grupo; vazio tira todas as faixas.
-void prepareScene(Backend& backend, Preview preview)
+void prepareScene(Backend& backend, Preview preview, const juce::File& media)
 {
+    if (isSessionPreview(preview)) {
+        addSessionTracks(backend, media);
+    }
     std::optional<Id> group;
     std::optional<Id> teclado;
     std::optional<Id> guitarra;
@@ -337,13 +409,14 @@ int runSnapshot(const juce::File& outputDir)
     int written = 0;
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
-        prepareScene(backend, shot.preview);
+        prepareScene(backend, shot.preview, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         FitView fit(backend);
         fit.setBounds(0, 0, shot.width, shot.height);
         fit.setVisible(true);
         if (shot.navigator >= 0) {
             fit.view().setNavigatorOpen(shot.navigator == 1);
         }
+        fit.view().session().setDemo(demoSession);
         fit.view().applyPreview(shot.preview);
         const auto image = fit.createComponentSnapshot(fit.getLocalBounds(), false);
         const auto file = outputDir.getChildFile(shot.name + ".png");

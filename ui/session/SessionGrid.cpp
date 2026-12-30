@@ -35,6 +35,7 @@ constexpr float kBoxH = 192.0f;     // caixa de canais dentro da faixa inferior
 constexpr float kFaderW = 34.0f;
 constexpr float kChannelH = 118.0f;
 constexpr float kRadius = 3.0f;
+constexpr float kHeadEmptyH = 42.0f;  // sem faixas o cabeçalho é só a caixa "Cenas"
 
 const juce::String kDash = juce::String::fromUTF8("\xe2\x80\x94");
 
@@ -46,9 +47,10 @@ struct Layout {
     float innerX = 0.0f;   // esquerda da coluna pinada (cenas e master)
     float headY = 0.0f;    // topo pinado do cabeçalho
     float bottomY = 0.0f;  // topo pinado da faixa de canais
+    float headH = kHeadH;
 
     float colX(int i) const { return kPad + static_cast<float>(i) * (colW + kGap); }
-    static float rowY(int r) { return kHeadH + static_cast<float>(r) * kRowStep; }
+    float rowY(int r) const { return headH + static_cast<float>(r) * kRowStep; }
 };
 
 Layout makeLayout(int tracks, int scenes, juce::Rectangle<int> view)
@@ -66,14 +68,16 @@ Layout makeLayout(int tracks, int scenes, juce::Rectangle<int> view)
     const float tracksEnd = tracks > 0 ? kPad + static_cast<float>(tracks) * l.colW + kGap * static_cast<float>(tracks - 1) : kPad;
     l.contentW = std::max(vw, tracksEnd + kGap + kRightW + kPad);
     const float slotsH = scenes > 0 ? static_cast<float>(scenes) * kSlotH + static_cast<float>(scenes - 1) * kGap + 6.0f : 6.0f;
-    l.contentH = std::max(vh, kHeadH + slotsH + kBottomH);
-    l.innerX = std::min(l.contentW - kRightW + kPad, vx + vw - kRightW + kPad);
-    l.headY = std::clamp(vy, 0.0f, std::max(0.0f, l.contentH - kHeadH));
+    l.headH = tracks > 0 ? kHeadH : kHeadEmptyH;
+    l.contentH = std::max(vh, l.headH + slotsH + kBottomH);
+    // como o position: sticky do mockup: recuo de 8 px sem sobra; com rolagem, encosta na direita
+    l.innerX = std::min(l.contentW - kPad - kRightInner, vx + vw - kRightInner);
+    l.headY = std::clamp(vy, 0.0f, std::max(0.0f, l.contentH - l.headH));
     l.bottomY = std::max(0.0f, std::min(l.contentH - kBottomH, vy + vh - kBottomH));
     return l;
 }
 
-juce::Colour clear() { return juce::Colour{0x00000000}; }
+juce::Colour clear() { return juce::Colours::transparentBlack; }
 
 // SVG do mockup: caminhos de ícones de slot e de cena.
 const char* const kPlay = "M3 1.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z";
@@ -91,7 +95,7 @@ enum class Glyph { play, wait, bars, stop, dot, warn, import, plus, wave };
 void drawGlyph(juce::Graphics& g, Glyph glyph, juce::Rectangle<float> box, juce::Colour colour)
 {
     const char* path = kPlay;
-            bool filled = false;
+    bool filled = false;
     switch (glyph) {
         case Glyph::play: path = kPlay; filled = true; break;
         case Glyph::wait: path = kWait; break;
@@ -106,6 +110,11 @@ void drawGlyph(juce::Graphics& g, Glyph glyph, juce::Rectangle<float> box, juce:
     const std::string root = filled ? std::string{"fill=\"currentColor\" stroke=\"none\""}
                                     : std::string{draw::kStroke} + draw::strokeWidth(1.8f);
     draw::drawSvg(g, box, 16.0f, 16.0f, root, std::string{"<path d=\""} + path + "\"/>", colour);
+}
+
+void drawWarning(juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+{
+    drawGlyph(g, Glyph::warn, box, colour);
 }
 
 // Borda tracejada (CSS dashed): traços de 5 px com 4 de intervalo.
@@ -181,6 +190,18 @@ ChannelArea channelArea(juce::Rectangle<float> block, bool master)
     return a;
 }
 
+// Tecla "Parar": quadrado e texto centrados.
+void drawStopKey(juce::Graphics& g, juce::Rectangle<float> r, const juce::String& label, int weight, juce::Colour fill, juce::Colour ink)
+{
+    draw::drawKey(g, r, fill, false, kRadius);
+    const auto font = fonts::text(12.0f, weight);
+    const float textW = std::ceil(font.getStringWidthFloat(label)) + 1.0f;
+    const float x = r.getCentreX() - (8.6f + 8.0f + textW) / 2.0f;
+    g.setColour(ink);
+    g.fillRoundedRectangle(x, r.getCentreY() - 4.3f, 8.6f, 8.6f, 1.5f);
+    draw::drawText(g, label, {x + 16.6f, r.getY(), textW, r.getHeight()}, font, ink, juce::Justification::centredLeft);
+}
+
 juce::String dbOf(double db)
 {
     return draw::dbLabel(db);
@@ -198,6 +219,47 @@ SessionGrid::~SessionGrid()
 void SessionGrid::setModel(SessionModel model)
 {
     model_ = std::move(model);
+    // faixa, cena ou clipe removidos (desfazer, console) levam junto o menu e o seletor
+    if (popup_ == Popup::none && picker_ == nullptr) {
+        return;
+    }
+    const bool trackThere = std::any_of(model_.tracks.begin(), model_.tracks.end(),
+                                        [this](const ChannelModel& t) { return t.id == popupTrack_; });
+    const auto* clip = model_.clipAt(popupTrack_, popupScene_);
+    const bool stale = !trackThere || popupScene_ >= model_.scenes || (popup_ == Popup::menu && clip == nullptr)
+                       || (popup_ == Popup::midi && clip != nullptr)
+                       || (picker_ != nullptr && (clip == nullptr || clip->id != pickerClip_));
+    if (stale) {
+        closePopups();
+    }
+}
+
+bool SessionGrid::handleKey(const juce::KeyPress& key)
+{
+    if (!popupOpen()) {
+        return false;
+    }
+    if (key == juce::KeyPress::escapeKey) {
+        closePopups();
+        return true;
+    }
+    if (popup_ == Popup::menu && (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)) {
+        deletePopupClip();
+        repaint();
+        return true;
+    }
+    return false;
+}
+
+void SessionGrid::deletePopupClip()
+{
+    const auto* clip = model_.clipAt(popupTrack_, popupScene_);
+    const auto id = clip != nullptr ? std::optional<Id>{clip->id} : std::nullopt;
+    closePopups();
+    if (id) {
+        report(backend_.clips().remove(*id));
+    }
+    changed();
 }
 
 juce::Point<int> SessionGrid::contentSize(int visibleWidth, int visibleHeight) const
@@ -209,15 +271,15 @@ juce::Point<int> SessionGrid::contentSize(int visibleWidth, int visibleHeight) c
 
 void SessionGrid::openPopup(int trackIndex, int scene, Popup popup)
 {
+    closePopups();
     if (trackIndex < 0 || trackIndex >= static_cast<int>(model_.tracks.size())) {
         return;
     }
     popupTrack_ = model_.tracks[static_cast<std::size_t>(trackIndex)].id;
     popupScene_ = scene;
-    popup_ = popup;
+    popup_ = popup == Popup::colour ? Popup::menu : popup;  // o seletor abre ao lado do menu
     if (popup == Popup::colour) {
         openColourPicker(popupTrack_, scene);
-        popup_ = Popup::none;
     }
     repaint();
 }
@@ -235,6 +297,7 @@ void SessionGrid::clickSlot(Id track, int scene, bool popupTrigger)
 {
     const auto* clip = model_.clipAt(track, scene);
     const auto state = model_.launchAt(track, scene);
+    closePopups();
     if (popupTrigger) {
         if (clip != nullptr) {
             popup_ = Popup::menu;
@@ -246,7 +309,10 @@ void SessionGrid::clickSlot(Id track, int scene, bool popupTrigger)
     if (clip == nullptr) {
         const auto found = std::find_if(model_.tracks.begin(), model_.tracks.end(),
                                         [track](const ChannelModel& channel) { return channel.id == track; });
-        if (found != model_.tracks.end() && found->midi) {
+        if (found == model_.tracks.end() || found->armed) {
+            return;  // "gravar neste slot" (mockup): o motor ainda não grava num slot escolhido
+        }
+        if (found->midi) {
             popup_ = Popup::midi;
             popupTrack_ = track;
             popupScene_ = scene;
@@ -274,6 +340,7 @@ void SessionGrid::importInto(Id track, int scene)
                               }
                               const auto utf8 = file.getFullPathName().toStdString();
                               const std::filesystem::path path{std::u8string{utf8.begin(), utf8.end()}};
+                              report(backend_.session().ensureScenes(scene + 1));
                               const auto imported = backend_.session().importAudio(track, scene, path);
                               if (!imported.ok()) {
                                   report(Error{imported.error().message});
@@ -290,6 +357,9 @@ void SessionGrid::openColourPicker(Id track, int scene)
     }
     closeColourPicker();
     const Id clipId = clip->id;
+    pickerClip_ = clipId;
+    popupTrack_ = track;
+    popupScene_ = scene;
     std::optional<juce::Colour> current;
     if (clip->colour) {
         current = draw::hexColour(clip->colour->hex());
@@ -304,14 +374,18 @@ void SessionGrid::openColourPicker(Id track, int scene)
             changed();
         });
     picker_->onDone = [this] {
-        juce::MessageManager::callAsync([this] { closeColourPicker(); });
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<SessionGrid>{this}] {
+            if (safe != nullptr) {
+                safe->closePopups();
+            }
+        });
     };
     // ao lado do slot (à esquerda se não couber), sempre dentro do conteúdo
     const auto layout = makeLayout(static_cast<int>(model_.tracks.size()), model_.scenes, view_);
     const auto column = std::find_if(model_.tracks.begin(), model_.tracks.end(), [track](const ChannelModel& t) { return t.id == track; });
     const float cellX = layout.colX(static_cast<int>(column - model_.tracks.begin()));
-    const float cellY = Layout::rowY(scene);
-    const float rightX = cellX + layout.colW + 8.0f;
+    const float cellY = layout.rowY(scene);
+    const float rightX = cellX + std::max(layout.colW, 22.0f + 216.0f) + 8.0f;  // ao lado do menu do clipe
     const float x = rightX + picker_->getWidth() <= layout.contentW ? rightX : cellX - picker_->getWidth() - 8.0f;
     const float y = std::clamp(cellY, 0.0f, std::max(0.0f, layout.contentH - static_cast<float>(picker_->getHeight())));
     picker_->setTopLeftPosition(static_cast<int>(std::max(0.0f, x)), static_cast<int>(y));
@@ -341,6 +415,9 @@ void SessionGrid::mouseDown(const juce::MouseEvent& e)
 {
     if (const auto* action = actionAt(e.position)) {
         const Action hit = *action;
+        if (hit.act != Act::swallow && hit.act != Act::menuColour && picker_ != nullptr) {
+            closeColourPicker();
+        }
         switch (hit.act) {
             case Act::slot: clickSlot(hit.track, hit.scene, e.mods.isPopupMenu()); break;
             case Act::sceneLaunch: report(backend_.session().launchScene(hit.scene)); break;
@@ -350,6 +427,7 @@ void SessionGrid::mouseDown(const juce::MouseEvent& e)
                 midiBeats_ = midiBeats_ == 32 ? 4 : midiBeats_ * 2;
                 break;
             case Act::midiCreate: {
+                report(backend_.session().ensureScenes(popupScene_ + 1));
                 const auto created = backend_.session().addMidiClip(popupTrack_, popupScene_, Beats{static_cast<double>(midiBeats_)});
                 if (!created.ok()) {
                     report(Error{created.error().message});
@@ -360,23 +438,23 @@ void SessionGrid::mouseDown(const juce::MouseEvent& e)
             }
             case Act::midiCancel: popup_ = Popup::none; break;
             case Act::menuColour: openColourPicker(popupTrack_, popupScene_); break;
-            case Act::menuDelete: {
+            case Act::menuBack: {
                 const auto* clip = model_.clipAt(popupTrack_, popupScene_);
                 popup_ = Popup::none;
                 if (clip != nullptr) {
-                    report(backend_.clips().remove(clip->id));
+                    report(backend_.clips().setColour(clip->id, std::nullopt));
                 }
                 changed();
                 break;
             }
+            case Act::menuDelete: deletePopupClip(); break;
             case Act::swallow: return;
         }
         repaint();
         return;
     }
-    if (popup_ != Popup::none) {
-        popup_ = Popup::none;
-        repaint();
+    if (popupOpen()) {
+        closePopups();
     }
     MixerSurface::mouseDown(e);
 }
@@ -431,13 +509,31 @@ void SessionGrid::paint(juce::Graphics& g)
     const int scenes = model_.scenes;
     const auto& tracks = model_.tracks;
     const bool empty = tracks.empty();
+    // o que fica sob o cabeçalho, a faixa de canais ou a coluna da direita (pinados) não recebe clique
+    const float right = layout.innerX - kGap;
+    const auto seen = [right](juce::Rectangle<float> r, float top, float bottom) {
+        return r.getIntersection({0.0f, top, right, std::max(0.0f, bottom - top)});
+    };
+    const auto addHit = [this, &seen](juce::Rectangle<float> r, MixAct act, Id row, double value) {
+        if (const auto area = seen(r, r.getY(), r.getBottom()); !area.isEmpty()) {
+            hits_.push_back({area, act, row, value});
+        }
+    };
+    const float bodyTop = layout.headY + layout.headH;
+    // só se desenha o que aparece: cada ícone de slot custa um SVG, e a grade repinta a 10 Hz
+    const auto shown = view_.isEmpty() ? getLocalBounds().toFloat() : view_.toFloat();
+    const auto offX = [&shown, &layout](float x) { return x > shown.getRight() || x + layout.colW < shown.getX(); };
+    const auto offY = [&shown](float y) { return y > shown.getBottom() || y + kSlotH < shown.getY(); };
 
     // slots (corpo, rolável)
     for (std::size_t c = 0; c < tracks.size(); ++c) {
         const auto& track = tracks[c];
         const float x = layout.colX(static_cast<int>(c));
         for (int r = 0; r < scenes; ++r) {
-            const juce::Rectangle<float> cell{x, Layout::rowY(r), layout.colW, kSlotH};
+            if (offX(x) || offY(layout.rowY(r))) {
+                continue;
+            }
+            const juce::Rectangle<float> cell{x, layout.rowY(r), layout.colW, kSlotH};
             const auto* clip = model_.clipAt(track.id, r);
             const auto state = model_.launchAt(track.id, r);
             const bool midi = track.midi;
@@ -452,10 +548,13 @@ void SessionGrid::paint(juce::Graphics& g)
             bool relief = false;
             bool bold = false;
             Glyph glyph = midi ? Glyph::plus : Glyph::import;
-            bool filled = false;
             if (clip == nullptr) {
                 if (track.armed) {
                     glyph = Glyph::dot;  // gravar neste slot
+                }
+                if (popup_ == Popup::midi && popupTrack_ == track.id && popupScene_ == r) {
+                    name = "Criar clipe";
+                    edge = token("texto-apoio");
                 }
             } else if (!state) {
                 bg = token("controle");
@@ -464,7 +563,6 @@ void SessionGrid::paint(juce::Graphics& g)
                 btnBg = clip->tint.bg;
                 btnInk = clip->tint.ink;
                 glyph = Glyph::play;
-                filled = true;
                 name = clip->name;
                 relief = true;
                 bold = true;
@@ -496,10 +594,12 @@ void SessionGrid::paint(juce::Graphics& g)
                 btnBg = clip->tint.ink;
                 btnInk = clip->tint.bg;
                 glyph = Glyph::stop;
-                filled = true;
                 name = clip->name;
                 sub = "Parando";
                 bold = true;
+            }
+            if (popup_ == Popup::menu && popupTrack_ == track.id && popupScene_ == r && !state) {
+                edge = token("texto-apoio");
             }
             drawSlotBox(g, cell, bg, edge, dashed, relief);
             const auto inner = cell.reduced(2.0f);
@@ -514,7 +614,7 @@ void SessionGrid::paint(juce::Graphics& g)
                 const auto font = fonts::text(12.0f, bold ? 600 : 500);
                 const float nameY = sub.isEmpty() ? inner.getCentreY() - 7.2f : inner.getCentreY() - 15.3f;
                 draw::drawText(g, name, {tx, nameY, tw, 14.4f}, font, ink, juce::Justification::centredLeft);
-                if (clip->ownColour) {
+                if (clip != nullptr && clip->ownColour) {
                     const float dropX = tx + std::min(tw - 9.0f, font.getStringWidthFloat(name) + 6.0f);
                     draw::drawSvg(g, {dropX, inner.getCentreY() - 6.0f, 9.0f, 11.0f}, 9.0f, 11.0f, "fill=\"currentColor\" stroke=\"none\"",
                                   "<path d=\"M4.5 0C6.5 3 8.5 5 8.5 7a4 4 0 0 1-8 0c0-2 2-4 4-7z\"/>", ink);
@@ -524,36 +624,50 @@ void SessionGrid::paint(juce::Graphics& g)
                 draw::drawText(g, sub, {tx, inner.getCentreY() + 2.3f, tw, 13.2f}, fonts::text(11.0f, 600), ink,
                                juce::Justification::centredLeft);
             }
-            actions_.push_back({cell, Act::slot, track.id, r});
+            if (const auto area = seen(cell, bodyTop, layout.bottomY); !area.isEmpty()) {
+                actions_.push_back({area, Act::slot, track.id, r});
+            }
         }
     }
 
+    // fundo da coluna pinada: os slots rolados passam por baixo
+    g.setColour(fundo);
+    g.fillRect(right - kGap, 0.0f, layout.contentW - right + kGap, layout.contentH);
+
     // cenas (pinadas à direita, abaixo do cabeçalho)
     for (int r = 0; r < scenes; ++r) {
-        const juce::Rectangle<float> button{layout.innerX, Layout::rowY(r), kRightInner, kSlotH};
+        if (offY(layout.rowY(r))) {
+            continue;
+        }
+        const juce::Rectangle<float> button{layout.innerX, layout.rowY(r), kRightInner, kSlotH};
         const bool playing = model_.anyLaunchInScene(r);
         const auto bg = empty ? token("superficie") : playing ? token("ligado") : token("controle");
         const auto fg = empty ? token("texto-desabilitado") : playing ? token("ligado-texto") : token("texto");
-        g.setColour(bg);
-        g.fillRoundedRectangle(button, kRadius);
+        draw::drawKey(g, button, bg, false, kRadius);
         drawGlyph(g, Glyph::play, {button.getX() + 12.0f, button.getCentreY() - 6.0f, 12.0f, 12.0f}, fg);
-        draw::drawText(g, "Cena", {button.getX() + 34.0f, button.getY(), 70.0f, kSlotH}, fonts::text(13.0f, 600), fg,
+        const auto sceneFont = fonts::text(13.0f, 600);
+        const float labelW = std::ceil(sceneFont.getStringWidthFloat("Cena")) + 1.0f;
+        draw::drawText(g, "Cena", {button.getX() + 34.0f, button.getY(), labelW, kSlotH}, sceneFont, fg,
                        juce::Justification::centredLeft);
-        draw::drawText(g, juce::String(r), {button.getRight() - 52.0f, button.getY(), 40.0f, kSlotH},
-                       fonts::number(19.0f, 500), fg, juce::Justification::centredRight);
-        if (!empty) {
-            actions_.push_back({button, Act::sceneLaunch, 0, r});
+        draw::drawText(g, juce::String(r), {button.getX() + 34.0f + labelW + 10.0f, button.getY(), 40.0f, kSlotH},
+                       fonts::number(19.0f, 500), fg, juce::Justification::centredLeft);
+        const auto clickable = button.getIntersection({0.0f, bodyTop, layout.contentW, std::max(0.0f, layout.bottomY - bodyTop)});
+        if (!empty && r < model_.engineScenes && !clickable.isEmpty()) {
+            actions_.push_back({clickable, Act::sceneLaunch, 0, r});
         }
     }
 
     // cabeçalho das faixas (pinado no topo) e a coluna "Cenas"
     const float headY = layout.headY;
     g.setColour(fundo);
-    g.fillRect(0.0f, headY, layout.contentW, kHeadH);
+    g.fillRect(0.0f, headY, layout.contentW, layout.headH);
     for (std::size_t c = 0; c < tracks.size(); ++c) {
         const auto& track = tracks[c];
         const float x = layout.colX(static_cast<int>(c));
         const float w = layout.colW;
+        if (offX(x)) {
+            continue;
+        }
         juce::Rectangle<float> box{x, headY + 8.0f, w, kHeadBox};
         g.setColour(token("superficie-2"));
         g.fillRoundedRectangle(box, 4.0f);
@@ -562,7 +676,7 @@ void SessionGrid::paint(juce::Graphics& g)
         const auto barInk = track.muted ? token("texto-inverso") : track.tint.ink;
         g.setColour(barBg);
         g.fillRoundedRectangle(bar, 4.0f);
-        g.setColour(track.tint.fio);
+        g.setColour(track.muted ? barBg : track.tint.fio);
         g.drawRoundedRectangle(bar.reduced(0.5f), 4.0f, 1.0f);
         draw::drawText(g, juce::String(track.number), {bar.getX() + 9.0f, bar.getY(), 16.0f, bar.getHeight()}, fonts::text(13.0f, 700),
                        barInk, juce::Justification::centredLeft);
@@ -582,12 +696,14 @@ void SessionGrid::paint(juce::Graphics& g)
         draw::drawKey(g, solo, track.solo ? token("solo") : token("controle"), track.solo, 2.0f);
         draw::drawText(g, "S", solo, fonts::text(12.0f, 700), track.solo ? token("solo-texto") : token("texto"), juce::Justification::centred);
         mixer::drawArm(g, arm, track.armed, track.canArm);
-        hits_.push_back({mute, MixAct::mute, track.id, track.muted ? 1.0 : 0.0});
-        hits_.push_back({solo, MixAct::solo, track.id, track.solo ? 1.0 : 0.0});
+        addHit(mute, MixAct::mute, track.id, track.muted ? 1.0 : 0.0);
+        addHit(solo, MixAct::solo, track.id, track.solo ? 1.0 : 0.0);
         if (track.canArm) {
-            hits_.push_back({arm, MixAct::arm, track.id, track.armed ? 1.0 : 0.0});
+            addHit(arm, MixAct::arm, track.id, track.armed ? 1.0 : 0.0);
         }
     }
+    g.setColour(fundo);
+    g.fillRect(right, headY, layout.contentW - right, layout.headH);
     g.setColour(token("texto"));
     g.fillRoundedRectangle({layout.innerX, headY + 8.0f, kRightInner, 28.0f}, 4.0f);
     draw::drawText(g, "Cenas", {layout.innerX + 10.0f, headY + 8.0f, kRightInner - 20.0f, 28.0f}, fonts::text(13.0f, 700),
@@ -603,23 +719,31 @@ void SessionGrid::paint(juce::Graphics& g)
         const auto& track = tracks[c];
         const float x = layout.colX(static_cast<int>(c));
         const float w = layout.colW;
+        if (offX(x)) {
+            continue;
+        }
         const juce::Rectangle<float> box{x, bottomY + 7.0f, w, kBoxH};
         g.setColour(token("superficie-2"));
         g.fillRoundedRectangle(box, 4.0f);
-        const bool inSession = model_.inSession.count(track.id) > 0;
+        const auto scene = model_.sceneOf(track.id);
+        const bool muda = model_.timelineMuted(track.id);
+        const bool inSession = scene.has_value() && model_.inSession.count(track.id) > 0;
         const juce::Rectangle<float> label{x + 6.0f, bottomY + 13.0f, w - 12.0f, 22.0f};
-        g.setColour(token("superficie"));
+        g.setColour(token(muda ? "aviso-fundo" : "superficie"));
         g.fillRoundedRectangle(label, 2.0f);
-        draw::drawText(g, inSession ? "Session" : "Timeline", label.reduced(7.0f, 0.0f), fonts::text(11.0f, 600), token("texto-apoio"),
-                       juce::Justification::centredLeft);
+        auto text = label.reduced(7.0f, 0.0f);
+        if (muda) {
+            drawWarning(g, text.removeFromLeft(14.0f).withSizeKeepingCentre(14.0f, 14.0f), token("aviso"));
+            text.removeFromLeft(6.0f);
+        }
+        const auto status = muda ? juce::String{"Timeline muda"}
+                                 : inSession ? "Session, cena " + juce::String(*scene) : juce::String{"Timeline"};
+        draw::drawText(g, status, text, fonts::text(11.0f, 600), token(muda ? "aviso" : "texto-apoio"), juce::Justification::centredLeft);
         const juce::Rectangle<float> stop{x + 6.0f, bottomY + 41.0f, w - 12.0f, 28.0f};
-        draw::drawKey(g, stop, inSession ? token("controle") : token("superficie"), false, 3.0f);
-        drawGlyph(g, Glyph::stop, {stop.getX() + 12.0f, stop.getCentreY() - 5.0f, 10.0f, 10.0f},
-                  inSession ? token("texto") : token("texto-desabilitado"));
-        draw::drawText(g, "Parar faixa", stop.withTrimmedLeft(24.0f), fonts::text(12.0f, 600),
-                       inSession ? token("texto") : token("texto-desabilitado"), juce::Justification::centredLeft);
-        if (inSession) {
-            actions_.push_back({stop, Act::stopTrack, track.id, -1});
+        drawStopKey(g, stop, "Parar faixa", 600, inSession ? token("controle") : token("superficie"),
+                    inSession ? token("texto") : token("texto-desabilitado"));
+        if (const auto area = seen(stop, stop.getY(), stop.getBottom()); inSession && !area.isEmpty()) {
+            actions_.push_back({area, Act::stopTrack, track.id, -1});
         }
         const juce::Rectangle<float> block{x + 6.0f, bottomY + 75.0f, w - 12.0f, kChannelH};
         const auto area = channelArea(block, false);
@@ -629,30 +753,28 @@ void SessionGrid::paint(juce::Graphics& g)
                        token("texto-apoio"), juce::Justification::centredLeft);
         draw::drawText(g, mixer::panLabel(track.pan), {area.pan.getRight() + 8.0f, area.pan.getY() + 14.0f, 80.0f, 19.0f},
                        fonts::number(16.0f, 500), token("texto"), juce::Justification::centredLeft);
-        hits_.push_back({area.pan, MixAct::pan, track.id, track.pan});
+        addHit(area.pan, MixAct::pan, track.id, track.pan);
         mixer::drawPeak(g, area.peak, track.peakDb);
-        hits_.push_back({area.peak, MixAct::peak, track.id, 0.0});
+        addHit(area.peak, MixAct::peak, track.id, 0.0);
         mixer::drawLevel(g, area.level, track.levelDb);
         mixer::drawVisor(g, area.visor, dbOf(track.gainDb));
         mixer::drawFader(g, area.fader, track.gainDb, kFaderW, true);
-        hits_.push_back({area.fader, MixAct::fader, track.id, track.gainDb});
+        addHit(area.fader, MixAct::fader, track.id, track.gainDb);
         mixer::drawMeterPair(g, area.meter, 7.0f, track.levelDb, track.peakDb, 5.0f);
     }
 
     // master (pinado à direita, embaixo)
+    g.setColour(fundo);
+    g.fillRect(right, bottomY + 1.0f, layout.contentW - right, kBottomH - 1.0f);
     const juce::Rectangle<float> masterBox{layout.innerX, bottomY + 7.0f, kRightInner, kBoxH};
     g.setColour(token("controle"));
     g.fillRoundedRectangle(masterBox, 4.0f);
     draw::drawText(g, "Master", {masterBox.getX() + 6.0f, bottomY + 13.0f, 80.0f, 22.0f}, fonts::text(12.0f, 700), token("texto"),
                    juce::Justification::centredLeft);
     const juce::Rectangle<float> stopAll{masterBox.getX() + 6.0f, bottomY + 41.0f, kRightInner - 12.0f, 28.0f};
-    const bool anyPlaying = !model_.launches.empty();
-    draw::drawKey(g, stopAll, anyPlaying ? token("controle-ativo") : token("superficie-2"), false, 3.0f);
-    drawGlyph(g, Glyph::stop, {stopAll.getX() + 12.0f, stopAll.getCentreY() - 5.0f, 10.0f, 10.0f},
-              anyPlaying ? token("texto") : token("texto-desabilitado"));
-    draw::drawText(g, "Parar tudo", stopAll.withTrimmedLeft(24.0f), fonts::text(12.0f, 700),
-                   anyPlaying ? token("texto") : token("texto-desabilitado"), juce::Justification::centredLeft);
-    if (anyPlaying) {
+    drawStopKey(g, stopAll, "Parar tudo", 700, token(empty ? "superficie-2" : "controle-ativo"),
+                token(empty ? "texto-desabilitado" : "texto"));
+    if (!empty) {
         actions_.push_back({stopAll, Act::stopAll, 0, -1});
     }
     const juce::Rectangle<float> masterBlock{masterBox.getX() + 6.0f, bottomY + 75.0f, kRightInner - 12.0f, kChannelH};
@@ -675,16 +797,17 @@ void SessionGrid::paint(juce::Graphics& g)
         const auto idx = std::find_if(tracks.begin(), tracks.end(), [this](const ChannelModel& t) { return t.id == popupTrack_; });
         if (idx != tracks.end() && popupScene_ >= 0 && popupScene_ < scenes) {
             const auto column = static_cast<int>(idx - tracks.begin());
-            const juce::Rectangle<float> cell{layout.colX(column), Layout::rowY(popupScene_), layout.colW, kSlotH};
+            const juce::Rectangle<float> cell{layout.colX(column), layout.rowY(popupScene_), layout.colW, kSlotH};
             if (popup_ == Popup::midi) {
                 const juce::Rectangle<float> card{cell.getX() + 8.0f, cell.getY() + 48.0f, 236.0f, 134.0f};
                 g.setColour(token("controle-ativo"));
                 g.fillRoundedRectangle(card, 5.0f);
                 g.setColour(token("superficie-2"));
                 g.fillRoundedRectangle(card.reduced(1.0f), 4.0f);
+                actions_.push_back({card, Act::swallow, 0, -1});  // antes dos botões: o clique procura do fim para o começo
                 draw::drawText(g, "Novo clipe MIDI", {card.getX() + 14.0f, card.getY() + 14.0f, 200.0f, 18.0f}, fonts::text(14.0f, 600),
                                token("texto"), juce::Justification::centredLeft);
-                draw::drawText(g, "Dura\xc3\xa7\xc3\xa3o em tempos", {card.getX() + 14.0f, card.getY() + 46.0f, 130.0f, 32.0f},
+                draw::drawText(g, juce::String::fromUTF8("Dura\xc3\xa7\xc3\xa3o em tempos"), {card.getX() + 14.0f, card.getY() + 46.0f, 130.0f, 32.0f},
                                fonts::text(13.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
                 const juce::Rectangle<float> duration{card.getRight() - 78.0f, card.getY() + 44.0f, 64.0f, 32.0f};
                 g.setColour(token("visor"));
@@ -702,31 +825,40 @@ void SessionGrid::paint(juce::Graphics& g)
                 draw::drawText(g, "Criar", create, fonts::text(13.0f, 600), token("destaque-texto"), juce::Justification::centred);
                 actions_.push_back({cancel, Act::midiCancel, popupTrack_, popupScene_});
                 actions_.push_back({create, Act::midiCreate, popupTrack_, popupScene_});
-                actions_.push_back({card, Act::swallow, 0, -1});
             } else {
-                const juce::Rectangle<float> card{cell.getX() + 22.0f, cell.getY() + 44.0f, 216.0f, 112.0f};
+                struct Row {
+                    juce::String label;
+                    const char* key;
+                    std::optional<Act> act;
+                };
+                const auto* clip = model_.clipAt(popupTrack_, popupScene_);
+                std::vector<Row> rows{{"Abrir no piano roll", "", std::nullopt}, {"Cor", ">", Act::menuColour}};
+                if (clip != nullptr && clip->ownColour) {
+                    rows.push_back({juce::String::fromUTF8("Voltar \xc3\xa0 cor da faixa"), "", Act::menuBack});
+                }
+                rows.push_back({"Apagar clipe", "Del", Act::menuDelete});
+                const juce::Rectangle<float> card{cell.getX() + 22.0f, cell.getY() + 44.0f, 216.0f,
+                                                  10.0f + 34.0f * static_cast<float>(rows.size())};
                 g.setColour(token("controle-ativo"));
                 g.fillRoundedRectangle(card, 5.0f);
                 g.setColour(token("superficie-2"));
                 g.fillRoundedRectangle(card.reduced(1.0f), 4.0f);
-                const char* labels[] = {"Abrir no piano roll", "Cor", "Apagar clipe"};
-                const char* keys[] = {"", ">", "Del"};
-                for (int i = 0; i < 3; ++i) {
-                    const juce::Rectangle<float> row{card.getX() + 6.0f, card.getY() + 6.0f + static_cast<float>(i) * 34.0f,
-                                                     card.getWidth() - 12.0f, 32.0f};
-                    const bool enabled = i != 0;
-                    if (i == 1) {
-                        draw::drawKey(g, row, token("controle-ativo"), false, 3.0f);
+                actions_.push_back({card, Act::swallow, 0, -1});
+                for (std::size_t n = 0; n < rows.size(); ++n) {
+                    const juce::Rectangle<float> line{card.getX() + 6.0f, card.getY() + 6.0f + static_cast<float>(n) * 34.0f,
+                                                      card.getWidth() - 12.0f, 32.0f};
+                    const bool enabled = rows[n].act.has_value();
+                    if (rows[n].act == Act::menuColour) {
+                        draw::drawKey(g, line, token("controle-ativo"), false, 3.0f);
                     }
-                    draw::drawText(g, labels[i], row.withTrimmedLeft(10.0f), fonts::text(13.0f, 500),
+                    draw::drawText(g, rows[n].label, line.withTrimmedLeft(10.0f), fonts::text(13.0f, 500),
                                    enabled ? token("texto") : token("texto-desabilitado"), juce::Justification::centredLeft);
-                    draw::drawText(g, keys[i], row.withTrimmedRight(10.0f), fonts::number(16.0f, 500), token("texto-apoio"),
+                    draw::drawText(g, rows[n].key, line.withTrimmedRight(10.0f), fonts::number(16.0f, 500), token("texto-apoio"),
                                    juce::Justification::centredRight);
                     if (enabled) {
-                        actions_.push_back({row, i == 1 ? Act::menuColour : Act::menuDelete, popupTrack_, popupScene_});
+                        actions_.push_back({line, *rows[n].act, popupTrack_, popupScene_});
                     }
                 }
-                actions_.push_back({card, Act::swallow, 0, -1});
             }
         }
     }

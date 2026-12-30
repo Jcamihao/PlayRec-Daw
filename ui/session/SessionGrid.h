@@ -32,6 +32,7 @@ public:
     void openPopup(int trackIndex, int scene, Popup popup);
     void closePopups();
     bool popupOpen() const { return popup_ != Popup::none || picker_ != nullptr; }
+    bool handleKey(const juce::KeyPress& key);  // Esc fecha o menu; Del apaga o clipe do menu aberto
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -43,7 +44,7 @@ protected:
     bool setPan(const mixer::MixHit& hit, double pan, bool continuing) override;
 
 private:
-    enum class Act { slot, sceneLaunch, stopTrack, stopAll, midiDuration, midiCreate, midiCancel, menuColour, menuDelete, swallow };
+    enum class Act { slot, sceneLaunch, stopTrack, stopAll, midiDuration, midiCreate, midiCancel, menuColour, menuBack, menuDelete, swallow };
     struct Action {
         juce::Rectangle<float> area;
         Act act;
@@ -55,6 +56,7 @@ private:
     void importInto(Id track, int scene);
     void openColourPicker(Id track, int scene);
     void closeColourPicker();
+    void deletePopupClip();
     const Action* actionAt(juce::Point<float> at) const;
 
     session::SessionModel model_;
@@ -65,6 +67,7 @@ private:
     int popupScene_ = -1;
     int midiBeats_ = 16;
     std::unique_ptr<ColourPicker> picker_;
+    Id pickerClip_ = 0;
     std::unique_ptr<juce::FileChooser> chooser_;
 };
 }  // namespace daw::ui

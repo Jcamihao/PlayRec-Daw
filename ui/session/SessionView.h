@@ -29,7 +29,7 @@ private:
 
 // Session (mockup Session.dc.html): barra com + Faixa, + Cena e contagem; a grade rola na área abaixo.
 // O conteúdo vem das portas. Sem faixas, aparece o convite do mockup "vazio".
-class SessionView : public juce::Component, private juce::Timer {
+class SessionView : public juce::Component {
 public:
     // Snapshot: menus e seletor abertos sobre um slot (ver Snapshot.cpp).
     enum class Preview { none, midi, menu, colour };
@@ -37,7 +37,11 @@ public:
     explicit SessionView(Backend& backend);
     ~SessionView() override;
 
-    void refresh();  // relê as portas e repinta
+    void refresh();  // relê as portas e repinta (a casca chama a 10 Hz)
+    void addTrack(TrackKind kind);
+    bool handleKey(const juce::KeyPress& key) { return grid_.handleKey(key); }
+    // Snapshot: estados que só existem com o transporte rodando (tocando, na fila, parando).
+    void setDemo(std::function<void(session::SessionModel&)> demo) { demo_ = std::move(demo); }
     void applyPreview(Preview preview, int trackIndex, int scene);
     SessionGrid& grid() { return grid_; }
 
@@ -45,6 +49,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void visibilityChanged() override;
 
 private:
     // Área rolável: ao rolar, a grade repinta o cabeçalho, a faixa de canais e as cenas no lugar certo.
@@ -74,8 +79,6 @@ private:
         SessionKey midi_;
     };
 
-    void timerCallback() override;
-    void addTrack(TrackKind kind);
     void addScene();
     void layoutContent();
     void report(const daw::Status& status);
@@ -89,5 +92,8 @@ private:
     int scenes_ = 0;
     bool projectOpen_ = false;
     bool wide_ = true;
+    juce::String project_;       // projeto lido: trocou, o menu aberto não vale mais
+    juce::String mutedTrack_;    // primeira faixa com a timeline muda (aviso da barra)
+    std::function<void(session::SessionModel&)> demo_;
 };
 }  // namespace daw::ui

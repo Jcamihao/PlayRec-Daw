@@ -25,6 +25,7 @@ public:
     void refresh(bool hasInput);
     void setOpen(bool open);
     bool isOpen() const { return open_; }
+    void setTabLit(bool lit) { tabLit_ = lit; repaint(); }
     void setTall(bool tall);
     int preferredHeight() const { return open_ ? kTabsHeight + kMixerHeight : kTabsHeight; }
 
@@ -44,6 +45,7 @@ private:
     TimelineView& timeline_;
     MixerView mixer_;
     bool open_ = true;
+    bool tabLit_ = true;
     bool hasInput_ = false;
     juce::Rectangle<float> mixerTab_;
     juce::String deviceName_;

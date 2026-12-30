@@ -70,8 +70,6 @@ TransportBar::TransportBar()
     metroBtn_.setParts({Part::ofIcon(Icon::metronome, 17.0f)});
     metroBtn_.setFixedWidth(28);
     countBtn_.setParts({Part::ofIcon(Icon::countIn), Part::ofText("Contagem", true), Part::ofText("0"), Part::ofChevron()});
-    quantBtn_.setParts({Part::ofIcon(Icon::quantise, 16.0f, true), Part::ofText("Compasso"), Part::ofChevron()});
-    quantBtn_.setRole(Role::disabled);
     followBtn_.setParts({Part::ofIcon(Icon::follow)});
     followBtn_.setFixedWidth(28);
     followBtn_.setRole(Role::disabled);
@@ -100,6 +98,7 @@ TransportBar::TransportBar()
     wire(tapBtn_, Action::tap);
     wire(metroBtn_, Action::metronome);
     wire(countBtn_, Action::countIn);
+    wire(quantBtn_, Action::quantise);
     wire(playBtn_, Action::play);
     wire(stopBtn_, Action::stop);
     wire(recBtn_, Action::record);
@@ -179,6 +178,8 @@ void TransportBar::update(const TransportView& view, bool timelineView)
     countBtn_.setParts({Part::ofIcon(Icon::countIn), Part::ofText("Contagem", true),
                         Part::ofText(countLabel(view.countIn)), Part::ofChevron()});
     countBtn_.setRole(enabledRole(open, Role::normal));
+    quantBtn_.setParts({Part::ofIcon(Icon::quantise, 16.0f, true), Part::ofText(quantisationLabel(view.quantisation)), Part::ofChevron()});
+    quantBtn_.setRole(enabledRole(open, Role::normal));
 
     position_.setMain(open ? formatPosition(view.beats) : "1.1.1", fonts::display(19.0f));
     position_.setDimmed(!open);

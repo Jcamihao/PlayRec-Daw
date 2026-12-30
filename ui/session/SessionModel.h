@@ -32,7 +32,8 @@ struct SessionModel {
     bool projectOpen = false;
     std::vector<ChannelModel> tracks;  // faixas de áudio e MIDI, na ordem da lista (grupos não aparecem aqui)
     ChannelModel master;
-    int scenes = 0;
+    int scenes = 0;        // linhas na tela: nunca menos que as 8 do mockup
+    int engineScenes = 0;  // cenas que o projeto já tem; as demais nascem na primeira ação no slot
     Quantisation quantisation = Quantisation::none;
     std::map<std::pair<Id, int>, SlotClip> clips;      // (faixa, cena) -> clipe
     std::map<std::pair<Id, int>, LaunchState> launches;  // lançamentos em andamento
@@ -40,8 +41,9 @@ struct SessionModel {
 
     const SlotClip* clipAt(Id track, int scene) const;
     std::optional<LaunchState> launchAt(Id track, int scene) const;
-    bool anyLaunch(Id track) const;
     bool anyLaunchInScene(int scene) const;
+    std::optional<int> sceneOf(Id track) const;  // cena lançada na faixa (tocando, na fila ou parando)
+    bool timelineMuted(Id track) const;          // parada na Session: a timeline só volta no stop do transporte
 };
 
 SessionModel readSession(Backend& backend, bool hasInput);

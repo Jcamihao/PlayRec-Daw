@@ -1,12 +1,14 @@
 #include "ui/session/SessionModel.h"
 
 #include "engine/Backend.h"
-#include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+
+#include <algorithm>
 
 namespace daw::ui::session {
 namespace {
 constexpr int kDefaultTints = 8;  // paleta padrão: faixa-1 a faixa-8, clipe-1 a clipe-8
+constexpr int kMinScenes = 8;
 }  // namespace
 
 const SlotClip* SessionModel::clipAt(Id track, int scene) const
@@ -24,16 +26,6 @@ std::optional<LaunchState> SessionModel::launchAt(Id track, int scene) const
     return found->second;
 }
 
-bool SessionModel::anyLaunch(Id track) const
-{
-    for (const auto& [key, state] : launches) {
-        if (key.first == track) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool SessionModel::anyLaunchInScene(int scene) const
 {
     for (const auto& [key, state] : launches) {
@@ -42,6 +34,21 @@ bool SessionModel::anyLaunchInScene(int scene) const
         }
     }
     return false;
+}
+
+std::optional<int> SessionModel::sceneOf(Id track) const
+{
+    for (const auto& [key, state] : launches) {
+        if (key.first == track) {
+            return key.second;
+        }
+    }
+    return std::nullopt;
+}
+
+bool SessionModel::timelineMuted(Id track) const
+{
+    return inSession.count(track) > 0 && !sceneOf(track);
 }
 
 SessionModel readSession(Backend& backend, bool hasInput)
@@ -59,8 +66,9 @@ SessionModel readSession(Backend& backend, bool hasInput)
         return model;
     }
     if (const auto count = backend.session().sceneCount(); count.ok()) {
-        model.scenes = count.value();
+        model.engineScenes = count.value();
     }
+    model.scenes = std::max(model.engineScenes, kMinScenes);
     if (const auto quantisation = backend.session().quantisation(); quantisation.ok()) {
         model.quantisation = quantisation.value();
     }

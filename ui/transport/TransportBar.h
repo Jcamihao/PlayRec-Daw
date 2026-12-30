@@ -12,7 +12,7 @@ namespace daw::ui {
 // Barra de transporte (64 px = 24 px do título + 40 px desta barra). Lê TransportView e manda ações.
 class TransportBar : public juce::Component {
 public:
-    enum class Action { play, stop, record, undo, redo, metronome, countIn, loop, tap, exportWav, devices, timeline, session, navigator, bottomPanel };
+    enum class Action { play, stop, record, undo, redo, metronome, countIn, loop, tap, exportWav, devices, timeline, session, navigator, bottomPanel, quantise };
 
     TransportBar();
 
@@ -20,6 +20,7 @@ public:
     void setCompact(bool compact);
     void setNavigatorOpen(bool open) { navigatorOpen_ = open; }  // vale no próximo update
     void setPanelOpen(bool open) { panelOpen_ = open; }
+    juce::Component& quantiseButton() { return quantBtn_; }  // âncora do menu
     void setMixerFull(bool full) { mixerFull_ = full; }  // nem Session nem Timeline acesos (mockup MixerTela)
     bool isCompact() const { return compact_; }
 
