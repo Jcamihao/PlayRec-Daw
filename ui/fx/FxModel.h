@@ -65,6 +65,20 @@ inline const std::vector<Spec>& fxSpecs()
           {"output-gain", "Ganho de saída", Unit::db, -10.0, 24.0, 0.0, 4.0, false, true, Map::identity, "Ganho"}},
          {0, 1, 4, 2, 3},
          true},
+        {EffectKind::eq5, "EQ 5", "Voz limpa", Graph::none,
+         {{"b1-gain", "Grave", Unit::db, -12.0, 12.0, 0.0, -6.0, false, true},
+          {"b2-gain", "Médio-grave", Unit::db, -12.0, 12.0, 0.0, -3.0, false, true, Map::identity, "Méd-grave"},
+          {"b3-gain", "Médio", Unit::db, -12.0, 12.0, 0.0, 1.5, false, true},
+          {"b4-gain", "Médio-agudo", Unit::db, -12.0, 12.0, 0.0, 4.0, false, true, Map::identity, "Méd-agudo"},
+          {"b5-gain", "Agudo", Unit::db, -12.0, 12.0, 0.0, 5.0, false, true},
+          {"b1-freq", "Freq. 1", Unit::hz, 20.0, 20000.0, 80.0, 90.0, true, false},
+          {"b2-freq", "Freq. 2", Unit::hz, 20.0, 20000.0, 250.0, 300.0, true, false},
+          {"b3-freq", "Freq. 3", Unit::hz, 20.0, 20000.0, 1000.0, 900.0, true, false},
+          {"b4-freq", "Freq. 4", Unit::hz, 20.0, 20000.0, 3500.0, 3200.0, true, false},
+          {"b5-freq", "Freq. 5", Unit::hz, 20.0, 20000.0, 10000.0, 11000.0, true, false}},
+         {},
+         false,
+         5},
     };
     return specs;
 }

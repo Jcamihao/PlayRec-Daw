@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S01 eq5 feita (2026-12-30)
+
+- Feito: `Spec` do EQ 5 em `fxSpecs()` (`ui/fx/FxModel.h`), 10 botões (5 ganhos bipolares, 5 frequências em log), janela em 5 colunas (2 linhas), peça com os 10 botões, sem desenho.
+- Verificado: `tests/fx_model_test.cpp` e demais `tests/*.cpp` verdes; build Windows EXIT=0; snapshot `fx-eq5-cadeia.png`, `fx-eq5-janela*.png` olhados. Peça e janela mostram os botões, rótulos curtos ("Méd-grave", "Méd-agudo") e unidades ("1,0 kHz", "3,5 kHz").
+- Diferenças do design: faixa do motor ±12 dB (design ±15); padrão de frequência da tela 3500 Hz / 10 kHz (motor tem 4000 Hz de início); o nome "Voz limpa" aparece, mas os valores de preset não foram aplicados nesta fatia; a curva e o "Espectro" do card ficam para S08 (o motor não mede espectro).
+- Não verificado: a janela EQ 5 do mockup. O shim não a renderiza: `Efeito.dc.html` ignora `fx:EQ 5` (`EF[...].bandas` cai no Compressor) e `FolhaEq5.dc.html` só traz o card da aba de plugins. Comparação feita só com esse card e com a peça. Clique, arrasto e digitação no EQ 5 não testados (proibido: dispositivo de áudio).
+- Próximo: S02 (eq3).
+
 ## feat/telas-efeitos: item 1 feito (janela comum de efeito + Compressor)
 
 - Código: `ui/fx/` (FxModel.h com a tabela de efeitos, FxKnob, FxGraphs, FxView), `ui/chain/ChainView` (aba Plugins), `engine/DawCompressorPlugin.h` (medidores), `IEffects::meter` e `setParam(..., continuing)`.

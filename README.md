@@ -220,7 +220,7 @@ GPU, downloads na primeira separação e licença dos pesos: docs/HANDOFF.md, se
 
 Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos, incluindo `ir` e `drive`).
 
-Na interface gráfica, a aba **Plugins** do painel de baixo mostra a cadeia da faixa selecionada. Hoje só o **Compressor** tem peça e janela próprias (botão de janela ou duplo clique no cabeçalho); os demais efeitos aparecem como uma peça estreita com o nome. Arraste o botão giratório (Shift = fino), duplo clique volta ao padrão, clique no número para digitar (vírgula decimal). Cada gesto é um passo de desfazer.
+Na interface gráfica, a aba **Plugins** do painel de baixo mostra a cadeia da faixa selecionada. Hoje o **Compressor** e o **EQ 5** têm peça e janela próprias (botão de janela ou duplo clique no cabeçalho); os demais efeitos aparecem como uma peça estreita com o nome. Arraste o botão giratório (Shift = fino), duplo clique volta ao padrão, clique no número para digitar (vírgula decimal). Cada gesto é um passo de desfazer.
 
 ## Takes e comp
 
