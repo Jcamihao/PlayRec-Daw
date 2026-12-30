@@ -2,6 +2,12 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S19 curva de resposta do gabinete IR (2026-12-30)
+
+- Feito (commit fc2821d): o motor calcula a FFT do IR ao carregar (`core/IrSpectrum.h`, média de 1/6 de oitava) e a devolve por `IEffects::response`; a tela desenha o arquivo em cinza e o resultado (cortes, volume e mistura) em laranja, com taxa e duração no cartão.
+- Verificado: testes verdes (`ir_spectrum_test`, curva corrigida); build Windows EXIT=0; snapshots `fx-ir-ok-janela` e `fx-ir-ok-cadeia`.
+- Não verificado: som; a curva comparada com uma medição real; a FFT roda na thread de mensagens ao carregar (um IR de 20 s trava a tela por um instante, não medido).
+
 ## feat/telas-efeitos: S13 EQ gráfico na curva e A/B (2026-12-30)
 
 - Feito: EQ gráfico 10/15/31 com pontos na curva (arrasto só de ganho), fileira de bandas embaixo, menu da banda (zerar ganho) e botão Saída; substitui os faders (`ui/fx/FxBands` apagado). EQ 8 e gráficos ganharam A e B, "Copiar para B" (janela) e "Zerar tudo".
