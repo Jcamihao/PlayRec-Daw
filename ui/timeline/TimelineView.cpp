@@ -209,7 +209,7 @@ void TimelineView::refresh()
                         paint.name = juce::String::fromUTF8(clip.name.c_str());
                         paint.tint = clip.colour ? tintOfHex(clip.colour->hex()) : tintOfToken("clipe", defaultIndex);
                         paint.muted = track.mute;
-                        paint.selected = selectedClip_ && *selectedClip_ == clip.id;
+                        paint.selected = (selectedClip_ && *selectedClip_ == clip.id) || clipMarks_.count(clip.id) > 0;
                         const auto kind = shapeKindFor(row.name, track.kind == TrackKind::midi);
                         const auto seed = row.number * 10 + index;
                         if (track.kind == TrackKind::midi) {
@@ -325,6 +325,7 @@ void TimelineView::refresh()
     if (selectedClip_ && !alive(*selectedClip_)) {
         selectedClip_.reset();
     }
+    std::erase_if(clipMarks_, [&alive](Id clip) { return !alive(clip); });
     for (auto it = marked_.begin(); it != marked_.end();) {
         it = alive(*it) ? std::next(it) : marked_.erase(it);
     }
@@ -473,6 +474,7 @@ void TimelineView::selectRow(Id row, const juce::ModifierKeys& mods)
         selectedRow_ = row;
     }
     selectedClip_.reset();
+    clipMarks_.clear();
     refresh();
 }
 
@@ -481,6 +483,8 @@ void TimelineView::clearSelection()
     selectedRow_.reset();
     selectedClip_.reset();
     marked_.clear();
+    clipMarks_.clear();
+    clickClip_.reset();
     refresh();
 }
 
@@ -488,6 +492,126 @@ void TimelineView::selectClip(std::optional<Id> clip)
 {
     selectedClip_ = clip;
     marked_.clear();
+    clipMarks_.clear();
+    refresh();
+}
+
+void TimelineView::toggleClipMark(Id clip)
+{
+    // o primeiro Ctrl+clique soma ao clipe que já estava selecionado
+    if (clipMarks_.empty() && selectedClip_ && *selectedClip_ != clip) {
+        clipMarks_.insert(*selectedClip_);
+    }
+    if (!clipMarks_.erase(clip)) {
+        clipMarks_.insert(clip);
+    }
+    selectedClip_ = clip;
+    refresh();
+}
+
+void TimelineView::noteClipClick(Id clip, double bars)
+{
+    clickClip_ = clip;
+    clickBars_ = std::max(0.0, bars);
+}
+
+std::optional<Id> TimelineView::selectedTrack() const
+{
+    const int index = selectedRow_ ? indexOfRow(*selectedRow_) : -1;
+    if (index < 0 || rows_[static_cast<std::size_t>(index)].type != RowType::track) {
+        return std::nullopt;
+    }
+    return selectedRow_;
+}
+
+std::vector<Id> TimelineView::clipSelection() const
+{
+    std::set<Id> ids = clipMarks_;
+    if (selectedClip_) {
+        ids.insert(*selectedClip_);
+    }
+    return {ids.begin(), ids.end()};
+}
+
+void TimelineView::copySelection()
+{
+    if (selectedClip_) {
+        report(backend_.clipboard().copyClip(*selectedClip_));
+    } else if (const auto track = selectedTrack()) {
+        report(backend_.clipboard().copyTrack(*track));
+    } else {
+        report(Error{"selecione um clipe de áudio ou uma faixa"});
+    }
+}
+
+void TimelineView::cutSelection()
+{
+    if (!selectedClip_) {
+        report(Error{"selecione um clipe de áudio para recortar"});
+        return;
+    }
+    const auto cut = backend_.clipboard().cutClip(*selectedClip_);
+    report(cut);
+    if (cut.ok()) {
+        selectedClip_.reset();
+        clipMarks_.clear();
+    }
+    refresh();
+}
+
+void TimelineView::pasteAtCursor()
+{
+    const auto kind = backend_.clipboard().kind();
+    if (!kind.ok()) {
+        report(kind.error());
+    } else if (kind.value() == ClipboardKind::track) {
+        report(backend_.clipboard().pasteTrack(selectedTrack()));  // faixa: abaixo da original
+    } else if (kind.value() == ClipboardKind::clip) {
+        const auto track = selectedTrack();
+        if (!track) {
+            report(Error{"selecione a faixa de destino"});
+        } else {
+            const double at = std::max(0.0, static_cast<double>(cursorBars_)) * kBeatsPerBar;
+            report(backend_.clipboard().pasteClip(*track, Beats{at}));  // clipe: na agulha, na faixa selecionada
+        }
+    } else {
+        report(Error{"área de transferência vazia"});
+    }
+    refresh();
+}
+
+void TimelineView::joinSelection()
+{
+    const auto ids = clipSelection();
+    if (ids.size() < 2) {
+        report(Error{"marque dois ou mais clipes da mesma faixa (Ctrl+clique)"});
+        return;
+    }
+    const auto joined = backend_.clips().consolidate(ids);
+    if (!joined.ok()) {
+        report(joined.error());
+        return;
+    }
+    clipMarks_.clear();
+    selectedClip_ = joined.value();
+    refresh();
+}
+
+void TimelineView::splitAtClick()
+{
+    if (!selectedClip_) {
+        report(Error{"selecione um clipe de áudio"});
+        return;
+    }
+    if (!clickClip_ || *clickClip_ != *selectedClip_) {
+        report(Error{"clique no clipe, no ponto do corte, e depois Ctrl+E"});
+        return;
+    }
+    const auto split = backend_.clips().split(*selectedClip_, Beats{clickBars_ * kBeatsPerBar});
+    if (!split.ok()) {
+        report(split.error());
+    }
+    clickClip_.reset();
     refresh();
 }
 
@@ -599,8 +723,24 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
         beginRename(*selectedRow_);
         return true;
     }
+    // Área de transferência e corte: não agem com campo de texto focado (Ctrl+C e cia. são do campo)
+    if (key.getModifiers().isCtrlDown() && !key.getModifiers().isAltDown() && !key.getModifiers().isShiftDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        switch (juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode()))) {
+            case 'C': copySelection(); return true;
+            case 'X': cutSelection(); return true;
+            case 'V': pasteAtCursor(); return true;
+            case 'J': joinSelection(); return true;
+            case 'E': splitAtClick(); return true;
+            default: break;
+        }
+    }
     if (key.getModifiers().isCtrlDown() && (key.getKeyCode() == 'g' || key.getKeyCode() == 'G')) {
-        key.getModifiers().isShiftDown() ? ungroupSelection() : groupSelection();
+        if (key.getModifiers().isShiftDown()) {
+            ungroupSelection();
+        } else if (selection().size() >= 2) {  // o atalho agrupa duas ou mais faixas
+            groupSelection();
+        }
         return true;
     }
     if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) {

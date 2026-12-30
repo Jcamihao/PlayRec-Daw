@@ -6,7 +6,10 @@
 #include "engine/Takes.h"
 #include "engine/Tracks.h"
 
+#include "engine/TracktionExporter.h"
+
 #include <optional>
+#include <set>
 
 namespace daw {
 namespace {
@@ -109,6 +112,10 @@ Status TracktionClips::move(Id clipId, Id trackId, Beats at)
 Result<Id> TracktionClips::split(Id clipId, Beats at)
 {
     return context_.withEdit([this, clipId, at](tracktion::Edit& edit) -> Result<Id> {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle.error();
+        }
         auto* clip = findClip(edit, clipId);
         if (clip == nullptr) {
             return Error{"clipe não encontrado"};
@@ -166,6 +173,75 @@ Result<std::vector<ClipInfo>> TracktionClips::list() const
             });
         }
         return clips;
+    });
+}
+Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
+{
+    return context_.withEdit([this, &clipIds](tracktion::Edit& edit) -> Result<Id> {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle.error();
+        }
+        // O timer de transação do Tracktion (350 ms, pela fila de mensagens) corta o desfazer no meio do join;
+        // com o inibidor, o join inteiro (render incluso) fica numa transação só.
+        tracktion::Edit::UndoTransactionInhibitor inhibitor(edit);
+        const std::set<Id> ids(clipIds.begin(), clipIds.end());
+        if (ids.size() < 2) {
+            return Error{"selecione dois ou mais clipes (Ctrl+clique) da mesma faixa"};
+        }
+        std::vector<tracktion::Clip*> clips;
+        tracktion::AudioTrack* track = nullptr;
+        std::optional<tracktion::TimePosition> first;
+        std::optional<tracktion::TimePosition> last;
+        for (const auto id : ids) {
+            auto* clip = findClip(edit, id);
+            if (clip == nullptr) {
+                return Error{"clipe não encontrado"};
+            }
+            if (clip->getClipSlot() != nullptr || clip->isMidi() || dynamic_cast<tracktion::AudioClipBase*>(clip) == nullptr) {
+                return Error{"a consolidação só junta clipes de áudio da timeline"};
+            }
+            if (takeOfClip(*clip).has_value()) {
+                return Error{"clipe de take não entra na consolidação; tire-o do comp antes"};
+            }
+            auto* owner = dynamic_cast<tracktion::AudioTrack*>(clip->getParent());
+            if (owner == nullptr) {
+                return Error{"o clipe não está numa faixa de áudio"};
+            }
+            if (track != nullptr && owner != track) {
+                return Error{"os clipes precisam estar na mesma faixa"};
+            }
+            track = owner;
+            const auto time = clip->getPosition().time;
+            if (!first || time.getStart() < *first) {
+                first = time.getStart();
+            }
+            if (!last || time.getEnd() > *last) {
+                last = time.getEnd();
+            }
+            clips.push_back(clip);
+        }
+        const auto folder = context_.file() != juce::File{} ? context_.file().getParentDirectory() : context_.draft();
+        if (folder == juce::File{}) {
+            return Error{"sem pasta para o arquivo consolidado"};
+        }
+        if (!folder.isDirectory() && !folder.createDirectory().wasOk()) {
+            return Error{"não foi possível criar a pasta do projeto"};
+        }
+        const auto file = folder.getNonexistentChildFile("Consolidado", ".wav", false);
+        // A transação começa antes do render: o Tracktion grava no undo durante o render (RenderOptions),
+        // e fora da transação do join o desfazer deixava o clipe consolidado no lugar.
+        context_.beginChange(edit);
+        const auto rendered = renderDryRange(context_, edit, *track, {*first, *last}, file);
+        if (!rendered.ok()) {
+            return rendered.error();
+        }
+        reserveItemIds(edit);
+        for (auto* clip : clips) {  // os originais saem da timeline; os arquivos ficam no disco
+            clip->removeFromParent();
+        }
+        auto created = track->insertWaveClip(file.getFileNameWithoutExtension(), file, {{*first, *last}, {}}, false);
+        return idOf(created.get(), "não foi possível criar o clipe consolidado");
     });
 }
 }  // namespace daw

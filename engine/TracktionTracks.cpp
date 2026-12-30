@@ -61,6 +61,9 @@ Result<Id> TracktionTracks::add(TrackKind kind, const std::string& name)
         if (track == nullptr) {
             return Error{"não foi possível criar a faixa (limite atingido?)"};
         }
+        // O nó de slots é criado com undo na primeira vez que alguém o pede. Criá-lo aqui, dentro do add,
+        // evita que uma leitura (clip ls) faça isso depois e ponha um desfazer invisível por cima do último.
+        track->getClipSlotList();
         if (!name.empty()) {
             track->setName(toJuceString(name));
         }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/ports/IAutomation.h"
+#include "core/ports/IClipboard.h"
 #include "core/ports/IClips.h"
 #include "core/ports/IDevices.h"
 #include "core/ports/IExporter.h"
@@ -34,6 +35,7 @@ public:
     IMixer& mixer();
     ILevels& levels();
     IClips& clips();
+    IClipboard& clipboard();
     IGroups& groups();
     INotes& notes();
     IPlugins& plugins();

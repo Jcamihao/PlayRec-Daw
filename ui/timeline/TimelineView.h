@@ -128,6 +128,15 @@ public:
     void ungroupSelection();
     void removeSelection();
     void selectClip(std::optional<Id> clip);
+    void toggleClipMark(Id clip);  // Ctrl+clique: marca ou desmarca clipes de áudio
+    void noteClipClick(Id clip, double bars);  // último clique no clipe: ponto do Ctrl+E
+    void copySelection();   // Ctrl+C: clipe de áudio selecionado ou faixa
+    void cutSelection();    // Ctrl+X: só clipe de áudio
+    void pasteAtCursor();   // Ctrl+V: na agulha, na faixa selecionada
+    void joinSelection();   // Ctrl+J: clipes marcados da mesma faixa
+    void splitAtClick();    // Ctrl+E: corta no ponto do último clique
+    std::optional<Id> selectedTrack() const;  // faixa selecionada (não grupo)
+    std::vector<Id> clipSelection() const;    // marcados, mais o selecionado
 
     // Ações da tela
     void addTrack(TrackKind kind);
@@ -188,6 +197,9 @@ private:
     float linha_ = draw::kLinha;
     std::optional<Id> selectedRow_;
     std::optional<Id> selectedClip_;
+    std::set<Id> clipMarks_;       // clipes marcados com Ctrl+clique
+    std::optional<Id> clickClip_;  // último clique em clipe
+    double clickBars_ = 0.0;
     std::vector<std::unique_ptr<juce::Component>> overlays_;
     Id renameTarget_ = 0;
     std::unique_ptr<juce::TextEditor> rename_;

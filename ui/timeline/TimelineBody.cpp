@@ -582,7 +582,14 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::emptyFaixa: view_.addTrack(TrackKind::audio); return;
         case Act::emptyMidi: view_.addTrack(TrackKind::midi); return;
         case Act::emptyImport: view_.importAudio(); return;
-        case Act::clip:
+        case Act::clip: {
+            // ponto do clique (em compassos) para o Ctrl+E
+            const float areaWidth = static_cast<float>(getWidth()) - view_.headerWidth();
+            view_.noteClipClick(found.clip, (static_cast<double>(e.position.x) - view_.headerWidth()) / areaWidth * kBars);
+            if (e.mods.isCtrlDown() && !e.mods.isPopupMenu()) {
+                view_.toggleClipMark(found.clip);  // Ctrl+clique marca vários clipes, sem arrastar
+                return;
+            }
             view_.selectClip(found.clip);
             if (e.mods.isPopupMenu()) {
                 view_.openOverlay(TimelineView::Overlay::clipMenu, found.clip);
@@ -603,6 +610,7 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
                 }
             }
             return;
+        }
         default: break;
     }
 
