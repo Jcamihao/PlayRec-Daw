@@ -2341,7 +2341,7 @@
       "title": "Timbre aplicado: nome na faixa e na aba de plugins",
       "w": 1920,
       "x": 4000,
-      "y": 0
+      "y": 1200
     },
     "TimbreTroca.dc.html": {
       "expand": "fill",
@@ -2350,7 +2350,7 @@
       "title": "Aviso antes de trocar uma cadeia com alterações",
       "w": 1920,
       "x": 6000,
-      "y": 0
+      "y": 1200
     },
     "TimbreAlterado.dc.html": {
       "expand": "fill",
@@ -2359,7 +2359,7 @@
       "title": "Timbre alterado: asterisco e o menu do timbre",
       "w": 1920,
       "x": 0,
-      "y": 1200
+      "y": 2400
     },
     "TimbreSalva.dc.html": {
       "expand": "fill",
@@ -2368,7 +2368,7 @@
       "title": "Salvar a cadeia atual como timbre",
       "w": 1920,
       "x": 2000,
-      "y": 1200
+      "y": 2400
     },
     "TimbreSalvaIgual.dc.html": {
       "expand": "fill",
@@ -2377,7 +2377,7 @@
       "title": "Salvar com um nome que já existe",
       "w": 1920,
       "x": 4000,
-      "y": 1200
+      "y": 2400
     },
     "TimbreMenu.dc.html": {
       "expand": "fill",
@@ -2386,7 +2386,7 @@
       "title": "Menu do timbre no navegador",
       "w": 1920,
       "x": 6000,
-      "y": 1200
+      "y": 2400
     },
     "TimbreRenomeia.dc.html": {
       "expand": "fill",
@@ -2395,7 +2395,7 @@
       "title": "Renomear direto na lista",
       "w": 1920,
       "x": 0,
-      "y": 2400
+      "y": 3600
     },
     "TimbreApaga.dc.html": {
       "expand": "fill",
@@ -2404,7 +2404,7 @@
       "title": "Aviso antes de apagar um timbre",
       "w": 1920,
       "x": 2000,
-      "y": 2400
+      "y": 3600
     },
     "TimbreAusente.dc.html": {
       "expand": "fill",
@@ -2413,7 +2413,7 @@
       "title": "Timbre com plugin ausente, já aplicado",
       "w": 1920,
       "x": 4000,
-      "y": 2400
+      "y": 3600
     },
     "TimbreTrocaAusente.dc.html": {
       "expand": "fill",
@@ -2422,7 +2422,7 @@
       "title": "Aviso de troca com plugin ausente",
       "w": 1920,
       "x": 6000,
-      "y": 2400
+      "y": 3600
     },
     "TimbreAlturas.dc.html": {
       "expand": "fill",
@@ -2431,7 +2431,7 @@
       "title": "Timbre nas faixas recolhida, normal e expandida",
       "w": 1920,
       "x": 0,
-      "y": 3600
+      "y": 4800
     },
     "TimbreMixer.dc.html": {
       "expand": "fill",
@@ -2440,7 +2440,7 @@
       "title": "Timbre no Mixer em tela cheia: a cadeia trocada",
       "w": 1920,
       "x": 2000,
-      "y": 3600
+      "y": 4800
     },
     "TimbreRealeza.dc.html": {
       "expand": "fill",
@@ -2449,7 +2449,7 @@
       "title": "Timbres no tema Realeza",
       "w": 1920,
       "x": 4000,
-      "y": 3600
+      "y": 4800
     },
     "TimbreMarinho.dc.html": {
       "expand": "fill",
@@ -2458,7 +2458,7 @@
       "title": "Timbres no tema Marinho",
       "w": 1920,
       "x": 6000,
-      "y": 3600
+      "y": 4800
     },
     "TimbreRoyal.dc.html": {
       "expand": "fill",
@@ -2467,7 +2467,7 @@
       "title": "Timbres no tema Royal",
       "w": 1920,
       "x": 0,
-      "y": 4800
+      "y": 6000
     },
     "TimbreMinima.dc.html": {
       "expand": "fill",
@@ -2476,7 +2476,7 @@
       "title": "1024x600: timbres no navegador",
       "w": 1024,
       "x": 0,
-      "y": 6000
+      "y": 7200
     },
     "TimbreMinimaTroca.dc.html": {
       "expand": "fill",
@@ -2485,7 +2485,7 @@
       "title": "1024x600: aviso de troca",
       "w": 1024,
       "x": 1104,
-      "y": 6000
+      "y": 7200
     },
     "TimbreMinimaSalva.dc.html": {
       "expand": "fill",
@@ -2494,7 +2494,7 @@
       "title": "1024x600: salvar timbre",
       "w": 1024,
       "x": 2208,
-      "y": 6000
+      "y": 7200
     },
     "NavTimbres.dc.html": {
       "expand": "fill",
@@ -2503,7 +2503,7 @@
       "title": "Timbres",
       "w": 320,
       "x": 0,
-      "y": 6720
+      "y": 7920
     },
     "NavTbBusca.dc.html": {
       "expand": "fill",
@@ -2512,7 +2512,7 @@
       "title": "Timbres: busca",
       "w": 320,
       "x": 400,
-      "y": 6720
+      "y": 7920
     },
     "NavTbNada.dc.html": {
       "expand": "fill",
@@ -2521,7 +2521,7 @@
       "title": "Timbres: nada encontrado",
       "w": 320,
       "x": 800,
-      "y": 6720
+      "y": 7920
     },
     "NavTbFav.dc.html": {
       "expand": "fill",
@@ -2530,7 +2530,7 @@
       "title": "Timbres: só favoritos",
       "w": 320,
       "x": 1200,
-      "y": 6720
+      "y": 7920
     },
     "NavTbRenomeia.dc.html": {
       "expand": "fill",
@@ -2539,7 +2539,7 @@
       "title": "Timbres: renomeando",
       "w": 320,
       "x": 1600,
-      "y": 6720
+      "y": 7920
     },
     "NavTbAusente.dc.html": {
       "expand": "fill",
@@ -2548,7 +2548,7 @@
       "title": "Timbres: plugin ausente",
       "w": 320,
       "x": 2000,
-      "y": 6720
+      "y": 7920
     },
     "NavTbVazio.dc.html": {
       "expand": "fill",
@@ -2557,7 +2557,7 @@
       "title": "Timbres: nenhum ainda",
       "w": 320,
       "x": 2400,
-      "y": 6720
+      "y": 7920
     },
     "NavTbEstreito.dc.html": {
       "expand": "fill",
@@ -2566,16 +2566,16 @@
       "title": "Timbres na largura mínima",
       "w": 240,
       "x": 2800,
-      "y": 6720
+      "y": 7920
     },
     "FolhaTimbres.dc.html": {
       "expand": "fill",
-      "h": 2442,
+      "h": 2461,
       "page": "timbres",
       "title": "Timbres: na faixa, regras e temas",
       "w": 1920,
       "x": 0,
-      "y": 7860
+      "y": 9060
     },
     "CadeiaGuitarra.dc.html": {
       "expand": "fill",
@@ -2729,6 +2729,213 @@
       "w": 2080,
       "x": 0,
       "y": 4680
+    },
+    "TimbreSoltaMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Arrastando um timbre para o canal, no Mixer",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "TimbreSoltaSession.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Arrastando um timbre para a coluna, na Session",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "TimbreSoltaCheio.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Arrastando um timbre no Mixer em tela cheia",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "TimbreSoltaNao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "timbres",
+      "title": "Timbre com instrumento em cima de uma faixa de áudio",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "SmpCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Piano com o Sampler SFZ na cadeia",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "SmpJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Sampler SFZ em janela",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "SmpCarregando.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Instrumento carregando",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "SmpAusente.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Arquivo do instrumento ausente",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "DrumCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Bateria com o Drum rack na cadeia",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "DrumJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Drum rack em janela",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "DrumArrasta.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Arrastando um sample para um pad vazio, na cadeia",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "DrumArrastaJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Arrastando um sample para trocar o de um pad, na janela",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "DrumRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Drum rack no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "DrumMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Drum rack no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "DrumRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "instr",
+      "title": "Drum rack no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "SmpMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "instr",
+      "title": "1024x600: Sampler SFZ na cadeia",
+      "w": 1024,
+      "x": 0,
+      "y": 3600
+    },
+    "SmpMinimaJanela.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "instr",
+      "title": "1024x600: Sampler SFZ em janela",
+      "w": 1024,
+      "x": 1104,
+      "y": 3600
+    },
+    "DrumMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "instr",
+      "title": "1024x600: Drum rack na cadeia",
+      "w": 1024,
+      "x": 2208,
+      "y": 3600
+    },
+    "DrumMinimaJanela.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "instr",
+      "title": "1024x600: Drum rack em janela",
+      "w": 1024,
+      "x": 3312,
+      "y": 3600
+    },
+    "SamplerSfz.dc.html": {
+      "expand": "fill",
+      "h": 480,
+      "page": "instr",
+      "title": "Janela do Sampler SFZ (peça)",
+      "w": 900,
+      "x": 4500,
+      "y": 3600
+    },
+    "DrumRack.dc.html": {
+      "expand": "fill",
+      "h": 480,
+      "page": "instr",
+      "title": "Janela do Drum rack (peça)",
+      "w": 900,
+      "x": 5480,
+      "y": 3600
+    },
+    "FolhaSampler.dc.html": {
+      "expand": "fill",
+      "h": 3996,
+      "page": "instr",
+      "title": "Sampler SFZ: estados e regras",
+      "w": 2080,
+      "x": 0,
+      "y": 4320
+    },
+    "FolhaDrum.dc.html": {
+      "expand": "fill",
+      "h": 3898,
+      "page": "instr",
+      "title": "Drum rack: estados e regras",
+      "w": 2080,
+      "x": 2160,
+      "y": 4320
     }
   },
   "createdOnFiles": {
@@ -3191,7 +3398,30 @@
     "AmpMinimaJanela.dc.html",
     "AmpMinimaGate.dc.html",
     "AmpNam.dc.html",
-    "FolhaAmp.dc.html"
+    "FolhaAmp.dc.html",
+    "TimbreSoltaMixer.dc.html",
+    "TimbreSoltaSession.dc.html",
+    "TimbreSoltaCheio.dc.html",
+    "TimbreSoltaNao.dc.html",
+    "SmpCadeia.dc.html",
+    "SmpJanela.dc.html",
+    "SmpCarregando.dc.html",
+    "SmpAusente.dc.html",
+    "DrumCadeia.dc.html",
+    "DrumJanela.dc.html",
+    "DrumArrasta.dc.html",
+    "DrumArrastaJanela.dc.html",
+    "DrumRealeza.dc.html",
+    "DrumMarinho.dc.html",
+    "DrumRoyal.dc.html",
+    "SmpMinima.dc.html",
+    "SmpMinimaJanela.dc.html",
+    "DrumMinima.dc.html",
+    "DrumMinimaJanela.dc.html",
+    "SamplerSfz.dc.html",
+    "DrumRack.dc.html",
+    "FolhaSampler.dc.html",
+    "FolhaDrum.dc.html"
   ],
   "pages": [
     {
@@ -3217,6 +3447,10 @@
     {
       "id": "amp",
       "name": "Amp e pedais"
+    },
+    {
+      "id": "instr",
+      "name": "Sampler e drum rack"
     },
     {
       "id": "timbres",

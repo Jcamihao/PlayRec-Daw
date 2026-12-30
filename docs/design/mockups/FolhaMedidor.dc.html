@@ -51,7 +51,8 @@ class Component extends DCLogic {
       const roots = [70, 52, 34, 60];
       for (let b = 0; b < bars; b++) {
         const root = roots[b % 4], x = b * 16;
-        if (kind === 'bass') [0, 3, 6, 8, 11, 14].forEach((s, i) => note(x + s, root - (i % 3 === 2 ? 22 : 0), 1.8));
+        if (kind === 'ritmo') { [0, 6, 8].forEach((s) => note(x + s, 84, 1.4)); [4, 12].forEach((s) => note(x + s, 62, 1.4)); for (let s = 0; s < 16; s += 2) note(x + s, 34, 1.1); if (b % 4 === 3) note(x + 14, 14, 1.8); }
+        else if (kind === 'bass') [0, 3, 6, 8, 11, 14].forEach((s, i) => note(x + s, root - (i % 3 === 2 ? 22 : 0), 1.8));
         else if (kind === 'keys') [0, 6, 10].forEach((s) => [0, 14, 26].forEach((o) => note(x + s, root + 12 - o, s === 0 ? 5 : 3)));
         else [0, 14, 26, 40].forEach((o) => note(x, root + 18 - o, 15.4));
       }
@@ -119,6 +120,9 @@ class Component extends DCLogic {
     // ícone de instrumento de cada faixa do projeto; icones="tipo" volta para áudio e MIDI
     const ICN = { Bateria: 'Bateria', Baixo: 'Baixo', Teclado: 'Teclado', Guitarra: 'Guitarra', Pad: 'Sintetizador', Voz: 'Microfone de estúdio', Coro: 'Coro', 'Percussão': 'Conga', 'Guitarra 2': 'Guitarra', Cordas: 'Violino', Metais: 'Naipe de metais', Lead: 'Sintetizador', Arpejo: 'Sintetizador', 'Voz 2': 'Microfone de estúdio', 'Voz dobra': 'Microfone de estúdio', 'Violão': 'Violão', Palmas: 'Palma', Sub: 'Sintetizador', 'Órgão': 'Órgão', 'Ruído': 'Ambiente' };
     if ((this.props.icones ?? '') !== 'tipo') FAIXAS.forEach((t) => { if (!t.g && t.ic === undefined && ICN[t.name]) t.ic = ICN[t.name]; });
+    if (vivo.semSom) FAIXAS.forEach((t) => { if (t.n === vivo.semSom) t.lv = 0; }); // instrumento sem arquivo: a faixa não soa
+    // bateria tocada pelo Drum rack: a faixa 1 vira MIDI
+    if (vivo.batMidi) { FAIXAS[0].midi = true; FAIXAS[0].clips = FAIXAS[0].clips.map((c) => [c[0], c[1], 'ritmo', c[3].replace('bateria_', 'Bateria ')]); }
     const N0 = FAIXAS.length + 1, gravaOn = vivo.grava !== false;
     (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push(tipo.copia ? { ...tipo.copia, n: N0 + k, nova: true } : { n: N0 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (N0 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true }));
     if (vivo.corF) FAIXAS.forEach((t) => { if (vivo.corF[t.n] !== undefined) t.c = vivo.corF[t.n]; });
