@@ -25,7 +25,7 @@ class TimelineBody;
 
 // Timeline (tela de faixas): régua no topo e, abaixo, uma linha por faixa e por grupo, com clipes.
 // Medidas e cores do mockup Faixas.dc.html; tudo vem das portas do Backend. Sem backend = desabilitado.
-class TimelineView : public juce::Component, private juce::Timer {
+class TimelineView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer {
 public:
     // Cor de faixa ou clipe: token do tema (paleta padrão) ou cor escolhida pelo usuário.
     using Tint = daw::ui::Tint;
@@ -108,6 +108,10 @@ public:
     void clearSelection();
     void visibilityChanged() override;
 
+    // arquivos de áudio arrastados do Explorer
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+
     // largura da coluna de cabeçalhos (310..480); persist grava nas preferências (ao soltar a borda)
     float headerWidth() const { return headerW_; }
     void setHeaderWidth(float width, bool persist);
@@ -183,6 +187,8 @@ private:
     void beginRenameEditor(Id track, juce::Rectangle<int> area);
     void finishRename(bool commit);
     void chooseFile();
+    // sem faixa de destino (ou destino que não é de áudio) cria uma com o nome do arquivo
+    void importFile(const juce::File& file, std::optional<Id> track, double bars);
 
     Backend& backend_;
     std::vector<RowPaint> rows_;
