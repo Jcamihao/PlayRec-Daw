@@ -50,7 +50,7 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/monitor` (tipo feat, base `develop`). Contém `feat/telas-session` e `feat/automacao` (merge --no-ff). Ainda SEM push desta sessão até o fim do item; ver commits.
+- Branch atual: `feat/monitor` (tipo feat, base `develop`). Contém `feat/telas-session` e `feat/automacao` (merge --no-ff). Enviada ao remoto (origin/feat/monitor) nesta sessão, SEM merge em develop.
 - `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
 
 ## 3. Stack
