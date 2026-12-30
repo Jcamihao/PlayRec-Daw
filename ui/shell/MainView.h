@@ -17,6 +17,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace daw {
@@ -25,7 +26,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -90,6 +91,12 @@ private:
     void openDevices();
 
     void showModal(std::unique_ptr<juce::Component> component);
+    void syncTimbreTrack();
+    void applyTimbre(const std::string& id);
+    void commitTimbre(const std::string& id, Id track);
+    void saveTimbre(const std::optional<std::pair<std::string, Id>>& then = std::nullopt);
+    void askDeleteTimbre(const std::string& id);
+    juce::String trackNameOf(Id track) const;
     void closeModal();
     void applyTimbrePreview(Preview preview);  // cenas timbre-* do snapshot (navegador e diálogos)
 

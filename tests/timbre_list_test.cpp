@@ -80,6 +80,13 @@ int main()
     check(emptyStateOf(5, 0, fav2) == Empty::noFavorites, "favoritos sem resultado");
     check(emptyStateOf(5, 1, fav2) == Empty::none, "com resultado não é vazio");
 
+    // Grupos saem em ordem de nome, mesmo se o motor devolve fora de ordem.
+    {
+        const std::vector<daw::TimbreInfo> shuffled{timbre("z", "Zumbido", "Violão", false), timbre("y", "acorde", "Violão", false)};
+        const auto sorted = daw::ui::timbres::groupsOf(shuffled, {}, {});
+        check(!sorted.empty() && sorted[0].shown.size() == 2 && sorted[0].shown[0].name == "acorde", "ordena por nome sem caixa");
+    }
+
     // Nome do plugin na cadeia: o do design; VST3 mostra o nome dele.
     daw::TimbrePlugin p;
     p.kind = "drive";

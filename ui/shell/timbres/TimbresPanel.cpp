@@ -1,5 +1,7 @@
 #include "ui/shell/timbres/TimbresPanel.h"
 
+#include "core/Error.h"
+#include "ui/shell/timbres/TimbreDialogRules.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
@@ -19,6 +21,7 @@ constexpr int kPluginHeight = 22;
 constexpr int kApplyHeight = 30;
 constexpr int kChainBase = 53;     // título, subtítulo e espaço até a primeira linha da cadeia
 constexpr int kMissingNote = 40;   // texto de "o resto funciona" (duas linhas)
+enum MenuPick { pickApply = 1, pickFavourite, pickRename, pickDelete };
 
 juce::String utf(const std::string& text)
 {
@@ -46,7 +49,12 @@ class TimbresPanel::Body : public juce::Component {
 public:
     explicit Body(TimbresPanel& owner) : owner_(owner) {}
     void paint(juce::Graphics& g) override { owner_.paintList(g); }
-    void mouseDown(const juce::MouseEvent& e) override { owner_.clickList(e.getPosition()); }
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        owner_.grabKeyboardFocus();
+        owner_.clickList(e.getPosition(), false, e.mods.isPopupMenu());
+    }
+    void mouseDoubleClick(const juce::MouseEvent& e) override { owner_.clickList(e.getPosition(), true, false); }
 
 private:
     TimbresPanel& owner_;
@@ -54,10 +62,11 @@ private:
 
 TimbresPanel::TimbresPanel(ITimbres& timbres) : timbres_(timbres), body_(std::make_unique<Body>(*this))
 {
+    setWantsKeyboardFocus(true);
     favourites_.setParts({KeyButton::Part::ofIcon(Icon::star, 12.0f), KeyButton::Part::ofText("Favoritos")});
-    favourites_.setTooltip(juce::String::fromUTF8("Mostrar só os favoritos"));
     favourites_.setPadding(8);
     favourites_.setTextPx(12.0f);
+    favourites_.setWantsKeyboardFocus(false);
     favourites_.onClick = [this] {
         state_.favoritesOnly = !state_.favoritesOnly;
         rebuild();
@@ -65,6 +74,7 @@ TimbresPanel::TimbresPanel(ITimbres& timbres) : timbres_(timbres), body_(std::ma
     save_.setParts({KeyButton::Part::ofText("+ Salvar")});
     save_.setPadding(10);
     save_.setTextPx(12.0f);
+    save_.setWantsKeyboardFocus(false);
     save_.onClick = [this] {
         if (onSave) {
             onSave();
@@ -73,17 +83,24 @@ TimbresPanel::TimbresPanel(ITimbres& timbres) : timbres_(timbres), body_(std::ma
     apply_.setPadding(10);
     apply_.setTextPx(13.0f);
     apply_.setRole(KeyButton::Role::solid);
+    apply_.setWantsKeyboardFocus(false);
     apply_.onClick = [this] {
-        if (onApply) {
-            onApply();
+        if (chain_ && onApply) {
+            onApply(selected_);
         }
     };
-    menu_.setParts({KeyButton::Part::ofText("...")});
-    menu_.setPadding(6);
-    menu_.setTextPx(13.0f);
-    menu_.setRole(KeyButton::Role::normal);
+    menuButton_.setParts({KeyButton::Part::ofText("...")});
+    menuButton_.setPadding(6);
+    menuButton_.setTextPx(13.0f);
+    menuButton_.setRole(KeyButton::Role::normal);
+    menuButton_.setWantsKeyboardFocus(false);
+    menuButton_.onClick = [this] {
+        if (chain_) {
+            openMenu(selected_, {menuButton_.getX() - 170, menuButton_.getY() - 150});
+        }
+    };
 
-    for (auto* button : {&favourites_, &save_, &apply_, &menu_}) {
+    for (auto* button : {&favourites_, &save_, &apply_, &menuButton_}) {
         addAndMakeVisible(*button);
     }
     viewport_.setViewedComponent(body_.get(), false);
@@ -91,7 +108,11 @@ TimbresPanel::TimbresPanel(ITimbres& timbres) : timbres_(timbres), body_(std::ma
     addAndMakeVisible(viewport_);
 }
 
-TimbresPanel::~TimbresPanel() = default;
+TimbresPanel::~TimbresPanel()
+{
+    closeMenu();
+    retired_.clear();
+}
 
 void TimbresPanel::visibilityChanged()
 {
@@ -107,7 +128,57 @@ void TimbresPanel::refresh()
     if (!kept) {
         selected_.clear();
     }
+    refreshUse();
     rebuild();
+}
+
+void TimbresPanel::refreshUse()
+{
+    trackTimbre_.clear();
+    trackModified_ = false;
+    if (!track_) {
+        return;
+    }
+    if (const auto state = timbres_.onTrack(*track_); state.ok()) {
+        trackTimbre_ = state.value().id;
+        trackModified_ = state.value().modified;
+    }
+}
+
+void TimbresPanel::setTrack(std::optional<Id> track, const juce::String& name)
+{
+    if (track == track_ && name == trackName_) {
+        return;  // só relê quando a faixa muda: não a cada quadro
+    }
+    track_ = track;
+    trackName_ = name;
+    refreshUse();
+    resized();
+    repaint();
+}
+
+void TimbresPanel::openMenuNamed(const juce::String& name)
+{
+    for (const auto& hit : hits_) {
+        if (hit.kind != Kind::row) {
+            continue;
+        }
+        const auto& timbre = groups_[static_cast<std::size_t>(hit.group)].shown[static_cast<std::size_t>(hit.item)];
+        if (utf(timbre.name) == name) {
+            openMenu(timbre.id, {100, hit.bounds.getBottom() - viewport_.getViewPositionY() + kListTop});
+            return;
+        }
+    }
+}
+
+void TimbresPanel::renameNamed(const juce::String& name)
+{
+    for (const auto& timbre : all_) {
+        if (utf(timbre.name) == name) {
+            beginRename(timbre.id);
+            return;
+        }
+    }
 }
 
 void TimbresPanel::setSearch(const juce::String& text)
@@ -132,10 +203,9 @@ void TimbresPanel::selectNamed(const juce::String& name)
     rebuild();
 }
 
-void TimbresPanel::setTrackName(const juce::String& track)
+bool TimbresPanel::applicable() const
 {
-    trackName_ = track;
-    resized();
+    return chain_ && track_ && !(chain_->id == trackTimbre_ && !trackModified_);
 }
 
 int TimbresPanel::bodyWidth() const
@@ -160,20 +230,20 @@ void TimbresPanel::rebuild()
 
     switch (empty_) {
         case timbres::Empty::noTimbres:
-            emptyTitle_ = "Nenhum timbre ainda";
-            emptyText_ = "Monte uma cadeia numa faixa e salve aqui para usar de novo.";
-            emptyAction_ = "Salvar a cadeia da faixa";
+            emptyTitle_ = juce::String::fromUTF8("Nenhum timbre ainda");
+            emptyText_ = juce::String::fromUTF8("Monte uma cadeia numa faixa e salve aqui para usar de novo.");
+            emptyAction_ = juce::String::fromUTF8("Salvar a cadeia da faixa");
             break;
         case timbres::Empty::noSearch:
             emptyTitle_ = juce::String::fromUTF8("Nenhum timbre com “") + utf(state_.search) + juce::String::fromUTF8("”");
             emptyText_ = state_.favoritesOnly ? juce::String::fromUTF8("O filtro Favoritos também está ligado.")
                                               : juce::String::fromUTF8("A busca procura no nome do timbre.");
-            emptyAction_ = "Limpar";
+            emptyAction_ = juce::String::fromUTF8("Limpar");
             break;
         case timbres::Empty::noFavorites:
-            emptyTitle_ = "Nenhum favorito";
-            emptyText_ = "Clique na estrela de um timbre para ele aparecer aqui.";
-            emptyAction_ = "Mostrar todos";
+            emptyTitle_ = juce::String::fromUTF8("Nenhum favorito");
+            emptyText_ = juce::String::fromUTF8("Clique na estrela de um timbre para ele aparecer aqui.");
+            emptyAction_ = juce::String::fromUTF8("Mostrar todos");
             break;
         case timbres::Empty::none:
             break;
@@ -194,11 +264,19 @@ void TimbresPanel::resized()
     favourites_.setBounds(save_.getX() - 6 - favWidth, kButtonsTop, favWidth, kButtonHeight);
     viewport_.setBounds(0, kListTop, w, std::max(0, h - kListTop - chainHeight_));
     const int top = h - chainHeight_;
-    menu_.setBounds(w - 8 - 26, top + 9, 26, 24);
-    menu_.setVisible(chain_.has_value());
+    menuButton_.setBounds(w - 8 - 26, top + 9, 26, 24);
+    menuButton_.setVisible(chain_.has_value());
     apply_.setBounds(10, h - 10 - kApplyHeight, std::max(0, w - 20), kApplyHeight);
-    apply_.setParts({KeyButton::Part::ofText(trackName_.isEmpty() ? juce::String{"Aplicar"} : "Aplicar em " + trackName_)});
-    apply_.setRole(trackName_.isEmpty() ? KeyButton::Role::disabled : KeyButton::Role::solid);
+    if (!track_ || trackName_.isEmpty()) {
+        apply_.setParts({KeyButton::Part::ofText("Aplicar")});
+        apply_.setRole(KeyButton::Role::disabled);
+    } else if (chain_ && chain_->id == trackTimbre_ && !trackModified_) {
+        apply_.setParts({KeyButton::Part::ofText("Em uso em " + trackName_)});
+        apply_.setRole(KeyButton::Role::disabled);
+    } else {
+        apply_.setParts({KeyButton::Part::ofText("Aplicar em " + trackName_)});
+        apply_.setRole(KeyButton::Role::solid);
+    }
     apply_.setVisible(chain_.has_value());
     layoutList();
 }
@@ -304,7 +382,7 @@ void TimbresPanel::paintChain(juce::Graphics& g) const
     if (daw::anyMissing(timbre.plugins)) {
         g.setColour(token("texto-apoio"));
         g.setFont(fonts::text(12.0f, 400));
-        g.drawFittedText("O resto funciona. No lugar do ausente, o som passa direto.", {10, y + 8, w - 20, 32},
+        g.drawFittedText(juce::String::fromUTF8("O resto funciona. No lugar do ausente, o som passa direto."), {10, y + 8, w - 20, 32},
                          juce::Justification::topLeft, 2, 0.9f);
     }
 }
@@ -375,8 +453,10 @@ void TimbresPanel::paintList(juce::Graphics& g)
     }
 }
 
-void TimbresPanel::clickList(juce::Point<int> at)
+void TimbresPanel::clickList(juce::Point<int> at, bool twice, bool popup)
 {
+    closeMenu();
+    endRename(true);
     // Estrela vem depois da linha na lista: procura de trás para a frente.
     for (auto it = hits_.rbegin(); it != hits_.rend(); ++it) {
         if (!it->bounds.contains(at)) {
@@ -395,8 +475,14 @@ void TimbresPanel::clickList(juce::Point<int> at)
             const auto& timbre = groups_[static_cast<std::size_t>(hit.group)].shown[static_cast<std::size_t>(hit.item)];
             setFavourite(timbre.id, !timbre.favorite);
         } else if (hit.kind == Kind::row) {
-            selected_ = groups_[static_cast<std::size_t>(hit.group)].shown[static_cast<std::size_t>(hit.item)].id;
+            const auto id = groups_[static_cast<std::size_t>(hit.group)].shown[static_cast<std::size_t>(hit.item)].id;
+            selected_ = id;
             rebuild();  // a cadeia mostrada muda; o som não
+            if (twice && onApply && applicable()) {
+                onApply(id);
+            } else if (popup) {
+                openMenu(id, {viewport_.getX() + 8, viewport_.getY() + hit.bounds.getBottom() - viewport_.getViewPositionY()});
+            }
         } else {
             runEmptyAction();
         }
@@ -411,6 +497,9 @@ void TimbresPanel::setFavourite(const std::string& id, bool favourite)
         onStatus(status);
     }
     refresh();
+    if (onChanged) {
+        onChanged();
+    }
 }
 
 void TimbresPanel::runEmptyAction()
@@ -435,6 +524,191 @@ void TimbresPanel::runEmptyAction()
             break;
         case timbres::Empty::none:
             break;
+    }
+}
+
+void TimbresPanel::moveSelection(int step)
+{
+    std::vector<std::string> ids;
+    for (const auto& group : groups_) {
+        if (!group.open) {
+            continue;
+        }
+        for (const auto& timbre : group.shown) {
+            ids.push_back(timbre.id);
+        }
+    }
+    if (ids.empty()) {
+        return;
+    }
+    const auto at = std::find(ids.begin(), ids.end(), selected_);
+    const int current = at == ids.end() ? -1 : static_cast<int>(at - ids.begin());
+    const int next = std::clamp(current + step, 0, static_cast<int>(ids.size()) - 1);
+    selected_ = ids[static_cast<std::size_t>(next)];
+    rebuild();
+}
+
+bool TimbresPanel::keyPressed(const juce::KeyPress& key)
+{
+    if (!renaming_.empty()) {
+        return false;  // o campo de renomear trata o teclado
+    }
+    if (key.isKeyCode(juce::KeyPress::escapeKey) && menu_ && menu_->isVisible()) {
+        closeMenu();
+        return true;
+    }
+    if (key.isKeyCode(juce::KeyPress::returnKey)) {
+        if (applicable() && onApply) {
+            onApply(selected_);
+        }
+        return true;
+    }
+    if (key.getKeyCode() == juce::KeyPress::F2Key) {
+        if (!selected_.empty()) {
+            beginRename(selected_);
+        }
+        return true;
+    }
+    if (key.isKeyCode(juce::KeyPress::deleteKey)) {
+        if (!selected_.empty() && onDelete) {
+            onDelete(selected_);
+        }
+        return true;
+    }
+    if (key.isKeyCode(juce::KeyPress::upKey)) {
+        moveSelection(-1);
+        return true;
+    }
+    if (key.isKeyCode(juce::KeyPress::downKey)) {
+        moveSelection(1);
+        return true;
+    }
+    return false;
+}
+
+void TimbresPanel::openMenu(const std::string& id, juce::Point<int> topLeft)
+{
+    const auto found = std::find_if(all_.begin(), all_.end(), [&id](const TimbreInfo& t) { return t.id == id; });
+    if (found == all_.end()) {
+        return;
+    }
+    closeMenu();
+    retired_.clear();
+    const bool applies = track_ && !(id == trackTimbre_ && !trackModified_);
+    std::vector<MenuRow> rows{
+        {0, utf(found->name), {}, false},
+        {pickApply, "Aplicar em " + trackName_, {}, applies},
+        {pickFavourite, found->favorite ? juce::String::fromUTF8("Tirar dos favoritos") : juce::String::fromUTF8("Favoritar"), {}, true},
+        {0, {}, {}, true, false, true},
+        {pickRename, "Renomear", "F2", true},
+        {pickDelete, "Apagar", "Del", true},
+    };
+    menu_ = std::make_unique<MenuList>();
+    menu_->setRows(rows);
+    menu_->onPick = [this, id](int pick) {
+        closeMenu();
+        if (pick == pickApply && onApply) {
+            onApply(id);
+        } else if (pick == pickFavourite) {
+            const auto timbre = std::find_if(all_.begin(), all_.end(), [&id](const TimbreInfo& t) { return t.id == id; });
+            if (timbre != all_.end()) {
+                setFavourite(id, !timbre->favorite);
+            }
+        } else if (pick == pickRename) {
+            beginRename(id);
+        } else if (pick == pickDelete && onDelete) {
+            onDelete(id);
+        }
+    };
+    // O menu sai do painel: é filho da janela, como no mockup (ele passa por cima da timeline).
+    auto* host = getTopLevelComponent();
+    const auto origin = host->getLocalPoint(this, topLeft);
+    const int height = menu_->preferredHeight();
+    const int x = std::clamp(origin.x, 0, std::max(0, host->getWidth() - MenuList::kWidth));
+    const int y = std::clamp(origin.y, 0, std::max(0, host->getHeight() - height));
+    host->addAndMakeVisible(*menu_);
+    menu_->setBounds(x, y, MenuList::kWidth, height);
+    menu_->toFront(false);
+    menuFor_ = id;
+    resized();
+}
+
+void TimbresPanel::closeMenu()
+{
+    if (menu_) {
+        if (auto* parent = menu_->getParentComponent()) {
+            parent->removeChildComponent(menu_.get());
+        }
+        retired_.push_back(std::move(menu_));
+        menuFor_.clear();
+    }
+}
+
+void TimbresPanel::beginRename(const std::string& id)
+{
+    closeMenu();
+    const auto found = std::find_if(all_.begin(), all_.end(), [&id](const TimbreInfo& t) { return t.id == id; });
+    if (found == all_.end()) {
+        return;
+    }
+    const auto row = std::find_if(hits_.begin(), hits_.end(), [&](const Hit& hit) {
+        return hit.kind == Kind::row && groups_[static_cast<std::size_t>(hit.group)].shown[static_cast<std::size_t>(hit.item)].id == id;
+    });
+    if (row == hits_.end()) {
+        return;  // o timbre não está na lista (grupo recolhido ou filtrado)
+    }
+    if (!rename_) {
+        rename_ = std::make_unique<juce::TextEditor>();
+        rename_->setFont(fonts::text(13.0f, 600));
+        rename_->setColour(juce::TextEditor::backgroundColourId, token("campo"));
+        rename_->setColour(juce::TextEditor::outlineColourId, token("destaque"));
+        rename_->setColour(juce::TextEditor::focusedOutlineColourId, token("destaque"));
+        rename_->setColour(juce::TextEditor::textColourId, token("texto"));
+        rename_->setIndents(kIndent - 4, 2);
+        rename_->onReturnKey = [this] { endRename(true); };
+        rename_->onEscapeKey = [this] { endRename(false); };
+        rename_->onFocusLost = [this] { endRename(true); };
+        body_->addAndMakeVisible(*rename_);
+    }
+    renaming_ = id;
+    rename_->setText(utf(found->name), juce::dontSendNotification);
+    rename_->setBounds(row->bounds.reduced(4, 1));
+    rename_->setVisible(true);
+    rename_->grabKeyboardFocus();
+    rename_->selectAll();
+}
+
+void TimbresPanel::endRename(bool commit)
+{
+    if (renaming_.empty()) {
+        return;
+    }
+    const auto id = renaming_;
+    renaming_.clear();
+    const auto text = rename_->getText();
+    rename_->setVisible(false);
+    grabKeyboardFocus();
+    if (!commit) {
+        return;
+    }
+    const auto clean = cleanTimbreName(text.toStdString());
+    const auto current = std::find_if(all_.begin(), all_.end(), [&id](const TimbreInfo& t) { return t.id == id; });
+    if (!clean || current == all_.end() || current->name == *clean) {
+        return;
+    }
+    if (const auto* same = timbres::sameName(all_, *clean); same != nullptr && same->id != id) {
+        if (onStatus) {
+            onStatus(daw::Error{"Já existe um timbre com este nome. O nome antigo ficou."});
+        }
+        return;
+    }
+    const auto status = timbres_.rename(id, *clean);
+    if (!status.ok() && onStatus) {
+        onStatus(status);
+    }
+    refresh();
+    if (onChanged) {
+        onChanged();
     }
 }
 }  // namespace daw::ui

@@ -80,3 +80,14 @@ Branch `feat/timbres`. Feito: motor, porta, console e testes. Telas não feitas:
 
 - Comparação pixel a pixel: conferida a olho contra os PNG do Chrome headless (`daw-test/timbres/mock-*.png`).
 - Clique, teclado e arrasto: fora do snapshot (T3 em diante).
+
+## T3 (navegador: aplicar, menu, renomear, apagar, salvar)
+
+- Feito: "Aplicar em <faixa>" (Enter, duplo clique, botão, menu); pergunta "Trocar a cadeia" quando a faixa tem alterações ou está sem timbre, com "Salvar a atual antes"; menu "..." e menu da linha (Aplicar, Favoritar, Renomear F2, Apagar Del); renomear inline (Enter confirma, Esc cancela, nome repetido recusado); apagar pelo diálogo; "+ Salvar" abre o diálogo Salvar. Faixa do "Aplicar em" segue a faixa selecionada na timeline.
+- Cenas novas no snapshot: `timbre-menu` (TimbreMenu) e `timbre-renomeia` (NavTbRenomeia). Conferidas a olho contra o PNG do mockup.
+- Ordem da lista: por nome (▲), como o cabeçalho diz. O mockup lista na ordem de criação ("Violão de praia" antes de "Dedilhado seco"): diferença de propósito.
+- "Violão de praia" marcada como favorito no seed, como no mockup.
+- Menu: abre sobre a janela (passa por cima da timeline, como no mockup). Não fecha ao clicar fora (só no próximo clique no painel ou Esc).
+- Menu: o item "Renomear" não aparece em destaque no hover (mockup mostra). Não ajustado.
+- Avisos gravando / faixa MIDI / faixa vazia / igual: usam a mensagem do motor, não o texto do mockup (texto do mockup não foi copiado para o motor).
+- Não verificado: teclado (setas, Enter, F2, Del) e duplo clique (snapshot não tem entrada); fluxo completo Salvar -> Aplicar no app rodando.

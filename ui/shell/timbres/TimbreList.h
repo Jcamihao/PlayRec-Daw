@@ -3,6 +3,7 @@
 // Lista do navegador de timbres: busca, favoritos, grupos e estado vazio. Sem JUCE: testada em tests/timbre_list_test.cpp.
 #include "core/Timbre.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -96,6 +97,10 @@ inline std::vector<Group> groupsOf(const std::vector<TimbreInfo>& all, const Lis
                 group.shown.push_back(timbre);
             }
         }
+        // Nome ▲: ordem por nome, sem depender da ordem de leitura do disco.
+        std::stable_sort(group.shown.begin(), group.shown.end(), [](const TimbreInfo& a, const TimbreInfo& b) {
+            return foldName(a.name) < foldName(b.name);
+        });
         group.open = searching(state) || !isCollapsed(collapsed, name);
         if (filtered ? !group.shown.empty() : !all.empty()) {
             out.push_back(std::move(group));

@@ -116,6 +116,8 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::timbreNavNada, "timbre-navegador-nada"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreNavVazio, "timbre-navegador-vazio"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreNavAusente, "timbre-navegador-ausente"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreMenu, "timbre-menu"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreRenomeia, "timbre-renomeia"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreNavegador, "timbre-navegador-estreito", -1, 0, 240});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreSalva, "timbre-salva"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreSalvaIgual, "timbre-salva-igual"});
@@ -264,7 +266,7 @@ void seedTimbres(Backend& backend, const juce::File& outputDir)
     };
     using K = EffectKind;
     const std::vector<Seed> seeds{
-        {"Violão de praia", "Violão", false, false, {K::eq3, K::reverb}, false},
+        {"Violão de praia", "Violão", true, false, {K::eq3, K::reverb}, false},
         {"Dedilhado seco", "Violão", false, false, {K::compressor, K::eq3}, false},
         {"Quarto à tarde", "Violão", false, false, {K::reverb, K::delay}, false},
         {"Base de estrada", "Guitarra", true, false, {K::drive, K::amp, K::cabinet, K::geq10, K::compressor}, false},

@@ -141,6 +141,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
     };
     navigator_.setCategoryPanel(Navigator::kTimbresCategory, *timbres_);
     navigator_.onSearch = [this](const juce::String& text) { timbres_->setSearch(text); };
+    timbres_->onApply = [this](const std::string& id) { applyTimbre(id); };
+    timbres_->onSave = [this] { saveTimbre(); };
+    timbres_->onDelete = [this](const std::string& id) { askDeleteTimbre(id); };
     projectMenu_.onPick = [this](int id) { onMenuPick(id); };
     themePicker_.onClose = [this] { closePopovers(); };
 
@@ -239,6 +242,9 @@ void MainView::timerCallback()
 void MainView::refresh()
 {
     view_ = readTransportView(backend_);
+    if (timbres_) {
+        syncTimbreTrack();
+    }
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
     title_.setMenuOpen(projectMenuOpen_);
     bar_.setNavigatorOpen(navigatorOpen());
@@ -865,6 +871,8 @@ void MainView::applyPreview(Preview preview)
         case Preview::timbreNavNada:
         case Preview::timbreNavVazio:
         case Preview::timbreNavAusente:
+        case Preview::timbreMenu:
+        case Preview::timbreRenomeia:
         case Preview::timbreSalva:
         case Preview::timbreSalvaIgual:
         case Preview::timbreTroca:
@@ -897,6 +905,153 @@ std::vector<std::string> missingLabelsOf(const std::vector<TimbrePlugin>& plugin
     return out;
 }
 }  // namespace
+
+// Faixa do "Aplicar em …": a selecionada na timeline (o painel só relê quando ela muda).
+void MainView::syncTimbreTrack()
+{
+    const auto selected = central_.timeline().selectedTrack();
+    juce::String name;
+    if (selected) {
+        if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+            for (const auto& track : tracks.value()) {
+                if (track.id == *selected) {
+                    name = juce::String::fromUTF8(track.name.c_str());
+                }
+            }
+        }
+    }
+    timbres_->setTrack(selected, name);
+}
+
+// Aplicar: o motor diz se bloqueia (faixa errada), se pergunta (cadeia com alterações ou vazia) ou se aplica direto.
+void MainView::applyTimbre(const std::string& id)
+{
+    const auto selected = central_.timeline().selectedTrack();
+    if (!selected) {
+        reportStatus(daw::Error{"Escolha uma faixa para aplicar o timbre."});
+        return;
+    }
+    const Id track = *selected;
+    auto& timbres = backend_.timbres();
+    const auto plan = timbres.preview(id, track);
+    if (!plan.ok()) {
+        reportStatus(daw::Status{plan.error()});
+        return;
+    }
+    if (!plan.value().blocked.empty()) {
+        reportStatus(daw::Error{plan.value().blocked});
+        return;
+    }
+    if (!plan.value().confirm) {
+        commitTimbre(id, track);
+        return;
+    }
+    const auto current = timbres.onTrack(track);
+    const auto listed = timbres.list();
+    std::string currentName;
+    bool modified = false;
+    std::vector<TimbrePlugin> leaving;
+    if (current.ok()) {
+        modified = current.value().modified;
+        leaving = current.value().chain;
+        for (const auto& timbre : listed) {
+            if (timbre.id == current.value().id) {
+                currentName = timbre.name;
+            }
+        }
+    }
+    std::string enteringName;
+    for (const auto& timbre : listed) {
+        if (timbre.id == id) {
+            enteringName = timbre.name;
+        }
+    }
+    auto dialog = std::make_unique<ReplaceChainDialog>(trackNameOf(track), currentName, modified, labelsOf(leaving),
+                                                       juce::String::fromUTF8(enteringName.c_str()), labelsOf(plan.value().entering),
+                                                       missingLabelsOf(plan.value().entering));
+    dialog->onReplace = [this, id, track] {
+        closeModal();
+        commitTimbre(id, track);
+    };
+    dialog->onSaveFirst = [this, id, track] {
+        closeModal();
+        saveTimbre(std::make_pair(id, track));
+    };
+    dialog->onCancel = [this] { closeModal(); };
+    showModal(std::move(dialog));
+}
+
+void MainView::commitTimbre(const std::string& id, Id track)
+{
+    reportStatus(backend_.timbres().apply(id, track));
+    refresh();
+    timbres_->refresh();
+}
+
+// Salvar a cadeia da faixa. "then" é o timbre que entra depois de salvar (caminho "Salvar a atual antes").
+void MainView::saveTimbre(const std::optional<std::pair<std::string, Id>>& then)
+{
+    const auto selected = central_.timeline().selectedTrack();
+    if (!selected) {
+        reportStatus(daw::Error{"Escolha uma faixa para salvar como timbre."});
+        return;
+    }
+    const Id track = *selected;
+    auto& timbres = backend_.timbres();
+    const auto state = timbres.onTrack(track);
+    if (!state.ok()) {
+        reportStatus(daw::Status{state.error()});
+        return;
+    }
+    auto dialog = std::make_unique<SaveTimbreDialog>(trackNameOf(track), timbres.list(), labelsOf(state.value().chain),
+                                                     juce::String{});
+    dialog->onSave = [this, track, then](const SaveTimbreDialog::Choice& choice) {
+        closeModal();
+        const auto saved = backend_.timbres().save(track, choice.name, choice.group, choice.favorite, choice.replace);
+        if (!saved.ok()) {
+            reportStatus(daw::Status{saved.error()});
+            timbres_->refresh();
+            return;
+        }
+        if (then) {
+            commitTimbre(then->first, then->second);
+        } else {
+            timbres_->refresh();
+        }
+    };
+    dialog->onCancel = [this] { closeModal(); };
+    showModal(std::move(dialog));
+}
+
+void MainView::askDeleteTimbre(const std::string& id)
+{
+    std::string name;
+    for (const auto& timbre : backend_.timbres().list()) {
+        if (timbre.id == id) {
+            name = timbre.name;
+        }
+    }
+    auto dialog = std::make_unique<DeleteTimbreDialog>(name);
+    dialog->onDelete = [this, id] {
+        closeModal();
+        reportStatus(backend_.timbres().remove(id));
+        timbres_->refresh();
+    };
+    dialog->onCancel = [this] { closeModal(); };
+    showModal(std::move(dialog));
+}
+
+juce::String MainView::trackNameOf(Id track) const
+{
+    if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+        for (const auto& item : tracks.value()) {
+            if (item.id == track) {
+                return juce::String::fromUTF8(item.name.c_str());
+            }
+        }
+    }
+    return {};
+}
 
 // Cenas do navegador de timbres e dos diálogos, com os timbres e a cadeia que o snapshot prepara.
 void MainView::applyTimbrePreview(Preview preview)
@@ -945,18 +1100,7 @@ void MainView::applyTimbrePreview(Preview preview)
         timbres_->setFavoritesOnly(favourites);
         timbres_->refresh();
         timbres_->selectNamed(selected);
-        const auto selectedTrack = central_.timeline().selectedTrack();
-        juce::String trackName;
-        if (selectedTrack) {
-            if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
-                for (const auto& track : tracks.value()) {
-                    if (track.id == *selectedTrack) {
-                        trackName = juce::String::fromUTF8(track.name.c_str());
-                    }
-                }
-            }
-        }
-        timbres_->setTrackName(trackName);
+        syncTimbreTrack();
     };
     switch (preview) {
         case Preview::timbreNavegador: showNav("Base de estrada", {}, false); break;
@@ -965,6 +1109,14 @@ void MainView::applyTimbrePreview(Preview preview)
         case Preview::timbreNavNada: showNav({}, "sanfona", false); break;
         case Preview::timbreNavVazio: showNav({}, {}, false); break;
         case Preview::timbreNavAusente: showNav("Surf de mola", {}, false); break;
+        case Preview::timbreMenu:
+            showNav("Base de estrada", {}, false);
+            timbres_->openMenuNamed("Base de estrada");
+            break;
+        case Preview::timbreRenomeia:
+            showNav("Base de estrada", {}, false);
+            timbres_->renameNamed("Base de estrada");
+            break;
         case Preview::timbreSalva:
         case Preview::timbreSalvaIgual: {
             if (!guitarra) {
