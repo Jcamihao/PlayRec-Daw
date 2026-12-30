@@ -1,0 +1,85 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+
+namespace daw::ui {
+// Zoom e rolagem horizontal da timeline, em compassos. Sem JUCE: o teste em tests/ usa só este arquivo.
+// A área de clipes mostra visibleBars() compassos a partir de scrollBars(). O zoom mantém fixo o
+// compasso que está na fração `anchor` da área (0 = borda esquerda, 1 = borda direita).
+class TimelineZoom {
+public:
+    static constexpr double kDefaultBars = 32.0;     // vista inicial; também a extensão mínima da rolagem
+    static constexpr double kMinVisibleBars = 1.0;   // zoom máximo: um compasso na tela
+    static constexpr double kMaxVisibleBars = 512.0; // zoom mínimo
+    static constexpr double kTailBars = 8.0;         // folga depois do último clipe
+    static constexpr double kWheelStep = 1.25;       // fator de zoom por passo da roda
+    static constexpr double kKeyStep = 1.5;          // fator de zoom por tecla
+    static constexpr double kScrollFraction = 0.25;  // Shift+roda: fração da vista por passo
+
+    double visibleBars() const { return visible_; }
+    double scrollBars() const { return scroll_; }
+
+    // Extensão rolável: até o fim do último clipe mais a folga, e nunca menos que a vista inicial.
+    static double extentFor(double lastEndBars) { return std::max(kDefaultBars, lastEndBars + kTailBars); }
+
+    // Passo em potência de 2 (em compassos) que deixa pelo menos minPx entre marcas.
+    static int ruleStep(double pxPerBar, double minPx)
+    {
+        int step = 1;
+        while (step < 4096 && step * pxPerBar < minPx) {
+            step *= 2;
+        }
+        return step;
+    }
+
+    // Primeiro índice k com k * step >= scrollBars (k nunca é negativo).
+    static long long firstIndex(double scrollBars, int step)
+    {
+        return std::max(0LL, static_cast<long long>(std::ceil(scrollBars / step)));
+    }
+
+    // x (px a partir da borda esquerda da área) do compasso bars.
+    float xOfBar(double bars, float areaWidth) const
+    {
+        return static_cast<float>((bars - scroll_) / visible_ * areaWidth);
+    }
+
+    // Compasso sob x (px a partir da borda esquerda da área).
+    double barAtX(double x, float areaWidth) const
+    {
+        return areaWidth > 0.0f ? scroll_ + x / areaWidth * visible_ : scroll_;
+    }
+
+    // Fração da área onde cai o compasso (0 = borda esquerda; fora de 0..1 = fora da tela).
+    double fractionOf(double bars) const { return (bars - scroll_) / visible_; }
+
+    // Quanto a vista anda por passo do Shift+roda, em compassos.
+    double scrollStep() const { return visible_ * kScrollFraction; }
+
+    // Multiplica a vista visível; o compasso na fração anchor fica no mesmo lugar (quando não há limite).
+    void zoom(double factor, double anchor, double extentBars)
+    {
+        const double pinned = scroll_ + anchor * visible_;
+        visible_ = std::clamp(visible_ * factor, kMinVisibleBars, kMaxVisibleBars);
+        scroll_ = pinned - anchor * visible_;
+        clampScroll(extentBars);
+    }
+
+    void scrollBy(double bars, double extentBars)
+    {
+        scroll_ += bars;
+        clampScroll(extentBars);
+    }
+
+    // Rolagem entre o início e o fim da extensão (ou 0 se a vista já cobre tudo).
+    void clampScroll(double extentBars)
+    {
+        scroll_ = std::clamp(scroll_, 0.0, std::max(0.0, extentBars - visible_));
+    }
+
+private:
+    double visible_ = kDefaultBars;
+    double scroll_ = 0.0;
+};
+}  // namespace daw::ui

@@ -13,18 +13,24 @@
 
 // Helpers de desenho do mockup Faixas (medidas em px lógicos, tema espaco; escala de texto 1).
 namespace daw::ui::draw {
-constexpr float kBarH = 32.0f;       // régua
-constexpr float kHeaderDefaultW = 340.0f;  // cabeçalho das faixas: padrão
-constexpr float kHeaderMinW = 310.0f;       // menor que isto corta M, S, R, o dB ou o pan
+constexpr float kBarH = 32.0f;       // régua de compassos
+constexpr float kOverviewH = 18.0f;  // visão geral do projeto (topo)
+constexpr float kTopH = 50.0f;      // topo: visão geral + régua
+constexpr float kMasterH = 40.0f;   // linha do Master (rodapé)
+constexpr float kTimeH = 20.0f;     // régua de tempo (minutos:segundos), abaixo do Master
+constexpr float kHeaderDefaultW = 355.0f;  // cabeçalho das faixas: padrão (design Faixas)
+constexpr float kHeaderMinW = 250.0f;       // menor: cabeçalho estreito (design, cab 250)
 constexpr float kHeaderMaxW = 480.0f;       // maior que isto desperdiça a área de clipes
-constexpr float kLinha = 80.0f;      // linha normal (sem grupo); o dono pediu mais baixa que o mockup
-constexpr float kLinhaGrupo = 80.0f; // linha quando há grupo na tela
+constexpr float kLinha = 105.0f;     // linha normal (design Faixas: linha 105)
+constexpr float kLinhaGrupo = 105.0f; // linha quando há grupo na tela
+constexpr float kBlockDefault = 110.0f;  // bloco de cor do cabeçalho: padrão
+constexpr float kBlockNarrow = 92.0f;    // estreito (cab < 300)
+constexpr float kBlockWide = 150.0f;     // largo (cab >= 420)
 constexpr float kRecolhida = 32.0f;  // faixa recolhida
 constexpr float kColourW = 34.0f;
 constexpr float kBeatsPerBar = 4.0f;
 constexpr float kSpine = 24.0f;      // recuo das faixas dentro do grupo
 constexpr float kExpandida = 184.0f; // faixa expandida (no mínimo)
-constexpr float kBars = 32.0f;
 
 inline const juce::String kMinus = juce::String::fromUTF8("\xe2\x88\x92");
 inline const juce::String kInfinity = juce::String::fromUTF8("\xe2\x88\x9e");

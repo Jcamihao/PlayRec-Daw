@@ -3,9 +3,11 @@
 #include "ui/stems/StemsBar.h"
 
 #include "core/Id.h"
+#include "core/MonitorMode.h"
 #include "core/Status.h"
 #include "core/TrackKind.h"
 #include "ui/timeline/TimelineShapes.h"
+#include "ui/timeline/TimelineZoom.h"
 #include "ui/widgets/Tint.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -61,6 +63,8 @@ public:
         bool muted = false;
         bool solo = false;
         bool armed = false;
+        MonitorMode monitor = MonitorMode::off;  // monitor de entrada
+        bool noInput = false;                    // sem canal de entrada aberto na placa (monitor apagado)
         bool hasInput = false;
         juce::String input;
         double gainDb = 0.0;
@@ -93,6 +97,9 @@ public:
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
 
     // Corpo e snapshot
     Backend& backend() { return backend_; }
@@ -116,11 +123,23 @@ public:
 
     // largura da coluna de cabeçalhos (310..480); persist grava nas preferências (ao soltar a borda)
     float headerWidth() const { return headerW_; }
+    float headerX() const;  // x da coluna de cabeçalhos (à direita da área de clipes)
     void setHeaderWidth(float width, bool persist);
+
+    // zoom e rolagem horizontal (compassos); a área de clipes fica à direita do cabeçalho
+    float areaWidth() const;               // largura da área de clipes, em px
+    float xOfBars(double bars) const;      // x na tela (cabeçalho incluído) do compasso
+    double barsAtX(float x) const;         // compasso sob x (x na tela)
+    double barsPerPixel() const;           // compassos por px na área de clipes
+    double visibleBars() const { return zoom_.visibleBars(); }
+    double scrollBars() const { return zoom_.scrollBars(); }
+    // Ctrl (zoom) ou Shift (rolagem) com a roda: true se consumiu o evento; campo de texto fica com a roda
+    bool wheelZoomOrScroll(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
 
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
 
     void setMute(Id track, bool muted);
+    void setMonitor(Id track, MonitorMode mode);
     void setSolo(Id track, bool solo);
     void arm(Id track, bool armed);
     bool setGain(Id track, double db, bool continuing);
@@ -178,9 +197,35 @@ private:
 
     class HeaderEdge;
 
+    enum class OvDrag { none, left, right, move };
+    void paintOverview(juce::Graphics& g);
+    void paintBarRuler(juce::Graphics& g);
+    void paintMaster(juce::Graphics& g);
+    void paintTimeRuler(juce::Graphics& g);
+    void beginOverview(float x);
+    void dragOverview(float x);
+    OvDrag ovDrag_ = OvDrag::none;
+    float ovStartX_ = 0.0f;
+    double ovStartScroll_ = 0.0;
+    bool masterOk_ = false;
+    double masterDb_ = -100.0;
+    LevelPaint masterLevel_;
+    Id masterId_ = 0;
+    double bpm_ = 120.0;
+    bool masterDrag_ = false;
+    bool masterCont_ = false;
+    float masterStartY_ = 0.0f;
+    double masterStartDb_ = 0.0;
+    juce::Rectangle<float> masterVol_;
+    juce::Rectangle<float> masterPeak_;
+
     void timerCallback() override;
     float animated(const Anim& anim, double now) const;
     void report(const daw::Status& status);
+    void zoomView(double factor, double anchor);  // anchor: fração da área (0 esquerda, 1 direita)
+    void zoomByKey(double factor);                 // agulha visível fica parada; senão, o centro
+    void scrollView(double bars);
+    void applyView();
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
@@ -226,6 +271,8 @@ private:
     float loopTo_ = 0.0f;
     juce::Rectangle<float> addButton_;
     juce::Rectangle<float> importButton_;
+    TimelineZoom zoom_;
+    double extentBars_ = TimelineZoom::kDefaultBars;  // fim do último clipe mais folga
 
     std::map<Id, float> targets_;
     friend class TimelineBody;

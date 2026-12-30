@@ -2,6 +2,45 @@
 
 Última atualização: 2026-12-30
 
+## Telas v2 (worktree myDAW-telas, branch feat/telas-novas)
+
+Projeto: o app "PlayRec DAW" (C++20, JUCE 8 + Tracktion). As telas seguem o design em `docs/design/mockups/`; o plano está em `docs/superpowers/plans/2026-12-30-telas-v2.md` (fases 1 a 7).
+
+### Branch de trabalho
+- Branch: `feat/telas-novas` (tipo feat), base `develop`, enviada ao remoto (`origin` = GitHub, `git push -u` feito na fase 1).
+- Worktree: `/home/caminhao/coding/myDAW-telas`. Clone de build no Windows: `C:\Users\johnm\dev\myDAW-telas` (third_party copiado de myDAW-integracao; origin do clone é o caminho local do worktree, só para sincronizar).
+- Sincronizar o clone: `git -C C:/.../myDAW-telas fetch /home/caminhao/coding/myDAW-telas feat/telas-novas` e `merge --ff-only FETCH_HEAD`. Ou copiar os arquivos alterados.
+
+### Status das fases (2026-12-30)
+- Fase 1 (cabeçalho da timeline): FEITA, commit `1e95516`. Faixa 105; cabeçalho 250/355/480 com três layouts (estreito < 300, padrão, largo >= 420); bloco de cor com o nome; número = botão de mudo; S; R; monitor Off/Auto/On (cíclico no estreito, apagado sem entrada na placa); dB com barra; pan fora do estreito; medidor; botão Automação sem valor.
+- Fase 1b (layout do design Faixas, 2026-12-30): FEITA (commit de código logo abaixo do merge `6baea19`). Coluna de cabeçalhos à DIREITA dos clipes (borda de redimensionar é a esquerda da coluna); "+ Faixa" e "Importar áudio" no topo da coluna; visão geral de 18 px (miniaturas, moldura: arrastar anda, pontas dão zoom pela conta de zoom existente); régua de compassos com agulha e loop; linha Master de 40 px no rodapé (nome, volume arrastável, pico que zera ao clicar, medidor); régua de tempo m:ss de 20 px que segue BPM, zoom e rolagem; texto "Solte áudio ou plugins aqui para criar uma faixa" no espaço livre. Verificado: build Windows exit 0 (`build-telas-1b.log`); snapshot `daw-test\telas\1b\timeline-espaco-1920x1080.png` olhado ao lado de `ref-Faixas.png`.
+- Fases 2 a 7: NÃO iniciadas. A porta de automação já existe (`core/ports/IAutomation.h`: alvos, pontos, add, move, remove, select), mas a linha de automação na tela ainda é só placeholder (`paintRow`, bloco `expanded`).
+
+### Como verificar uma fase
+1. Build no Windows: `C:\Users\johnm\dev\daw-test\build-telas.bat` (DAW_ASIO=ON). Rodar com `cmd.exe /c` a partir do WSL; exit code real. Fase 1: exit 0.
+2. Captura do app fora da tela: `C:\Users\johnm\dev\daw-test\telas-snap.bat <pasta>` (roda `PlayRecDAW.exe --snapshot`). Saídas em `C:\Users\johnm\dev\daw-test\telas\<pasta>`. Inclui `cabecalho-250` e `cabecalho-480`.
+3. Mockup: servidor `tools/mockserve/server.py` (porta 8731) + `C:\Users\johnm\dev\daw-test\telas-shot.bat <nome> <w> <h> <url>` com `http://localhost:8731/shim.html?board:Faixas~cab:250`. Saídas em `daw-test\telas`. O board `Faixas` é a referência do cabeçalho; `Cab*` não mostra cabeçalho (é o Main com outra medida).
+4. Comparação feita só visual (zoom com PIL). Não há diff automático.
+
+### Dúvidas e diferenças que sobraram (fase 1)
+- Valor da curva de automação no pill da linha 3: o design mostra valor; a UI ainda não lê a curva. Pill fica vazio.
+- "Auto calado" e "sinal presente" no ícone do monitor: sem backend. Não desenhado.
+- Altura 64 em janela baixa (design): limiar não achado no mockup. Não feito.
+- Cabeçalho recolhido (44 px): gatilho não achado no design. Não feito.
+- Caixa de pico: o design não mostra no cabeçalho 355; o clique no topo do medidor zera o pico.
+- O botão M saiu do cabeçalho (mudo agora é o número, como no design). Atalhos existentes não foram mexidos.
+- Não verificado: som, dispositivo real, teclas, mouse, comportamento do snapshot sobre dispositivo de áudio (o caminho `--snapshot` cria o Backend; não confirmei se abre placa).
+
+### Diferenças que sobraram contra o design (fase 1b)
+- O snapshot é a janela inteira do app (navegador, transporte, painel de baixo com Mixer): a referência é só a timeline. O painel de baixo corta a timeline (Master e régua de tempo sobem para ~704 px). Isso é a fase 4.
+- Conteúdo de exemplo diferente da referência (clipes, nomes, faixa em gravação, loop). Zoom da régua de compassos: rótulo a cada 4 compassos (a área é menor que a da referência, que rotula de 2 em 2).
+- Master mostra mono nos dois canais do medidor (o backend dá um nível só).
+- Barra de stems "Cancelar" aparece no snapshot (só mudou de posição; ver `StemsBar::setVisible`). Não investigado por que aparece no exemplo.
+- Não verificado: clique, arrasto e zoom pela visão geral no app aberto (só compilado e fotografado); arrasto do volume do Master; menus e renomear nas novas posições.
+
+### Próximo passo
+Fase 2 (linha de automação) com a porta `IAutomation`, depois fases 3 a 7 na ordem do plano. Fase 6 (editor de clipe) é grande e pede plano próprio.
+
 ## Ponto de retomada imediato
 
 **`feat/stems` (com `feat/midi-sampler` e `fix/importar-audio`) está na `develop` desde 2026-12-30.** O dono testou no app: importar áudio, arrastar arquivo e separar stems funcionaram. MIDI e sampler só têm testes automáticos. Falta aprovar `feat/cab-overdrive`; `feat/telas-novas` tem apenas a fase 1. Build com este código: `C:\Users\johnm\dev\myDAW-midi\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`.
@@ -83,6 +122,8 @@ DAW pessoal (nome provisório "daw"), para uso próprio, sem pagar Ableton. A fa
 Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW` (build no Windows). Remoto privado `origin` = `git@github.com:Jcamihao/myDAW.git` (criado pelo dono em 2026-12-29). Branches: `master`, `develop` e a de trabalho.
 
 ### Branch de trabalho
+
+- Atual (2026-12-30): `feat/zoom-timeline` (tipo feat, base `develop` em 798aaf8, worktree `/home/caminhao/coding/myDAW-zoom`). Aberta, SEM merge em `develop`: o dono pediu só a branch. Código em b709632; docs no commit seguinte.
 
 - Atual (2026-12-30): base `develop` (worktree `/home/caminhao/coding/myDAW-integracao`), com as fases 5, 11, 12, 4 e 13. Fase 6 pulada; fases 14 a 16 canceladas; 17 a 19 suspensas. Abertas: `feat/cab-overdrive` e `feat/telas-novas`, ambas no remoto.
 
@@ -181,6 +222,16 @@ O estado geral está em "Ponto de retomada imediato". Abaixo, os detalhes por á
 - `fx ls|add|rm|on|off|mv|params|set|resp`: `eq`, `comp`, `reverb`, `delay` e EQs próprios `eq3`, `eq5`, `geq10`, `geq15`, `geq31`. Detalhes no README, seção "Efeitos". Sem tela ainda.
 - Verificado por amostra na branch `feat/efeitos` (export); na integração, o `fx_redo_test.py` foi repetido.
 - Limites: master sem efeitos; tipo, inclinação e ligada são lidos pela thread de áudio sem atômico; Q só vale no corte de 12 dB; a escolha das frequências do `geq15` precisa de confirmação do dono. Não verificado: tempo real, ouvido, grupo, faixa mono, clique no `fx on|off`.
+
+### Zoom e rolagem da timeline (branch `feat/zoom-timeline`, 2026-12-30)
+
+- Conta em `ui/timeline/TimelineZoom.h` (sem JUCE). Vista de 1 a 512 compassos visíveis; começa em 32. Rolagem vai até o fim do último clipe mais 8 compassos, nunca menos que 32.
+- Atalhos: Ctrl+= / Ctrl+- (e do numérico), Ctrl+roda (zoom com o compasso sob o mouse parado), Shift+roda (rolagem; para baixo avança). Sem barra de rolagem nova. Cabeçalhos não mudam; desenho recortado fora da coluna de cabeçalhos.
+- Régua, grade, laço, clipes, agulha, clique, Ctrl+E, arrasto de clipe e arquivo solto do Explorer usam a mesma conversão tempo-pixel (`TimelineView::xOfBars`, `barsAtX`, `barsPerPixel`).
+- Shift+roda: vale o maior eixo (deltaX ou deltaY), com a inversão de `isReversed` do JUCE. A direção segue o pedido do dono (para baixo avança, corrigido pelo dono em 2026-12-30); não foi testada na máquina.
+- Verificado: `g++ -std=c++20 -Wall -Wextra -Werror` com `tests/timeline_zoom_test.cpp` (OK); `build-midi.bat` no clone `myDAW-midi` com os 6 arquivos copiados, exit 0, sem warning nos arquivos da timeline.
+- NÃO verificado: nenhuma tecla, roda ou arrasto no app (não foi aberto, de propósito). Shift+roda no Windows, `isReversed`, régua com rótulos em zoom alto/baixo, drop de arquivo com zoom, arrasto de clipe com zoom.
+- Limites: Ctrl+roda sobre a barra vertical da timeline rola na vertical; cada evento da roda é um passo (touchpad acelera); o nome do clipe não acompanha a parte visível quando o início está fora da tela; sem rolagem automática no arrasto.
 
 ### Atalhos e área de transferência
 

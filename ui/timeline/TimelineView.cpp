@@ -102,7 +102,7 @@ public:
 
     void mouseDrag(const juce::MouseEvent& e) override
     {
-        owner_.setHeaderWidth(startW_ + static_cast<float>(e.getScreenX() - startX_), false);
+        owner_.setHeaderWidth(startW_ - static_cast<float>(e.getScreenX() - startX_), false);
     }
 
     void mouseUp(const juce::MouseEvent&) override
@@ -126,7 +126,7 @@ TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::mak
     viewport_.setViewedComponent(body_.get(), false);
     viewport_.setScrollBarsShown(true, false);
     addAndMakeVisible(viewport_);
-    headerPref_ = std::clamp(static_cast<float>(ThemeStore::instance().layoutWidth("cabecalho-largura", 340)), draw::kHeaderMinW,
+    headerPref_ = std::clamp(static_cast<float>(ThemeStore::instance().layoutWidth("cabecalho-largura", draw::kHeaderDefaultW)), draw::kHeaderMinW,
                              draw::kHeaderMaxW);
     headerW_ = headerPref_;
     edge_ = std::make_unique<HeaderEdge>(*this);
@@ -146,6 +146,7 @@ void TimelineView::refresh()
     const auto tracks = backend_.tracks().list();
     const auto clips = backend_.clips().list();
     const auto levels = backend_.levels().levels();
+    const bool noInput = backend_.devices().status().input.empty();
     std::vector<RowPaint> rows;
     std::map<Id, std::vector<ClipPaint>> clipsOf;
 
@@ -171,6 +172,8 @@ void TimelineView::refresh()
             row.muted = track.mute;
             row.solo = track.solo;
             row.armed = track.armed;
+            row.monitor = track.monitor;
+            row.noInput = noInput;
             row.hasInput = track.input.has_value();
             if (track.input) {
                 row.input = juce::String::fromUTF8(track.input->c_str());
@@ -340,6 +343,24 @@ void TimelineView::refresh()
         finishRename(false);
     }
 
+    // Master e tempo: linha do rodapé e régua de tempo
+    masterId_ = backend_.levels().masterId();
+    masterOk_ = false;
+    if (const auto master = backend_.mixer().masterGain(); master.ok()) {
+        masterOk_ = true;
+        masterDb_ = master.value().value();
+    }
+    masterLevel_ = {};
+    for (const auto& level : levels) {
+        if (level.track == masterId_) {
+            masterLevel_.levelDb = level.level.value();
+            masterLevel_.peakDb = level.peak.value();
+        }
+    }
+    if (const auto tempo = backend_.transport().tempo(); tempo.ok()) {
+        bpm_ = tempo.value().value();
+    }
+
     cursorBars_ = 0.0f;
     if (const auto beats = backend_.transport().beats(); beats.ok()) {
         cursorBars_ = static_cast<float>(std::max(0.0, beats.value().value) / kBeatsPerBar);
@@ -354,8 +375,20 @@ void TimelineView::refresh()
         startTimerHz(60);
     }
 
+    double lastEnd = 0.0;
+    for (const auto& row : rows_) {
+        for (const auto* clips : {&row.clips, &row.summary}) {
+            for (const auto& clip : *clips) {
+                lastEnd = std::max(lastEnd, clip.startBars + clip.lengthBars);
+            }
+        }
+    }
+    extentBars_ = TimelineZoom::extentFor(lastEnd);
+    zoom_.clampScroll(extentBars_);
+
     juce::String state;
-    state << getWidth() << ' ' << cursorBars_ << ' ' << (loopOn_ ? 1 : 0) << ' ' << loopFrom_ << ' ' << loopTo_;
+    state << getWidth() << ' ' << cursorBars_ << ' ' << (loopOn_ ? 1 : 0) << ' ' << loopFrom_ << ' ' << loopTo_ << ' '
+          << zoom_.visibleBars() << ' ' << zoom_.scrollBars();
     for (const auto& row : rows_) {
         state << '|' << static_cast<juce::int64>(row.id) << ' ' << row.name << ' ' << row.input << ' ' << (row.hasInput ? 1 : 0)
               << (row.muted ? 1 : 0) << (row.solo ? 1 : 0) << (row.armed ? 1 : 0) << (row.selected ? 1 : 0)
@@ -370,6 +403,7 @@ void TimelineView::refresh()
             }
         }
     }
+    state << juce::String{"|M "} << (masterOk_ ? 1 : 0) << ' ' << masterDb_ << ' ' << masterLevel_.levelDb << ' ' << masterLevel_.peakDb << ' ' << bpm_;
     if (state != drawn_) {
         drawn_ = state;
         resized();
@@ -630,46 +664,100 @@ void TimelineView::visibilityChanged()
 void TimelineView::paint(juce::Graphics& g)
 {
     const float width = static_cast<float>(getWidth());
-    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;  // sem a barra de rolagem
+    const float height = static_cast<float>(getHeight());
+    const float hx = headerX();
     g.fillAll(token("fundo"));
 
-    g.setColour(token("superficie"));
-    g.fillRect(0.0f, 0.0f, width, kBarH);
-    g.setColour(token("borda"));
-    g.fillRect(0.0f, kBarH - 1.0f, width, 1.0f);
-    g.fillRect(headerW_ - 1.0f, 0.0f, 1.0f, kBarH);
+    paintOverview(g);
 
+    // topo da coluna de cabeçalhos: + Faixa e Importar áudio
+    g.setColour(token("superficie"));
+    g.fillRect(hx, 0.0f, width - hx, kTopH);
+    g.setColour(token("borda"));
+    g.fillRect(0.0f, kTopH - 1.0f, width, 1.0f);
     const auto buttonFont = fonts::text(12.0f, 500);
-    float x = 8.0f;
+    float x = hx + 10.0f;
     addButton_ = {};
     importButton_ = {};
     for (const auto* label : {"+ Faixa", "Importar \xc3\xa1udio"}) {
         const auto text = juce::String::fromUTF8(label);
         const float w = buttonFont.getStringWidthFloat(text) + 18.0f;
-        const juce::Rectangle<float> area{x, 4.0f, w, 24.0f};
+        const juce::Rectangle<float> area{x, 13.0f, w, 24.0f};
         (label[0] == '+' ? addButton_ : importButton_) = area;
         drawKey(g, area, token("superficie-2"));
         drawText(g, text, area, buttonFont, token("texto"), juce::Justification::centred);
-        x += w + 6.0f;
+        x += w + 8.0f;
     }
 
+    paintBarRuler(g);
+    paintMaster(g);
+    paintTimeRuler(g);
+
+    // divisória da coluna de cabeçalhos (toda a altura)
+    g.setColour(token("borda"));
+    g.fillRect(hx - 1.0f, 0.0f, 1.0f, height);
+}
+
+void TimelineView::paintOverview(juce::Graphics& g)
+{
+    const float area = areaWidth();
+    const double extent = std::max(1.0, extentBars_);
+    g.setColour(token("campo"));
+    g.fillRect(0.0f, 0.0f, area, kOverviewH);
+    g.saveState();
+    g.reduceClipRegion(juce::Rectangle<int>{0, 0, juce::roundToInt(area), static_cast<int>(kOverviewH)});
+    // clipes em miniatura, uma faixa por linha (sete linhas, como no design)
+    int tracks = 0;
+    for (const auto& row : rows_) {
+        if (row.type != RowType::track || row.removing) {
+            continue;
+        }
+        const float lane = static_cast<float>(tracks++ % 7);
+        for (const auto& clip : row.clips) {
+            const float x0 = static_cast<float>(clip.startBars / extent) * area;
+            const float x1 = static_cast<float>((clip.startBars + clip.lengthBars) / extent) * area;
+            g.setColour(clip.muted ? token("clipe-mudo") : clip.tint.bg);
+            g.fillRect(x0, 2.0f + lane * 2.0f, std::max(1.0f, x1 - x0), 2.0f);
+        }
+    }
+    // moldura da parte visível
+    const float left = static_cast<float>(scrollBars() / extent) * area;
+    const float right = std::min(area, static_cast<float>((scrollBars() + visibleBars()) / extent) * area);
+    g.setColour(token("texto-apoio"));
+    g.drawRoundedRectangle(juce::Rectangle<float>{left, 0.0f, std::max(6.0f, right - left), kOverviewH}.reduced(1.0f), 1.0f, 2.0f);
+    g.restoreState();
+}
+
+void TimelineView::paintBarRuler(juce::Graphics& g)
+{
+    // régua de compassos: só na área de clipes, abaixo da visão geral
+    const float area = areaWidth();
+    g.saveState();
+    g.reduceClipRegion(juce::Rectangle<int>{0, static_cast<int>(kOverviewH), juce::roundToInt(area), static_cast<int>(kBarH)});
+    g.addTransform(juce::AffineTransform::translation(0.0f, kOverviewH));
     if (loopOn_) {
-        const float x0 = headerW_ + loopFrom_ / kBars * areaWidth;
-        const float x1 = headerW_ + loopTo_ / kBars * areaWidth;
+        const float x0 = xOfBars(loopFrom_);
+        const float x1 = xOfBars(loopTo_);
         g.setColour(token("destaque"));
         g.fillRoundedRectangle(juce::Rectangle<float>{x0, 0.0f, x1 - x0, 9.0f}, 2.0f);
     }
+    const double pxPerBar = area / visibleBars();
+    const int tickStep = TimelineZoom::ruleStep(pxPerBar, 6.0);
+    const int labelStep = TimelineZoom::ruleStep(pxPerBar, 90.0);  // design: rótulo a cada 2 compassos
+    const double last = scrollBars() + visibleBars();
     g.setColour(token("texto-desabilitado"));
-    for (int bar = 0; bar < 32; ++bar) {
-        g.fillRect(headerW_ + static_cast<float>(bar) / kBars * areaWidth, kBarH - 6.0f, 1.0f, 6.0f);
+    for (auto k = TimelineZoom::firstIndex(scrollBars(), tickStep); static_cast<double>(k * tickStep) <= last; ++k) {
+        g.fillRect(xOfBars(static_cast<double>(k * tickStep)), kBarH - 6.0f, 1.0f, 6.0f);
     }
+    // rótulo = número do compasso (posição + 1): 1, 3, 5...
     const auto rulerFont = fonts::text(15.0f, 500);
-    for (int bar = 1; bar <= 31; bar += 2) {
-        const float left = headerW_ + static_cast<float>(bar - 1) / kBars * areaWidth + 5.0f;
-        drawText(g, juce::String(bar), {left, kBarH - 18.0f, 40.0f, 14.0f}, rulerFont, token("texto-apoio"),
-                 juce::Justification::centredLeft);
+    for (auto k = TimelineZoom::firstIndex(scrollBars(), labelStep); static_cast<double>(k * labelStep) <= last; ++k) {
+        const long long bar = k * labelStep;
+        const float left = xOfBars(static_cast<double>(bar)) + 5.0f;
+        drawText(g, juce::String(static_cast<juce::int64>(bar + 1)), {left, kBarH - 18.0f, 40.0f, 14.0f}, rulerFont,
+                 token("texto-apoio"), juce::Justification::centredLeft);
     }
-    const float cursorX = headerW_ + cursorBars_ / kBars * areaWidth;
+    const float cursorX = xOfBars(cursorBars_);
     juce::Path cursor;
     cursor.startNewSubPath(3.0f, 0.0f);
     cursor.lineTo(11.0f, 0.0f);
@@ -682,6 +770,75 @@ void TimelineView::paint(juce::Graphics& g)
     cursor.closeSubPath();
     g.setColour(token("cursor"));
     g.fillPath(cursor, juce::AffineTransform::translation(cursorX - 7.0f, kBarH - 15.0f));
+    g.restoreState();
+}
+
+void TimelineView::paintMaster(juce::Graphics& g)
+{
+    // linha do Master: bloco branco, volume, pico (clique zera) e medidor, na coluna de cabeçalhos
+    const float width = static_cast<float>(getWidth());
+    const float hx = headerX();
+    const float hw = headerW_;
+    const float top = static_cast<float>(getHeight()) - kTimeH - kMasterH;
+    g.setColour(token("superficie"));
+    g.fillRect(0.0f, top, width, kMasterH);
+    g.setColour(token("borda"));
+    g.fillRect(0.0f, top, width, 1.0f);
+    g.setColour(token("superficie-2"));
+    g.fillRect(hx, top + 1.0f, hw, kMasterH - 1.0f);
+    g.setColour(token("texto"));
+    g.fillRect(hx, top, draw::kBlockDefault, kMasterH);
+    drawText(g, "Master", juce::Rectangle<float>{hx + 26.0f, top, draw::kBlockDefault - 26.0f, kMasterH}, fonts::text(13.0f, 700),
+             token("texto-inverso"), juce::Justification::centredLeft);
+
+    const bool ok = masterOk_;
+    masterVol_ = juce::Rectangle<float>{hx + hw - 130.0f, top + 10.0f, 48.0f, 20.0f};
+    g.setColour(token("visor"));
+    g.fillRoundedRectangle(masterVol_, 2.0f);
+    drawText(g, dbLabel(ok ? masterDb_ : -100.0), masterVol_, fonts::number(16.0f, 500),
+             token(ok ? "visor-texto" : "texto-desabilitado"), juce::Justification::centred);
+
+    const double peak = ok ? masterLevel_.peakDb : -100.0;
+    const bool clipping = ok && heightOfDb(peak) > 70.8;
+    masterPeak_ = juce::Rectangle<float>{hx + hw - 80.0f, top + 10.0f, 50.0f, 20.0f};
+    g.setColour(clipping ? token("gravacao") : token("visor"));
+    g.fillRoundedRectangle(masterPeak_, 1.0f);
+    drawText(g, dbLabel(peak), masterPeak_, fonts::number(15.0f, 500),
+             clipping ? token("gravacao-texto") : token("visor-texto"), juce::Justification::centred);
+
+    const double level = ok ? masterLevel_.levelDb : -100.0;
+    for (const float columnX : {hx + hw - 19.0f, hx + hw - 11.0f}) {
+        drawMeter(g, juce::Rectangle<float>{columnX, top + 4.0f, 6.0f, 4.0f}, juce::Rectangle<float>{columnX, top + 10.0f, 6.0f, kMasterH - 16.0f},
+                  level, peak, clipping, token("texto"));
+    }
+}
+
+void TimelineView::paintTimeRuler(juce::Graphics& g)
+{
+    // régua de tempo em minutos:segundos, segue o BPM, o zoom e a rolagem
+    const float area = areaWidth();
+    const float top = static_cast<float>(getHeight()) - kTimeH;
+    const double secPerBar = 240.0 / std::max(1.0, bpm_);  // quatro tempos por compasso
+    const double pxPerSec = area / visibleBars() / secPerBar;
+    int step = 1;
+    for (const int candidate : {1, 2, 5, 10, 15, 30, 60, 120, 300, 600}) {
+        step = candidate;
+        if (candidate * pxPerSec >= 120.0) {
+            break;
+        }
+    }
+    const double scrollSec = scrollBars() * secPerBar;
+    const double lastSec = (scrollBars() + visibleBars()) * secPerBar;
+    g.saveState();
+    g.reduceClipRegion(juce::Rectangle<int>{0, juce::roundToInt(top), juce::roundToInt(area), static_cast<int>(kTimeH)});
+    for (auto k = TimelineZoom::firstIndex(scrollSec, step); static_cast<double>(k * step) <= lastSec; ++k) {
+        const long long seconds = k * step;
+        const juce::String label = juce::String(static_cast<juce::int64>(seconds / 60)) + ":" +
+                                   juce::String(static_cast<int>(seconds % 60)).paddedLeft('0', 2);
+        drawText(g, label, juce::Rectangle<float>{xOfBars(static_cast<double>(seconds) / secPerBar) + 5.0f, top, 60.0f, kTimeH},
+                 fonts::text(13.0f, 500), token("texto-apoio"), juce::Justification::centredLeft);
+    }
+    g.restoreState();
 }
 
 void TimelineView::resized()
@@ -689,14 +846,15 @@ void TimelineView::resized()
     // a largura pedida vale até a área de clipes ficar com 200 px
     const float cap = std::max(draw::kHeaderMinW, std::min(draw::kHeaderMaxW, static_cast<float>(getWidth()) - 200.0f));
     headerW_ = std::clamp(headerPref_, draw::kHeaderMinW, cap);
-    const auto area = getLocalBounds().withTrimmedTop(static_cast<int>(kBarH));
-    viewport_.setBounds(area);
+    const int top = static_cast<int>(kTopH);
+    const int bottom = static_cast<int>(kMasterH + kTimeH);
+    viewport_.setBounds(0, top, getWidth(), std::max(0, getHeight() - top - bottom));
     const int height = static_cast<int>(std::ceil(bodyHeight()));
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
-    edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerW_) - 3, 0, 6, getHeight()});
+    edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerX()) - 3, 0, 6, getHeight()});
     if (stemsBar_ != nullptr) {
         stemsBar_->setBounds(juce::Rectangle<int>{getWidth() - ui::StemsBar::kWidth - 16,
-                                                  getHeight() - ui::StemsBar::kHeight - 16, ui::StemsBar::kWidth,
+                                                  getHeight() - bottom - ui::StemsBar::kHeight - 16, ui::StemsBar::kWidth,
                                                   ui::StemsBar::kHeight});
     }
 }
@@ -717,9 +875,174 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
 {
     if (addButton_.contains(e.position)) {
         addTrack(TrackKind::audio);
-    } else if (importButton_.contains(e.position)) {
-        importAudio();
+        return;
     }
+    if (importButton_.contains(e.position)) {
+        importAudio();
+        return;
+    }
+    const float area = areaWidth();
+    const float bottom = static_cast<float>(getHeight()) - kTimeH;
+    if (e.position.y < kOverviewH && e.position.x < area && area > 0.0f) {
+        beginOverview(e.position.x);
+    } else if (e.position.y >= bottom - kMasterH && e.position.y < bottom && e.position.x >= area) {
+        if (masterOk_ && masterVol_.contains(e.position)) {
+            masterDrag_ = true;
+            masterCont_ = false;
+            masterStartY_ = e.position.y;
+            masterStartDb_ = masterDb_;
+        } else if (masterId_ != 0 && masterPeak_.contains(e.position)) {
+            report(backend_.levels().resetPeak(masterId_));
+            refresh();
+        }
+    }
+}
+
+void TimelineView::mouseDrag(const juce::MouseEvent& e)
+{
+    if (ovDrag_ != OvDrag::none) {
+        dragOverview(e.position.x);
+    } else if (masterDrag_ && masterOk_) {
+        // arrastar para cima aumenta: 0,2 dB por px
+        const double db = std::clamp(masterStartDb_ + static_cast<double>(masterStartY_ - e.position.y) * 0.2, -100.0, 6.0);
+        if (const auto gain = GainDb::from(db); gain && backend_.mixer().setMasterGain(*gain, masterCont_).ok()) {
+            masterCont_ = true;
+        }
+        refresh();
+    }
+}
+
+void TimelineView::mouseUp(const juce::MouseEvent&)
+{
+    ovDrag_ = OvDrag::none;
+    masterDrag_ = false;
+    masterCont_ = false;
+}
+
+void TimelineView::beginOverview(float x)
+{
+    const float area = areaWidth();
+    const double extent = std::max(1.0, extentBars_);
+    const float left = static_cast<float>(scrollBars() / extent * area);
+    const float right = static_cast<float>((scrollBars() + visibleBars()) / extent * area);
+    ovStartX_ = x;
+    if (std::abs(x - left) <= 6.0f) {
+        ovDrag_ = OvDrag::left;
+    } else if (std::abs(x - right) <= 6.0f) {
+        ovDrag_ = OvDrag::right;
+    } else {
+        ovDrag_ = OvDrag::move;
+        if (x < left || x > right) {  // clique fora da moldura: centraliza a vista no ponto
+            zoom_.scrollBy(x / area * extent - visibleBars() / 2.0 - scrollBars(), extentBars_);
+            applyView();
+            ovStartX_ = x;
+        }
+    }
+    ovStartScroll_ = scrollBars();
+}
+
+void TimelineView::dragOverview(float x)
+{
+    const float area = areaWidth();
+    if (area <= 0.0f) {
+        return;
+    }
+    const double extent = std::max(1.0, extentBars_);
+    const double m = x / area * extent;  // compasso sob o mouse
+    const double vis = visibleBars();
+    if (ovDrag_ == OvDrag::left) {
+        const double next = std::max(TimelineZoom::kMinVisibleBars, scrollBars() + vis - m);
+        zoomView(next / vis, 1.0);  // borda direita parada
+    } else if (ovDrag_ == OvDrag::right) {
+        const double next = std::max(TimelineZoom::kMinVisibleBars, m - scrollBars());
+        zoomView(next / vis, 0.0);  // borda esquerda parada
+    } else if (ovDrag_ == OvDrag::move) {
+        zoom_.scrollBy(ovStartScroll_ + (x - ovStartX_) / area * extent - scrollBars(), extentBars_);
+        applyView();
+    }
+}
+
+float TimelineView::areaWidth() const
+{
+    return std::max(0.0f, static_cast<float>(body_->getWidth()) - headerW_);
+}
+
+float TimelineView::headerX() const
+{
+    return areaWidth();
+}
+
+float TimelineView::xOfBars(double bars) const
+{
+    return zoom_.xOfBar(bars, areaWidth());
+}
+
+double TimelineView::barsAtX(float x) const
+{
+    return zoom_.barAtX(static_cast<double>(x), areaWidth());
+}
+
+double TimelineView::barsPerPixel() const
+{
+    const float area = areaWidth();
+    return area > 0.0f ? visibleBars() / static_cast<double>(area) : 0.0;
+}
+
+void TimelineView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (!wheelZoomOrScroll(e, wheel)) {
+        Component::mouseWheelMove(e, wheel);
+    }
+}
+
+bool TimelineView::wheelZoomOrScroll(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (!e.mods.isCtrlDown() && !e.mods.isShiftDown()) {
+        return false;
+    }
+    if (dynamic_cast<juce::TextEditor*>(e.eventComponent) != nullptr) {
+        return false;
+    }
+    // Windows pode entregar Shift+roda em deltaX: vale o eixo que mais se moveu
+    const float along = std::abs(wheel.deltaX) > std::abs(wheel.deltaY) ? wheel.deltaX : wheel.deltaY;
+    if (along == 0.0f) {
+        return true;
+    }
+    // JUCE: com isReversed, delta negativo é roda empurrada para cima; sem isso, positivo é para cima
+    const bool up = (wheel.isReversed ? -along : along) > 0.0f;
+    if (e.mods.isCtrlDown()) {
+        // o compasso sob o mouse fica parado; fora da área (cabeçalho), ancora na borda esquerda
+        const float area = areaWidth();
+        const double anchor = area > 0.0f ? std::clamp(static_cast<double>(e.position.x) / area, 0.0, 1.0) : 0.5;
+        zoomView(up ? 1.0 / TimelineZoom::kWheelStep : TimelineZoom::kWheelStep, anchor);
+    } else {
+        scrollView(up ? -zoom_.scrollStep() : zoom_.scrollStep());  // pedido do dono: para baixo vai ao fim
+    }
+    return true;
+}
+
+void TimelineView::zoomView(double factor, double anchor)
+{
+    zoom_.zoom(factor, anchor, extentBars_);
+    applyView();
+}
+
+void TimelineView::zoomByKey(double factor)
+{
+    const double fraction = zoom_.fractionOf(static_cast<double>(cursorBars_));
+    zoomView(factor, fraction >= 0.0 && fraction <= 1.0 ? fraction : 0.5);
+}
+
+void TimelineView::scrollView(double bars)
+{
+    zoom_.scrollBy(bars, extentBars_);
+    applyView();
+}
+
+void TimelineView::applyView()
+{
+    repaint();
+    body_->repaint();
 }
 
 bool TimelineView::keyPressed(const juce::KeyPress& key)
@@ -731,6 +1054,19 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
     if (key == juce::KeyPress::F2Key && selectedRow_) {
         beginRename(*selectedRow_);
         return true;
+    }
+    // Ctrl+= e Ctrl+- (e os do numérico): zoom; não agem com campo de texto focado
+    if (key.getModifiers().isCtrlDown() && !key.getModifiers().isAltDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        const int code = key.getKeyCode();
+        if (code == '+' || code == '=' || code == juce::KeyPress::numberPadAdd) {
+            zoomByKey(1.0 / TimelineZoom::kKeyStep);
+            return true;
+        }
+        if (code == '-' || code == juce::KeyPress::numberPadSubtract) {
+            zoomByKey(TimelineZoom::kKeyStep);
+            return true;
+        }
     }
     // Área de transferência e corte: não agem com campo de texto focado (Ctrl+C e cia. são do campo)
     if (key.getModifiers().isCtrlDown() && !key.getModifiers().isAltDown() && !key.getModifiers().isShiftDown()
@@ -900,10 +1236,9 @@ bool TimelineView::isInterestedInFileDrag(const juce::StringArray& files)
 void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
 {
     // posição do mouse: tempo (início do compasso apontado) e faixa sob o cursor
-    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;
-    const double pointed = areaWidth > 0.0f ? (static_cast<float>(x) - headerW_) / areaWidth * draw::kBars : 0.0;
+    const double pointed = std::max(0.0, barsAtX(static_cast<float>(x)));
     const double bars = std::max(0.0, std::floor(pointed));
-    const float inBody = static_cast<float>(y) - draw::kBarH + static_cast<float>(viewport_.getViewPositionY());
+    const float inBody = static_cast<float>(y) - draw::kTopH + static_cast<float>(viewport_.getViewPositionY());
     std::optional<Id> target;
     float top = 0.0f;
     for (const auto& row : rows_) {
@@ -948,6 +1283,12 @@ void TimelineView::resizeTrack(Id track, float height)
 void TimelineView::setMute(Id track, bool muted)
 {
     report(backend_.mixer().setMute(track, muted));
+    refresh();
+}
+
+void TimelineView::setMonitor(Id track, MonitorMode mode)
+{
+    report(backend_.tracks().setMonitor(track, mode));
     refresh();
 }
 
@@ -1006,8 +1347,8 @@ void TimelineView::beginRename(Id track)
         return;
     }
     const auto& row = rows_[static_cast<std::size_t>(index)];
-    const float left = row.child ? 62.0f + kSpine : 62.0f;
-    const juce::Rectangle<int> area{static_cast<int>(left), static_cast<int>(kBarH + rowTop(static_cast<std::size_t>(index)) + 4.0f - viewport_.getViewPositionY()), 110, 22};
+    const float left = areaWidth() + (row.child ? 62.0f + kSpine : 62.0f);
+    const juce::Rectangle<int> area{static_cast<int>(left), static_cast<int>(kTopH + rowTop(static_cast<std::size_t>(index)) + 4.0f - viewport_.getViewPositionY()), 110, 22};
     beginRenameEditor(track, area);
 }
 
@@ -1117,13 +1458,13 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         return;
     }
     overlayTarget_ = target;
-    const int rowY = static_cast<int>(kBarH + rowTop(static_cast<std::size_t>(index))) - viewport_.getViewPositionY();
+    const int rowY = static_cast<int>(kTopH + rowTop(static_cast<std::size_t>(index))) - viewport_.getViewPositionY();
 
     if (kind == Overlay::colourTrack || kind == Overlay::colourClip) {
         const bool isClip = kind == Overlay::colourClip;
         juce::String title;
         std::optional<juce::Colour> current;
-        int x = 46;
+        int x = static_cast<int>(headerX()) + 46;
         if (isClip) {
             title = "Cor de " + clipName(target);
             x = clipMenuX(target) - 304;
@@ -1174,7 +1515,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
     }
 
     std::vector<MenuPanel::Item> items;
-    int x = 262;
+    int x = static_cast<int>(headerX()) + 262;
     int dy = 44;
     if (kind == Overlay::trackMenu && marked_.size() > 1 && marked_.count(target) > 0) {
         const juce::String count{static_cast<int>(selection().size())};
@@ -1206,7 +1547,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto& row = rows_[static_cast<std::size_t>(index)];
         const auto track = target;
         const bool midi = row.kind == TrackKind::midi;
-        x = static_cast<int>(headerW_) - 107;  // sob a entrada da faixa (campo à direita do cabeçalho)
+        x = static_cast<int>(headerX() + headerW_) - 107;  // sob a entrada da faixa (campo à direita do cabeçalho)
         dy = 26;
         items.push_back({juce::String::fromUTF8("Padr\xc3\xa3o"), "", true, false, [this, track] {
                              report(backend_.tracks().setInput(track, std::nullopt));
@@ -1317,8 +1658,7 @@ int TimelineView::clipMenuX(Id clip) const
     for (const auto& row : rows_) {
         for (const auto& paint : row.clips) {
             if (paint.id == clip) {
-                    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;
-                return static_cast<int>(headerW_ + (paint.startBars + paint.lengthBars) / kBars * areaWidth);
+                return static_cast<int>(xOfBars(paint.startBars + paint.lengthBars));
             }
         }
     }
