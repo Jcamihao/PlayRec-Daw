@@ -66,6 +66,40 @@ private:
     bool labelled_ = true;
 };
 
+// Faixa invisível na borda direita: cursor de redimensionar, arrasto muda a largura, duplo clique volta ao padrão.
+class Navigator::Edge : public juce::Component {
+public:
+    explicit Edge(Navigator& owner) : owner_(owner)
+    {
+        setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        owner_.beginEdgeDrag(e.getScreenX());
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        owner_.dragEdge(e.getScreenX());
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        owner_.endEdgeDrag();
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent&) override
+    {
+        if (owner_.onResetWidth) {
+            owner_.onResetWidth();
+        }
+    }
+
+private:
+    Navigator& owner_;
+};
+
 Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("Adicionar pasta"), scan_("Escanear plugins")
 {
     for (size_t i = 0; i < kCategories.size(); ++i) {
@@ -80,6 +114,8 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
         }
     };
     addAndMakeVisible(toggle_);
+    edge_ = std::make_unique<Edge>(*this);
+    addAndMakeVisible(*edge_);
     for (auto* button : {&addFolder_, &scan_}) {
         button->setParts({KeyButton::Part::ofText(button->getName())});
         button->setPadding(14);
@@ -94,7 +130,37 @@ Navigator::~Navigator() = default;
 
 int Navigator::preferredWidth() const
 {
-    return !open_ ? kRailWidth : narrow_ ? kNarrowWidth : kWidth;
+    return open_ ? width_ : kRailWidth;
+}
+
+void Navigator::setWidth(int width)
+{
+    const int clamped = std::clamp(width, kMinWidth, kMaxWidth);
+    if (clamped != width_) {
+        width_ = clamped;
+        resized();
+        repaint();
+    }
+}
+
+void Navigator::beginEdgeDrag(int screenX)
+{
+    dragFromX_ = screenX;
+    dragStartWidth_ = width_;
+}
+
+void Navigator::dragEdge(int screenX)
+{
+    if (onResize) {
+        onResize(dragStartWidth_ + screenX - dragFromX_);
+    }
+}
+
+void Navigator::endEdgeDrag()
+{
+    if (onResizeEnd) {
+        onResizeEnd();
+    }
 }
 
 int Navigator::railWidth() const
@@ -218,6 +284,8 @@ void Navigator::resized()
     const int w = getWidth();
     const int rail = railWidth();
     const bool labelled = open_ && !narrow_;
+    edge_->setBounds(w - 6, 0, 6, getHeight());
+    edge_->setVisible(open_);
     toggle_.setBounds(open_ ? juce::Rectangle<int>{w - 36, 8, 28, 32} : juce::Rectangle<int>{(w - 32) / 2, 8, 32, 32});
     const int categoryHeight = labelled ? 48 : 38;
     int y = kHeaderHeight + 6;
