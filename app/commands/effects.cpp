@@ -12,8 +12,8 @@ namespace daw {
 namespace {
 const std::string helpText = "fx ls|add|rm|on|off|mv|params|set|resp|ir";
 const std::string lsUsage = "fx ls <faixa>";
-const std::string addUsage = "fx add <faixa> eq|comp|reverb|delay|eq3|eq5|eq8|geq10|geq15|geq31|ir|drive";
-const std::string irUsage = "fx ir <id> [arquivo.wav]";
+const std::string addUsage = "fx add <faixa> eq|comp|reverb|delay|eq3|eq5|eq8|geq10|geq15|geq31|ir|drive|amp";
+const std::string irUsage = "fx ir <id> [arquivo.wav|modelo.nam]";
 const std::string respUsage = "fx resp <id> <taxa> <hz> [hz...]";
 const std::string rmUsage = "fx rm <id>";
 const std::string switchUsage = "fx on|off <id>";
@@ -147,6 +147,9 @@ Status ir(IEffects& effects, const Arguments& args)
     const auto& state = info.value();
     std::cout << "arquivo " << (state.path.empty() ? std::string("nenhum") : state.path) << '\n';
     std::cout << "estado " << (state.loaded ? "carregado" : "não carregado") << '\n';
+    if (!state.detail.empty()) {
+        std::cout << "modelo " << state.detail << '\n';
+    }
     if (!state.error.empty()) {
         std::cout << "motivo " << state.error << '\n';
     }

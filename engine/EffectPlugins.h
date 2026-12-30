@@ -6,6 +6,7 @@
 #include "engine/DawCompressorPlugin.h"
 #include "engine/DawReverbPlugin.h"
 #include "engine/DrivePlugin.h"
+#include "engine/NamAmpPlugin.h"
 #include "engine/Tracks.h"
 
 #include <optional>
@@ -36,6 +37,9 @@ inline std::optional<EffectKind> kindOfPlugin(const tracktion::Plugin& plugin)
     if (dynamic_cast<const DrivePlugin*>(&plugin) != nullptr) {
         return EffectKind::drive;
     }
+    if (dynamic_cast<const NamAmpPlugin*>(&plugin) != nullptr) {
+        return EffectKind::amp;
+    }
     return std::nullopt;
 }
 
@@ -48,19 +52,23 @@ inline const char* typeOf(EffectKind kind)
         case EffectKind::delay: return tracktion::DelayPlugin::xmlTypeName;
         case EffectKind::cabinet: return CabinetPlugin::xmlTypeName;
         case EffectKind::drive: return DrivePlugin::xmlTypeName;
+        case EffectKind::amp: return NamAmpPlugin::xmlTypeName;
         default: break;
     }
     const auto* layout = bandLayoutOf(kind);
     return layout != nullptr ? layout->xmlType.c_str() : tracktion::EqualiserPlugin::xmlTypeName;
 }
 
-// Carrega os IRs que mudaram (undo, projeto aberto) antes de um render.
+// Carrega os IRs e modelos de amp que mudaram (undo, projeto aberto) antes de um render.
 inline void syncCabinets(tracktion::Edit& edit)
 {
     for (auto* track : tracktion::getAllTracks(edit)) {
         for (auto* plugin : track->pluginList) {
             if (auto* cabinet = dynamic_cast<CabinetPlugin*>(plugin)) {
                 cabinet->syncIr();
+            }
+            if (auto* amp = dynamic_cast<NamAmpPlugin*>(plugin)) {
+                amp->syncModel();
             }
         }
     }

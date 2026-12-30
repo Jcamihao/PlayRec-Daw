@@ -9,7 +9,7 @@
 
 namespace daw {
 // Efeitos internos do motor (não são VST3).
-enum class EffectKind { eq, compressor, reverb, delay, eq3, eq5, eq8, geq10, geq15, geq31, cabinet, drive };
+enum class EffectKind { eq, compressor, reverb, delay, eq3, eq5, eq8, geq10, geq15, geq31, cabinet, drive, amp };
 
 // Nome do tipo no console ("fx add <faixa> eq|comp|reverb|delay").
 inline std::optional<EffectKind> parseEffectKind(const std::string& name)
@@ -50,6 +50,9 @@ inline std::optional<EffectKind> parseEffectKind(const std::string& name)
     if (name == "drive") {
         return EffectKind::drive;
     }
+    if (name == "amp") {
+        return EffectKind::amp;
+    }
     return std::nullopt;
 }
 
@@ -68,6 +71,7 @@ inline std::string effectKindName(EffectKind kind)
         case EffectKind::geq31: return "geq31";
         case EffectKind::cabinet: return "ir";
         case EffectKind::drive: return "drive";
+        case EffectKind::amp: return "amp";
     }
     return "?";
 }
@@ -84,11 +88,13 @@ inline double reverbMixOf(double wet, double dry)
     return dry >= 0.4999 ? wet * 1.5 : 1.0 - dry;
 }
 
-// Estado do IR de um gabinete: caminho salvo no projeto, se foi carregado e, se não, o motivo.
+// Arquivo de um efeito que carrega um (IR do gabinete ou modelo .nam do amp): caminho salvo no projeto,
+// se foi carregado e, se não, o motivo. detail descreve o modelo carregado (vazio no gabinete).
 struct IrInfo {
     std::string path;
     bool loaded = false;
     std::string error;
+    std::string detail;
 };
 
 struct EffectInfo {
@@ -98,7 +104,7 @@ struct EffectInfo {
     bool enabled = true;
 };
 
-// Último bloco medido de um efeito (só o compressor mede). blocks muda a cada bloco processado:
+// Último bloco medido de um efeito (o compressor mede entrada, saída e redução; o amp só a entrada). blocks muda a cada bloco processado:
 // parado = sem sinal. Picos e redução em dB.
 struct EffectMeter {
     double inDb = -100.0;

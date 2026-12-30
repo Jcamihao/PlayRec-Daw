@@ -6,6 +6,7 @@
 #include "engine/DrivePlugin.h"
 #include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
+#include "engine/NamAmpPlugin.h"
 #include "engine/Tracks.h"
 
 #include <cmath>
@@ -67,6 +68,9 @@ std::string unitOf(EffectKind kind, const std::string& key)
             return "dB";
         }
         return (key == "low-cut" || key == "high-cut") ? "Hz" : "";
+    }
+    if (kind == EffectKind::amp) {
+        return (key == "input" || key == "gate" || key == "output") ? "dB" : "";
     }
     if (kind == EffectKind::drive) {
         if (key == "drive" || key == "level") {
@@ -346,6 +350,9 @@ Result<EffectMeter> TracktionEffects::meter(Id id) const
 {
     return context_.withEdit([id](tracktion::Edit& edit) -> Result<EffectMeter> {
         const auto ref = findEffect(edit, id);
+        if (const auto* amp = dynamic_cast<const NamAmpPlugin*>(ref.plugin)) {
+            return amp->meter();
+        }
         const auto* comp = dynamic_cast<const DawCompressorPlugin*>(ref.plugin);
         if (comp == nullptr) {
             return Error{"o efeito não tem medidor"};
@@ -381,18 +388,23 @@ Status TracktionEffects::setIr(Id id, const std::string& path)
 {
     return withEffect(context_, id, [this, &path](tracktion::Edit& edit, tracktion::Plugin& plugin) -> Status {
         auto* cabinet = dynamic_cast<CabinetPlugin*>(&plugin);
-        if (cabinet == nullptr) {
-            return Error{"o efeito não é um gabinete IR"};
+        auto* amp = dynamic_cast<NamAmpPlugin*>(&plugin);
+        if (cabinet == nullptr && amp == nullptr) {
+            return Error{"o efeito não carrega arquivo (só gabinete IR e amp)"};
         }
         const auto text = toJuceString(path);
         const auto file = juce::File::isAbsolutePath(text) ? juce::File(text)
                                                             : juce::File::getCurrentWorkingDirectory().getChildFile(text);
         // Arquivo inválido: erro antes de qualquer mudança, o caminho antigo continua.
-        if (const auto checked = checkIrFile(file); !checked.ok()) {
+        if (const auto checked = amp != nullptr ? checkNamFile(file) : checkIrFile(file); !checked.ok()) {
             return checked;
         }
         context_.beginChange(edit);
-        cabinet->setIrPath(file.getFullPathName());
+        if (amp != nullptr) {
+            amp->setModelPath(file.getFullPathName());
+        } else {
+            cabinet->setIrPath(file.getFullPathName());
+        }
         return success();
     });
 }
@@ -401,9 +413,13 @@ Result<IrInfo> TracktionEffects::ir(Id id) const
 {
     return context_.withEdit([id](tracktion::Edit& edit) -> Result<IrInfo> {
         const auto ref = findEffect(edit, id);
+        if (auto* amp = dynamic_cast<NamAmpPlugin*>(ref.plugin)) {
+            amp->syncModel();
+            return amp->modelInfo();
+        }
         auto* cabinet = dynamic_cast<CabinetPlugin*>(ref.plugin);
         if (cabinet == nullptr) {
-            return Error{"o efeito não é um gabinete IR"};
+            return Error{"o efeito não carrega arquivo (só gabinete IR e amp)"};
         }
         cabinet->syncIr();  // o caminho pode ter mudado por undo
         return cabinet->irInfo();

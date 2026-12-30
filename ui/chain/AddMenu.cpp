@@ -29,7 +29,8 @@ juce::String categoryOf(EffectKind kind)
         case EffectKind::geq31: return juce::String::fromUTF8("Equalização");
         case EffectKind::reverb: return juce::String::fromUTF8("Ambiente");
         case EffectKind::cabinet:
-        case EffectKind::drive: return juce::String::fromUTF8("Guitarra");
+        case EffectKind::drive:
+        case EffectKind::amp: return juce::String::fromUTF8("Guitarra");
     }
     return {};
 }

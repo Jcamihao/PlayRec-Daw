@@ -2,6 +2,7 @@
 
 #include "engine/BandEqPlugin.h"
 #include "engine/CabinetPlugin.h"
+#include "engine/NamAmpPlugin.h"
 #include "engine/DawCompressorPlugin.h"
 #include "engine/DawReverbPlugin.h"
 #include "engine/DrivePlugin.h"
@@ -60,6 +61,7 @@ EngineContext::EngineContext()
     engine_.getPluginManager().createBuiltInType<DawCompressorPlugin>();
     engine_.getPluginManager().createBuiltInType<CabinetPlugin>();
     engine_.getPluginManager().createBuiltInType<DrivePlugin>();
+    engine_.getPluginManager().createBuiltInType<NamAmpPlugin>();
 }
 
 EngineContext::~EngineContext()

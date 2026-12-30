@@ -18,7 +18,7 @@ public:
     // index é a posição entre os efeitos internos da faixa (0 = primeiro).
     virtual Status move(Id effect, int index) = 0;
     virtual Status setEnabled(Id effect, bool enabled) = 0;  // desligado = bypass
-    // Só gabinete IR: troca o .wav (com undo) se o arquivo for válido; inválido não muda nada.
+    // Gabinete IR e amp: troca o .wav ou o .nam (com undo) se o arquivo for válido; inválido não muda nada.
     virtual Status setIr(Id effect, const std::string& path) = 0;
     virtual Result<IrInfo> ir(Id effect) const = 0;
     virtual Result<std::vector<EffectInfo>> list(Id track) const = 0;
@@ -26,7 +26,7 @@ public:
     // value na unidade de EffectParamInfo::unit; fora do intervalo devolve erro.
     // continuing = mesmo gesto da chamada anterior (arrasto): não abre outro passo de desfazer.
     virtual Status setParam(Id effect, const std::string& key, double value, bool continuing = false) = 0;
-    // Medidores do compressor; os demais efeitos devolvem erro.
+    // Medidores do compressor e a entrada do amp; os demais efeitos devolvem erro.
     virtual Result<EffectMeter> meter(Id effect) const = 0;
     // Ganho em dB de um EQ de bandas (bandas ligadas) em cada frequência de freqs (Hz), na taxa sampleRate.
     virtual Result<std::vector<double>> response(Id effect, double sampleRate, const std::vector<double>& freqs) const = 0;
