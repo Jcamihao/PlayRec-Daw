@@ -1,4 +1,5 @@
 #include "ui/timeline/TimelineView.h"
+#include "ui/timeline/AutomationLane.h"
 
 #include "core/Beats.h"
 #include "core/ClipInfo.h"
@@ -173,6 +174,31 @@ void TimelineView::refresh()
             row.solo = track.solo;
             row.armed = track.armed;
             row.monitor = track.monitor;
+            row.icon = track.icon;
+            if (track.kind != TrackKind::group) {
+                const auto automated = [this, &track](AutomationTarget::Kind kind) {
+                    const auto points = backend_.automation().points(track.id, AutomationTarget{kind, 0, {}});
+                    return points.ok() && !points.value().empty();
+                };
+                row.autoVol = automated(AutomationTarget::Kind::volume);
+                row.autoPan = automated(AutomationTarget::Kind::pan);
+                // o alvo guardado pode não existir mais (efeito removido, faixa colada): aí não há linha
+                const auto sel = backend_.automation().selected(track.id);
+                const auto targets = backend_.automation().targets(track.id);
+                if (sel.ok() && sel.value() && targets.ok()) {
+                    for (const auto& info : targets.value()) {
+                        if (info.target == *sel.value()) {
+                            row.autoTarget = info.target;
+                            row.autoName = juce::String::fromUTF8(info.name.c_str());
+                        }
+                    }
+                }
+                if (row.autoTarget) {
+                    if (const auto pts = backend_.automation().points(track.id, *row.autoTarget); pts.ok()) {
+                        row.autoPoints = pts.value();
+                    }
+                }
+            }
             row.noInput = noInput;
             row.hasInput = track.input.has_value();
             if (track.input) {
@@ -180,6 +206,11 @@ void TimelineView::refresh()
             }
             row.gainDb = track.gain.value();
             row.pan = track.pan.value();
+            if (row.autoTarget) {
+                row.autoBase = row.autoTarget->kind == AutomationTarget::Kind::volume ? lane::volumePosition(row.gainDb)
+                               : row.autoTarget->kind == AutomationTarget::Kind::pan  ? (row.pan + 1.0) * 0.5
+                                                                                      : 0.5;
+            }
             row.group = track.group;
             row.child = track.group.has_value();
             row.lastChild = row.child && lastChildOf[*track.group] == track.id;
@@ -257,9 +288,27 @@ void TimelineView::refresh()
     }
 
     // alturas de destino; grupos mudam a linha de todo o projeto (83 px, como no mockup Main)
+    // H ligado: as faixas dividem a área visível (32 a 160 px); recolhida fica em 32 e as outras dividem o resto
+    float fitH = 0.0f;
+    if (autoH_) {
+        float taken = 0.0f;
+        int free = 0;
+        for (const auto& row : rows) {
+            if (row.child && row.group && collapsedGroups_.count(*row.group) > 0) {
+                continue;
+            }
+            if (row.mode == 1) {
+                ++free;
+            } else {
+                taken += row.mode == 0 ? kRecolhida : std::max(kExpandida, linha_);
+            }
+        }
+        fitH = TimelineZoom::fitHeight(static_cast<float>(viewport_.getHeight()) - taken, free);
+        lastFitH_ = viewport_.getHeight();
+    }
     for (auto& row : rows) {
         const bool groupShut = row.child && row.group && collapsedGroups_.count(*row.group) > 0;
-        row.full = row.mode == 0 ? kRecolhida : row.mode == 2 ? std::max(kExpandida, linha_) : linha_;
+        row.full = row.mode == 0 ? kRecolhida : row.mode == 2 ? std::max(kExpandida, linha_) : autoH_ ? fitH : linha_;
         row.targetH = groupShut ? 0.0f : row.full;
     }
 
@@ -385,6 +434,10 @@ void TimelineView::refresh()
     }
     extentBars_ = TimelineZoom::extentFor(lastEnd);
     zoom_.clampScroll(extentBars_);
+    lastEndBars_ = lastEnd;
+    if (autoW_) {
+        applyWidthFit();
+    }
 
     juce::String state;
     state << getWidth() << ' ' << cursorBars_ << ' ' << (loopOn_ ? 1 : 0) << ' ' << loopFrom_ << ' ' << loopTo_ << ' '
@@ -490,6 +543,7 @@ int TimelineView::indexOfRow(Id id) const
 
 void TimelineView::selectRow(Id row, const juce::ModifierKeys& mods)
 {
+    autoPointTrack_.reset();
     if (mods.isShiftDown() && selectedRow_ && indexOfRow(*selectedRow_) >= 0 && indexOfRow(row) >= 0) {
         const int a = indexOfRow(*selectedRow_);
         const int b = indexOfRow(row);
@@ -518,6 +572,8 @@ void TimelineView::selectRow(Id row, const juce::ModifierKeys& mods)
 
 void TimelineView::clearSelection()
 {
+    autoPointTrack_.reset();
+    autoPointIndex_ = -1;
     selectedRow_.reset();
     selectedClip_.reset();
     marked_.clear();
@@ -528,6 +584,7 @@ void TimelineView::clearSelection()
 
 void TimelineView::selectClip(std::optional<Id> clip)
 {
+    autoPointTrack_.reset();
     selectedClip_ = clip;
     marked_.clear();
     clipMarks_.clear();
@@ -536,6 +593,7 @@ void TimelineView::selectClip(std::optional<Id> clip)
 
 void TimelineView::toggleClipMark(Id clip)
 {
+    autoPointTrack_.reset();
     // o primeiro Ctrl+clique soma ao clipe que já estava selecionado
     if (clipMarks_.empty() && selectedClip_ && *selectedClip_ != clip) {
         clipMarks_.insert(*selectedClip_);
@@ -689,6 +747,18 @@ void TimelineView::paint(juce::Graphics& g)
         x += w + 8.0f;
     }
 
+    // W e H: ajustes da timeline, na ponta direita do topo; aceso enquanto vale
+    const float keyW = 24.0f;
+    hButton_ = {width - 10.0f - keyW, 13.0f, keyW, 24.0f};
+    wButton_ = {hButton_.getX() - 4.0f - keyW, 13.0f, keyW, 24.0f};
+    for (const bool isW : {true, false}) {
+        const bool on = isW ? autoW_ : autoH_;
+        const auto area = isW ? wButton_ : hButton_;
+        drawKey(g, area, token(on ? "destaque" : "superficie-2"), on, 2.0f);
+        drawText(g, juce::String{isW ? "W" : "H"}, area, fonts::text(12.0f, 700), token(on ? "texto-inverso" : "texto"),
+                 juce::Justification::centred);
+    }
+
     paintBarRuler(g);
     paintMaster(g);
     paintTimeRuler(g);
@@ -743,7 +813,6 @@ void TimelineView::paintBarRuler(juce::Graphics& g)
     }
     const double pxPerBar = area / visibleBars();
     const int tickStep = TimelineZoom::ruleStep(pxPerBar, 6.0);
-    const int labelStep = TimelineZoom::ruleStep(pxPerBar, 90.0);  // design: rótulo a cada 2 compassos
     const double last = scrollBars() + visibleBars();
     g.setColour(token("texto-desabilitado"));
     for (auto k = TimelineZoom::firstIndex(scrollBars(), tickStep); static_cast<double>(k * tickStep) <= last; ++k) {
@@ -751,6 +820,9 @@ void TimelineView::paintBarRuler(juce::Graphics& g)
     }
     // rótulo = número do compasso (posição + 1): 1, 3, 5...
     const auto rulerFont = fonts::text(15.0f, 500);
+    // design FolhaTamanhos (1, 2, 4), dobrando quando o maior número não caberia entre dois rótulos
+    const auto widest = juce::String(static_cast<juce::int64>(std::ceil(last)) + 1);
+    const int labelStep = TimelineZoom::labelStep(visibleBars(), pxPerBar, rulerFont.getStringWidthFloat(widest) + 10.0f);
     for (auto k = TimelineZoom::firstIndex(scrollBars(), labelStep); static_cast<double>(k * labelStep) <= last; ++k) {
         const long long bar = k * labelStep;
         const float left = xOfBars(static_cast<double>(bar)) + 5.0f;
@@ -827,6 +899,11 @@ void TimelineView::paintTimeRuler(juce::Graphics& g)
             break;
         }
     }
+    // projeto muito longo ou janela estreita: dobra até o rótulo caber (ex.: "104:00")
+    const auto timeFont = fonts::text(13.0f, 500);
+    while (step < 100000 && step * pxPerSec < timeFont.getStringWidthFloat("0000:00") + 8.0f) {
+        step *= 2;
+    }
     const double scrollSec = scrollBars() * secPerBar;
     const double lastSec = (scrollBars() + visibleBars()) * secPerBar;
     g.saveState();
@@ -836,7 +913,7 @@ void TimelineView::paintTimeRuler(juce::Graphics& g)
         const juce::String label = juce::String(static_cast<juce::int64>(seconds / 60)) + ":" +
                                    juce::String(static_cast<int>(seconds % 60)).paddedLeft('0', 2);
         drawText(g, label, juce::Rectangle<float>{xOfBars(static_cast<double>(seconds) / secPerBar) + 5.0f, top, 60.0f, kTimeH},
-                 fonts::text(13.0f, 500), token("texto-apoio"), juce::Justification::centredLeft);
+                 timeFont, token("texto-apoio"), juce::Justification::centredLeft);
     }
     g.restoreState();
 }
@@ -849,6 +926,9 @@ void TimelineView::resized()
     const int top = static_cast<int>(kTopH);
     const int bottom = static_cast<int>(kMasterH + kTimeH);
     viewport_.setBounds(0, top, getWidth(), std::max(0, getHeight() - top - bottom));
+    if (autoH_ && viewport_.getHeight() != lastFitH_) {
+        refresh();  // H acompanha a altura da área (painel de baixo, janela)
+    }
     const int height = static_cast<int>(std::ceil(bodyHeight()));
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
     edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerX()) - 3, 0, 6, getHeight()});
@@ -879,6 +959,14 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
     }
     if (importButton_.contains(e.position)) {
         importAudio();
+        return;
+    }
+    if (wButton_.contains(e.position)) {
+        toggleAutoWidth();
+        return;
+    }
+    if (hButton_.contains(e.position)) {
+        toggleAutoHeight();
         return;
     }
     const float area = areaWidth();
@@ -933,6 +1021,7 @@ void TimelineView::beginOverview(float x)
     } else {
         ovDrag_ = OvDrag::move;
         if (x < left || x > right) {  // clique fora da moldura: centraliza a vista no ponto
+            autoW_ = false;
             zoom_.scrollBy(x / area * extent - visibleBars() / 2.0 - scrollBars(), extentBars_);
             applyView();
             ovStartX_ = x;
@@ -957,6 +1046,7 @@ void TimelineView::dragOverview(float x)
         const double next = std::max(TimelineZoom::kMinVisibleBars, m - scrollBars());
         zoomView(next / vis, 0.0);  // borda esquerda parada
     } else if (ovDrag_ == OvDrag::move) {
+        autoW_ = false;
         zoom_.scrollBy(ovStartScroll_ + (x - ovStartX_) / area * extent - scrollBars(), extentBars_);
         applyView();
     }
@@ -1016,13 +1106,18 @@ bool TimelineView::wheelZoomOrScroll(const juce::MouseEvent& e, const juce::Mous
         const double anchor = area > 0.0f ? std::clamp(static_cast<double>(e.position.x) / area, 0.0, 1.0) : 0.5;
         zoomView(up ? 1.0 / TimelineZoom::kWheelStep : TimelineZoom::kWheelStep, anchor);
     } else {
-        scrollView(up ? -zoom_.scrollStep() : zoom_.scrollStep());  // pedido do dono: para baixo vai ao fim
+        if (up) {
+            scrollView(-zoom_.scrollStep());
+        } else {
+            scrollEnd();  // pedido do dono: Shift+roda para baixo vai ao fim
+        }
     }
     return true;
 }
 
 void TimelineView::zoomView(double factor, double anchor)
 {
+    autoW_ = false;
     zoom_.zoom(factor, anchor, extentBars_);
     applyView();
 }
@@ -1035,8 +1130,52 @@ void TimelineView::zoomByKey(double factor)
 
 void TimelineView::scrollView(double bars)
 {
+    autoW_ = false;
     zoom_.scrollBy(bars, extentBars_);
     applyView();
+}
+
+void TimelineView::scrollEnd()
+{
+    autoW_ = false;
+    zoom_.scrollBy(extentBars_, extentBars_);  // a rolagem para no fim da extensão
+    applyView();
+}
+
+// W: do compasso 1 ao fim do último clipe, com folga de 4% (no mínimo 1 compasso)
+void TimelineView::applyWidthFit()
+{
+    const double folga = std::max(1.0, lastEndBars_ * 0.04);
+    zoom_.show(0.0, lastEndBars_ + folga, extentBars_);
+}
+
+void TimelineView::toggleAutoWidth()
+{
+    if (autoW_) {
+        autoW_ = false;
+        zoom_.show(antesIni_, antesVis_, extentBars_);  // de novo: volta ao zoom de antes
+    } else {
+        antesIni_ = zoom_.scrollBars();
+        antesVis_ = zoom_.visibleBars();
+        autoW_ = true;
+        applyWidthFit();
+    }
+    applyView();
+}
+
+// H: a altura visível dividida pelas faixas; a conta fica no refresh (também ao abrir painel ou criar faixa)
+void TimelineView::toggleAutoHeight()
+{
+    if (autoH_) {
+        autoH_ = false;
+        modes_ = antesModes_;  // de novo: volta às alturas de antes
+    } else {
+        antesModes_ = modes_;
+        modes_.clear();  // design: todas começam normais; recolher ou expandir depois tira a faixa da conta
+        autoH_ = true;
+        viewport_.setViewPosition(0, 0);
+    }
+    refresh();
 }
 
 void TimelineView::applyView()
@@ -1054,6 +1193,20 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
     if (key == juce::KeyPress::F2Key && selectedRow_) {
         beginRename(*selectedRow_);
         return true;
+    }
+    // W e H: ajustam a timeline à tela; não agem com Ctrl/Alt nem com campo de texto focado
+    const auto mods = key.getModifiers();
+    if (!mods.isCtrlDown() && !mods.isAltDown() && !mods.isCommandDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        const auto letter = juce::CharacterFunctions::toUpperCase(key.getTextCharacter());
+        if (letter == 'W') {
+            toggleAutoWidth();
+            return true;
+        }
+        if (letter == 'H') {
+            toggleAutoHeight();
+            return true;
+        }
     }
     // Ctrl+= e Ctrl+- (e os do numérico): zoom; não agem com campo de texto focado
     if (key.getModifiers().isCtrlDown() && !key.getModifiers().isAltDown()
@@ -1086,6 +1239,9 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
         } else if (selection().size() >= 2) {  // o atalho agrupa duas ou mais faixas
             groupSelection();
         }
+        return true;
+    }
+    if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && removeSelectedAutoPoint()) {
         return true;
     }
     if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) {
@@ -1429,6 +1585,86 @@ void TimelineView::closeOverlay(juce::Component* which)
     }
 }
 
+void TimelineView::selectAutoTarget(Id track, std::optional<AutomationTarget> target)
+{
+    autoPointTrack_.reset();
+    autoPointIndex_ = -1;
+    report(backend_.automation().select(track, target));
+    refresh();
+}
+
+int TimelineView::addAutoPoint(Id track, const AutomationTarget& target, double beats, double value)
+{
+    const auto added = backend_.automation().add(track, target, AutomationPoint{Beats{beats}, value});
+    if (!added.ok()) {
+        report(added.error());
+        return -1;
+    }
+    refresh();
+    return added.value();
+}
+
+int TimelineView::moveAutoPoint(Id track, const AutomationTarget& target, int index, double beats, double value, bool continuing)
+{
+    const auto moved = backend_.automation().move(track, target, index, AutomationPoint{Beats{beats}, value}, continuing);
+    if (!moved.ok()) {
+        report(moved.error());
+        return index;
+    }
+    refresh();
+    return moved.value();
+}
+
+// O ponto escolhido é a única seleção: assim o Delete nunca fica em dúvida entre ponto, clipe e faixa.
+void TimelineView::selectAutoPoint(Id track, int index)
+{
+    const int row = indexOfRow(track);
+    if (row < 0 || index < 0 || index >= static_cast<int>(rows_[static_cast<std::size_t>(row)].autoPoints.size())) {
+        dropAutoPoint();
+        return;
+    }
+    autoPointTrack_ = track;
+    autoPointIndex_ = index;
+    autoPointBeats_ = rows_[static_cast<std::size_t>(row)].autoPoints[static_cast<std::size_t>(index)].at.value;
+    selectedClip_.reset();
+    selectedRow_.reset();
+    marked_.clear();
+    clipMarks_.clear();
+    refresh();
+}
+
+void TimelineView::dropAutoPoint()
+{
+    if (autoPointTrack_) {
+        autoPointTrack_.reset();
+        autoPointIndex_ = -1;
+        body_->repaint();
+    }
+}
+
+bool TimelineView::removeSelectedAutoPoint()
+{
+    if (!autoPointTrack_ || autoPointIndex_ < 0) {
+        return false;
+    }
+    const int index = indexOfRow(*autoPointTrack_);
+    if (index < 0) {
+        return false;
+    }
+    const auto& row = rows_[static_cast<std::size_t>(index)];
+    // só o que está à vista: sem linha, faixa baixa demais ou ponto trocado por um desfazer não apaga
+    if (!row.autoTarget || row.shown < 56.0f || autoPointIndex_ >= static_cast<int>(row.autoPoints.size())
+        || row.autoPoints[static_cast<std::size_t>(autoPointIndex_)].at.value != autoPointBeats_) {
+        dropAutoPoint();
+        return false;
+    }
+    report(backend_.automation().remove(*autoPointTrack_, *row.autoTarget, autoPointIndex_));
+    autoPointTrack_.reset();
+    autoPointIndex_ = -1;
+    refresh();
+    return true;
+}
+
 void TimelineView::showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at)
 {
     overlays_.push_back(std::move(component));
@@ -1460,18 +1696,23 @@ void TimelineView::openOverlay(Overlay kind, Id target)
     overlayTarget_ = target;
     const int rowY = static_cast<int>(kTopH + rowTop(static_cast<std::size_t>(index))) - viewport_.getViewPositionY();
 
-    if (kind == Overlay::colourTrack || kind == Overlay::colourClip) {
+    if (kind == Overlay::colourTrack || kind == Overlay::iconTrack || kind == Overlay::colourClip) {
         const bool isClip = kind == Overlay::colourClip;
         juce::String title;
+        juce::String subject;
         std::optional<juce::Colour> current;
+        std::optional<std::string> currentIcon;
         int x = static_cast<int>(headerX()) + 46;
         if (isClip) {
             title = "Cor de " + clipName(target);
+            subject = clipName(target);
             x = clipMenuX(target) - 304;
         } else {
             const auto& row = rows_[static_cast<std::size_t>(index)];
             title = "Cor de " + row.name;
             current = row.tint.bg;
+            currentIcon = row.icon;
+            subject = row.name;
         }
         // só uma seletora de cor por vez; os menus continuam abertos
         for (auto it = overlays_.begin(); it != overlays_.end();) {
@@ -1501,6 +1742,20 @@ void TimelineView::openOverlay(Overlay kind, Id target)
                                                          }
                                                          refresh();
                                                      });
+        if (!isClip) {
+            picker->enableIcons(subject, currentIcon,
+                                [this, target](std::optional<std::string> icon) {
+                                    if (marked_.size() > 1 && marked_.count(target) > 0) {
+                                        for (const auto id : selection()) {
+                                            report(backend_.tracks().setIcon(id, icon));
+                                        }
+                                    } else {
+                                        report(backend_.tracks().setIcon(target, icon));
+                                    }
+                                    refresh();
+                                },
+                                kind == Overlay::iconTrack);
+        }
         auto* raw = picker.get();
         juce::Component::SafePointer<juce::Component> safe{raw};
         picker->onDone = [this, safe] {
@@ -1527,6 +1782,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto group = target;
         items.push_back({"Renomear", "F2", true, false, [this, group] { beginRename(group); }});
         items.push_back({"Cor", ">", true, true, [this, group] { openOverlay(Overlay::colourTrack, group); }});
+        items.push_back({juce::String::fromUTF8("\xc3\x8d" "cone"), ">", true, true, [this, group] { openOverlay(Overlay::iconTrack, group); }});
         items.push_back({row.shut ? "Expandir" : "Recolher", "", true, false, [this, group] { toggleGroupCollapsed(group); }});
         items.push_back({"Desagrupar", "Ctrl+Shift+G", true, false, [this, group] {
                              report(backend_.groups().remove(group));
@@ -1542,7 +1798,20 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         if (row.child) {
             items.push_back({"Tirar do grupo", "", true, false, [this, track] { ungroupTrack(track); }});
         }
+        items.push_back({juce::String::fromUTF8("\xc3\x8d" "cone"), ">", true, true, [this, track] { openOverlay(Overlay::iconTrack, track); }});
+        items.push_back({juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o"), ">", true, true, [this, track] { openOverlay(Overlay::autoMenu, track); }});
         items.push_back({"Remover faixa", "Del", true, false, [this, track] { removeTrack(track); }});
+    } else if (kind == Overlay::autoMenu) {
+        const auto track = target;
+        x = static_cast<int>(headerX() + headerW_) - 107;  // sob o botão Automação da faixa
+        dy = 26;
+        items.push_back({"Nenhuma", "", true, false, [this, track] { selectAutoTarget(track, std::nullopt); }});
+        if (const auto targets = backend_.automation().targets(track); targets.ok()) {
+            for (const auto& info : targets.value()) {
+                const auto chosen = info.target;
+                items.push_back({juce::String::fromUTF8(info.name.c_str()), "", true, false, [this, track, chosen] { selectAutoTarget(track, chosen); }});
+            }
+        }
     } else if (kind == Overlay::inputMenu) {
         const auto& row = rows_[static_cast<std::size_t>(index)];
         const auto track = target;
@@ -1686,6 +1955,9 @@ void TimelineView::applyScene(Scene scene)
     modes_.clear();
     marked_.clear();
     selectedRow_.reset();
+    // cenas do W e do H: a flag vale já na conta de alturas e de zoom abaixo
+    autoW_ = scene == Scene::autoW || scene == Scene::autoWH;
+    autoH_ = scene == Scene::autoH || scene == Scene::autoWH;
     if (scene == Scene::groupCollapsed && group) {
         collapsedGroups_.insert(*group);
     }
@@ -1729,6 +2001,19 @@ void TimelineView::applyScene(Scene scene)
         case Scene::colourTrack:
             if (firstTrack) {
                 openOverlay(Overlay::colourTrack, *firstTrack);
+            }
+            break;
+        case Scene::zoomOut:
+            zoomView(1e9, 0.0);  // o limite do zoom out
+            break;
+        case Scene::trackMenu:
+            if (firstTrack) {
+                openOverlay(Overlay::trackMenu, *firstTrack);
+            }
+            break;
+        case Scene::iconTrack:
+            if (firstTrack) {
+                openOverlay(Overlay::iconTrack, *firstTrack);
             }
             break;
         case Scene::colourClip:

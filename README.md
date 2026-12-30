@@ -42,7 +42,10 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+E` | Corta o clipe selecionado no ponto em que você clicou nele |
 | `Ctrl+=` / `Ctrl+-` (ou os do numérico) | Zoom da timeline; a agulha fica parada se estiver visível, senão o centro |
 | `Ctrl` + roda | Zoom da timeline com o compasso sob o mouse parado (para cima aproxima) |
-| `Shift` + roda | Rola a timeline na horizontal: para baixo avança em direção ao fim, para cima volta ao início |
+| `Shift` + roda | Rola a timeline na horizontal: para cima volta um passo; para baixo vai direto ao fim |
+| `Delete` | Apaga o clipe, a faixa ou o ponto de automação escolhido. Na faixa com linha de automação (botão Automação do cabeçalho): clique na linha cria ponto, arrastar move |
+| `W` | Ajusta a largura: do compasso 1 ao fim do último clipe (folga de 4%). Fica aceso enquanto vale; zoom ou rolagem apagam; de novo volta ao zoom de antes |
+| `H` | Ajusta a altura: as faixas dividem a área visível (32 a 160 px; recolhida fica em 32). Fica aceso; abrir painel ou criar faixa reajusta; de novo volta às alturas de antes |
 
 O app abre sempre com um projeto vazio "Sem título"; o primeiro salvar pergunta o nome e leva junto o que foi gravado.
 
@@ -76,6 +79,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
 | `track in <id> <nome>\|padrao` | Porta de entrada desta faixa: nome de canal da entrada escolhida em `in` (o erro lista as disponíveis; "Input 1"...) ou entrada MIDI (faixas MIDI). Sem escolha: áudio usa a porta padrão e MIDI, todas as ativas. Tem undo |
 | `track monitor <id> off\|auto\|on` | Ouve a entrada da faixa pelo software, passando pelos efeitos dela (padrão `off`). `auto` silencia enquanto toca um clipe de áudio da faixa. Tem undo. Com caixa de som, `on` causa microfonia |
+| `track icon <id> <nome>\|none` | Põe o ícone do catálogo do design (FolhaMusica) na faixa ou no grupo; `none` tira. Aceita o nome ou o id sem acento (`violao`). Tem undo |
 | `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
 | `group add <nome> <faixa> [faixa...]` | Cria grupo (submix) com as faixas, na ordem atual, na posição da primeira; mostra o id. Faixa já em grupo ou id repetido recusa |
 | `group rm <grupo>` | Desagrupa: as faixas voltam ao nível de cima, na mesma posição e ordem; o grupo some |

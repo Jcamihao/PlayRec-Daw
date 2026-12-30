@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace daw::ui {
@@ -34,8 +35,9 @@ private:
     float width_;
 };
 
-// Seletor de cor do mockup (300 px): paleta do tema (paleta-1 a paleta-24), recentes, cor livre
+// Seletor do mockup (300 px): paleta do tema (paleta-1 a paleta-24), recentes, cor livre
 // (quadrado de saturação/brilho, faixa de matiz e hex) e, nos clipes, voltar à cor da faixa.
+// Faixas e grupos ganham a aba "Ícone" na mesma janela: grade por categoria, busca, recentes e "Sem ícone".
 class ColourPicker : public juce::Component {
 public:
     ColourPicker(juce::String title, std::optional<juce::Colour> current, bool clip,
@@ -44,13 +46,23 @@ public:
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
 
+    // Liga a aba "Ícone". subject: nome da faixa ou do grupo (título "Ícone de ...").
+    void enableIcons(juce::String subject, std::optional<std::string> current,
+                     std::function<void(std::optional<std::string>)> onPickIcon, bool startOnIcon);
+
     static constexpr int kWidth = 300;
     std::function<void()> onDone;
 
 private:
+    float dy() const;  // deslocamento da página de cor quando há abas
     void applyFree();
     void setFromHex(const juce::String& text);
     void pick(std::optional<juce::Colour> colour);
+    void pickIcon(std::optional<std::string> icon);
+    void setIconPage(bool on);
+    void refreshIcons();
+    void paintTabs(juce::Graphics& g) const;
+    void paintIcons(juce::Graphics& g) const;
     juce::Colour free() const;
     juce::Rectangle<float> swatch(int index) const;
     juce::Rectangle<float> recentSwatch(int index) const;
@@ -59,6 +71,9 @@ private:
     juce::Rectangle<float> applyButton() const;
     juce::Rectangle<float> backButton() const;
     juce::Rectangle<float> closeButton() const;
+    juce::Rectangle<float> tab(int index) const;
+    juce::Rectangle<float> recentIcon(int index) const;
+    juce::Rectangle<float> noIconButton() const;
 
     juce::String title_;
     std::optional<juce::Colour> current_;
@@ -69,5 +84,14 @@ private:
     float val_ = 0.8f;
     int drag_ = 0;  // 1 = quadrado, 2 = matiz
     std::unique_ptr<juce::TextEditor> hex_;
+
+    bool iconsOn_ = false;
+    bool onIcon_ = false;
+    juce::String subject_;
+    std::optional<std::string> icon_;
+    std::function<void(std::optional<std::string>)> onPickIcon_;
+    std::unique_ptr<juce::TextEditor> search_;
+    std::unique_ptr<juce::Viewport> view_;  // dona da grade de ícones
+    juce::Component* grid_ = nullptr;       // a grade (dentro de view_)
 };
 }  // namespace daw::ui

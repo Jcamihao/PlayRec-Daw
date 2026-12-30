@@ -78,7 +78,21 @@ MainView::MainView(Backend& backend) : backend_(backend)
     };
     title_.onMaximise = [this] {
         if (auto* window = dynamic_cast<juce::ResizableWindow*>(getTopLevelComponent())) {
-            window->setFullScreen(!window->isFullScreen());
+            // Sem barra nativa, o setFullScreen do JUCE cobre o monitor inteiro e a barra de tarefas fica por cima:
+            // maximizar é ocupar a área útil do monitor onde a janela está.
+            const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(window->getScreenBounds());
+            if (display == nullptr) {
+                return;
+            }
+            const auto area = display->userArea;
+            if (window->getBounds() != area) {
+                restoreBounds_ = window->getBounds();
+                window->setBounds(area);
+            } else {
+                window->setBounds(restoreBounds_.isEmpty()
+                                      ? area.withSizeKeepingCentre(area.getWidth() * 4 / 5, area.getHeight() * 4 / 5)
+                                      : restoreBounds_);
+            }
         }
     };
     title_.onClose = [this] { requestQuit(); };
@@ -756,9 +770,18 @@ void MainView::applyPreview(Preview preview)
         case Preview::groupCollapsed: central_.timeline().applyScene(TimelineView::Scene::groupCollapsed); break;
         case Preview::groupMenu: central_.timeline().applyScene(TimelineView::Scene::groupMenu); break;
         case Preview::colourTrack: central_.timeline().applyScene(TimelineView::Scene::colourTrack); break;
+        case Preview::iconTrack: central_.timeline().applyScene(TimelineView::Scene::iconTrack); break;
+        case Preview::autoLane: break;  // a faixa e os pontos são montados no snapshot
+        case Preview::autoLaneTall: central_.timeline().applyScene(TimelineView::Scene::heights); break;
+        case Preview::zoomOut:
+        case Preview::zoomOutLong: central_.timeline().applyScene(TimelineView::Scene::zoomOut); break;
+        case Preview::trackMenu: central_.timeline().applyScene(TimelineView::Scene::trackMenu); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;
+        case Preview::autoW: central_.timeline().applyScene(TimelineView::Scene::autoW); break;
+        case Preview::autoH: central_.timeline().applyScene(TimelineView::Scene::autoH); break;
+        case Preview::autoWH: central_.timeline().applyScene(TimelineView::Scene::autoWH); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
         case Preview::panelClosed: panelOpen_ = false; break;
         case Preview::mixerFull: setMixerFull(true); break;

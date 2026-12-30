@@ -2,6 +2,7 @@
 
 #include "ui/stems/StemsBar.h"
 
+#include "core/Automation.h"
 #include "core/Id.h"
 #include "core/MonitorMode.h"
 #include "core/Status.h"
@@ -64,6 +65,13 @@ public:
         bool solo = false;
         bool armed = false;
         MonitorMode monitor = MonitorMode::off;  // monitor de entrada
+        std::optional<std::string> icon;         // ícone da faixa ou do grupo (id do catálogo)
+        std::optional<AutomationTarget> autoTarget;  // alvo mostrado na linha de automação; nullopt = sem linha
+        juce::String autoName;                       // nome do alvo ("Volume", "Pan", ...)
+        std::vector<AutomationPoint> autoPoints;     // pontos do alvo, em ordem de tempo
+        double autoBase = 0.5;  // valor atual do alvo: onde fica a linha sem pontos
+        bool autoVol = false;   // Volume tem pontos (losango no dB)
+        bool autoPan = false;   // Pan tem pontos (losango no pan)
         bool noInput = false;                    // sem canal de entrada aberto na placa (monitor apagado)
         bool hasInput = false;
         juce::String input;
@@ -85,9 +93,9 @@ public:
         bool selected = false;
     };
 
-    enum class Overlay { none, colourTrack, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
+    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
@@ -115,6 +123,14 @@ public:
     std::optional<Id> selectedClip() const { return selectedClip_; }
     void selectRow(Id row, const juce::ModifierKeys& mods);
     void clearSelection();
+    // Automação: escolhe o alvo da linha; cria, move e apaga pontos (desfazer no backend).
+    void selectAutoTarget(Id track, std::optional<AutomationTarget> target);
+    int addAutoPoint(Id track, const AutomationTarget& target, double beats, double value);
+    int moveAutoPoint(Id track, const AutomationTarget& target, int index, double beats, double value, bool continuing);
+    void selectAutoPoint(Id track, int index);
+    void dropAutoPoint();
+    bool removeSelectedAutoPoint();  // false: nada escolhido à vista
+    int selectedAutoPoint(Id track) const { return autoPointTrack_ && *autoPointTrack_ == track ? autoPointIndex_ : -1; }
     void visibilityChanged() override;
 
     // arquivos de áudio arrastados do Explorer
@@ -135,6 +151,11 @@ public:
     double scrollBars() const { return zoom_.scrollBars(); }
     // Ctrl (zoom) ou Shift (rolagem) com a roda: true se consumiu o evento; campo de texto fica com a roda
     bool wheelZoomOrScroll(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
+    // W (largura: zoom do compasso 1 ao fim do último clipe) e H (altura: faixas divididas pela área)
+    bool autoWidth() const { return autoW_; }
+    bool autoHeight() const { return autoH_; }
+    void toggleAutoWidth();
+    void toggleAutoHeight();
 
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
 
@@ -226,6 +247,8 @@ private:
     void zoomByKey(double factor);                 // agulha visível fica parada; senão, o centro
     void scrollView(double bars);
     void applyView();
+    void scrollEnd();     // Shift+roda para baixo: vai ao fim
+    void applyWidthFit(); // W: vista do compasso 1 ao fim do último clipe
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
@@ -252,6 +275,9 @@ private:
     float linha_ = draw::kLinha;
     std::optional<Id> selectedRow_;
     std::optional<Id> selectedClip_;
+    std::optional<Id> autoPointTrack_;  // ponto selecionado (Delete apaga)
+    int autoPointIndex_ = -1;
+    double autoPointBeats_ = 0.0;  // confere se o índice ainda é o mesmo ponto (desfazer troca a lista)
     std::set<Id> clipMarks_;       // clipes marcados com Ctrl+clique
     std::optional<Id> clickClip_;  // último clique em clipe
     double clickBars_ = 0.0;
@@ -273,6 +299,15 @@ private:
     juce::Rectangle<float> importButton_;
     TimelineZoom zoom_;
     double extentBars_ = TimelineZoom::kDefaultBars;  // fim do último clipe mais folga
+    double lastEndBars_ = 0.0;     // fim do último clipe (compassos), sem folga
+    bool autoW_ = false;           // W ligado: some quando há zoom ou rolagem
+    bool autoH_ = false;           // H ligado: faixas dividem a área visível
+    double antesIni_ = 0.0;        // zoom de antes do W (volta ao apagar)
+    double antesVis_ = TimelineZoom::kDefaultBars;
+    std::map<Id, int> antesModes_; // alturas de antes do H
+    int lastFitH_ = -1;            // altura da área na última conta do H
+    juce::Rectangle<float> wButton_;
+    juce::Rectangle<float> hButton_;
 
     std::map<Id, float> targets_;
     friend class TimelineBody;

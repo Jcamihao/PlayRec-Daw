@@ -1,5 +1,6 @@
 #include "ui/app/Snapshot.h"
 
+#include "core/Automation.h"
 #include "core/Beats.h"
 #include "core/Colour.h"
 #include "core/Id.h"
@@ -72,8 +73,21 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::groupMenu, "grupo-menu"});
     shots.push_back({"espaco", 1920, 1080, Preview::colourTrack, "cor-faixa"});
     shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
+    // ícones (FolhaMusica): aba Ícone no seletor e os ícones nas faixas do projeto
+    shots.push_back({"espaco", 1920, 1080, Preview::iconTrack, "icone-faixa"});
+    // automação (design FolhaFaixa): linha de volume na faixa Baixo, com pontos
+    shots.push_back({"espaco", 1920, 1080, Preview::autoLane, "auto-faixa"});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoLane, "auto-250", -1, 0, 0, 250});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoLaneTall, "auto-expandida"});
+    shots.push_back({"espaco", 1920, 1080, Preview::trackMenu, "faixa-menu"});
+    shots.push_back({"espaco", 1920, 1080, Preview::none, "icones-linhas"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
+    // W e H (design AjusteW, AjusteH, AjusteMuitas): altura por quantidade de faixas (3 = três linhas, 8 = duas, 16 = uma)
+    shots.push_back({"espaco", 1920, 1080, Preview::autoW, "ajuste-w"});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-3", -1, 3});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-8", -1, 8});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoWH, "ajuste-wh-16", -1, 16});
     // Mixer: painel fechado, solo, tela cheia (MixerTela) em 1920x1080 e 1280x720
     shots.push_back({"espaco", 1920, 1080, Preview::panelClosed, "painel-fechado"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerSolo, "mixer-solo"});
@@ -134,6 +148,13 @@ std::vector<Shot> shotList()
             shots.push_back({"espaco", width, height, Preview::none, prefix + "timeline-" + size, -1, count});
             shots.push_back({"espaco", width, height, Preview::mixerFull, prefix + "mixer-tela-" + size, -1, count});
             shots.push_back({"espaco", width, height, Preview::session, prefix + "session-" + size, -1, count});
+        }
+    }
+    // zoom out no limite: projeto do exemplo (40 compassos) e um clipe no compasso 600 (rótulos dobram). Por último: move um clipe.
+    for (const auto preview : {Preview::zoomOut, Preview::zoomOutLong}) {
+        for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1024, 600}, {1920, 1080}}) {
+            const juce::String name = preview == Preview::zoomOut ? "zoom-max-" : "zoom-max-longo-";
+            shots.push_back({"espaco", width, height, preview, name + juce::String{width} + "x" + juce::String{height}, -1, 0, 0, 0, preview == Preview::zoomOut});
         }
     }
     return shots;
@@ -392,6 +413,12 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
         }
         return;
     }
+    if (preview == Preview::zoomOutLong) {
+        if (const auto clips = backend.clips().list(); clips.ok() && !clips.value().empty()) {
+            const auto& first = clips.value().front();
+            backend.clips().move(first.id, first.track, Beats{2400.0});
+        }
+    }
     // 20 faixas no total (mockup Session com muitas faixas): completa com faixas extras
     if (preview == Preview::sessionMany) {
         if (const auto tracks = backend.tracks().list(); tracks.ok()) {
@@ -439,6 +466,29 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
                 value = Colour::from(std::string{"#"} + token(*name).toDisplayString(false).toStdString());
             }
             backend.tracks().setColour(track.id, value);
+            // ícones: só nas cenas de ícone e na base (faixas com nome de instrumento do catálogo)
+            std::optional<std::string> icon;
+            if (preview == Preview::iconTrack || preview == Preview::none) {
+                if (track.name == "Bateria") {
+                    icon = "bateria";
+                } else if (track.name == "Baixo") {
+                    icon = "baixo";
+                } else if (track.name == "Guitarra") {
+                    icon = "guitarra";
+                } else if (track.name == "Teclado") {
+                    icon = "teclado";
+                }
+            }
+            backend.tracks().setIcon(track.id, icon);
+            if ((preview == Preview::autoLane || preview == Preview::autoLaneTall) && track.name == "Baixo") {
+                const AutomationTarget volume{AutomationTarget::Kind::volume};
+                backend.automation().select(track.id, volume);
+                const double beats[] = {0.0, 8.0, 16.0, 24.0, 40.0, 48.0, 64.0};
+                const double levels[] = {0.5, 0.8, 0.35, 0.6, 0.9, 0.3, 0.55};
+                for (std::size_t index = 0; index < 7; ++index) {
+                    backend.automation().add(track.id, volume, AutomationPoint{Beats{beats[index]}, levels[index]});
+                }
+            }
         }
     }
 }

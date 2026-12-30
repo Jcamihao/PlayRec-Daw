@@ -1,6 +1,7 @@
 #include "app/Arguments.h"
 #include "app/CommandRegistry.h"
 #include "app/commands/Commands.h"
+#include "core/TrackIcon.h"
 #include "core/ports/ITracks.h"
 
 #include <iostream>
@@ -15,6 +16,7 @@ const std::string armUsage = "track arm <id> on|off";
 const std::string inputUsage = "track in <id> <nome da entrada> | track in <id> padrao";
 const std::string listUsage = "track ls";
 const std::string monitorUsage = "track monitor <id> off|auto|on";
+const std::string iconUsage = "track icon <id> <nome>|none";
 
 Status addTrack(ITracks& tracks, const Arguments& args)
 {
@@ -90,6 +92,22 @@ Status setTrackMonitor(ITracks& tracks, const Arguments& args)
     return usageError(monitorUsage);
 }
 
+Status setTrackIcon(ITracks& tracks, const Arguments& args)
+{
+    const auto id = args.size() == 2 ? parseId(args[0]) : std::nullopt;
+    if (!id) {
+        return usageError(iconUsage);
+    }
+    if (args[1] == "none") {
+        return tracks.setIcon(*id, std::nullopt);
+    }
+    const auto* icon = findTrackIcon(args[1]);
+    if (icon == nullptr) {
+        return Error{"ícone desconhecido: " + args[1] + " (use o nome ou o id de um ícone do catálogo, ou none)"};
+    }
+    return tracks.setIcon(*id, std::string{icon->id});
+}
+
 // Árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos.
 void printLevel(const std::vector<TrackInfo>& tracks, std::optional<Id> group, const std::string& indent)
 {
@@ -106,6 +124,9 @@ void printLevel(const std::vector<TrackInfo>& tracks, std::optional<Id> group, c
                   << (track.solo ? " solo" : "") << (track.armed ? " armada" : "");
         if (track.colour) {
             std::cout << " cor " << track.colour->hex();
+        }
+        if (track.icon) {
+            std::cout << " ícone " << *track.icon;
         }
         if (track.input) {
             std::cout << " entrada \"" << *track.input << "\"";
@@ -158,6 +179,9 @@ Subcommand findSubcommand(const std::string& name)
     if (name == "monitor") {
         return setTrackMonitor;
     }
+    if (name == "icon") {
+        return setTrackIcon;
+    }
     if (name == "ls") {
         return printTracks;
     }
@@ -168,7 +192,7 @@ Subcommand findSubcommand(const std::string& name)
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks)
 {
     const auto help = addUsage + " | " + removeUsage + " | " + renameUsage + " | " + moveUsage + " | " + armUsage
-                      + " | " + inputUsage + " | " + monitorUsage + " | " + listUsage;
+                      + " | " + inputUsage + " | " + monitorUsage + " | " + iconUsage + " | " + listUsage;
     registry.add("track", help, [&tracks, help](const Arguments& args) {
         const auto subcommand = args.empty() ? nullptr : findSubcommand(args[0]);
         if (subcommand == nullptr) {

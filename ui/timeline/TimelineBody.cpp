@@ -1,4 +1,5 @@
 #include "ui/timeline/TimelineBody.h"
+#include "ui/timeline/TrackIconArt.h"
 
 #include "core/Beats.h"
 #include "core/GainDb.h"
@@ -24,6 +25,37 @@ const char* kChevronRight = "<path d=\"M5.5 3 10.5 8 5.5 13\"/>";
 const char* kFolder = "<path d=\"M1.5 2h5l1.5 2h6.5v7h-13z\"/>";
 const char* kAudioIcon = "<path d=\"M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0\"/>";
 const char* kSmallChevron = "<path d=\"M2 3.5 5 6.5 8 3.5\"/>";
+constexpr float kAutoPoints = 56.0f;  // abaixo disto a linha aparece sem pontos nem etiqueta (design)
+
+// Losango de "automatizado" (design FolhaFaixa), no canto do controle.
+void paintDiamond(juce::Graphics& g, float x, float y)
+{
+    juce::Path diamond;
+    diamond.addQuadrilateral(x + 4.5f, y, x + 9.0f, y + 4.5f, x + 4.5f, y + 9.0f, x, y + 4.5f);
+    g.setColour(daw::ui::token("lampada"));
+    g.fillPath(diamond);
+    g.setColour(daw::ui::token("fundo"));
+    g.strokePath(diamond, juce::PathStrokeType{1.0f});
+}
+
+// Valor do ponto como o design escreve no balão.
+juce::String autoValueText(daw::AutomationTarget::Kind kind, double value)
+{
+    if (kind == daw::AutomationTarget::Kind::volume) {
+        return daw::ui::draw::dbLabel(daw::ui::lane::volumeDb(value), false) + " dB";
+    }
+    if (kind == daw::AutomationTarget::Kind::pan) {
+        const int pan = juce::roundToInt(std::abs(value - 0.5) * 200.0);
+        return pan == 0 ? juce::String{"C"} : juce::String{value < 0.5 ? "E" : "D"} + juce::String{pan};
+    }
+    return juce::String{juce::roundToInt(value * 100.0)} + "%";
+}
+
+std::string iconArt(const std::optional<std::string>& icon)
+{
+    return icon ? std::string{daw::ui::trackIconBody(*icon)} : std::string{};
+}
+
 const char* kMidiIcon = "<path d=\"M2 2h5M8 6h6M3 10h6\"/>";
 const char* kDots = "<circle cx=\"2\" cy=\"2\" r=\"1.6\"/><circle cx=\"7\" cy=\"2\" r=\"1.6\"/><circle cx=\"12\" cy=\"2\" r=\"1.6\"/>";
 constexpr float kFaderX = 131.0f;
@@ -40,6 +72,7 @@ float TimelineBody::barX(double bars) const
 void TimelineBody::paint(juce::Graphics& g)
 {
     hits_.clear();
+    lanes_.clear();
     const float width = static_cast<float>(getWidth());
     const float height = static_cast<float>(getHeight());
     // tudo que é tempo (laço, grade, clipes, cursor) fica à esquerda da coluna de cabeçalhos
@@ -59,7 +92,7 @@ void TimelineBody::paint(juce::Graphics& g)
         g.setColour(strong ? token("grade-forte") : token("grade"));
         for (auto k = TimelineZoom::firstIndex(view_.scrollBars(), step); static_cast<double>(k * step) <= last; ++k) {
             const long long bar = k * step;
-            if (bar > 0 && (bar % 4 == 0) == strong) {
+            if (bar > 0 && (bar % (step < 4 ? 4 : step * 4) == 0) == strong) {
                 g.fillRect(barX(static_cast<double>(bar)), 0.0f, 1.0f, height);
             }
         }
@@ -161,12 +194,121 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
     }
 }
 
+// Linha de automação (design Faixas / FolhaFaixa): a pista escurece, a linha reta liga os pontos e o nome do
+// alvo fica no canto. Valor 0 embaixo, 1 em cima. Só o clique em cima da linha cria ponto; fora dela os clipes
+// continuam recebendo clique e arraste.
+void TimelineBody::paintAutomation(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width)
+{
+    const float margin = lane::pad(height);
+    const float span = height - 2.0f * margin;
+    const auto yOf = [top, margin, span](double value) {
+        return top + margin + span * static_cast<float>(1.0 - std::clamp(value, 0.0, 1.0));
+    };
+    const float left = barX(0.0);
+    const float right = view_.headerX();  // o cabeçalho fica fora: nem desenho nem clique
+    const bool full = height >= kAutoPoints;
+    const auto kind = row.autoTarget->kind;
+
+    g.setColour(token("fundo").withAlpha(0.62f));
+    g.fillRect(0.0f, top, right, height - 1.0f);
+
+    if (row.mode == 2) {
+        std::vector<std::pair<juce::String, double>> guides;
+        if (kind == AutomationTarget::Kind::volume) {
+            for (const int db : {0, -12, -30}) {
+                guides.push_back({db == 0 ? juce::String{"0 dB"} : kMinus + juce::String{-db}, lane::volumePosition(db)});
+            }
+        } else {
+            guides.push_back({kind == AutomationTarget::Kind::pan ? "C" : "50%", 0.5});
+        }
+        for (const auto& [name, value] : guides) {
+            g.setColour(token("controle-ativo"));
+            g.fillRect(left, yOf(value), right - left, 1.0f);
+            drawText(g, name, {5.0f, yOf(value) - 16.0f, 60.0f, 15.0f}, fonts::number(15.0f, 500), token("texto-apoio"),
+                     juce::Justification::centredLeft);
+        }
+    }
+
+    const auto& points = row.autoPoints;
+    std::vector<lane::Pixel> pixels;
+    pixels.push_back({left, yOf(points.empty() ? row.autoBase : points.front().value)});
+    for (const auto& point : points) {
+        pixels.push_back({barX(point.at.value / kBeatsPerBar), yOf(point.value)});
+    }
+    pixels.push_back({std::max(static_cast<double>(width), pixels.back().x), pixels.back().y});
+
+    juce::Path line;
+    line.startNewSubPath(static_cast<float>(pixels.front().x), static_cast<float>(pixels.front().y));
+    for (const auto& pixel : pixels) {
+        line.lineTo(static_cast<float>(pixel.x), static_cast<float>(pixel.y));
+    }
+    g.setColour(token("fundo"));
+    g.strokePath(line, juce::PathStrokeType{6.0f, juce::PathStrokeType::curved});
+    g.setColour(token("texto"));
+    g.strokePath(line, juce::PathStrokeType{2.0f, juce::PathStrokeType::curved});
+
+    const juce::Rectangle<float> area{0.0f, top, right, height};
+    hits_.push_back({area, Act::autoLane, row.id, 0, static_cast<int>(lanes_.size())});
+    lanes_.push_back(std::move(pixels));
+    if (!full) {
+        return;
+    }
+
+    const int selected = view_.selectedAutoPoint(row.id);
+    for (int index = 0; index < static_cast<int>(points.size()); ++index) {
+        const auto& point = points[static_cast<std::size_t>(index)];
+        const float x = barX(point.at.value / kBeatsPerBar);
+        const float y = yOf(point.value);
+        const float size = index == selected ? 14.0f : 10.0f;
+        const juce::Rectangle<float> dot{x - size * 0.5f, y - size * 0.5f, size, size};
+        g.setColour(token(index == selected ? "lampada" : "texto"));
+        g.fillEllipse(dot);
+        g.setColour(token("fundo"));
+        g.drawEllipse(dot.reduced(1.0f), 2.0f);
+        const auto hit = juce::Rectangle<float>{x - 11.0f, y - 11.0f, 22.0f, 22.0f}.getIntersection(area);
+        if (!hit.isEmpty()) {
+            hits_.push_back({hit, Act::autoPoint, row.id, 0, index});
+        }
+    }
+
+    // etiqueta com o nome do alvo, no canto direito da pista
+    const auto font = fonts::text(11.0f, 600);
+    const float tagW = std::min(right - 16.0f, font.getStringWidthFloat(row.autoName) + 26.0f);
+    const juce::Rectangle<float> tag{right - 8.0f - tagW, top + 3.0f, tagW, 18.0f};
+    g.setColour(token("fundo"));
+    g.fillRoundedRectangle(tag, 2.0f);
+    g.setColour(token("borda"));
+    g.drawRoundedRectangle(tag.reduced(0.5f), 2.0f, 1.0f);
+    paintDiamond(g, tag.getX() + 6.0f, tag.getCentreY() - 4.5f);
+    drawText(g, row.autoName, tag.withTrimmedLeft(20.0f).withTrimmedRight(4.0f), font, token("texto"),
+             juce::Justification::centredLeft);
+
+    // balão do ponto arrastado: compasso.tempo e valor
+    if (dragging_ && dragAct_ == Act::autoPoint && dragRow_ == row.id && selected >= 0
+        && selected < static_cast<int>(points.size())) {
+        const auto& point = points[static_cast<std::size_t>(selected)];
+        const int beat = juce::roundToInt(point.at.value);
+        const int perBar = static_cast<int>(kBeatsPerBar);
+        const auto text = juce::String{beat / perBar + 1} + "." + juce::String{beat % perBar + 1} + ".1   "
+                          + autoValueText(kind, point.value);
+        const auto bold = fonts::text(12.0f, 700);
+        const float w = bold.getStringWidthFloat(text) + 18.0f;
+        const float x = barX(point.at.value / kBeatsPerBar);
+        const juce::Rectangle<float> balloon{x + 18.0f + w < right ? x + 18.0f : x - 18.0f - w,
+                                             std::clamp(yOf(point.value) - 12.0f, top + 1.0f, top + height - 25.0f), w, 24.0f};
+        g.setColour(token("destaque"));
+        g.fillRoundedRectangle(balloon, 2.0f);
+        drawText(g, text, balloon, bold, token("destaque-texto"), juce::Justification::centred);
+    }
+}
+
 void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width)
 {
     const bool group = row.type == TimelineView::RowType::group;
-    const bool compact = row.mode == 0;   // recolhida: tudo numa linha
+    // altura pelo conteúdo (design FolhaTamanhos): até 55 px, uma linha; 56 a 75, duas; 76 ou mais, três
+    const bool compact = row.mode == 0 || (!group && row.mode == 1 && height < 56.0f);  // recolhida: tudo numa linha
     const bool expanded = row.mode == 2;  // expandida: entrada e automação em linhas próprias
-    const bool modern = !group && row.mode == 1;  // faixa normal: cabeçalho do design Faixas
+    const bool modern = !group && row.mode == 1 && !compact;  // faixa normal: cabeçalho do design Faixas
     const float shift = row.child ? kSpine : 0.0f;
     const auto text = token("texto");
     const auto apoio = token("texto-apoio");
@@ -233,8 +375,14 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
                  juce::Justification::centred);
     }
     if (!compact) {
-        drawSvg(g, {shift + 9.0f, stackY + upper + 6.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
-                group ? kFolder : row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
+        if (row.icon) {
+            const juce::Rectangle<float> glyph{shift + (kColourW - 14.0f) * 0.5f, stackY + upper + 5.0f, 14.0f, 14.0f};
+            drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
+            hits_.push_back({glyph, Act::icon, row.id, 0});
+        } else {
+            drawSvg(g, {shift + 9.0f, stackY + upper + 6.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
+                    group ? kFolder : row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
+        }
     }
 
     const float y1 = top + 4.0f;
@@ -402,7 +550,9 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
             caption(top + 82.0f, "Automa\xc3\xa7\xc3\xa3o");
             field({x0 + 66.0f, top + 82.0f, right - x0 - 66.0f, 22.0f}, "Mixer", text);
             caption(top + 108.0f, "Par\xc3\xa2metro");
-            field({x0 + 66.0f, top + 108.0f, right - x0 - 66.0f, 22.0f}, juce::String::fromUTF8("Sem automa\xc3\xa7\xc3\xa3o"), apoio);
+            const juce::Rectangle<float> parameter{x0 + 66.0f, top + 108.0f, right - x0 - 66.0f, 22.0f};
+            field(parameter, row.autoTarget ? row.autoName : juce::String::fromUTF8("Sem automa\xc3\xa7\xc3\xa3o"), row.autoTarget ? text : apoio);
+            hits_.push_back({parameter, Act::autoTarget, row.id, 0, -1});
         } else if (height >= 78.0f) {
             const float half = (right - x0 - 4.0f) * 0.5f;
             field({x0, top + 56.0f, half, 22.0f}, "Mixer", text);
@@ -452,6 +602,9 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     for (const auto& clip : row.clips) {
         paintClip(g, clip, row.id, top, height, clip.id == dragClip_ ? static_cast<float>(dragOffsetBars_) : 0.0f, compact);
     }
+    if (row.autoTarget && row.type == TimelineView::RowType::track && !row.removing && height >= 24.0f) {
+        paintAutomation(g, row, top, height, width);
+    }
     g.restoreState();
 
     g.restoreState();
@@ -479,6 +632,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     const float y1 = top + 10.0f;   // linha 1: entrada, número, S, R
     const float y2 = top + 42.0f;   // linha 2: monitor, dB, pan
     const float y3 = top + 74.0f;   // linha 3: automação
+    const int lines = height < 76.0f ? 2 : 3;  // design FolhaTamanhos: 56 a 75 px, duas linhas; 76 ou mais, três
 
     // bloco de cor: seta e nome em cima, ícone e menu embaixo
     g.setColour(colourBg);
@@ -491,10 +645,18 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     hits_.push_back({{shift + 4.0f, top + 9.0f, 18.0f, 20.0f}, Act::trackChevron, row.id, 0});
     drawText(g, row.name, {shift + 26.0f, top + 9.0f, blockW - 31.0f, 20.0f}, fonts::text(13.0f, 700), ink,
              juce::Justification::centredLeft);
-    drawSvg(g, {shift + 9.0f, top + 77.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
-            row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
-    const juce::Rectangle<float> menuButton{shift + blockW - 29.0f, top + 75.0f, 24.0f, 18.0f};
-    drawSvg(g, {menuButton.getX() + 5.0f, top + 82.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, text);
+    // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
+    const float rowB = lines == 3 ? top + 75.0f : top + height - 26.0f;
+    if (row.icon) {
+        const juce::Rectangle<float> glyph{shift + 9.0f, rowB + 1.0f, 16.0f, 16.0f};
+        drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
+        hits_.push_back({glyph, Act::icon, row.id, 0});
+    } else {
+        drawSvg(g, {shift + 9.0f, rowB + 2.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
+                row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
+    }
+    const juce::Rectangle<float> menuButton{shift + blockW - 29.0f, rowB, 24.0f, 18.0f};
+    drawSvg(g, {menuButton.getX() + 5.0f, rowB + 7.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, text);
     hits_.push_back({menuButton, Act::menu, row.id, 0});
 
     // linha 1: número (mudo ao clicar), S, R; à esquerda, entrada (sumida no estreito)
@@ -546,6 +708,9 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
                    : "<path d=\"M1.5 6H4l3.5-3v10L4 10H1.5z\" fill=\"currentColor\"/><path d=\"M10.5 6l4 4M14.5 6l-4 4\"/>",
                 colour);
     };
+    // estreito com duas linhas: não há lugar para o monitor (sem acerto escondido)
+    const bool monitorShown = !narrow || lines == 3;
+    if (monitorShown) {
     g.setColour(token("campo"));
     g.fillRoundedRectangle(monitor, 2.0f);
     const bool semEntrada = row.noInput && row.kind != TrackKind::midi;  // design: sem entrada, monitor apagado e Off
@@ -594,6 +759,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     }
 
     g.restoreState();
+    }
 
     // dB do fader (barra embaixo = nível do fader) e pan (só fora do estreito)
     const juce::Rectangle<float> db = narrow ? juce::Rectangle<float>{colX, y2, number.getWidth(), 20.0f}
@@ -604,6 +770,9 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     g.setColour(token("lampada"));
     g.fillRect(db.withTop(db.getBottom() - 2.0f).withWidth(db.getWidth() * static_cast<float>(std::clamp(heightOfDb(row.gainDb) / 100.0, 0.0, 1.0))));
     hits_.push_back({db, Act::fader, row.id, 0});
+    if (row.autoVol) {
+        paintDiamond(g, db.getX() - 1.0f, db.getY() - 3.0f);
+    }
     if (!narrow) {
         const juce::Rectangle<float> pan{rightEnd - 40.0f, y2, 40.0f, 20.0f};
         g.setColour(token("visor"));
@@ -611,22 +780,46 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
         const double p = row.pan * 100.0;
         drawText(g, p < -0.5 ? juce::String{"E"} + juce::String(juce::roundToInt(-p)) : p > 0.5 ? juce::String{"D"} + juce::String(juce::roundToInt(p)) : juce::String{"C"},
                  pan, fonts::number(16.0f, 500), token("lampada"), juce::Justification::centred);
+        if (row.autoPan) {
+            paintDiamond(g, pan.getRight() - 7.0f, pan.getY() - 3.0f);
+        }
         hits_.push_back({pan, Act::pan, row.id, 0});
     }
 
     // linha 3: automação (sem backend ainda: só a aparência) e o valor da curva
     if (narrow) {
-        drawSvg(g, {solo.getX() + 5.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath, apoio);
+        if (lines == 3) {
+            const juce::Rectangle<float> autoButton{solo.getX(), y3, 24.0f, 20.0f};
+            if (row.autoTarget) {
+                g.setColour(token("ligado"));
+                g.fillRoundedRectangle(autoButton, 2.0f);
+            }
+            drawSvg(g, {solo.getX() + 5.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath,
+                    row.autoTarget ? token("ligado-texto") : apoio);
+            if (row.autoVol || row.autoPan || !row.autoPoints.empty()) {
+                paintDiamond(g, autoButton.getX() + 15.0f, y3);
+            }
+            hits_.push_back({autoButton, Act::autoTarget, row.id, 0});
+        }
         const juce::Rectangle<float> pill{solo.getX(), y2, rightEnd - solo.getX(), 20.0f};
         g.setColour(token("visor"));
         g.fillRoundedRectangle(pill, 10.0f);
         g.setColour(borda);
         g.drawRoundedRectangle(pill.reduced(0.5f), 10.0f, 1.0f);
-    } else {
+    } else if (lines == 3) {
         const juce::Rectangle<float> autoButton{numX0, y3, colX - 9.0f - numX0, 20.0f};
-        drawSvg(g, {autoButton.getX() + 4.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath, apoio);
-        drawText(g, juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o"), autoButton.withTrimmedLeft(22.0f), fonts::text(12.0f, 500), apoio,
-                 juce::Justification::centredLeft);
+        const auto autoInk = row.autoTarget ? token("ligado-texto") : apoio;
+        if (row.autoTarget) {
+            g.setColour(token("ligado"));
+            g.fillRoundedRectangle(autoButton, 2.0f);
+        }
+        drawSvg(g, {autoButton.getX() + 4.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath, autoInk);
+        drawText(g, row.autoTarget ? row.autoName : juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o"), autoButton.withTrimmedLeft(22.0f), fonts::text(12.0f, 500),
+                 autoInk, juce::Justification::centredLeft);
+        if (row.autoVol || row.autoPan || !row.autoPoints.empty()) {
+            paintDiamond(g, autoButton.getX() + 15.0f, y3);
+        }
+        hits_.push_back({autoButton, Act::autoTarget, row.id, 0});
         const juce::Rectangle<float> pill{colX, y3, 49.0f, 20.0f};
         g.setColour(token("visor"));
         g.fillRoundedRectangle(pill, 10.0f);
@@ -766,9 +959,13 @@ void TimelineBody::paintRowDrag(juce::Graphics& g, float width)
     g.drawRoundedRectangle(card, 3.0f, 2.0f);
 }
 
-const TimelineBody::Hit* TimelineBody::hitAt(juce::Point<float> at) const
+const TimelineBody::Hit* TimelineBody::hitAt(juce::Point<float> at, bool popup) const
 {
     for (auto it = hits_.rbegin(); it != hits_.rend(); ++it) {
+        if (it->act == Act::autoLane
+            && (popup || lane::distanceToLine(lanes_[static_cast<std::size_t>(it->index)], {at.x, at.y}) > 8.0)) {
+            continue;  // fora da linha o clique é do que está embaixo (clipe)
+        }
         if (it->area.contains(at)) {
             return &*it;
         }
@@ -793,8 +990,11 @@ void TimelineBody::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWh
 void TimelineBody::mouseMove(const juce::MouseEvent& e)
 {
     const auto* hit = hitAt(e.position);
-    setMouseCursor(hit != nullptr && hit->act == Act::resize ? juce::MouseCursor::UpDownResizeCursor
-                                                             : juce::MouseCursor::NormalCursor);
+    const auto act = hit != nullptr ? hit->act : Act::name;
+    setMouseCursor(act == Act::resize      ? juce::MouseCursor::UpDownResizeCursor
+                   : act == Act::autoLane  ? juce::MouseCursor::CopyingCursor
+                   : act == Act::autoPoint ? juce::MouseCursor::DraggingHandCursor
+                                           : juce::MouseCursor::NormalCursor);
 }
 
 void TimelineBody::mouseDown(const juce::MouseEvent& e)
@@ -803,7 +1003,11 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         view_.closeOverlay();
     }
     dragging_ = false;
-    const auto* hit = hitAt(e.position);
+    if (e.getNumberOfClicks() < 2) {
+        pointCreated_ = false;
+    }
+    view_.dropAutoPoint();  // o Delete só apaga o ponto enquanto ele for o último clicado
+    const auto* hit = hitAt(e.position, e.mods.isPopupMenu());
     if (hit == nullptr) {
         view_.clearSelection();
         return;
@@ -872,6 +1076,28 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::input: view_.openOverlay(TimelineView::Overlay::inputMenu, id); break;
         case Act::menu: view_.openMenu(id); break;
         case Act::colour: view_.openOverlay(TimelineView::Overlay::colourTrack, id); break;
+        case Act::icon: view_.openOverlay(TimelineView::Overlay::iconTrack, id); break;
+        case Act::autoTarget: view_.openOverlay(TimelineView::Overlay::autoMenu, id); break;
+        case Act::autoPoint:
+            view_.selectAutoPoint(id, found.index);
+            startAutoDrag(id, found.index, e.position, false);
+            break;
+        case Act::autoLane: {
+            // clique na linha: cria o ponto onde clicou e já o arrasta
+            const int index = view_.indexOfRow(id);
+            if (index < 0 || !row->autoTarget) {
+                break;
+            }
+            const auto target = *row->autoTarget;
+            const double beats = lane::snapBeats(view_.barsAtX(e.position.x) * kBeatsPerBar);
+            const double value = lane::valueAt(e.position.y, view_.rowTop(static_cast<std::size_t>(index)), row->shown);
+            if (const int added = view_.addAutoPoint(id, target, beats, value); added >= 0) {
+                pointCreated_ = true;
+                view_.selectAutoPoint(id, added);
+                startAutoDrag(id, added, e.position, true);
+            }
+            break;
+        }
         case Act::name:
             view_.selectRow(id, e.mods);
             if (e.mods.isPopupMenu()) {
@@ -885,6 +1111,18 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::resize: begin(Act::resize, row->full); break;
         default: break;
     }
+}
+
+void TimelineBody::startAutoDrag(Id track, int index, juce::Point<float> at, bool created)
+{
+    dragging_ = true;
+    dragAct_ = Act::autoPoint;
+    dragRow_ = track;
+    dragStart_ = at;
+    dragAutoIndex_ = index;
+    dragMoved_ = created;  // criar e arrastar é um desfazer só
+    autoDragging_ = false;
+    repaint();
 }
 
 void TimelineBody::mouseDrag(const juce::MouseEvent& e)
@@ -915,6 +1153,25 @@ void TimelineBody::mouseDrag(const juce::MouseEvent& e)
             dragPos_ = e.position;
             repaint();
         }
+    } else if (dragAct_ == Act::autoPoint) {
+        const int index = view_.indexOfRow(dragRow_);
+        const auto* lane = rowOf(dragRow_);
+        // o tremido do clique não move o ponto
+        autoDragging_ = autoDragging_ || e.position.getDistanceFrom(dragStart_) > 3.0f;
+        if (!autoDragging_ || index < 0 || dragAutoIndex_ < 0 || lane == nullptr || !lane->autoTarget
+            || dragAutoIndex_ >= static_cast<int>(lane->autoPoints.size())) {
+            return;
+        }
+        const auto target = *lane->autoTarget;
+        const auto& points = lane->autoPoints;
+        const auto at = static_cast<std::size_t>(dragAutoIndex_);
+        const double previous = at > 0 ? points[at - 1].at.value : 0.0;
+        const double next = at + 1 < points.size() ? points[at + 1].at.value : std::numeric_limits<double>::max();
+        const double beats = lane::snapBeats(view_.barsAtX(e.position.x) * kBeatsPerBar, previous, next);
+        const double value = lane::valueAt(e.position.y, view_.rowTop(static_cast<std::size_t>(index)), lane->shown);
+        dragAutoIndex_ = view_.moveAutoPoint(dragRow_, target, dragAutoIndex_, beats, value, dragMoved_);
+        view_.selectAutoPoint(dragRow_, dragAutoIndex_);
+        dragMoved_ = true;
     } else if (dragAct_ == Act::clip) {
         const double deltaBars = (static_cast<double>(e.position.x) - dragStart_.x) * view_.barsPerPixel();
         const double target = std::max(0.0, std::round(dragClipStart_ + deltaBars));
@@ -931,6 +1188,10 @@ void TimelineBody::mouseUp(const juce::MouseEvent& e)
         return;
     }
     dragging_ = false;
+    if (dragAct_ == Act::autoPoint) {
+        repaint();  // some o balão
+        return;
+    }
     if (dragAct_ == Act::clip) {
         const Id clip = dragClip_;
         dragClip_ = 0;
@@ -964,7 +1225,10 @@ void TimelineBody::mouseDoubleClick(const juce::MouseEvent& e)
     if (hit == nullptr) {
         return;
     }
-    if (hit->act == Act::name) {
+    if (hit->act == Act::autoPoint && !pointCreated_) {  // duplo clique apaga (não o ponto que acabou de nascer)
+        dragging_ = false;
+        view_.removeSelectedAutoPoint();
+    } else if (hit->act == Act::name) {
         view_.beginRename(hit->row);
     } else if (hit->act == Act::peak) {
         view_.resetAllPeaks();

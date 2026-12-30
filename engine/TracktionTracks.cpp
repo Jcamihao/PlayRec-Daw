@@ -24,6 +24,15 @@ Pan panOf(tracktion::Track& track)
     return Pan::from(std::clamp(pan, -1.0, 1.0)).value_or(*Pan::from(0.0));
 }
 
+// Ícone do item: id do catálogo, guardado como texto no estado (vai para o projeto e tem undo).
+const juce::Identifier iconProperty{"dawIcon"};
+
+std::optional<std::string> iconOf(const juce::ValueTree& state)
+{
+    const auto id = toUtf8(state.getProperty(iconProperty).toString());
+    return id.empty() ? std::nullopt : std::optional<std::string>{id};
+}
+
 TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
 {
     return TrackInfo{track.itemID.getRawID(),
@@ -37,7 +46,8 @@ TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
                      group,
                      colourOf(track.state),
                      inputOf(track),
-                     monitorOf(track)};
+                     monitorOf(track),
+                     iconOf(track.state)};
 }
 
 // Ordem de árvore: cada faixa seguida dos membros, se for grupo.
@@ -138,6 +148,20 @@ Status TracktionTracks::setColour(Id id, std::optional<Colour> colour)
     return withAnyTrack(context_, id, [this, colour](tracktion::Edit& edit, tracktion::Track& track) {
         context_.beginChange(edit);
         writeColour(track.state, colour, edit.getUndoManager());
+        return success();
+    });
+}
+
+Status TracktionTracks::setIcon(Id id, std::optional<std::string> icon)
+{
+    return withAnyTrack(context_, id, [this, &icon](tracktion::Edit& edit, tracktion::Track& track) {
+        context_.beginChange(edit);
+        if (icon) {
+            track.state.setProperty(iconProperty, toJuceString(*icon), &edit.getUndoManager());
+        } else {
+            track.state.removeProperty(iconProperty, &edit.getUndoManager());
+        }
+        context_.notifyListeners();
         return success();
     });
 }

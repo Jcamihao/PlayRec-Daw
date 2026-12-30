@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Id.h"
+#include "ui/timeline/AutomationLane.h"
 #include "ui/timeline/TimelineView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -24,7 +25,14 @@ public:
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 
 private:
+    void paintAutomation(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width);
+    void startAutoDrag(Id track, int index, juce::Point<float> at, bool created);
+    int dragAutoIndex_ = -1;
+    bool autoDragging_ = false;  // passou do tremido do clique
+    bool pointCreated_ = false;  // o primeiro clique do duplo clique criou o ponto
+    std::vector<std::vector<lane::Pixel>> lanes_;  // linhas desenhadas, para o clique valer só em cima
     enum class Act {
+        icon, autoLane, autoPoint, autoTarget,
         mute, solo, arm, fader, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
         emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle
     };
@@ -33,6 +41,7 @@ private:
         Act act;
         Id row = 0;
         Id clip = 0;
+        int index = -1;  // ponto (Act::autoPoint) ou linha em lanes_ (Act::autoLane)
     };
 
     struct Drop {
@@ -51,7 +60,7 @@ private:
     Drop dropAt(float y) const;
     float faderLeft(const TimelineView::RowPaint& row) const;
     float faderWidth(const TimelineView::RowPaint& row) const;
-    const Hit* hitAt(juce::Point<float> at) const;
+    const Hit* hitAt(juce::Point<float> at, bool popup = false) const;
     const TimelineView::RowPaint* rowOf(Id id) const;
 
     TimelineView& view_;
