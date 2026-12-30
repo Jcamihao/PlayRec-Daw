@@ -1,0 +1,17 @@
+# Fila de telas: prompts 1 a 6
+
+Pedido do dono em 2026-12-30: aplicar no app todas as telas do design até o prompt 6 (`docs/design/PROMPTS-DESIGN.md`). Um agente por vez, esforço medium. O Sonnet faz o molde e os contratos pequenos, o Haiku desenvolve cada fatia e o Sonnet revisa. Nada vai para `develop` sem aprovação do dono.
+
+| Ordem | Bloco | Prompt | Design (mockups) | Motor | Estado |
+|---|---|---|---|---|---|
+| 1 | Efeitos nativos, EQ gráfico, IR, drive, ordem na cadeia | 1, 2, 3A | Ef*, Eqg*, Gab*, Ovd*, Ordem* | pronto, com ajustes | em andamento (`feat/telas-efeitos`, contratos S01 a S22, D1 a D3) |
+| 2 | Revisão Sonnet do bloco 1 e exe para o dono testar | | | | pendente |
+| 3 | Ícone de faixa conforme o desenho novo | 3B | Ico*, FolhaIcoFaixa, SeletorCor | pronto | pendente |
+| 4 | Edição na timeline e folha de atalhos | 3 | Ed*, FolhaEdicao, FolhaAtalhos | pronto, conferir avisos | pendente |
+| 5 | Amp NAM, gate e pedais | 5 | Amp*, CadeiaGuitarra, FolhaAmp | falta: carregar modelos NAM (biblioteca NeuralAmpModelerCore, MIT) e gate | pendente |
+| 6 | Timbres prontos | 4 | Timbre*, NavTb*, NavTimbres, FolhaTimbres | falta: salvar e aplicar cadeia | pendente |
+| 7 | Sampler e drum rack | 6 | Drum*, Smp*, SamplerSfz, FolhaDrum, FolhaSampler | existe sampler e sequenciador básicos; falta SFZ | pendente |
+
+Amp vem antes de timbres porque os timbres de guitarra usam o amp.
+
+Cada bloco depois do 1 começa com o Sonnet lendo o design e escrevendo `.superpowers/sdd/<bloco>/contrato.md`.
