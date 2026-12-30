@@ -1,0 +1,28 @@
+#pragma once
+
+#include "core/Effect.h"
+#include "core/Id.h"
+#include "core/Result.h"
+#include "core/Status.h"
+
+#include <string>
+#include <vector>
+
+namespace daw {
+class IEffects {
+public:
+    virtual ~IEffects() = default;
+    // Efeito entra antes do fader da faixa ou grupo, depois dos efeitos que já estão lá.
+    virtual Result<Id> add(Id track, EffectKind kind) = 0;
+    virtual Status remove(Id effect) = 0;
+    // index é a posição entre os efeitos internos da faixa (0 = primeiro).
+    virtual Status move(Id effect, int index) = 0;
+    virtual Status setEnabled(Id effect, bool enabled) = 0;  // desligado = bypass
+    virtual Result<std::vector<EffectInfo>> list(Id track) const = 0;
+    virtual Result<std::vector<EffectParamInfo>> params(Id effect) const = 0;
+    // value na unidade de EffectParamInfo::unit; fora do intervalo devolve erro.
+    virtual Status setParam(Id effect, const std::string& key, double value) = 0;
+    // Ganho em dB de um EQ de bandas (bandas ligadas) em cada frequência de freqs (Hz), na taxa sampleRate.
+    virtual Result<std::vector<double>> response(Id effect, double sampleRate, const std::vector<double>& freqs) const = 0;
+};
+}  // namespace daw

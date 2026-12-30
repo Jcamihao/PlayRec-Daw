@@ -1,5 +1,7 @@
 #include "engine/EngineContext.h"
 
+#include "engine/BandEqPlugin.h"
+#include "engine/DawReverbPlugin.h"
 #include "engine/PluginWindow.h"
 #include "engine/TracktionMonitor.h"
 
@@ -50,6 +52,8 @@ EngineContext::EngineContext()
     : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
 {
     registerMonitorType(engine_.getPluginManager());
+    registerBandEqTypes(engine_.getPluginManager());
+    engine_.getPluginManager().createBuiltInType<DawReverbPlugin>();
 }
 
 EngineContext::~EngineContext()

@@ -1,5 +1,6 @@
 #include "engine/MixerParameters.h"
 
+#include "engine/EffectPlugins.h"
 #include "engine/Tracks.h"
 
 #include <vector>
@@ -104,6 +105,17 @@ void undoOrRedo(tracktion::Edit& edit, bool redo)
     }
     if (const auto master = edit.getMasterVolumePlugin()) {
         refresh(*master);
+    }
+    // Efeitos internos: o undo muda o estado, não o parâmetro que o áudio lê.
+    for (auto* track : tracktion::getAllTracks(edit)) {
+        for (auto* plugin : track->pluginList) {
+            if (!kindOfPlugin(*plugin)) {
+                continue;
+            }
+            for (auto* param : plugin->getAutomatableParameters()) {
+                refreshFree(*param);
+            }
+        }
     }
 
     // A curva sumiu neste passo: o fader guarda o último valor automatizado, volta o do usuário (sem undo).

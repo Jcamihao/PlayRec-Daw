@@ -36,6 +36,7 @@ int main(int argc, char* argv[])
     daw::registerTakeCommands(registry, backend.takes());
     daw::registerNoteCommands(registry, backend.notes());
     daw::registerPluginCommands(registry, backend.plugins());
+    daw::registerEffectCommands(registry, backend.effects());
     daw::registerSessionCommands(registry, backend.session(), backend.transport());
     daw::registerExportCommands(registry, backend.exporter());
 

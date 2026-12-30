@@ -4,6 +4,7 @@
 #include "core/ports/IClipboard.h"
 #include "core/ports/IClips.h"
 #include "core/ports/IDevices.h"
+#include "core/ports/IEffects.h"
 #include "core/ports/IExporter.h"
 #include "core/ports/IGroups.h"
 #include "core/ports/IHistory.h"
@@ -43,6 +44,7 @@ public:
     IExporter& exporter();
     ITakes& takes();
     IAutomation& automation();
+    IEffects& effects();
 
 private:
     struct Impl;

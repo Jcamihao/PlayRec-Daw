@@ -1,6 +1,7 @@
 #include "engine/TracktionAutomation.h"
 
 #include "engine/Clips.h"
+#include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
 #include "engine/Tracks.h"
 
@@ -62,13 +63,12 @@ bool validPoint(AutomationPoint point)
     return isValidPosition(point.at) && validValue(point.value);
 }
 
-// Parâmetro do plugin externo da faixa; nullptr se não existe. O plugin é dono do parâmetro.
+// Parâmetro de efeito interno ou plugin externo da faixa; nullptr se não existe. O plugin é dono do parâmetro.
 tracktion::AutomatableParameter* pluginParameter(tracktion::Track& track, const AutomationTarget& target)
 {
     for (auto* plugin : track.pluginList) {
-        auto* external = dynamic_cast<tracktion::ExternalPlugin*>(plugin);
-        if (external != nullptr && external->itemID.getRawID() == target.plugin) {
-            return external->getAutomatableParameterByID(toJuceString(target.param)).get();
+        if (isAutomatableEffect(*plugin) && plugin->itemID.getRawID() == target.plugin) {
+            return plugin->getAutomatableParameterByID(toJuceString(target.param)).get();
         }
     }
     return nullptr;
@@ -156,13 +156,12 @@ Result<std::vector<AutomationTargetInfo>> TracktionAutomation::targets(Id track)
         std::vector<AutomationTargetInfo> list{{{Kind::volume, 0, {}}, "Volume"},
                                                {{Kind::pan, 0, {}}, "Pan"}};
         for (auto* plugin : any->pluginList) {
-            auto* external = dynamic_cast<tracktion::ExternalPlugin*>(plugin);
-            if (external == nullptr) {
+            if (!isAutomatableEffect(*plugin)) {
                 continue;
             }
-            for (auto* param : external->getAutomatableParameters()) {
-                const auto name = toUtf8(external->getName()) + ": " + toUtf8(param->getParameterName());
-                list.push_back({{Kind::plugin, external->itemID.getRawID(), toUtf8(param->paramID)}, name});
+            for (auto* param : plugin->getAutomatableParameters()) {
+                const auto name = toUtf8(plugin->getName()) + ": " + toUtf8(param->getParameterName());
+                list.push_back({{Kind::plugin, plugin->itemID.getRawID(), toUtf8(param->paramID)}, name});
             }
         }
         return list;

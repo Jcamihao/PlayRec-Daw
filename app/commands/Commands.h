@@ -4,6 +4,7 @@ namespace daw {
 class CommandRegistry;
 class IClips;
 class IClipboard;
+class IEffects;
 class IDevices;
 class IGroups;
 class IExporter;
@@ -34,6 +35,7 @@ void registerTakeCommands(CommandRegistry& registry, ITakes& takes);  // "take l
 void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& clips);  // "color track|clip"
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
+void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "fx ls|add|rm|on|off|mv|params|set"
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"
 void registerExportCommands(CommandRegistry& registry, IExporter& exporter);
 }  // namespace daw

@@ -31,7 +31,9 @@ add_library(daw_engine STATIC
     engine/TracktionAutomation.cpp
     engine/TracktionClipboard.cpp
     engine/TracktionClips.cpp
+    engine/BandEqPlugin.cpp
     engine/TracktionDevices.cpp
+    engine/TracktionEffects.cpp
     engine/TracktionExporter.cpp
     engine/TracktionGroups.cpp
     engine/TracktionHistory.cpp
@@ -57,6 +59,7 @@ add_executable(daw_console
     app/commands/clips.cpp
     app/commands/colours.cpp
     app/commands/devices.cpp
+    app/commands/effects.cpp
     app/commands/groups.cpp
     app/commands/levels.cpp
     app/commands/export.cpp
