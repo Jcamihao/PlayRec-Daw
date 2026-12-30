@@ -181,6 +181,7 @@ void FxView::paintEqNodes(juce::Graphics& g) const
             g.drawDashedLine({x, plot.getY(), x, plot.getBottom()}, dashes, 2, 1.0f);
         }
     }
+    paintEqAutomation(g);
     const auto node = [this, &g](int b) {
         const auto i = static_cast<std::size_t>(b);
         const float size = eqBands() > 10 ? 15.0f : kNode;
@@ -219,6 +220,29 @@ void FxView::paintEqNodes(juce::Graphics& g) const
                        juce::Justification::centred);
         draw::drawText(g, utf8(fx::format(fx::Unit::hz, freq)), box.withTrimmedTop(20.0f), fonts::text(11.0f, 600),
                        token("texto-inverso"), juce::Justification::centred);
+    }
+}
+
+void FxView::paintEqAutomation(juce::Graphics& g) const
+{
+    const auto plot = fxgraph::eqPlot(eqArea(), !window_, bandRow());
+    for (int b = 0; b < eqBands(); ++b) {
+        const auto key = fx::bandKey(b, "gain");
+        for (std::size_t i = 0; i < knobs_.size(); ++i) {
+            if (key != spec_.controls[i].key || !knobs_[i]->automated()) {
+                continue;
+            }
+            const auto& control = spec_.controls[i];
+            const auto y = [&](double norm) {
+                return plot.getY() + static_cast<float>(fx::eqDbToY(fx::fromNorm(control, norm))) * plot.getHeight();
+            };
+            const float x = eqNode(b).x;
+            const float low = y(knobs_[i]->autoLow()), high = y(knobs_[i]->autoHigh());
+            g.setColour(token("texto"));
+            g.fillRect(x - 0.75f, high, 1.5f, low - high);
+            g.fillRect(x - 5.0f, high - 0.75f, 10.0f, 1.5f);
+            g.fillRect(x - 5.0f, low - 0.75f, 10.0f, 1.5f);
+        }
     }
 }
 

@@ -2,6 +2,13 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: D3 marcas de automação nos botões (2026-12-30)
+
+- Feito: `EffectParamInfo` passa a dizer se o parâmetro tem pontos de automação e os extremos da curva (`automated`, `autoMin`, `autoMax`); os botões das telas (janela e peça na cadeia) mostram o losango no nome e o risco de fora; o rodapé da janela diz quem segue a automação; nos EQs, o ponto do gráfico ganha a faixa vertical do ganho. A mistura do reverb usa a curva do `wet-level`.
+- Diferenças: os botões ainda podem ser movidos num parâmetro automatizado (a curva volta a mandar ao tocar); a faixa vem dos pontos da curva, então com um ponto só ela aparece como um traço curto. A automação continua sendo criada na linha de automação da faixa.
+- Verificado: testes verdes (`autoRange`); build Windows EXIT=0; snapshots novos `fx-reverb|delay|eq8-automacao-*`, olhados.
+- Não verificado: comportamento tocando (o valor acompanha a curva), criar ou apagar pontos com a janela aberta, projeto salvo e reaberto.
+
 ## feat/telas-efeitos: D2 filtro na realimentação do delay (2026-12-30)
 
 - Feito: delay próprio `dawDelay` (`engine/DawDelayPlugin.h`, DSP em `core/FeedbackDelay.h`) com `filter` (200 a 20000 Hz, automatizável), passa-baixas de 12 dB/oitava dentro da realimentação; botão "Filtro" na tela (criado em 8 kHz; preset 3,2 kHz).

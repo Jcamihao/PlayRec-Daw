@@ -222,6 +222,14 @@ int main()
               specOf(daw::EffectKind::reverb)->graph == Graph::reverbTail,
           "reverb: cauda desenhada de 0,3 s a 8 s");
 
+    {
+        const Control percent{"mix", "Mistura", Unit::percent, 0.0, 100.0, 25.0, 32.0, false, false, Map::percent};
+        const auto [low, high] = autoRange(percent, 0.2, 0.7);
+        const Control inverted{"x", "X", Unit::percent, 0.0, 100.0, 0.0, 0.0, false, false, Map::inverse};
+        const auto [a, b] = autoRange(inverted, 0.2, 0.7);
+        check(near(low, 0.2) && near(high, 0.7) && a < b, "automação: faixa na posição do botão, sempre em ordem");
+    }
+
     check(irReason("IR silencioso (todas as amostras são zero)") == "IR silencioso (todas as amostras são zero)." &&
               irReason("arquivo do IR não encontrado: C:\\a.wav") == "arquivo do IR não encontrado." && irReason("").empty(),
           "motivo do IR inválido sem o caminho");

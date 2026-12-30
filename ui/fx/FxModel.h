@@ -617,4 +617,12 @@ inline IrState irStateOf(const std::string& path, bool loaded, bool fileExists)
     }
     return fileExists ? IrState::invalid : IrState::missing;
 }
+// Faixa da automação na posição do botão (0 a 1), a partir dos extremos da curva no valor do motor.
+inline std::pair<double, double> autoRange(const Control& control, double engineMin, double engineMax)
+{
+    const double a = toNorm(control, fromEngine(control.map, engineMin));
+    const double b = toNorm(control, fromEngine(control.map, engineMax));
+    return {std::min(a, b), std::max(a, b)};
+}
+
 }  // namespace daw::ui::fx

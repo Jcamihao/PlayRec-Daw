@@ -197,6 +197,8 @@ bool FxView::refresh()
         for (const auto& info : params.value()) {
             if (info.key == spec_.controls[i].key) {
                 knobs_[i]->setValue(fx::fromEngine(spec_.controls[i].map, info.value));
+                const auto [low, high] = fx::autoRange(spec_.controls[i], info.autoMin, info.autoMax);
+                knobs_[i]->setAutomation(info.automated, low, high);
                 found = true;
             }
         }
@@ -207,6 +209,8 @@ bool FxView::refresh()
     for (const auto& info : params.value()) {
         if (outKnob_ && info.key == "out") {
             outKnob_->setValue(info.value);
+            const auto [low, high] = fx::autoRange(fx::outputControl(), info.autoMin, info.autoMax);
+            outKnob_->setAutomation(info.automated, low, high);
         }
         if (info.key == "type") {
             driveType_ = static_cast<int>(info.value + 0.5);
@@ -554,7 +558,7 @@ void FxView::paint(juce::Graphics& g)
         if (spec_.figureButtons) {
             paintFigures(g);
         }
-        draw::drawText(g,
+        if (!paintAutomationHint(g)) draw::drawText(g,
                        spec_.bandFaders
                            ? utf8("Arraste o ponto ou a banda para cima e para baixo. Shift: fino. Duplo clique: 0 dB. "
                                   "Bot\xc3\xa3o direito: menu.")
@@ -976,6 +980,40 @@ void FxView::filesDropped(const juce::StringArray& files, int, int)
             return;
         }
     }
+}
+
+// Rodapé da janela quando algum botão segue a automação. false = nenhum: fica a dica de uso.
+bool FxView::paintAutomationHint(juce::Graphics& g) const
+{
+    const FxKnob* first = nullptr;
+    int count = 0;
+    for (const auto& knob : knobs_) {
+        if (knob->automated()) {
+            first = first != nullptr ? first : knob.get();
+            ++count;
+        }
+    }
+    if (outKnob_ && outKnob_->automated()) {
+        first = first != nullptr ? first : outKnob_.get();
+        ++count;
+    }
+    if (first == nullptr) {
+        return false;
+    }
+    const float y = static_cast<float>(getHeight()) - 24.0f;
+    juce::Path diamond;
+    diamond.addQuadrilateral(15.0f, y + 6.0f, 19.0f, y + 10.0f, 15.0f, y + 14.0f, 11.0f, y + 10.0f);
+    g.setColour(token("lampada"));
+    g.fillPath(diamond);
+    const juce::String who = utf8(first->control().label) + (count > 1 ? " e mais " + juce::String(count - 1) : juce::String{});
+    const juce::String text = who + utf8(count > 1 ? " seguem a automa\xc3\xa7\xc3\xa3o." : " segue a automa\xc3\xa7\xc3\xa3o.");
+    const auto bold = fonts::text(11.0f, 700);
+    const float width = bold.getStringWidthFloat(text) + 6.0f;
+    draw::drawText(g, text, {24.0f, y, width, 20.0f}, bold, token("texto"), juce::Justification::centredLeft);
+    draw::drawText(g, utf8("O risco de fora mostra at\xc3\xa9 onde ela vai."),
+                   {26.0f + width, y, static_cast<float>(getWidth()) - width - 37.0f, 20.0f}, fonts::text(11.0f, 400),
+                   token("texto-apoio"), juce::Justification::centredLeft);
+    return true;
 }
 
 void FxView::resized()

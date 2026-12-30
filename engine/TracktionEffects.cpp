@@ -256,17 +256,40 @@ Result<std::vector<EffectParamInfo>> TracktionEffects::params(Id id) const
         }
         const auto kind = *kindOfPlugin(*ref.plugin);
         std::vector<EffectParamInfo> params;
+        double wetMin = 0.0, wetMax = 0.0;  // curva do wet-level do reverb, para a mistura
+        bool wetAutomated = false;
         for (auto* param : ref.plugin->getAutomatableParameters()) {
             const auto key = keyOf(param->paramID);
-            params.push_back({key, nameOf(kind, key, param->getParameterName()), unitOf(kind, key),
-                              param->valueRange.start, param->valueRange.end, param->getCurrentValue()});
+            EffectParamInfo info{key, nameOf(kind, key, param->getParameterName()), unitOf(kind, key),
+                                 param->valueRange.start, param->valueRange.end, param->getCurrentValue()};
+            const auto& curve = param->getCurve();
+            for (int i = 0; i < curve.getNumPoints(); ++i) {
+                const double value = curve.getPointValue(i);
+                info.autoMin = info.automated ? std::min(info.autoMin, value) : value;
+                info.autoMax = info.automated ? std::max(info.autoMax, value) : value;
+                info.automated = true;
+            }
+            if (kind == EffectKind::reverb && key == "wet-level") {
+                wetAutomated = info.automated;
+                wetMin = info.autoMin;
+                wetMax = info.autoMax;
+            }
+            params.push_back(info);
         }
         if (auto* delay = dynamic_cast<tracktion::DelayPlugin*>(ref.plugin)) {
             params.push_back({"length", nameOf(kind, "length", {}), unitOf(kind, "length"), minDelayMs, maxDelayMs,
                               static_cast<double>(delay->lengthMs.get())});
         }
         if (dynamic_cast<tracktion::ReverbPlugin*>(ref.plugin) != nullptr) {
-            params.push_back({"mix", nameOf(kind, "mix", {}), unitOf(kind, "mix"), 0.0, 1.0, reverbMixOfPlugin(*ref.plugin)});
+            const double mix = reverbMixOfPlugin(*ref.plugin);
+            EffectParamInfo info{"mix", nameOf(kind, "mix", {}), unitOf(kind, "mix"), 0.0, 1.0, mix};
+            if (wetAutomated) {  // a mistura não é parâmetro do motor: a faixa sai da curva do wet-level
+                const double dry = daw::reverbLevelsOf(mix).second;
+                info.automated = true;
+                info.autoMin = daw::reverbMixOf(wetMin, dry);
+                info.autoMax = daw::reverbMixOf(wetMax, dry);
+            }
+            params.push_back(info);
         }
         if (const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin)) {
             band->listSettings(params);

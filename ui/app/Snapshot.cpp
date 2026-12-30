@@ -43,6 +43,7 @@ struct Shot {
     bool sample = false; // o exemplo (4 faixas com clipes) antes da cena
     int fx = -1;         // índice em fx::fxSpecs(): a primeira faixa fica só com este efeito
     int ir = 0;          // gabinete: 1 com arquivo, 2 arquivo sumido, 3 arquivo inválido
+    bool automate = false;  // dois parâmetros do efeito (fx) ganham curva de automação
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -159,6 +160,11 @@ std::vector<Shot> shotList()
         shots.push_back({"royal", 1920, 1080, Preview::fxWindow, name + "-janela-royal", -1, 0, 0, 0, false, i});
         shots.push_back({"espaco", 1024, 600, Preview::fxChain, name + "-cadeia-1024x600", -1, 0, 0, 0, false, i});
         shots.push_back({"espaco", 1024, 600, Preview::fxWindow, name + "-janela-1024x600", -1, 0, 0, 0, false, i});
+        const auto automatable = fx::fxSpecs()[static_cast<std::size_t>(i)].kind;
+        if (automatable == EffectKind::reverb || automatable == EffectKind::delay || automatable == EffectKind::eq8) {
+            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-automacao-janela", -1, 0, 0, 0, false, i, 0, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-automacao-cadeia", -1, 0, 0, 0, false, i, 0, true});
+        }
         if (fx::fxSpecs()[static_cast<std::size_t>(i)].graph == fx::Graph::file) {
             const char* const states[] = {"-ok", "-ausente", "-invalido"};
             for (int state = 1; state <= 3; ++state) {
@@ -455,6 +461,28 @@ void addSampleEffects(Backend& backend)
     }
 }
 
+// Curva de dois pontos (25% a 75% do intervalo) em parâmetros do efeito da primeira faixa.
+void addSampleAutomation(Backend& backend)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || tracks.value().empty()) {
+        return;
+    }
+    const auto track = tracks.value().front().id;
+    const auto targets = backend.automation().targets(track);
+    if (!targets.ok()) {
+        return;
+    }
+    for (const auto& info : targets.value()) {
+        const auto& param = info.target.param;
+        if (info.target.kind == AutomationTarget::Kind::plugin &&
+            (param == "room size" || param == "wet level" || param == "filter" || param == "b3-gain")) {
+            backend.automation().add(track, info.target, AutomationPoint{Beats{0.0}, 0.25});
+            backend.automation().add(track, info.target, AutomationPoint{Beats{8.0}, 0.75});
+        }
+    }
+}
+
 // Impulso sintético (43 ms, decaimento com um eco) só para o snapshot do gabinete.
 void writeImpulse(const juce::File& file)
 {
@@ -646,6 +674,9 @@ int runSnapshot(const juce::File& outputDir)
         }
         if (shot.fx >= 0) {
             setOnlyEffect(backend, fx::fxSpecs()[static_cast<std::size_t>(shot.fx)]);
+        }
+        if (shot.automate) {
+            addSampleAutomation(backend);
         }
         if (shot.ir > 0) {
             setIrState(backend, shot.ir, outputDir.getChildFile(juce::String::fromUTF8("midia")));

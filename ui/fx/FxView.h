@@ -98,6 +98,8 @@ private:
     void layoutEq8();
     void readEq();                             // pontos, ajustes e curva vindos do motor
     void paintEqNodes(juce::Graphics& g) const;
+    void paintEqAutomation(juce::Graphics& g) const;  // faixa do ganho automatizado em cima de cada ponto
+    bool paintAutomationHint(juce::Graphics& g) const;
     void paintBands(juce::Graphics& g) const;
     void selectBand(int band);
     bool eqMouseDown(const juce::MouseEvent& e);
