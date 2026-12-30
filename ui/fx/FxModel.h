@@ -37,9 +37,22 @@ struct Spec {
     const char* presetName;
     Graph graph;
     std::vector<Control> controls;  // ordem da janela
-    std::vector<int> cardOrder;     // ordem na peça da cadeia (índices de controls)
+    std::vector<int> cardOrder;     // ordem na peça da cadeia (índices de controls); vazio = a mesma
     bool meter = false;             // última célula da peça: redução de ganho
+    int windowColumns = 0;          // botões por linha na janela; 0 = todos numa linha
 };
+
+// Linhas e colunas dos botões na janela.
+inline int windowColumns(const Spec& spec)
+{
+    return spec.windowColumns > 0 ? spec.windowColumns : static_cast<int>(spec.controls.size());
+}
+
+inline int windowRows(const Spec& spec)
+{
+    const int columns = std::max(1, windowColumns(spec));
+    return std::max(1, (static_cast<int>(spec.controls.size()) + columns - 1) / columns);
+}
 
 inline const std::vector<Spec>& fxSpecs()
 {

@@ -12,8 +12,11 @@
 namespace daw::ui {
 namespace {
 constexpr int kWindowWidth = 720;
-constexpr int kWindowHeight = 496;
-constexpr int kWindowNoGraph = 292;
+constexpr int kKnobRowH = 180;   // linha de botões na janela
+constexpr int kKnobGap = 6;
+constexpr int kWindowTop = 71;   // primeira linha sem desenho grande
+constexpr int kGraphTop = 279;   // primeira linha abaixo do desenho
+constexpr int kWindowFoot = 37;  // dica no rodapé
 constexpr float kCardHeader = 27.0f;
 constexpr float kWindowHeader = 31.0f;
 constexpr int kCellW = 72;
@@ -54,7 +57,8 @@ int FxView::preferredHeight() const
     if (!window_) {
         return kCardHeight;
     }
-    return spec_.graph == fx::Graph::none ? kWindowNoGraph : kWindowHeight;
+    const int rows = fx::windowRows(spec_);
+    return (spec_.graph == fx::Graph::none ? kWindowTop : kGraphTop) + rows * (kKnobRowH + kKnobGap) - kKnobGap + kWindowFoot;
 }
 
 void FxView::setTrack(const juce::String& label, juce::Colour fill, juce::Colour ink)
@@ -380,10 +384,12 @@ void FxView::resized()
         return;
     }
     if (window_) {
-        const int width = (702 - 6 * (count - 1)) / count;
-        const int top = spec_.graph == fx::Graph::none ? 71 : 279;
+        const int columns = fx::windowColumns(spec_);
+        const int width = (kWindowWidth - 18 - kKnobGap * (columns - 1)) / columns;
+        const int top = spec_.graph == fx::Graph::none ? kWindowTop : kGraphTop;
         for (int i = 0; i < count; ++i) {
-            knobs_[static_cast<std::size_t>(i)]->setBounds(9 + i * (width + 6), top, width, 180);
+            knobs_[static_cast<std::size_t>(i)]->setBounds(9 + (i % columns) * (width + kKnobGap),
+                                                           top + (i / columns) * (kKnobRowH + kKnobGap), width, kKnobRowH);
         }
         return;
     }
@@ -391,7 +397,8 @@ void FxView::resized()
     const int columns = (slots + 1) / 2;
     const int left = getWidth() - columns * (kCellW + 3);
     for (int slot = 0; slot < count; ++slot) {
-        const auto index = static_cast<std::size_t>(spec_.cardOrder[static_cast<std::size_t>(slot)]);
+        const auto at = static_cast<std::size_t>(slot);
+        const auto index = spec_.cardOrder.empty() ? at : static_cast<std::size_t>(spec_.cardOrder[at]);
         knobs_[index]->setBounds(left + (slot % columns) * (kCellW + 3), 30 + (slot / columns) * (kCellH + 3), kCellW,
                                  kCellH);
     }

@@ -8,7 +8,7 @@
 
 namespace daw::ui {
 namespace {
-constexpr int kStripW = 24;
+constexpr int kStripW = 28;
 constexpr int kGap = 12;
 constexpr int kStubW = 32;
 

@@ -24,7 +24,8 @@ int main()
     using namespace daw::ui::fx;
 
     for (const auto& spec : fxSpecs()) {
-        check(spec.cardOrder.size() == spec.controls.size(), "peça mostra todos os controles");
+        check(spec.cardOrder.empty() || spec.cardOrder.size() == spec.controls.size(), "peça mostra todos os controles");
+        check(windowRows(spec) * windowColumns(spec) >= static_cast<int>(spec.controls.size()), "janela mostra todos");
         for (const auto& c : spec.controls) {
             check(c.def >= c.min && c.def <= c.max, "padrão dentro da faixa");
             check(c.preset >= c.min && c.preset <= c.max, "preset dentro da faixa");
