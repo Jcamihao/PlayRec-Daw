@@ -447,6 +447,9 @@ Status TracktionEffects::setIr(Id id, const std::string& path)
         const auto file = juce::File::isAbsolutePath(text) ? juce::File(text)
                                                             : juce::File::getCurrentWorkingDirectory().getChildFile(text);
         if (path.empty()) {  // remover: o som passa limpo; o undo devolve o arquivo
+            if (amp != nullptr) {
+                amp->cancelLoad();  // sem isto a carga em andamento voltaria a pôr um modelo
+            }
             const bool has = amp != nullptr ? !amp->modelInfo().path.empty() : cabinet->irPath().isNotEmpty();
             if (has) {
                 context_.beginChange(edit);
@@ -480,6 +483,11 @@ Status TracktionEffects::loadModel(Id id, const std::string& path)
                                                             : juce::File::getCurrentWorkingDirectory().getChildFile(text);
         if (!file.existsAsFile()) {
             return Error{"modelo NAM não encontrado: " + path};
+        }
+        const auto current = amp->modelInfo();
+        if (current.loaded && juce::File(toJuceString(current.path)) == file) {
+            amp->cancelLoad();  // já é o modelo atual: não suja o projeto
+            return success();
         }
         amp->startLoad(file.getFullPathName(), [this, amp] { context_.beginChange(amp->edit); });
         return success();

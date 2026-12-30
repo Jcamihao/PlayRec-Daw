@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -89,6 +90,15 @@ int main()
     float* stereo[2] = {left.data(), right.data()};
     linked.process(stereo, 2, 4800, -40.0);
     check(right.back() == 0.001f, "canais ligados: o mais alto abre os dois");
+
+    daw::NoiseGate broken;
+    broken.prepare(48000.0);
+    std::vector<float> spike(100, 0.001f);
+    spike[0] = std::numeric_limits<float>::infinity();
+    broken.process(spike.data(), 100, -40.0);
+    std::vector<float> after(48000, 0.001f);
+    broken.process(after.data(), 48000, -40.0);
+    check(std::abs(after.back()) < 1e-5f, "um infinito na entrada não trava o gate aberto");
 
     std::array<daw::Biquad, daw::maxSections> sections{};
     for (const auto& band : daw::ampTone(5.0, 5.0, 5.0)) {

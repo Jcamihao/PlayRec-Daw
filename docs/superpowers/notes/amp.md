@@ -42,7 +42,21 @@ Branch `feat/amp-nam`. Feito: motor, peça, janela do amp e efeito Gate (fatias 
 - Som de verdade, CPU, latência e estalos: nada foi tocado. Os desenhos com sinal e o "carregando" dos snapshots são fingidos.
 - Console, salvar/abrir projeto, desfazer/refazer e exportação com amp ou gate: não executados.
 - Cliques, arrastar arquivo, menus, seletor de arquivo, busca digitada e a carga em segundo plano rodando na tela: não exercitados.
-- As fatias que o contrato marca com revisor obrigatório (A3 motor, A6 thread de áudio) e a A9 (threads) não tiveram revisor separado.
+- A carga em segundo plano dentro do app (plugin com o laço de mensagens) não foi executada; só o `core/LatestJob.h` tem teste, com ThreadSanitizer.
+
+## Revisão de A3, A6 e A9
+
+Corrigido:
+- Cancelar (ou escolher outro modelo) esperava a thread na de mensagens: a tela travava durante a leitura. Agora `core/LatestJob.h` descarta o pedido sem esperar; só o destrutor do efeito espera.
+- Desfazer durante a carga era sobrescrito quando a carga terminava. Agora o resultado é descartado se o `nam_path` mudou.
+- `fx ir <id> ""` durante a primeira carga não a cancelava, e o modelo voltava.
+- Escolher o modelo que já está carregado marcava o projeto como alterado.
+- Gate: uma amostra infinita o deixava aberto até o reset.
+
+Limites que ficaram:
+- Fechar o app ou o projeto durante a leitura espera a etapa terminar.
+- Salvar durante a carga grava o modelo anterior.
+- Abrir projeto, desfazer/refazer e o console carregam na thread de mensagens; o console lê o arquivo duas vezes (valida e carrega), agora com a varredura nas duas.
 
 ## A1: pasta de modelos e lista com grupos
 

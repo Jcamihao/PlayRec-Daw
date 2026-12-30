@@ -1,8 +1,8 @@
 #pragma once
 
+#include "core/LatestJob.h"
 #include "core/RateBridge.h"
 
-#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -17,11 +17,7 @@ namespace daw {
 // Um modelo .nam carregado, rodando na taxa dele dentro de um fluxo em outra taxa.
 class AmpModel {
 public:
-    // Acompanha uma carga feita em outra thread: andamento de 0 a 100 e pedido de desistência.
-    struct LoadControl {
-        std::atomic<int> percent{0};
-        std::atomic<bool> cancel{false};
-    };
+    using LoadControl = daw::LoadControl;  // carga em outra thread: andamento e desistência
 
     static constexpr int kMaxBlock = 512;  // maior bloco por chamada de process
 

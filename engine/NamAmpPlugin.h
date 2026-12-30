@@ -11,7 +11,6 @@
 #include <functional>
 #include <memory>
 #include <string>
-#include <thread>
 #include <vector>
 
 // Interno ao engine/: não incluir de app/.
@@ -61,14 +60,16 @@ public:
 private:
     static constexpr int chunk = AmpModel::kMaxBlock;
 
-    // Uma carga em andamento. thread escreve model e error; a de mensagens só os lê depois do join.
-    struct Job {
-        std::thread thread;
-        AmpModel::LoadControl control;
-        juce::String path;
-        double rate = 0.0;
+    // O que a outra thread devolve.
+    struct Loaded {
         std::unique_ptr<AmpModel> model;
         std::string error;
+    };
+    // O pedido em andamento (só a thread de mensagens).
+    struct Request {
+        juce::String path;
+        juce::String previous;  // nam_path quando o pedido começou
+        double rate = 0.0;
         std::function<void()> commit;
     };
     struct Notifier : juce::AsyncUpdater {
@@ -96,8 +97,9 @@ private:
     float inGain_ = 1.0f, outGain_ = 1.0f;  // suavizados (linear)
     std::atomic<float> inDb_{-100.0f}, outDb_{-100.0f}, gateDb_{0.0f};  // entrada, depois do gate e ganho do gate
     std::atomic<unsigned> blocks_{0};
-    std::unique_ptr<Job> job_;
+    Request request_;
     Notifier notifier_;
+    LatestJob<Loaded> loader_;  // depois de notifier_: as threads dele o chamam
     std::atomic<bool> loading_{false};
     std::string loadError_;  // motivo da última carga em outra thread que falhou
 };

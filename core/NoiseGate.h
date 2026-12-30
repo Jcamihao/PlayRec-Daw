@@ -52,7 +52,10 @@ public:
         for (int i = 0; i < n; ++i) {
             float level = 0.0f;
             for (int c = 0; c < channels; ++c) {
-                level = std::max(level, std::abs(data[c][i]));
+                const float x = std::abs(data[c][i]);
+                if (std::isfinite(x)) {  // um infinito deixaria o gate aberto para sempre
+                    level = std::max(level, x);
+                }
             }
             envelope_ = std::max(level, envelope_ * (1.0f - decay_));
             if (envelope_ >= threshold) {

@@ -48,63 +48,58 @@ NamAmpPlugin::NamAmpPlugin(tracktion::PluginCreationInfo info) : tracktion::Plug
 
 NamAmpPlugin::~NamAmpPlugin()
 {
-    cancelLoad();
+    loader_.shutdown();  // espera as threads: nenhuma pode chamar o notifier_ depois
+    notifier_.cancelPendingUpdate();
     notifyListenersOfDeletion();
 }
 
 void NamAmpPlugin::startLoad(const juce::String& path, std::function<void()> commit)
 {
-    cancelLoad();
     loadError_.clear();
-    job_ = std::make_unique<Job>();
-    job_->path = path;
-    job_->rate = sampleRate_;
-    job_->commit = std::move(commit);
+    request_ = {path, state.getProperty(juce::Identifier("nam_path")).toString(), sampleRate_, std::move(commit)};
     notifier_.run = [this] { finishLoad(); };
     loading_ = true;
-    job_->thread = std::thread([job = job_.get(), notifier = &notifier_, file = pathOf(juce::File(path))] {
-        job->model = AmpModel::load(file, job->rate, job->error, &job->control);
-        notifier->triggerAsyncUpdate();
-    });
+    loader_.start(
+        [file = pathOf(juce::File(path)), rate = sampleRate_](LoadControl& control) {
+            Loaded loaded;
+            loaded.model = AmpModel::load(file, rate, loaded.error, &control);
+            return loaded;
+        },
+        [notifier = &notifier_] { notifier->triggerAsyncUpdate(); });
 }
 
+// Não espera a thread (a tela não trava na leitura de um modelo grande): o resultado dela é descartado.
 void NamAmpPlugin::cancelLoad()
 {
-    if (job_ == nullptr) {
-        return;
-    }
-    job_->control.cancel = true;
-    job_->thread.join();
-    notifier_.cancelPendingUpdate();
-    job_.reset();
+    loader_.cancel();
     loading_ = false;
 }
 
 void NamAmpPlugin::finishLoad()
 {
-    if (job_ == nullptr) {
-        return;
+    auto loaded = loader_.take();
+    if (!loaded) {
+        return;  // aviso de um pedido descartado
     }
-    job_->thread.join();
-    const auto job = std::move(job_);
     loading_ = false;
-    if (job->model == nullptr) {
-        loadError_ = job->error;
+    if (loaded->model == nullptr) {
+        loadError_ = loaded->error;
         return;
     }
-    if (!state.getParent().isValid()) {
-        return;  // o efeito saiu da cadeia enquanto carregava
+    // O efeito saiu da cadeia, ou o caminho mudou enquanto carregava (desfazer, por exemplo): não sobrescreve.
+    if (!state.getParent().isValid() || state.getProperty(juce::Identifier("nam_path")).toString() != request_.previous) {
+        return;
     }
-    job->commit();
-    loadedPath_ = job->path;
-    loadedRate_ = job->rate;
+    request_.commit();
+    loadedPath_ = request_.path;
+    loadedRate_ = request_.rate;
     error_.clear();
-    std::unique_ptr<AmpModel> next = std::move(job->model);
+    std::unique_ptr<AmpModel> next = std::move(loaded->model);
     {
         const juce::SpinLock::ScopedLockType lock(lock_);
         model_.swap(next);
     }
-    modelPath_ = job->path;
+    modelPath_ = request_.path;
     syncModel();  // a taxa pode ter mudado no meio
 }
 
@@ -112,10 +107,10 @@ ModelLoad NamAmpPlugin::loadState() const
 {
     ModelLoad load;
     load.error = loadError_;
-    if (job_ != nullptr) {
+    if (loader_.active()) {
         load.active = true;
-        load.percent = job_->control.percent;
-        load.path = toUtf8(job_->path);
+        load.percent = loader_.percent();
+        load.path = toUtf8(request_.path);
     }
     return load;
 }
