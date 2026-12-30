@@ -25,7 +25,7 @@ public:
 private:
     enum class Act {
         mute, solo, arm, fader, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
-        emptyMidi, emptyImport
+        emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle
     };
     struct Hit {
         juce::Rectangle<float> area;
@@ -42,6 +42,7 @@ private:
 
     float barX(double bars) const;
     void paintRow(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width);
+    void paintTrackHeader(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float shift);
     void paintClip(juce::Graphics& g, const TimelineView::ClipPaint& clip, Id track, float top, float height,
                    float offsetBars, bool compact);
     void paintEmpty(juce::Graphics& g, float width);

@@ -124,7 +124,7 @@ TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::mak
     viewport_.setViewedComponent(body_.get(), false);
     viewport_.setScrollBarsShown(true, false);
     addAndMakeVisible(viewport_);
-    headerPref_ = std::clamp(static_cast<float>(ThemeStore::instance().layoutWidth("cabecalho-largura", 340)), draw::kHeaderMinW,
+    headerPref_ = std::clamp(static_cast<float>(ThemeStore::instance().layoutWidth("cabecalho-largura", draw::kHeaderDefaultW)), draw::kHeaderMinW,
                              draw::kHeaderMaxW);
     headerW_ = headerPref_;
     edge_ = std::make_unique<HeaderEdge>(*this);
@@ -142,6 +142,7 @@ void TimelineView::refresh()
     const auto tracks = backend_.tracks().list();
     const auto clips = backend_.clips().list();
     const auto levels = backend_.levels().levels();
+    const bool noInput = backend_.devices().status().input.empty();
     std::vector<RowPaint> rows;
     std::map<Id, std::vector<ClipPaint>> clipsOf;
 
@@ -167,6 +168,8 @@ void TimelineView::refresh()
             row.muted = track.mute;
             row.solo = track.solo;
             row.armed = track.armed;
+            row.monitor = track.monitor;
+            row.noInput = noInput;
             row.hasInput = track.input.has_value();
             if (track.input) {
                 row.input = juce::String::fromUTF8(track.input->c_str());
@@ -900,6 +903,12 @@ void TimelineView::resizeTrack(Id track, float height)
 void TimelineView::setMute(Id track, bool muted)
 {
     report(backend_.mixer().setMute(track, muted));
+    refresh();
+}
+
+void TimelineView::setMonitor(Id track, MonitorMode mode)
+{
+    report(backend_.tracks().setMonitor(track, mode));
     refresh();
 }
 

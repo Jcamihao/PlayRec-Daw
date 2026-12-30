@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Id.h"
+#include "core/MonitorMode.h"
 #include "core/Status.h"
 #include "core/TrackKind.h"
 #include "ui/timeline/TimelineShapes.h"
@@ -59,6 +60,8 @@ public:
         bool muted = false;
         bool solo = false;
         bool armed = false;
+        MonitorMode monitor = MonitorMode::off;  // monitor de entrada
+        bool noInput = false;                    // sem canal de entrada aberto na placa (monitor apagado)
         bool hasInput = false;
         juce::String input;
         double gainDb = 0.0;
@@ -115,6 +118,7 @@ public:
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
 
     void setMute(Id track, bool muted);
+    void setMonitor(Id track, MonitorMode mode);
     void setSolo(Id track, bool solo);
     void arm(Id track, bool armed);
     bool setGain(Id track, double db, bool continuing);

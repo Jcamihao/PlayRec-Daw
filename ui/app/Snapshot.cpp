@@ -63,6 +63,9 @@ std::vector<Shot> shotList()
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
     }
+    // Cabeçalho da timeline nas três larguras do design (250 estreito, 480 largo; o padrão é a timeline acima).
+    shots.push_back({"espaco", 1920, 1080, Preview::none, "cabecalho-250", -1, 0, 0, 250});
+    shots.push_back({"espaco", 1920, 1080, Preview::none, "cabecalho-480", -1, 0, 0, 480});
     // Faixas com grupo, cor e vazio (1920x1080, tema espaço). Vazio por último: tira todas as faixas.
     shots.push_back({"espaco", 1920, 1080, Preview::groupOpen, "grupo-aberto"});
     shots.push_back({"espaco", 1920, 1080, Preview::groupCollapsed, "grupo-recolhido"});
