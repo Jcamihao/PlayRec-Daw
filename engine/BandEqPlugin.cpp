@@ -242,8 +242,8 @@ void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
     for (int ch = 0; ch < chans; ++ch) {
         data[ch] = fc.destBuffer->getWritePointer(ch, fc.bufferStartSample);
     }
-    // Suavização por bloco: 20 ms de constante de tempo, sem salto ao mudar parâmetro.
-    const double k = 1.0 - std::exp(-static_cast<double>(n) / (0.02 * sampleRate_));
+    // Suavização com constante de tempo de 20 ms, em passos de até 32 amostras: com o bloco inteiro
+    // de uma vez, o ganho saltaria vários dB por passo quando o dispositivo usa blocos grandes.
     for (auto& band : bands_) {
         const auto targetFreq = static_cast<double>(band->freq.getCurrentValue());
         const auto targetGain = static_cast<double>(band->gain.getCurrentValue());
@@ -253,17 +253,22 @@ void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
             band->smGain = targetGain;
             band->smQ = targetQ;
             band->primed = true;
-        } else {
+        }
+        auto s = settingsOf(*band);
+        for (int done = 0; done < n;) {
+            const int step = juce::jmin(32, n - done);
+            const double k = 1.0 - std::exp(-static_cast<double>(step) / (0.02 * sampleRate_));
             band->smFreq += (targetFreq - band->smFreq) * k;
             band->smGain += (targetGain - band->smGain) * k;
             band->smQ += (targetQ - band->smQ) * k;
+            s.freq = band->smFreq;
+            s.gainDb = band->smGain;
+            s.q = band->smQ;
+            band->filter.update(s, sampleRate_);
+            float* const part[2] = {chans > 0 ? data[0] + done : nullptr, chans > 1 ? data[1] + done : nullptr};
+            band->filter.process(part, chans, step);
+            done += step;
         }
-        auto s = settingsOf(*band);
-        s.freq = band->smFreq;
-        s.gainDb = band->smGain;
-        s.q = band->smQ;
-        band->filter.update(s, sampleRate_);
-        band->filter.process(data, chans, n);
     }
 }
 

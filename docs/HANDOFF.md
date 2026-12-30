@@ -4,23 +4,29 @@
 
 ## Ponto de retomada: efeitos (branch `feat/efeitos`)
 
-**Branch de trabalho**: `feat/efeitos`, criada de `2c846c0` (base `develop`). Não está no remoto e não foi mergeada. Pedido ao dono no fim.
+**Branch de trabalho**: `feat/efeitos`, tipo feat, criada de `2c846c0` (base `develop`). Enviada ao remoto, NÃO mergeada em `develop`.
+
+**Revisão concluída em 2026-12-30** (compilada com `build-fx.bat` e testada no Windows):
+- Redo perdido: a causa era o `fx add` não gravar os padrões no estado. O undo de um ajuste apagava a propriedade, o refresh do parâmetro a recriava dentro do histórico e o redo sumia. O `fx add` agora grava os padrões sem undo. `tests/fx_redo_test.py`: 420 ciclos ok, 0 falhas; sem a correção, 218 falhas.
+- Cauda do reverb: o `ReverbPlugin` do motor parava de processar quando um bloco saía quieto. Agora há `engine/DawReverbPlugin.h` (sem alterar third_party). Clique de 5 ms: pico 0,159 entre 0,05 e 0,5 s depois, 0,0055 até 1 s; antes, sem cauda. Bypass exato.
+- EQ de bandas: crossfade de 10 ms ao trocar tipo, inclinação ou ligada; suavização em passos de 32 amostras; recuperação de NaN (também no reverb). Automação de -12 dB em banda (eq3 e geq31): maior passo entre amostras igual ao do seno puro.
+- Para testar sem abrir dispositivo real: patch temporário só no clone Windows, em `DawEngineBehaviour` (`addSystemAudioIODeviceTypes` devolvendo `false`), removido e recompilado depois.
 
 **Feito e verificado no Windows** (clone `C:\Users\johnm\dev\myDAW-fx`, build `build-fx.bat`, testes em `C:\Users\johnm\dev\daw-test\fx`):
 - Efeitos internos do Tracktion: `eq` (4 bandas), `comp`, `reverb`, `delay`. Cadeia antes do fader; bypass (`fx off`) confere exato contra o original (diff 0).
 - EQs de bandas próprios: `eq3`, `eq5`, `geq10`, `geq15`, `geq31`. Por amostra: sino +12 dB no centro, Q 8 contra Q 0,5 (1 oitava fora: ~0 dB contra +7,4 dB), corta-graves 24 dB (-3,01 dB no corte, -24,1 dB a uma oitava), corta-agudos 48 dB (-3,01 dB no corte, -53 dB a uma oitava acima), notch Q 4 (-82 dB no centro), shelves (+3 dB no corner de 100 Hz, -3 dB no de 8 kHz), geq31 +12 dB em 1 kHz.
 - Automação de parâmetro de efeito (delay feedback): o export muda como esperado (energia tardia sobe).
 - Compressor: threshold 0,1 reduz o pico (0,354 para 0,233); threshold 0,9 não mexe.
-- Reverb com rajada de 0,2 s: cauda de 1,2 a 3,5 s; bypass sem cauda.
+- Reverb com rajada de 0,2 s: cauda de 1,2 a 3,5 s; bypass sem cauda (medido antes da troca para `DawReverbPlugin`).
 - Delay: eco em 1,3 s e repetição em 1,6 s com metade da amplitude.
 - Ordem (`fx mv`), `fx rm` com undo, `fx on/off` com undo, validação de valor e de posição.
 - Salvar e reabrir: ajustes persistem (verificado com feedback do delay e ganho de banda).
 - Core: `tests/eq_design_test.cpp` passa (0 falhas), com valores analíticos.
 
-**Problemas abertos (não resolvidos)**:
-1. **Redo perdido em alguns casos**: `fx set bN-gain 3`, `undo`, `redo` dá "nada para refazer" nas bandas 1 e 3 (shelves) do `eq3`; na banda 2 (sino) funciona. Com `save` entre o set e o undo funciona. Causa não encontrada (sequência sem save; possível interação de escrita pendente do `AutomatableParameter`/`CachedValue` com o UndoManager). Próximo passo: testar com `dispatchPendingMessages()` antes do `beginNewTransaction` em `EngineContext::beginChange`.
-2. **Reverb do motor corta a cauda em sons muito curtos** (`ReverbPlugin`, third_party): decisão do dono sobre patch no motor ou aceitar.
-3. Sem verificação: suavização sem clique (não medida: só a regra de 20 ms, sem teste de salto de amostra), tipo/inclinação/ligada sem rampa (podem dar clique), curva de resposta contra o áudio real, master sem efeitos, reprodução em tempo real (só export), grupo com efeito (não testado).
+**Limites e decisões**:
+1. Não verificado: reprodução em tempo real (só export), ouvido do dono, grupo com efeito, faixa mono, outras taxas de amostragem no export, clique no `fx on|off` (bypass do motor, sem rampa), curva de `fx resp` contra o áudio além de pontos isolados.
+2. Tipo, inclinação e ligada são lidos pela thread de áudio direto do `CachedValue` (sem atômico, como os plugins do próprio Tracktion). Na prática inofensivo, mas é uma corrida de dados formal.
+3. Master sem efeitos.
 4. Cortes de 24 e 48 dB usam Butterworth; o Q só vale no corte de 12 dB (decisão minha, ver README).
 5. geq15: escolha minha (um de cada dois terços ISO de 31,5 Hz a 20 kHz). Confirmar com o dono.
 

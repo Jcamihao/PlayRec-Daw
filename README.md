@@ -161,9 +161,11 @@ Cada banda de `eq3`, `eq5` e dos gráficos tem:
 Gráficos: padrão em sinos nas frequências ISO com Q pela largura da banda, ganho 0 (transparente).
 
 Limites conhecidos:
-- Tipo, inclinação e ligada mudam sem rampa: podem dar um clique. Frequência, ganho e Q têm suavização de 20 ms.
+- Frequência, ganho e Q têm suavização de 20 ms (em passos de 32 amostras). Trocar tipo, inclinação ou ligada faz um crossfade de 10 ms. `fx on|off` é o bypass do motor, sem rampa.
 - A curva de resposta (`fx resp`) é a do ajuste atual, não considera a suavização.
-- Reverb: o motor corta a cauda quando a entrada já está em silêncio e a saída cai abaixo de -78 dB (`ReverbPlugin` no third_party). Som muito curto (clique de 5 ms) perde a cauda quase de imediato; com uma rajada de 0,2 s a cauda dura segundos. Não corrigido, porque é o código do motor.
+- Reverb: usa o algoritmo e os parâmetros do `ReverbPlugin` do motor, em uma classe própria (`engine/DawReverbPlugin.h`, tipo `dawReverb`). O original parava de processar quando um bloco saía quieto, mesmo com eco ainda nos atrasos, e sons de poucos milissegundos perdiam a cauda. A cópia processa sempre.
+
+Testes: `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
 
 ## Takes e comp
 

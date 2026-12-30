@@ -2,6 +2,9 @@
 
 #include "engine/Conversions.h"
 
+#include <cmath>
+#include <cstring>
+
 // Interno ao engine/: não incluir de app/.
 namespace daw {
 // Reverb do Tracktion (mesmos parâmetros) sem o atalho dele para silêncio: o original para de
@@ -24,6 +27,7 @@ public:
         if (fc.destBuffer == nullptr) {
             return;
         }
+        const juce::ScopedNoDenormals noDenormals;
         juce::Reverb::Parameters params;
         params.roomSize = roomSizeParam->getCurrentValue();
         params.damping = dampParam->getCurrentValue();
@@ -36,10 +40,19 @@ public:
         }
         const int n = fc.bufferNumSamples;
         float* const left = fc.destBuffer->getWritePointer(0, fc.bufferStartSample);
+        float* right = nullptr;
         if (fc.destBuffer->getNumChannels() >= 2) {
-            reverb_.processStereo(left, fc.destBuffer->getWritePointer(1, fc.bufferStartSample), n);
+            for (int c = 2; c < fc.destBuffer->getNumChannels(); ++c) {
+                fc.destBuffer->clear(c, fc.bufferStartSample, n);  // como o original: só estéreo
+            }
+            right = fc.destBuffer->getWritePointer(1, fc.bufferStartSample);
+            reverb_.processStereo(left, right, n);
         } else {
             reverb_.processMono(left, n);
+        }
+        // NaN ou infinito na entrada ficaria preso nos atrasos para sempre.
+        if (n > 0 && (!std::isfinite(left[n - 1]) || (right != nullptr && !std::isfinite(right[n - 1])))) {
+            reverb_.reset();
         }
     }
 
