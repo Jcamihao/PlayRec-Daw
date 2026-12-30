@@ -158,6 +158,12 @@ bool writeSilence(const juce::File& file, double seconds)
     return writer->writeFromAudioSampleBuffer(silence, 0, samples);
 }
 
+// Arquivo do mudo: a duração entra no nome, para dois clipes com o mesmo nome nunca dividirem um WAV de outro tamanho.
+juce::File silenceFile(const juce::File& media, const char* name, double seconds)
+{
+    return media.getChildFile(juce::String::fromUTF8(name) + "-" + juce::String(seconds, 1) + "s.wav");
+}
+
 // Mudo do clipe: se o arquivo já existe (o exemplo voltando), não reescreve: o motor pode tê-lo aberto.
 bool ensureSilence(const juce::File& file, double seconds)
 {
@@ -203,7 +209,7 @@ void populateSessionSlots(Backend& backend, const juce::File& media)
             backend.session().addMidiClip(*id, slot.scene, daw::Beats{8.0});
             continue;
         }
-        const auto file = media.getChildFile(juce::String::fromUTF8(slot.clip) + ".wav");
+        const auto file = silenceFile(media, slot.clip, 2.5);
         if (!ensureSilence(file, 2.5) || !backend.session().importAudio(*id, slot.scene, toPath(file)).ok()) {
             std::cerr << "snapshot: slot " << slot.clip << " não importado" << std::endl;
         }
@@ -232,7 +238,7 @@ void addSessionTracks(Backend& backend, const juce::File& media)
     for (const int scene : {0, 1, 2, 3, 5, 6}) {
         backend.session().addMidiClip(pad.value(), scene, daw::Beats{8.0});
     }
-    const auto file = media.getChildFile(juce::String::fromUTF8("coro_refr\xc3\xa3o.wav"));
+    const auto file = silenceFile(media, "coro_refr\xc3\xa3o", 2.5);
     if (ensureSilence(file, 2.5)) {
         for (const int scene : {2, 5}) {
             backend.session().importAudio(choir.value(), scene, toPath(file));
@@ -345,7 +351,7 @@ void populateSampleProject(Backend& backend, const juce::File& media)
                 backend.clips().addMidi(id, at, length);
                 continue;
             }
-            const auto file = media.getChildFile(juce::String::fromUTF8(clip.name) + ".wav");
+            const auto file = silenceFile(media, clip.name, clip.bars * 2.5);
             if (!ensureSilence(file, clip.bars * 2.5) || !backend.clips().importAudio(id, toPath(file), at).ok()) {
                 std::cerr << "snapshot: clipe " << clip.name << " não importado" << std::endl;
             }
