@@ -78,7 +78,7 @@ Portar: `FolhaEq5.dc.html`, `Efeito.dc.html` (`EF['EQ 5']`). Editar: `ui/fx/FxMo
 | b4-freq | Freq. 4 | hz | 20..20000 | 3500 | 3200 | sim | não |
 | b5-freq | Freq. 5 | hz | 20..20000 | 10000 | 11000 | sim | não |
 
-Atenção: janela com 2 linhas mede 602 px sem desenho; conferir em 1280x720. Motor é ±12 dB (design ±15). Curva fica para S08.
+Atenção: janela com 2 linhas mede 474 px sem desenho; conferir em 1280x720. Motor é ±12 dB (design ±15). Curva fica para S08.
 
 ## S02 eq3 (Haiku)
 Portar: `FolhaEq3.dc.html`. `Spec{EffectKind::eq3, "EQ 3", "Mais presença", Graph::none, ..., {}, false, 0}`.
