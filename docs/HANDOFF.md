@@ -4,6 +4,27 @@
 
 ## Ponto de retomada imediato
 
+BLOQUEADO (2026-12-30): ASIO sem SDK separado com JUCE 8.0.13 não compila com o Tracktion 3.2 atual. Nada de ASIO foi commitado; o submódulo `third_party/JUCE` continua em 8.0.6 (commit `19edd53`), e o CMake continua com `DAW_ASIO` OFF e `DAW_ASIO_SDK_DIR`.
+
+Verificado: a tag `8.0.13` existe no remoto (commit `7c9d378`) e traz os headers ASIO no próprio JUCE (`modules/juce_audio_devices/native/asio/asio.h` e `iasiodrv.h`, fonte bundled, GPLv3, conforme `CHANGE_LIST.md` e `BREAKING_CHANGES.md`). Com `JUCE_ASIO=1` e sem SDK externo, o JUCE usa esses headers.
+
+Build Windows com JUCE 8.0.13 (cópia `C:\Users\johnm\dev\myDAW-asio`, via `build-asio.bat`): falhou no `daw_engine` (Tracktion 3.2.0, commit `0a5f4e6`). Erros exatos, únicos:
+- `tracktion_engine/modules/tracktion_engine/audio_files/formats/tracktion_FloatAudioFileFormat.h(40,30)`: C3668, `createWriterFor` com `override` que não substitui nada. Também C2259 (classe abstrata) em `tracktion_AudioFormatManager.cpp(64,43)`, `(64,59)`, `(84,44)`, `(90,51)`. Motivo: JUCE mudou `AudioFormat::createWriterFor` (BREAKING_CHANGES linha 522).
+- `tracktion_PluginScanHelpers.h(181,29)` e `plugins/tracktion_PluginManager.cpp(73,25)`: C2280, `AudioPluginFormatManager::addDefaultFormats()` removido (BREAKING_CHANGES linha 383; trocado por `addDefaultFormatsToManager()`).
+- `plugins/external/tracktion_ExternalPlugin.cpp(961,21)`: C2664, `AudioProcessor::updateTrackProperties` não aceita a initializer list (`TrackProperties` mudou, BREAKING_CHANGES linhas 361 e 679).
+
+Decisão: parado, conforme pedido. Sem patch em `third_party`. Não remendei o Tracktion. Patch do CMake (com ASIO ON no Windows, sem SDK) guardado fora do repo, para reaplicar quando o motor for compatível.
+
+Caminhos para o dono escolher:
+1. Subir o Tracktion para uma versão compatível com JUCE 8.0.11+ (não verificado se existe). Recomendado: é o único caminho que mantém o JUCE atual e ASIO sem SDK separado.
+2. Ficar no JUCE 8.0.6 e usar ASIO com SDK baixado pela Steinberg, aceitando a licença (caminho antigo do README). Exige decisão de licença do dono.
+
+NÃO verificado: o exit code do `build-asio.bat` (o log para sem o resumo do MSBuild; o `echo` do wrapper mascarou o código). Os erros acima são reais no log.
+
+Verificado nesta rodada: testes de core `audio_setup_test`, `monitor_gate_test` e `monitor_block_test` passaram no WSL (`-Wall -Wextra -Werror`).
+
+Estado anterior (ainda válido, sem o ASIO):
+
 Baixa latência, item 28 do roadmap (branch `feat/baixa-latencia`, criada a partir de `feat/monitor`). Estado: código pronto e build Windows verde (`C:\Users\johnm\dev\myDAW-asio\build-asio`, exit 0). Teste do core verde no Windows (MSVC /W4 /WX) e no WSL.
 
 O que foi feito:
