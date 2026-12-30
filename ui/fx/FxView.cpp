@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstring>
 
+#include "ui/fx/AmpModels.h"
+
 namespace daw::ui {
 namespace {
 constexpr int kWindowWidth = 720;
@@ -888,15 +890,66 @@ FxView::AmpAreas FxView::ampAreas() const
 }
 
 // Os .nam da mesma pasta do modelo atual, em ordem de nome.
+// Pasta de modelos do amp: Documentos/PlayRec DAW/Modelos.
+static juce::File ampLibrary()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(nam::kLibraryFolder);
+}
+
+// Lista das setas e do menu: a biblioteca inteira (sem modelo, ou modelo dentro dela); fora dela, os .nam da pasta do modelo.
 juce::Array<juce::File> FxView::siblingModels() const
 {
     juce::Array<juce::File> files;
     const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
-    if (!irPath_.empty() && current.getParentDirectory().isDirectory()) {
+    const juce::File library = ampLibrary();
+    if (irPath_.empty() || current.isAChildOf(library)) {
+        const auto root = library.getFullPathName().toStdString();
+        std::vector<nam::ModelItem> items;
+        for (const auto& file : library.findChildFiles(juce::File::findFiles, true, "*.nam")) {
+            if (const auto item = nam::makeItem(root, file.getFullPathName().toStdString())) {
+                items.push_back(*item);
+            }
+        }
+        for (const auto& item : nam::ordered(items)) {
+            files.add(juce::File{juce::String::fromUTF8(item.path.c_str())});
+        }
+    } else if (current.getParentDirectory().isDirectory()) {
         files = current.getParentDirectory().findChildFiles(juce::File::findFiles, false, "*.nam");
         files.sort();
     }
     return files;
+}
+
+// Menu dos modelos: com subpastas, cada grupo tem um título; o modelo atual vem marcado.
+void FxView::showModelMenu(const juce::Array<juce::File>& files)
+{
+    const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
+    const auto root = ampLibrary().getFullPathName().toStdString();
+    const auto groupOf = [&root](const juce::File& file) {
+        const auto item = nam::makeItem(root, file.getFullPathName().toStdString());
+        return item ? item->group : std::string{};
+    };
+    bool grouped = false;
+    for (const auto& file : files) {
+        grouped = grouped || !groupOf(file).empty();
+    }
+    juce::PopupMenu menu;
+    std::string shown;
+    for (int i = 0; i < files.size(); ++i) {
+        const std::string group = groupOf(files[i]);
+        if (grouped && group != shown) {
+            if (!group.empty()) {
+                menu.addSectionHeader(juce::String::fromUTF8(group.c_str()));
+            }
+            shown = group;
+        }
+        menu.addItem(i + 1, files[i].getFileName(), true, files[i] == current);
+    }
+    menu.showMenuAsync({}, [safe = juce::Component::SafePointer<FxView>(this), files](int id) {
+        if (safe != nullptr && id > 0) {
+            safe->setFile(files[id - 1]);
+        }
+    });
 }
 
 bool FxView::ampClick(juce::Point<float> p)
@@ -905,6 +958,10 @@ bool FxView::ampClick(juce::Point<float> p)
     if (irState_ == fx::IrState::empty) {
         if (!a.box.contains(p)) {
             return false;
+        }
+        if (a.load.contains(p) && !siblingModels().isEmpty()) {  // botão "Lista": a biblioteca
+            showModelMenu(siblingModels());
+            return true;
         }
         chooseFile();
         return true;
@@ -923,15 +980,7 @@ bool FxView::ampClick(juce::Point<float> p)
         return true;
     }
     if (a.name.contains(p) && !files.isEmpty()) {
-        juce::PopupMenu menu;
-        for (int i = 0; i < files.size(); ++i) {
-            menu.addItem(i + 1, files[i].getFileName(), true, files[i] == current);
-        }
-        menu.showMenuAsync({}, [safe = juce::Component::SafePointer<FxView>(this), files](int id) {
-            if (safe != nullptr && id > 0) {
-                safe->setFile(files[id - 1]);
-            }
-        });
+        showModelMenu(files);
         return true;
     }
     return false;
@@ -965,9 +1014,10 @@ void FxView::paintAmp(juce::Graphics& g) const
         juce::PathStrokeType{1.0f}.createDashedStroke(dashed, frame, dashes, 2);
         g.setColour(token("controle-ativo"));
         g.fillPath(dashed);
-        icon(a.box.getCentreX() - 56.0f, a.box.getCentreY() - 5.5f);
-        draw::drawText(g, "Carregar .nam", a.box.withTrimmedLeft(16.0f), fonts::text(13.0f, 700), token("texto"),
-                       juce::Justification::centred);
+        icon(a.box.getX() + 16.0f, a.box.getCentreY() - 5.5f);
+        draw::drawText(g, "Carregar .nam", a.box.withTrimmedLeft(37.0f).withTrimmedRight(78.0f), fonts::text(13.0f, 700),
+                       token("texto"), juce::Justification::centredLeft);
+        button(a.load, "Lista");
     } else {
         if (bad) {
             g.setColour(token("aviso"));

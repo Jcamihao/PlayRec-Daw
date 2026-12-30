@@ -85,6 +85,7 @@ private:
     };
     AmpAreas ampAreas() const;
     juce::Array<juce::File> siblingModels() const;
+    void showModelMenu(const juce::Array<juce::File>& files);
     bool ampClick(juce::Point<float> p);
     void paintAmp(juce::Graphics& g) const;
     void chooseFile();

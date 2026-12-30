@@ -45,3 +45,22 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - Console do efeito, salvar/abrir projeto, desfazer/refazer e exportação com o amp: não executados.
 - Cliques, soltar arquivo, lista, setas e seletor de arquivo na tela: não exercitados.
 - Estados "modelo não encontrado" e "inválido" na tela: sem snapshot.
+
+## A1: pasta de modelos e lista com grupos
+
+- Biblioteca: `Documentos/PlayRec DAW/Modelos` (`nam::kLibraryFolder`). Subpasta vira grupo (aninhada: "A/B"); raiz primeiro; ordem sem diferença de maiúscula.
+- Lógica pura em `ui/fx/AmpModels.h` (sem JUCE), teste em `tests/amp_models_test.cpp`.
+- `FxView::siblingModels`: sem modelo ou modelo dentro da biblioteca, lista a biblioteca inteira; fora dela, os .nam da pasta do modelo (como antes).
+- Menu do nome (`FxView::showModelMenu`): título por grupo quando há subpasta.
+- Sem modelo: botão "Lista" no lugar de "Carregar" (abre o menu da biblioteca; sem arquivos, cai em "Carregar .nam").
+
+### Verificado
+
+- Testes C++ em `tests/*.cpp` verdes (g++ -std=c++20 -Wall -Wextra -Werror).
+- Build Windows `build-amp.bat`: EXIT=0.
+- Snapshot `fx-amp-cadeia.png` (sem modelo): "Lista" aparece, sem sobreposição com "Carregar .nam".
+
+### Não verificado
+
+- Menu com grupos e setas com biblioteca cheia: não exercitados na tela.
+- Ordem de grupos e busca com acento: ASCII apenas (sem ICU).
