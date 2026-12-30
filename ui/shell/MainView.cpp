@@ -132,6 +132,14 @@ MainView::MainView(Backend& backend) : backend_(backend)
     navigator_.onResize = [this](int width) { setNavigatorWidth(width, false); };
     navigator_.onResizeEnd = [this] { setNavigatorWidth(navWidth_, true); };
     navigator_.onResetWidth = [this] { setNavigatorWidth(Navigator::kWidth, true); };
+    timbres_ = std::make_unique<TimbresPanel>(backend_.timbres());
+    timbres_->onStatus = [this](const daw::Status& status) { reportStatus(status); };
+    timbres_->onClearSearch = [this] {
+        navigator_.setSearchText({});
+        timbres_->setSearch({});
+    };
+    navigator_.setCategoryPanel(Navigator::kTimbresCategory, *timbres_);
+    navigator_.onSearch = [this](const juce::String& text) { timbres_->setSearch(text); };
     projectMenu_.onPick = [this](int id) { onMenuPick(id); };
     themePicker_.onClose = [this] { closePopovers(); };
 

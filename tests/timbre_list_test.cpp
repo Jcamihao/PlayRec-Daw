@@ -1,0 +1,87 @@
+// Regras da lista do navegador de timbres (sem JUCE). Compilar: g++ -std=c++20 -Wall -Wextra -Werror -I. tests/timbre_list_test.cpp
+#include "ui/shell/timbres/TimbreList.h"
+
+#include <cstdlib>
+#include <iostream>
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const char* what)
+{
+    if (!ok) {
+        ++failures;
+        std::cerr << "FALHOU: " << what << '\n';
+    }
+}
+
+daw::TimbreInfo timbre(const char* id, const char* name, const char* group, bool favorite)
+{
+    daw::TimbreInfo t;
+    t.id = id;
+    t.name = name;
+    t.group = group;
+    t.favorite = favorite;
+    return t;
+}
+
+const std::vector<daw::TimbreInfo> library{
+    timbre("a", "Violão de praia", "Violão", true),
+    timbre("b", "Dedilhado seco", "Violão", false),
+    timbre("c", "Base de estrada", "Guitarra", true),
+    timbre("d", "Solo sujo", "Guitarra", false),
+    timbre("e", "Piano de igreja", "Piano", true),
+};
+}  // namespace
+
+int main()
+{
+    using namespace daw::ui::timbres;
+
+    // Busca ignora caixa, acento e espaços nas pontas.
+    ListState s;
+    s.search = "  VIOLAO ";
+    check(visibleTimbres(library, s).size() == 1, "busca sem acento acha Violão de praia");
+    s.search = "piano";
+    check(visibleTimbres(library, s).size() == 1, "busca acha Piano de igreja");
+    s.search = "   ";
+    check(!searching(s) && visibleTimbres(library, s).size() == library.size(), "busca só de espaços = sem busca");
+
+    // Favoritos filtram por estrela.
+    ListState f;
+    f.favoritesOnly = true;
+    check(visibleTimbres(library, f).size() == 3, "favoritos: três estrelas");
+
+    // Sem filtro: quatro grupos, mesmo vazio o grupo aparece.
+    ListState none;
+    const auto all = groupsOf(library, none, {});
+    check(all.size() == 4, "sem filtro: quatro grupos");
+    check(all[3].name == "Outros" && all[3].shown.empty(), "grupo Outros aparece vazio");
+
+    // Busca: só grupos com resultado, e todos abertos mesmo recolhidos à mão.
+    ListState b;
+    b.search = "solo";
+    const auto searchGroups = groupsOf(library, b, {"Guitarra"});
+    check(searchGroups.size() == 1 && searchGroups[0].name == "Guitarra", "busca: só o grupo com resultado");
+    check(!searchGroups.empty() && searchGroups[0].open, "busca abre grupo recolhido");
+
+    // Favoritos: grupo sem favorito some; recolhido à mão continua fechado sem busca.
+    ListState fav;
+    fav.favoritesOnly = true;
+    const auto favGroups = groupsOf(library, fav, {"Violão"});
+    check(favGroups.size() == 3, "favoritos: três grupos com estrela");
+    check(!favGroups.empty() && !favGroups[0].open && favGroups[0].shown.size() == 1, "recolhido sem busca: fechado, com 1");
+
+    // Estados vazios.
+    check(emptyStateOf(0, 0, none) == Empty::noTimbres, "sem timbre nenhum");
+    check(emptyStateOf(5, 0, b) == Empty::noSearch, "busca sem resultado");
+    ListState fav2;
+    fav2.favoritesOnly = true;
+    check(emptyStateOf(5, 0, fav2) == Empty::noFavorites, "favoritos sem resultado");
+    check(emptyStateOf(5, 1, fav2) == Empty::none, "com resultado não é vazio");
+
+    if (failures == 0) {
+        std::cout << "timbre_list_test: ok\n";
+    }
+    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}

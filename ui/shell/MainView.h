@@ -7,6 +7,7 @@
 #include "ui/shell/CentralView.h"
 #include "ui/shell/Navigator.h"
 #include "ui/shell/ThemePicker.h"
+#include "ui/shell/timbres/TimbresPanel.h"
 #include "ui/shell/TitleRow.h"
 #include "ui/transport/TransportBar.h"
 #include "ui/widgets/Banner.h"
@@ -96,6 +97,7 @@ private:
     TitleRow title_;
     TransportBar bar_;
     Navigator navigator_;
+    std::unique_ptr<TimbresPanel> timbres_;  // categoria Timbres do navegador; depois do navegador (sai antes dele)
     CentralView central_{backend_};
     BottomPanel panel_{backend_, central_.timeline()};
     Banner statusBanner_{Banner::Kind::status};

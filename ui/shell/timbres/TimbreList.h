@@ -1,0 +1,102 @@
+#pragma once
+
+// Lista do navegador de timbres: busca, favoritos, grupos e estado vazio. Sem JUCE: testada em tests/timbre_list_test.cpp.
+#include "core/Timbre.h"
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace daw::ui::timbres {
+struct ListState {
+    std::string search;  // o texto como foi digitado
+    bool favoritesOnly = false;
+};
+
+// Busca pronta para comparar: sem espaços nas pontas, sem caixa e sem acento. Vazio = sem busca.
+inline std::string searchKey(std::string_view search)
+{
+    while (!search.empty() && search.front() == ' ') search.remove_prefix(1);
+    while (!search.empty() && search.back() == ' ') search.remove_suffix(1);
+    return foldName(search);
+}
+
+inline bool searching(const ListState& state)
+{
+    return !searchKey(state.search).empty();
+}
+
+// Um timbre aparece se passa pelo filtro de favoritos e o nome contém a busca.
+inline bool shows(const TimbreInfo& timbre, const ListState& state)
+{
+    if (state.favoritesOnly && !timbre.favorite) {
+        return false;
+    }
+    const auto key = searchKey(state.search);
+    return key.empty() || foldName(timbre.name).find(key) != std::string::npos;
+}
+
+inline std::vector<TimbreInfo> visibleTimbres(const std::vector<TimbreInfo>& all, const ListState& state)
+{
+    std::vector<TimbreInfo> out;
+    for (const auto& timbre : all) {
+        if (shows(timbre, state)) {
+            out.push_back(timbre);
+        }
+    }
+    return out;
+}
+
+struct Group {
+    std::string name;
+    std::vector<TimbreInfo> shown;  // já filtrados, na ordem do motor (nome)
+    bool open = true;
+};
+
+inline bool isCollapsed(const std::vector<std::string>& collapsed, const std::string& group)
+{
+    for (const auto& name : collapsed) {
+        if (name == group) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Os quatro grupos na ordem do navegador. Sem filtro, aparecem todos (se há timbres); com busca ou favoritos,
+// só os que têm resultado. Com busca, todos abrem; sem busca, abre o que não foi recolhido à mão.
+inline std::vector<Group> groupsOf(const std::vector<TimbreInfo>& all, const ListState& state,
+                                   const std::vector<std::string>& collapsed)
+{
+    const bool filtered = searching(state) || state.favoritesOnly;
+    std::vector<Group> out;
+    for (const char* name : kTimbreGroups) {
+        Group group{name, {}, false};
+        for (const auto& timbre : all) {
+            if (timbre.group == name && shows(timbre, state)) {
+                group.shown.push_back(timbre);
+            }
+        }
+        group.open = searching(state) || !isCollapsed(collapsed, name);
+        if (filtered ? !group.shown.empty() : !all.empty()) {
+            out.push_back(std::move(group));
+        }
+    }
+    return out;
+}
+
+enum class Empty { none, noTimbres, noSearch, noFavorites };
+
+// Estado vazio: nenhum timbre na pasta, ou nenhum resultado para a busca ou para os favoritos.
+inline Empty emptyStateOf(std::size_t total, std::size_t shown, const ListState& state)
+{
+    if (shown > 0) {
+        return Empty::none;
+    }
+    if (total == 0) {
+        return Empty::noTimbres;
+    }
+    return searching(state) ? Empty::noSearch : Empty::noFavorites;
+}
+}  // namespace daw::ui::timbres

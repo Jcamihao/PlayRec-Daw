@@ -25,8 +25,8 @@ struct CategorySpec {
     Icon icon;
 };
 
-constexpr std::array<CategorySpec, 7> kCategories{{{"Todos", Icon::all}, {"Plugins VST", Icon::plug},
-    {"Instrumentos", Icon::instrument}, {"Efeitos", Icon::effect}, {"Samples", Icon::sample},
+constexpr std::array<CategorySpec, 8> kCategories{{{"Todos", Icon::all}, {"Plugins VST", Icon::plug},
+    {"Instrumentos", Icon::instrument}, {"Efeitos", Icon::effect}, {"Timbres", Icon::timbre}, {"Samples", Icon::sample},
     {"Clipes", Icon::clip}, {"Projetos", Icon::file}}};
 }  // namespace
 
@@ -120,6 +120,19 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
         }
     };
     addAndMakeVisible(toggle_);
+    search_.setTextToShowWhenEmpty("Buscar", token("texto-apoio"));
+    search_.setFont(fonts::text(13.0f, 500));
+    search_.setColour(juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
+    search_.setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+    search_.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+    search_.setColour(juce::TextEditor::textColourId, token("texto"));
+    search_.setBorder(juce::BorderSize<int>{0, 0, 0, 0});
+    search_.onTextChange = [this] {
+        if (onSearch) {
+            onSearch(search_.getText());
+        }
+    };
+    addAndMakeVisible(search_);
     edge_ = std::make_unique<Edge>(*this);
     addAndMakeVisible(*edge_);
     for (auto* button : {&addFolder_, &scan_}) {
@@ -189,6 +202,24 @@ void Navigator::setLayout(bool open, bool narrow)
     repaint();
 }
 
+void Navigator::setCategoryPanel(int category, juce::Component& panel)
+{
+    panelCategory_ = category;
+    panel_ = &panel;
+    addChildComponent(panel);
+    resized();
+}
+
+void Navigator::setSearchText(const juce::String& text)
+{
+    search_.setText(text, juce::dontSendNotification);
+}
+
+bool Navigator::showingPanel() const
+{
+    return open_ && panel_ != nullptr && selected_ == panelCategory_;
+}
+
 void Navigator::select(int index)
 {
     selected_ = index;
@@ -212,9 +243,6 @@ void Navigator::paint(juce::Graphics& g)
         g.setColour(token("borda"));
         g.drawRoundedRectangle(field.reduced(0.5f), 2.0f, 1.0f);
         drawIcon(g, Icon::search, {field.getX() + 10.0f, field.getY() + 9.0f, 14.0f, 14.0f}, token("texto-apoio"));
-        g.setColour(token("texto-apoio"));
-        g.setFont(fonts::text(13.0f, 500));
-        g.drawText("Buscar", field.withTrimmedLeft(32.0f), juce::Justification::centredLeft, false);
     }
 
     g.setColour(token("borda"));
@@ -269,6 +297,9 @@ void Navigator::paint(juce::Graphics& g)
     g.setColour(token("texto"));
     g.setFont(fonts::title(16.0f));
     g.drawText(kCategories[static_cast<size_t>(selected_)].name, header.withTrimmedLeft(10), juce::Justification::centredLeft, true);
+    if (showingPanel()) {
+        return;  // o conteúdo da categoria é um componente próprio
+    }
 
     // Estado vazio, acima dos botões que resized() posicionou.
     const auto text = content.reduced(20, 0).toFloat();
@@ -292,6 +323,14 @@ void Navigator::resized()
     const bool labelled = open_ && !narrow_;
     edge_->setBounds(w - 6, 0, 6, getHeight());
     edge_->setVisible(open_);
+    const int fieldWidth = w - 8 - 8 - 28 - 6;
+    search_.setBounds(open_ ? juce::Rectangle<int>{40, 11, std::max(0, fieldWidth - 36), 26} : juce::Rectangle<int>{});
+    search_.setVisible(open_);
+    if (panel_ != nullptr) {
+        const int top = kHeaderHeight + kContentHeaderHeight;
+        panel_->setBounds(rail, top, std::max(0, w - rail - 1), std::max(0, getHeight() - top));
+        panel_->setVisible(showingPanel());
+    }
     toggle_.setBounds(open_ ? juce::Rectangle<int>{w - 36, 8, 28, 32} : juce::Rectangle<int>{(w - 32) / 2, 8, 32, 32});
     const int categoryHeight = labelled ? 48 : 38;
     int y = kHeaderHeight + 6;

@@ -33,3 +33,16 @@ Branch `feat/timbres`. Feito: motor, porta, console e testes. Telas não feitas:
 
 - Os nomes dos plugins vêm do motor. A tela usa `TimbrePlugin::kind` para mostrar o mesmo rótulo da cadeia.
 - "Falta plugin" também vale para arquivo ausente (modelo, IR ou sample); `missingFile` diz qual.
+
+## T1 navegador: lista de timbres
+
+- Feito: categoria "Timbres" no navegador (depois de Efeitos), busca (faixa do navegador), favoritos, grupos que abrem e fecham,
+  estrela, aviso de ausente, cadeia do selecionado (clique não toca o som), estados vazios; "Limpar" e "Mostrar todos" funcionam.
+- Arquivos: `ui/shell/timbres/TimbreList.h` (regra pura), `ui/shell/timbres/TimbresPanel.{h,cpp}`, `ui/shell/Navigator.*`,
+  `ui/shell/MainView.*`, `ui/widgets/Icons.*` (ícones timbre e estrela vazia), `tests/timbre_list_test.cpp`.
+- Teste: `g++ -std=c++20 -Wall -Wextra -Werror -I. tests/timbre_list_test.cpp` -> ok.
+- Build Windows (build-timbres.bat): EXIT=0.
+- Não verificado: visual contra o mockup (sem cena de snapshot para timbres ainda); "+ Salvar" e "Aplicar" só desenhados (ligados na T3);
+  a lista é relida ao abrir a categoria e após favoritar, não ao mudar o projeto; rótulo do plugin usa o tipo cru (`kind`).
+- Diferenças do design (provisórias): texto do botão de estado vazio "Salvar a cadeia da faixa" (sem nome da faixa, que vem na T3);
+  contagem no cabeçalho da lista não desenhada; sem navegação por setas.
