@@ -101,5 +101,6 @@ private:
     std::string irPath_;
     std::string irError_;
     std::unique_ptr<juce::FileChooser> chooser_;
+    std::vector<double> response_;  // dB de cada frequência de fx::eqFreqs() (EQ), lido do motor
 };
 }  // namespace daw::ui

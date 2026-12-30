@@ -151,6 +151,16 @@ int main()
         check(ok, "preset Limpeza geral: tipos e todas ligadas");
     }
 
+    check(eqFreqs().size() == 150 && near(eqFreqs().front(), 20.0) && near(eqFreqs().back(), 20000.0), "150 frequências de 20 Hz a 20 kHz");
+    check(near(eqFreqToX(20.0), 0.0) && near(eqFreqToX(20000.0), 1.0) && near(eqFreqToX(1000.0), std::log10(50.0) / 3.0),
+          "eixo de frequência em log");
+    check(near(eqDbToY(0.0), 0.5) && near(eqDbToY(16.0), 0.0) && near(eqDbToY(-16.0), 1.0) && near(eqDbToY(40.0), 0.0) &&
+              near(eqDbToY(-40.0), 1.0),
+          "eixo de dB de +16 a -16, limitado");
+    check(specOf(daw::EffectKind::eq5)->graph == Graph::eqResponse && specOf(daw::EffectKind::eq3)->graph == Graph::eqResponse &&
+              specOf(daw::EffectKind::eq8)->graph == Graph::eqResponse,
+          "EQ 3, 5 e 8 têm curva de resposta");
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }

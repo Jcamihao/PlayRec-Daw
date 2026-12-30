@@ -185,6 +185,11 @@ bool FxView::refresh()
             }
         }
     }
+    if (spec_.graph == fx::Graph::eqResponse) {
+        if (const auto curve = backend_.effects().response(effect_, 48000.0, fx::eqFreqs()); curve.ok()) {
+            response_ = curve.value();
+        }
+    }
     if (spec_.graph == fx::Graph::file) {
         if (const auto ir = backend_.effects().ir(effect_); ir.ok()) {
             irPath_ = ir.value().path;
@@ -451,6 +456,8 @@ void FxView::paint(juce::Graphics& g)
         }
         else if (spec_.graph == fx::Graph::file) {
             paintFile(g);
+        } else if (spec_.graph == fx::Graph::eqResponse) {
+            fxgraph::eqResponseCurve(g, {9.0f, 67.0f, 702.0f, 204.0f}, response_, on_, false);
         }
         if (spec_.typeButtons) {
             paintTypes(g);
@@ -497,6 +504,9 @@ void FxView::paint(juce::Graphics& g)
     }
     if (spec_.graph == fx::Graph::file) {
         paintFile(g);
+    }
+    if (spec_.graph == fx::Graph::eqResponse) {
+        fxgraph::eqResponseCurve(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, response_, on_, true);
     }
     if (spec_.meter) {
         const int slot = shownCount(spec_);

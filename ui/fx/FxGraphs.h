@@ -6,12 +6,16 @@
 
 #include <array>
 #include <cstddef>
+#include <vector>
 
 // Desenhos grandes dos efeitos. Um Graph novo ganha a sua função aqui.
 namespace daw::ui::fxgraph {
 // Curva entrada x saída. full = peça da cadeia (com rótulos dos eixos).
 void compressorCurve(juce::Graphics& g, juce::Rectangle<float> area, double thresholdDb, double ratio, bool on,
                      double inputDb, bool card);
+
+// Curva de resposta dos EQs: db nas frequências de fx::eqFreqs(); eixo de +16 a -16 dB. card = peça da cadeia.
+void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card);
 
 // Últimos ~3 s de nível de entrada e saída, em dB.
 struct History {

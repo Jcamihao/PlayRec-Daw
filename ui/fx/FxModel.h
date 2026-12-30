@@ -19,7 +19,7 @@ enum class Unit { db, ratio, ms, hz, percent, cutHz, q };  // q: fator Q do filt
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
-enum class Graph { none, compressor, drive, file };  // file: área do arquivo do gabinete IR
+enum class Graph { none, compressor, drive, file, eqResponse };  // file: área do arquivo do gabinete IR; eqResponse: curva dos EQs
 
 struct Control {
     const char* key;    // chave em IEffects::params
@@ -210,6 +210,33 @@ inline std::array<BandAjuste, kEqBands> eq8Preset()
     return out;
 }
 
+// Curva de resposta dos EQs: 150 frequências em log de 20 Hz a 20 kHz; eixo de dB de +16 (em cima) a -16 (embaixo).
+inline constexpr std::size_t kEqPoints = 150;
+
+inline const std::vector<double>& eqFreqs()
+{
+    static const std::vector<double> freqs = [] {
+        std::vector<double> out;
+        for (std::size_t i = 0; i < kEqPoints; ++i) {
+            out.push_back(20.0 * std::pow(1000.0, static_cast<double>(i) / static_cast<double>(kEqPoints - 1)));
+        }
+        return out;
+    }();
+    return freqs;
+}
+
+// Posição de 0 a 1 no eixo de frequência: 0 em 20 Hz, 1 em 20 kHz.
+inline double eqFreqToX(double freq)
+{
+    return std::log10(freq / 20.0) / 3.0;
+}
+
+// Posição de 0 a 1 no eixo de dB: 0 em +16, 0,5 em 0 dB, 1 em -16; fora da faixa, limitada.
+inline double eqDbToY(double db)
+{
+    return std::clamp((16.0 - db) / 32.0, 0.0, 1.0);
+}
+
 inline const std::vector<Spec>& fxSpecs()
 {
     static const std::vector<Spec> specs{
@@ -221,7 +248,7 @@ inline const std::vector<Spec>& fxSpecs()
           {"output-gain", "Ganho de saída", Unit::db, -10.0, 24.0, 0.0, 4.0, false, true, Map::identity, "Ganho"}},
          {0, 1, 4, 2, 3},
          true},
-        {EffectKind::eq5, "EQ 5", "Voz limpa", Graph::none,
+        {EffectKind::eq5, "EQ 5", "Voz limpa", Graph::eqResponse,
          {{"b1-gain", "Grave", Unit::db, -12.0, 12.0, 0.0, -6.0, false, true},
           {"b2-gain", "Médio-grave", Unit::db, -12.0, 12.0, 0.0, -3.0, false, true, Map::identity, "Méd-grave"},
           {"b3-gain", "Médio", Unit::db, -12.0, 12.0, 0.0, 1.5, false, true},
@@ -235,7 +262,7 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          5},
-        {EffectKind::eq3, "EQ 3", "Mais presença", Graph::none,
+        {EffectKind::eq3, "EQ 3", "Mais presença", Graph::eqResponse,
          {{"b1-gain", "Grave", Unit::db, -12.0, 12.0, 0.0, 3.0, false, true},
           {"b2-gain", "Médio", Unit::db, -12.0, 12.0, 0.0, -2.5, false, true},
           {"b3-gain", "Agudo", Unit::db, -12.0, 12.0, 0.0, 4.0, false, true},
@@ -277,7 +304,7 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
-        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::none, eq8Controls(), {5, 13, 21}, false, 8, false, false, true},
+        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::eqResponse, eq8Controls(), {5, 13, 21}, false, 8, false, false, true},
     };
     return specs;
 }

@@ -25,6 +25,40 @@ void dashed(juce::Graphics& g, juce::Line<float> line)
 }
 }  // namespace
 
+void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const auto plot = area.withTrimmedTop(26.0f).withTrimmedBottom(card ? 28.0f : 26.0f).reduced(9.0f, 0.0f);
+    const auto x = [&](double freq) { return plot.getX() + static_cast<float>(fx::eqFreqToX(freq)) * plot.getWidth(); };
+    const auto y = [&](double level) { return plot.getY() + static_cast<float>(fx::eqDbToY(level)) * plot.getHeight(); };
+    g.setColour(token("grade-forte"));
+    for (const double level : {12.0, 6.0, -6.0, -12.0}) {
+        g.fillRect(plot.getX(), y(level), plot.getWidth(), 1.0f);
+    }
+    for (const double freq : {100.0, 1000.0, 10000.0}) {
+        g.fillRect(x(freq), plot.getY(), 1.0f, plot.getHeight());
+    }
+    dashed(g, {plot.getX(), y(0.0), plot.getRight(), y(0.0)});
+    const auto& freqs = fx::eqFreqs();
+    juce::Path line;
+    for (std::size_t i = 0; i < freqs.size() && i < db.size(); ++i) {
+        if (i == 0) {
+            line.startNewSubPath(x(freqs[i]), y(db[i]));
+        } else {
+            line.lineTo(x(freqs[i]), y(db[i]));
+        }
+    }
+    g.setColour(token(on ? "lampada" : "texto-desabilitado"));
+    g.strokePath(line, juce::PathStrokeType{2.0f});
+    label(g, "Resposta", area.withHeight(26.0f).reduced(9.0f, 0.0f), card ? "texto-apoio" : "texto",
+          juce::Justification::centredLeft, card ? 400 : 700);
+    const auto foot = area.withTop(area.getBottom() - 26.0f);
+    for (const auto& [freq, text] : {std::pair{100.0, "100 Hz"}, std::pair{1000.0, "1 kHz"}, std::pair{10000.0, "10 kHz"}}) {
+        label(g, text, {x(freq) - 30.0f, foot.getY(), 60.0f, foot.getHeight()}, "texto-apoio", juce::Justification::centred);
+    }
+}
+
 void compressorCurve(juce::Graphics& g, juce::Rectangle<float> area, double thresholdDb, double ratio, bool on,
                      double inputDb, bool card)
 {

@@ -2,7 +2,14 @@
 
 Última atualização: 2026-12-30
 
-## feat/telas-efeitos: S07b EQ 8 tipo, inclinação e liga por banda feita (2026-12-30)
+## feat/telas-efeitos: S08 curva de resposta dos EQs 3, 5 e 8 feita (2026-12-30)
+
+- Feito: `Graph::eqResponse` (FxModel.h) nos Specs do EQ 3, EQ 5 e EQ 8. `fx::eqFreqs()` (150 frequências de 20 Hz a 20 kHz, em log), `fx::eqFreqToX` e `fx::eqDbToY` (eixo de +16 a -16 dB, limitado). `FxView::refresh` lê `backend_.effects().response(id, 48000, eqFreqs())` e guarda em `response_`. `fxgraph::eqResponseCurve` (FxGraphs) desenha grade (12, 6, -6, -12 dB; 100 Hz, 1 kHz, 10 kHz), linha 0 dB tracejada e a curva; na janela (702x204, acima dos botões) e na peça (236x195).
+- Verificado: `fx_model_test` com eixo de frequência e dB e os três EQs com `Graph::eqResponse`; build Windows EXIT=0 sem warning C; `efeitos-snap.bat` EXIT=0; `fx-eq8-janela.png` e `fx-eq8-cadeia.png` olhados: grade e rótulos aparecem, curva plana no padrão (ganhos 0 dB, correto).
+- Diferenças do design: sem espectro (o motor não mede sinal; anotar, não criar). Taxa fixa de 48 kHz na curva (o motor usa a taxa do projeto? não conferido). Rótulos de dB não foram desenhados (só a grade).
+- Altura da janela: EQ 8 com curva e botões de banda passou de ~750 para ~960 px (não cabe em 720 px). EQ 5 e EQ 3 também cresceram. Risco para S09 e para a tela 1280x720.
+- Não verificado: forma da curva com ganho (o snapshot só tem o padrão plano); clique e arrasto (S09); comparação com o mockup renderizado.
+- Próximo: S09 (pontos arrastáveis na curva), que é [DIFÍCIL] e vai para Sonnet; antes disso, decidir se a altura da janela do EQ 8 precisa de ajuste.
 
 - Feito: chaves `bN-type`, `bN-slope`, `bN-on` do motor (`BandEqPlugin`, já existiam) na janela do EQ 8, para a banda escolhida: linha 0 = 8 bandas (escolhe a banda), linha 1 = 6 tipos, linha 2 = 3 inclinações (apagadas fora de Corta-baixas e Corta-altas) e a liga. Em `ui/fx/FxModel.h`: `BandAjuste`, `eq8Padrao()`, `eq8Preset()`, `bandKey()`, `eq8IsCut()`, `eq8TypeName()`; flag `Spec::bandButtons`. `applyBandSettings()` (FxView.h) é usado no add da cadeia (`ChainView::addEffect`), no snapshot (`ui/app/Snapshot.cpp`) e em Padrão / preset (`FxView::apply`), num passo de desfazer. Cada clique é um passo de desfazer.
 - Padrão do desenho: tipos 3,1,0,0,0,0,2,4 e bandas 1 e 8 desligadas. Preset "Limpeza geral": tipos 3,1,0,5,0,0,2,4, todas ligadas. Inclinação 12 em tudo (contrato não fixou; padrão do motor).
