@@ -40,6 +40,7 @@ struct Spec {
     std::vector<int> cardOrder;     // ordem na peça da cadeia (índices de controls); vazio = a mesma
     bool meter = false;             // última célula da peça: redução de ganho
     int windowColumns = 0;          // botões por linha na janela; 0 = todos numa linha
+    bool figureButtons = false;     // janela: botões Figura / ms no tempo (controle "length")
 };
 
 // Linhas e colunas dos botões na janela.
@@ -52,6 +53,77 @@ inline int windowRows(const Spec& spec)
 {
     const int columns = std::max(1, windowColumns(spec));
     return std::max(1, (static_cast<int>(spec.controls.size()) + columns - 1) / columns);
+}
+
+// Figuras do delay: tempo em semínimas (1 = 1/4), da menor para a maior. A ordem é a dos botões.
+struct Figure {
+    const char* name;
+    double beats;
+};
+
+inline const std::vector<Figure>& figureList()
+{
+    static const std::vector<Figure> list{
+        {"1/32", 0.125},  {"1/16T", 1.0 / 6.0}, {"1/16", 0.25}, {"1/8T", 1.0 / 3.0}, {"1/16.", 0.375},
+        {"1/8", 0.5},     {"1/4T", 2.0 / 3.0},  {"1/8.", 0.75}, {"1/4", 1.0},       {"1/2T", 4.0 / 3.0},
+        {"1/4.", 1.5},    {"1/2", 2.0},         {"1/1", 4.0}};
+    return list;
+}
+
+// Tempo da figura em ms: batidas * 60000 / BPM.
+inline double figureMs(const Figure& figure, double bpm)
+{
+    return figure.beats * 60000.0 / bpm;
+}
+
+// Figura cujo tempo, em ms inteiros (o motor grava inteiro), é igual a ms. -1 = nenhuma: tempo livre.
+inline int figureAt(double ms, double bpm)
+{
+    const auto& list = figureList();
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        if (std::lround(figureMs(list[i], bpm)) == std::lround(ms)) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+inline int nearestFigure(double ms, double bpm)
+{
+    const auto& list = figureList();
+    std::size_t best = 0;
+    for (std::size_t i = 1; i < list.size(); ++i) {
+        if (std::abs(figureMs(list[i], bpm) - ms) < std::abs(figureMs(list[best], bpm) - ms)) {
+            best = i;
+        }
+    }
+    return static_cast<int>(best);
+}
+
+// "1/16T" -> variação "T"; "1/1" -> "" (reta).
+inline std::string figureVariation(const char* name)
+{
+    const std::string text = name;
+    return !text.empty() && (text.back() == '.' || text.back() == 'T') ? text.substr(text.size() - 1) : std::string{};
+}
+
+// "1/16T" -> base "1/16".
+inline std::string figureBase(const char* name)
+{
+    const std::string text = name;
+    return figureVariation(name).empty() ? text : text.substr(0, text.size() - 1);
+}
+
+// Figura pela base e pela variação. Sem essa combinação (1/32 pontuada), cai na base reta; -1 se nem a base existe.
+inline int figureIndex(const std::string& base, const std::string& variation)
+{
+    const auto& list = figureList();
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        if (figureBase(list[i].name) == base && figureVariation(list[i].name) == variation) {
+            return static_cast<int>(i);
+        }
+    }
+    return variation.empty() ? -1 : figureIndex(base, std::string{});
 }
 
 inline const std::vector<Spec>& fxSpecs()
@@ -102,7 +174,8 @@ inline const std::vector<Spec>& fxSpecs()
           {"mix-proportion", "Mistura", Unit::percent, 0.0, 100.0, 25.0, 30.0, false, false, Map::percent}},
          {},
          false,
-         0},
+         0,
+         true},
     };
     return specs;
 }

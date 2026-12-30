@@ -76,6 +76,26 @@ int main()
         check(near(wet, 1.0 / 3.0) && near(dry, 0.5), "mistura 0,5 é o padrão do motor");
     }
 
+    {
+        const auto& list = figureList();
+        check(list.size() == 13, "13 figuras");
+        for (std::size_t i = 1; i < list.size(); ++i) {
+            check(list[i].beats > list[i - 1].beats, "figuras da menor para a maior");
+        }
+        const int eighth = figureIndex("1/8", "");
+        check(eighth >= 0 && std::lround(figureMs(list[static_cast<std::size_t>(eighth)], 96.0)) == 313, "1/8 em 96 BPM dá 313 ms");
+        check(figureAt(313.0, 96.0) == eighth, "313 ms é 1/8 em 96 BPM");
+        check(figureAt(314.0, 96.0) == -1, "314 ms é tempo livre");
+        check(nearestFigure(300.0, 96.0) == eighth, "figura mais próxima de 300 ms");
+        check(figureBase("1/16.") == "1/16" && figureVariation("1/16.") == ".", "separa base e variação pontuada");
+        check(figureVariation("1/1") == "", "1/1 é reta");
+        const int dottedEighth = figureIndex("1/8", ".");
+        check(dottedEighth >= 0 && std::lround(figureMs(list[static_cast<std::size_t>(dottedEighth)], 96.0)) == 469,
+              "1/8 pontuada em 96 BPM dá 469 ms");
+        check(figureIndex("1/32", "T") == figureIndex("1/32", ""), "variação inexistente cai na reta");
+        check(figureIndex("1/9", "") == -1, "base inexistente");
+    }
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }

@@ -2,6 +2,15 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S06 delay Figura / ms feita (2026-12-30)
+
+- Feito: `figureList()` (13 figuras, da 1/32 à 1/1, em semínimas), `figureMs`, `figureAt` (figura quando `length` é igual ao tempo arredondado da figura; senão tempo livre), `nearestFigure`, `figureBase`/`figureVariation`/`figureIndex` em `ui/fx/FxModel.h`. `Spec` ganhou `figureButtons` (só o Delay liga). Janela: painel embaixo da linha de botões (Figura | ms, 6 figuras, Reta / Pontuada / Tercina, texto "313 ms em 96 BPM"; em ms: "Figura mais próxima" e "Encaixar na figura"). BPM vem de `backend_.transport().tempo()` (padrão 120 se falhar). Peça não tem botões.
+- Regras de clique: Figura vai para a figura mais próxima (se estiver em tempo livre); ms, estando numa figura, anda 1 ms (sai da figura); figura e variação trocam o tempo mantendo a outra escolha; variação sem figura (1/32 pontuada) cai na reta. Cada clique é um passo de desfazer.
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test`: 1/8 em 96 BPM = 313 ms, 1/8 pontuada = 469 ms, ida e volta de variação, base inexistente); build Windows EXIT=0 (`build-s06.log`); `efeitos-snap.bat` EXIT=0; `fx-delay-janela.png` olhado: Figura ativa, 1/8 e Reta marcados, "313 ms em 96 BPM".
+- Diferenças do design: o mockup põe Figura/ms numa coluna ao lado do botão Tempo; aqui o painel fica embaixo da linha de botões (a janela ganha 90 px de altura); preset "Eco pontuado" continua não aplicado (como nas outras fatias); 1/1 passa de 2000 ms abaixo de 120 BPM (limite do motor), então não há 1/1 nesse BPM.
+- Não verificado: clique real no painel (sem mouse no app aberto); o som dos tempos (proibido: dispositivo de áudio); trocar o BPM no app e ver o texto atualizar (só o código, o timer de 30 Hz repinta); comparação pixel a pixel com o mockup (sem Chrome no WSL).
+- Próximo: S07 (eq8: controles).
+
 ## feat/telas-efeitos: S05 delay tela feita (2026-12-30)
 
 - Feito: `Spec` do Delay em `fxSpecs()` (`ui/fx/FxModel.h`): Tempo (ms, log, 1 a 2000), Realimentação (peça "Realim.", `Map::dbToPercent`: motor = 20·log10(% / 100), faixa 3,17 a 95%) e Mistura (`mix-proportion`, % 0 a 100). Sem desenho, 3 botões numa linha na janela, peça em grade 2 colunas. `Map::dbToPercent` novo com teste de ida e volta (`tests/fx_model_test.cpp`).

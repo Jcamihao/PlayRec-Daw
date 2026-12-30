@@ -59,6 +59,10 @@ private:
     bool matches(bool preset) const;
     void changed();
     double valueOf(const char* key) const;
+    int lengthIndex() const;
+    double currentBpm();
+    bool figureClick(juce::Point<float> p);  // botões Figura / ms (janela do delay)
+    void paintFigures(juce::Graphics& g);
 
     Backend& backend_;
     Id effect_;

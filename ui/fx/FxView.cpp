@@ -24,6 +24,44 @@ constexpr int kCellH = 96;
 constexpr int kCardGraphW = 236;
 
 juce::String utf8(const char* text) { return juce::String::fromUTF8(text); }
+
+// Botões Figura / ms na janela do delay: 3 linhas de 24 px com 6 px de folga.
+constexpr int kFigureH = 90;
+constexpr float kFigureRow = 24.0f;
+constexpr float kFigureGap = 4.0f;
+const char* const kFigureBases[6] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32"};
+const char* const kFigureVariations[3] = {"", ".", "T"};
+const char* const kFigureVariationNames[3] = {"Reta", "Pontuada", "Tercina"};
+
+int figureTop(const fx::Spec& spec)
+{
+    return (spec.graph == fx::Graph::none ? kWindowTop : kGraphTop) + fx::windowRows(spec) * (kKnobRowH + kKnobGap);
+}
+
+struct FigureLayout {
+    juce::Rectangle<float> mode[2], figs[6], vars[3], text, livre, snap;
+};
+
+FigureLayout figureLayout(int top, int width)
+{
+    FigureLayout l;
+    const float y = static_cast<float>(top);
+    const float w = static_cast<float>(width) - 18.0f;  // margem de 9 px dos dois lados
+    const float x0 = 9.0f;
+    l.mode[0] = {x0, y, 116.0f, kFigureRow};
+    l.mode[1] = {x0 + 120.0f, y, 60.0f, kFigureRow};
+    l.text = {x0 + 192.0f, y, w - 192.0f, kFigureRow};
+    const float cell = (w - 5.0f * kFigureGap) / 6.0f;
+    for (int i = 0; i < 6; ++i) {
+        l.figs[i] = {x0 + static_cast<float>(i) * (cell + kFigureGap), y + 30.0f, cell, kFigureRow};
+    }
+    for (int j = 0; j < 3; ++j) {
+        l.vars[j] = {x0 + static_cast<float>(j) * (cell + kFigureGap), y + 60.0f, cell, kFigureRow};
+    }
+    l.livre = {x0, y + 30.0f, w - 170.0f, kFigureRow};
+    l.snap = {x0 + w - 160.0f, y + 30.0f, 160.0f, kFigureRow};
+    return l;
+}
 }  // namespace
 
 FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
@@ -57,8 +95,7 @@ int FxView::preferredHeight() const
     if (!window_) {
         return kCardHeight;
     }
-    const int rows = fx::windowRows(spec_);
-    return (spec_.graph == fx::Graph::none ? kWindowTop : kGraphTop) + rows * (kKnobRowH + kKnobGap) - kKnobGap + kWindowFoot;
+    return figureTop(spec_) - kKnobGap + kWindowFoot + (spec_.figureButtons ? kFigureH : 0);
 }
 
 void FxView::setTrack(const juce::String& label, juce::Colour fill, juce::Colour ink)
@@ -334,6 +371,9 @@ void FxView::paint(juce::Graphics& g)
             fxgraph::levelHistory(g, {221.0f, 67.0f, 356.0f, 204.0f}, history_, threshold, on_);
             fxgraph::compressorMeters(g, {585.0f, 67.0f, 126.0f, 204.0f}, meter_, on_);
         }
+        if (spec_.figureButtons) {
+            paintFigures(g);
+        }
         draw::drawText(g,
                        utf8("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: volta ao padr\xc3\xa3o."),
                        {11.0f, bounds.getBottom() - 24.0f, bounds.getWidth() - 22.0f, 20.0f}, fonts::text(11.0f, 400),
@@ -375,6 +415,121 @@ void FxView::paint(juce::Graphics& g)
     }
     g.setColour(token("controle-ativo"));
     g.drawRect(bounds, 1.0f);
+}
+
+int FxView::lengthIndex() const
+{
+    for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        if (std::strcmp(spec_.controls[i].key, "length") == 0) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+double FxView::currentBpm()
+{
+    const auto tempo = backend_.transport().tempo();
+    return tempo.ok() ? tempo.value().value() : 120.0;
+}
+
+void FxView::paintFigures(juce::Graphics& g)
+{
+    const auto lay = figureLayout(figureTop(spec_), getWidth());
+    const auto& list = fx::figureList();
+    const double bpm = currentBpm();
+    const double ms = valueOf("length");
+    const int current = fx::figureAt(ms, bpm);
+    const auto& ref = list[static_cast<std::size_t>(current >= 0 ? current : fx::nearestFigure(ms, bpm))];
+    const auto button = [&g, this](juce::Rectangle<float> r, const juce::String& text, bool active) {
+        g.setColour(token(active ? (on_ ? "ligado" : "controle-ativo") : "controle"));
+        g.fillRoundedRectangle(r, 2.0f);
+        if (active) {
+            g.setColour(token(on_ ? "lampada" : "texto-apoio"));
+            g.fillRect(r.withTop(r.getBottom() - 2.0f));
+        }
+        draw::drawText(g, text, r, fonts::text(12.0f, 600), token(active && on_ ? "ligado-texto" : "texto"),
+                       juce::Justification::centred);
+    };
+    button(lay.mode[0], utf8("Figura"), current >= 0);
+    button(lay.mode[1], utf8("ms"), current < 0);
+    if (current >= 0) {
+        const std::string bpmText = fx::decimal(bpm, bpm == std::floor(bpm) ? 0 : 2);
+        const std::string equivale =
+            fx::format(fx::Unit::ms, static_cast<double>(std::lround(ms))) + " em " + bpmText + " BPM";
+        draw::drawText(g, utf8(equivale.c_str()), lay.text, fonts::text(12.0f, 400), token("texto-apoio"),
+                       juce::Justification::centredLeft);
+        for (int i = 0; i < 6; ++i) {
+            button(lay.figs[i], utf8(kFigureBases[i]), fx::figureBase(ref.name) == kFigureBases[i]);
+        }
+        for (int j = 0; j < 3; ++j) {
+            button(lay.vars[j], utf8(kFigureVariationNames[j]), fx::figureVariation(ref.name) == kFigureVariations[j]);
+        }
+    } else {
+        const std::string perto = std::string("Figura mais próxima: ") + ref.name + ", " +
+                                  fx::format(fx::Unit::ms, static_cast<double>(std::lround(fx::figureMs(ref, bpm))));
+        draw::drawText(g, utf8(perto.c_str()), lay.text, fonts::text(12.0f, 400), token("texto-apoio"),
+                       juce::Justification::centredLeft);
+        draw::drawText(g, utf8("Tempo livre. Não muda quando você troca o BPM."), lay.livre, fonts::text(12.0f, 400),
+                       token("texto-apoio"), juce::Justification::centredLeft);
+        button(lay.snap, utf8("Encaixar na figura"), false);
+    }
+}
+
+bool FxView::figureClick(juce::Point<float> p)
+{
+    const int index = lengthIndex();
+    if (index < 0) {
+        return false;
+    }
+    const auto lay = figureLayout(figureTop(spec_), getWidth());
+    const auto& list = fx::figureList();
+    const double bpm = currentBpm();
+    const double ms = valueOf("length");
+    const int current = fx::figureAt(ms, bpm);
+    const auto& ref = list[static_cast<std::size_t>(current >= 0 ? current : fx::nearestFigure(ms, bpm))];
+    const auto setMs = [this, index](double shown) {
+        set(index, shown, false);
+        changed();
+    };
+    if (lay.mode[0].contains(p)) {
+        if (current < 0) {
+            setMs(static_cast<double>(std::lround(fx::figureMs(ref, bpm))));
+        }
+        return true;
+    }
+    if (lay.mode[1].contains(p)) {
+        if (current >= 0) {
+            setMs(static_cast<double>(std::lround(ms)) + 1.0);  // sai da figura: 1 ms a mais
+        }
+        return true;
+    }
+    if (current < 0) {
+        if (lay.snap.contains(p)) {
+            setMs(static_cast<double>(std::lround(fx::figureMs(ref, bpm))));
+            return true;
+        }
+        return false;
+    }
+    for (int i = 0; i < 6; ++i) {
+        if (lay.figs[i].contains(p)) {
+            const int target = fx::figureIndex(kFigureBases[i], fx::figureVariation(ref.name));
+            if (target >= 0) {
+                setMs(static_cast<double>(std::lround(fx::figureMs(list[static_cast<std::size_t>(target)], bpm))));
+            }
+            return true;
+        }
+    }
+    for (int j = 0; j < 3; ++j) {
+        if (lay.vars[j].contains(p)) {
+            const int target = fx::figureIndex(fx::figureBase(ref.name), kFigureVariations[j]);
+            if (target >= 0) {
+                setMs(static_cast<double>(std::lround(fx::figureMs(list[static_cast<std::size_t>(target)], bpm))));
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 void FxView::resized()
@@ -425,6 +580,8 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         if (onOpen) {
             onOpen();
         }
+    } else if (window_ && spec_.figureButtons && figureClick(p)) {
+        // botão Figura / ms tratado
     } else if (window_ && a.header.contains(p)) {
         dragging_ = true;
         dragger_.startDraggingComponent(this, e);
