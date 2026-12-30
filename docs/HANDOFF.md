@@ -61,6 +61,8 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
+- Atual (2026-12-30): `feat/stems` (feat, base `feat/midi-sampler`, que é base de `feat/integracao`). Empilhadas, sem merge em `develop`: `feat/midi-sampler` (fases 5, 11, 12, 4) -> `feat/stems` (fase 13). Fase 6 pulada; fases 14 a 16 canceladas; 17 a 19 suspensas. Todas enviadas ao remoto (`git push -u origin <branch>`). `feat/cab-overdrive` não foi tocada.
+
 - Branch atual: `feat/integracao` (tipo feat, base `develop`), worktree `/home/caminhao/coding/myDAW-integracao`. Enviada ao remoto, SEM merge em `develop`: falta o dono testar.
 - Branches contidas nela e ainda sem merge próprio: `feat/monitor`, `feat/telas-v2`, `feat/efeitos`, `feat/baixa-latencia` (e, por elas, `feat/automacao`, `feat/layout`, `feat/telas-mixer`, `feat/telas-session`). Outros worktrees: `myDAW` (`feat/monitor`), `myDAW-ui`, `myDAW-fx`, `myDAW-asio`.
 - `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
