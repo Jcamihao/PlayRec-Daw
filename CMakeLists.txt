@@ -160,6 +160,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/shell/MainView.cpp
     ui/shell/Navigator.cpp
     ui/shell/timbres/TimbresPanel.cpp
+    ui/dialogs/timbres/TimbreDialogs.cpp
     ui/shell/ThemePicker.cpp
     ui/shell/TitleRow.cpp
     ui/theme/Fonts.cpp

@@ -46,3 +46,14 @@ Branch `feat/timbres`. Feito: motor, porta, console e testes. Telas não feitas:
   a lista é relida ao abrir a categoria e após favoritar, não ao mudar o projeto; rótulo do plugin usa o tipo cru (`kind`).
 - Diferenças do design (provisórias): texto do botão de estado vazio "Salvar a cadeia da faixa" (sem nome da faixa, que vem na T3);
   contagem no cabeçalho da lista não desenhada; sem navegação por setas.
+
+## T2 diálogos: salvar, trocar, apagar
+
+- Feito: `ui/dialogs/timbres/TimbreDialogs.{h,cpp}` com `SaveTimbreDialog` (460 px), `ReplaceChainDialog` (520 px) e
+  `DeleteTimbreDialog` (440 px), só com callbacks. Nome repetido: aviso e botão "Substituir". Enter confirma, Esc cancela.
+  Regra pura de nome repetido em `ui/shell/timbres/TimbreDialogRules.h`, testada em `tests/timbre_dialog_test.cpp` (ok).
+- Quem abre (MainView::showModal) precisa chamar `grabKeyboardFocus()` para Enter/Esc funcionarem. A T3 faz isso.
+- Build Windows (build-timbres.bat): EXIT=0.
+- Não verificado: visual contra o mockup (sem cena de snapshot para diálogos de timbre ainda); texto do botão "Trocar" e
+  aviso de plugin ausente são redação própria (o mockup só dá "Salvar a atual antes", "Substituir", "Salvar e trocar", "Apagar").
+- "Salvar e trocar" (fluxo de Salvar a atual antes) fica para a T3.
