@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-KINDS = ["eq", "comp", "reverb", "delay", "eq3", "eq5", "geq10", "geq15", "geq31"]
+KINDS = ["eq", "comp", "reverb", "delay", "eq3", "eq5", "geq10", "geq15", "geq31", "ir", "drive"]
 LINE = re.compile(r'^(\S+) ".*?" = (-?[\d.]+)')
 
 exe, folder = sys.argv[1], sys.argv[2]
@@ -44,7 +44,7 @@ def params(effect):
 
 
 def other_value(key, value, low, high):
-    if key.endswith("-type"):
+    if key == "type" or key.endswith("-type"):
         return (int(value) + 1) % 6
     if key.endswith("-slope"):
         return 24 if value != 24 else 48

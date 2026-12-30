@@ -113,6 +113,17 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 ## 6. Onde parou
 
+### Gabinete IR e overdrive (branch feat/cab-overdrive, 2026-12-30; só backend, fases 23 e 24)
+
+- Branch criada de origin/feat/integracao. Plano: docs/superpowers/plans/2026-12-30-gabinete-overdrive.md. O commit do plano saiu sem a linha Co-Authored-By (sem amend pelas regras).
+- Código: engine/CabinetPlugin (tipo dawCabinet, juce::dsp::Convolution, cortes com BandFilter, volume, mistura) e engine/DrivePlugin (tipo dawDrive, WaveShaper em juce::dsp::Oversampling 4x, tom, nível, tipo). Comandos: fx add ... ir|drive e fx ir <id> [arquivo]. Porta IEffects ganhou setIr e ir. O export chama syncCabinets antes do render; o plugin espera o IR ativo no render offline (até 10 s).
+- Build Windows do daw_console: verde (clone C:\Users\johnm\dev\myDAW-timbre, build-timbre.bat em daw-test, Release, ASIO ligado). Feito com o código deste commit, sem patch.
+- NÃO verificado: nenhum teste de áudio. O script de teste com o console foi bloqueado pelo classificador de ações (auto mode) e não foi contornado. Faltam medir: resposta do IR no export, cortes, volume e mistura; harmônicos e aliasing do drive; latência; IR ausente e inválido; export que espera o IR; undo e redo do caminho do IR; mono, estéreo e taxas diferentes; clique ao trocar parâmetro.
+- Riscos já conhecidos: a detecção de IR ativo compara o tamanho do IR com uma estimativa da reamostragem (tolerância de 2 amostras); o IR recarregado após undo depende de changed() do Tracktion; cada instância do Convolution cria uma thread.
+- Para o dono testar depois: fx_redo_test.py (agora com ir e drive) e um export com IR e drive.
+
+### Anterior (integração)
+
 O estado geral está em "Ponto de retomada imediato". Abaixo, os detalhes por área, todos presentes em `feat/integracao`.
 
 ### Baixa latência: driver, buffer e ASIO
