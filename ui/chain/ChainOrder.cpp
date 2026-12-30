@@ -19,4 +19,17 @@ int dropIndex(const std::vector<int>& widths, int gap, int origin, int from, int
     }
     return target;
 }
+
+int riskX(const std::vector<int>& widths, int gap, int origin, int from, int to)
+{
+    const int count = static_cast<int>(widths.size());
+    if (from < 0 || from >= count || to < 0 || to >= count || to == from) {
+        return -1;
+    }
+    int x = origin;
+    for (int i = 0; i < (to < from ? to : to + 1); ++i) {
+        x += widths[static_cast<std::size_t>(i)] + gap;
+    }
+    return x - gap / 2;
+}
 }  // namespace daw::ui::chainorder

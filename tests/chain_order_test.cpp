@@ -52,6 +52,18 @@ void testIgualNaoConta()
     check(dropIndex(w, 12, 4, 0, 166) == 0, "centro igual ao de outra peça não passa dela");
 }
 
+void testRisco()
+{
+    using daw::ui::chainorder::riskX;
+    const std::vector<int> w{50, 200, 80};  // bordas esquerdas: 4, 66, 278
+    check(riskX(w, 12, 4, 0, 1) == 272, "para a frente: depois da peça de destino, contando o buraco da arrastada");
+    check(riskX(w, 12, 4, 0, 2) == 364, "para o fim");
+    check(riskX(w, 12, 4, 2, 0) == -2, "para o início");
+    check(riskX(w, 12, 4, 2, 1) == 60, "para trás: antes da peça de destino");
+    check(riskX(w, 12, 4, 1, 1) == -1, "nada muda: sem risco");
+    check(riskX(w, 12, 4, 0, 3) == -1, "destino fora da lista");
+}
+
 void testInvalido()
 {
     check(dropIndex({}, 12, 4, 0, 10) == -1, "lista vazia: -1");
@@ -68,6 +80,7 @@ int main()
     testParaTras();
     testLarguras();
     testIgualNaoConta();
+    testRisco();
     testInvalido();
     if (failures == 0) {
         std::printf("chain_order_test: ok\n");

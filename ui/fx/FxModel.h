@@ -570,6 +570,16 @@ inline double driveOut(int type, double driveDb, double x)
 // Estado do arquivo de um gabinete IR, como a tela mostra. Carga é síncrona: não há "carregando".
 enum class IrState { empty, loaded, missing, invalid };
 
+// Motivo curto do IR inválido: o erro do motor sem o caminho ("...: C:\x.wav"), com ponto final.
+inline std::string irReason(const std::string& error)
+{
+    std::string text = error.substr(0, error.find(": "));
+    if (!text.empty() && text.back() != '.') {
+        text += '.';
+    }
+    return text;
+}
+
 // Sem caminho = vazio; o motor leu = carregado; caminho sem arquivo = ausente; o resto = inválido.
 inline IrState irStateOf(const std::string& path, bool loaded, bool fileExists)
 {

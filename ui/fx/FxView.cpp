@@ -207,7 +207,8 @@ bool FxView::refresh()
         if (const auto ir = backend_.effects().ir(effect_); ir.ok()) {
             irPath_ = ir.value().path;
             irError_ = ir.value().error;
-            const bool exists = juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
+            // só olha o disco quando o motor não carregou (refresh roda a 30 Hz)
+            const bool exists = !ir.value().loaded && juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
             irState_ = fx::irStateOf(irPath_, ir.value().loaded, exists);
         }
     }
@@ -731,62 +732,143 @@ juce::Rectangle<float> FxView::fileArea() const
     return {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f};
 }
 
+juce::Rectangle<float> FxView::fileBox() const
+{
+    return fileArea().withHeight(56.0f);
+}
+
+juce::Rectangle<float> FxView::fileZone() const
+{
+    return fileArea().withTrimmedTop(59.0f);
+}
+
+juce::Rectangle<float> FxView::fileRemoveButton() const
+{
+    const auto box = fileBox();
+    return {box.getRight() - 26.0f, box.getBottom() - 26.0f, 22.0f, 22.0f};
+}
+
+juce::Rectangle<float> FxView::fileActionButton() const
+{
+    const float width = irState_ == fx::IrState::missing ? 68.0f : 52.0f;  // "Procurar" ou "Trocar"
+    const auto remove = fileRemoveButton();
+    return {remove.getX() - 3.0f - width, remove.getY(), width, 22.0f};
+}
+
+bool FxView::fileClick(juce::Point<float> p)
+{
+    if (irState_ == fx::IrState::empty) {
+        if (!fileBox().contains(p)) {
+            return false;
+        }
+        chooseFile();
+        return true;
+    }
+    if (fileRemoveButton().contains(p)) {
+        const auto status = backend_.effects().setIr(effect_, {});
+        if (status.ok()) {
+            refresh();
+            changed();
+        } else if (onStatus) {
+            onStatus(status);
+        }
+        return true;
+    }
+    if (fileActionButton().contains(p)) {
+        chooseFile();
+        return true;
+    }
+    return false;
+}
+
+// Ícone do arquivo: onda (carregado), triângulo (não encontrado) ou círculo com "!" (inválido).
+void FxView::paintFileIcon(juce::Graphics& g, juce::Point<float> at) const
+{
+    const char* path = "M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0";
+    const char* colour = "texto";
+    if (irState_ == fx::IrState::missing) {
+        path = "M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v.2";
+        colour = "aviso";
+    } else if (irState_ == fx::IrState::invalid) {
+        path = "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.8v4M8 11.3v.2";
+        colour = "gravacao";
+    }
+    auto shape = juce::Drawable::parseSVGPath(path);
+    g.setColour(token(colour));
+    g.strokePath(shape, juce::PathStrokeType{1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded},
+                 juce::AffineTransform::translation(at.x, at.y));
+}
+
 void FxView::paintFile(juce::Graphics& g) const
 {
-    const auto r = fileArea();
-    const bool bad = irState_ == fx::IrState::missing || irState_ == fx::IrState::invalid;
+    const auto box = fileBox();
+    const auto zone = fileZone();
+    const auto text = [&g](const juce::String& t, juce::Rectangle<float> r, juce::Font font, juce::Colour colour,
+                           juce::Justification just) { draw::drawText(g, t, r, font, colour, just); };
+    g.setColour(token("superficie-2"));
+    g.fillRoundedRectangle(box, 2.0f);
     g.setColour(token("visor"));
-    g.fillRoundedRectangle(r, 2.0f);
-    g.setColour(token(bad ? "aviso" : "controle-ativo"));
-    g.drawRoundedRectangle(r.reduced(0.5f), 2.0f, bad ? 2.0f : 1.0f);
+    g.fillRect(zone);
 
-    // A área inteira é o botão de escolher: caixa tracejada em cima, título e motivo embaixo.
-    const auto box = r.reduced(6.0f).withHeight(52.0f);
-    juce::Path frame;
-    frame.addRectangle(box);
-    juce::Path dashed;
-    const float dashes[] = {4.0f, 3.0f};
-    juce::PathStrokeType{1.0f}.createDashedStroke(dashed, frame, dashes, 2);
-    g.setColour(token(bad ? "aviso" : "controle-ativo"));
-    g.fillPath(dashed);
-
-    juce::String button;
-    juce::String title;
-    juce::String body;
-    switch (irState_) {
-        case fx::IrState::empty:
-            button = utf8("Escolher arquivo .wav");
-            title = utf8("Sem arquivo");
-            body = utf8("O som passa limpo. Escolha ou solte um .wav aqui.");
-            break;
-        case fx::IrState::loaded:
-            button = juce::File{juce::String::fromUTF8(irPath_.c_str())}.getFileName();
-            title = utf8("Carregado");
-            body = utf8("Solte outro .wav aqui para trocar.");
-            break;
-        case fx::IrState::missing:
-            button = utf8("Procurar arquivo .wav");
-            title = utf8("Arquivo n\xc3\xa3o encontrado");
-            body = utf8("O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
-            break;
-        case fx::IrState::invalid:
-            button = utf8("Escolher outro .wav");
-            title = utf8("Arquivo inv\xc3\xa1lido");
-            body = utf8(irError_.c_str());
-            break;
+    if (irState_ == fx::IrState::empty) {
+        g.setColour(token("controle"));
+        g.fillRoundedRectangle(box, 2.0f);
+        juce::Path frame, dashed;
+        frame.addRectangle(box.reduced(0.5f));
+        const float dashes[] = {4.0f, 3.0f};
+        juce::PathStrokeType{1.0f}.createDashedStroke(dashed, frame, dashes, 2);
+        g.setColour(token("texto-apoio"));
+        g.fillPath(dashed);
+        const juce::String label = utf8("Escolher arquivo .wav");
+        const auto font = fonts::text(13.0f, 600);
+        const float width = font.getStringWidthFloat(label) + 23.0f;
+        const float x = box.getCentreX() - width / 2.0f;
+        paintFileIcon(g, {x, box.getCentreY() - 6.0f});
+        text(label, {x + 23.0f, box.getY(), width, box.getHeight()}, font, token("texto"), juce::Justification::centredLeft);
+    } else {
+        const bool missing = irState_ == fx::IrState::missing;
+        const bool invalid = irState_ == fx::IrState::invalid;
+        if (missing || invalid) {
+            g.setColour(token(missing ? "aviso" : "gravacao"));
+            g.drawRoundedRectangle(box.reduced(0.5f), 2.0f, 1.0f);
+        }
+        paintFileIcon(g, {box.getX() + 9.0f, box.getY() + 9.0f});
+        text(juce::File{juce::String::fromUTF8(irPath_.c_str())}.getFileName(),
+             {box.getX() + 31.0f, box.getY() + 4.0f, box.getWidth() - 35.0f, 22.0f}, fonts::text(13.0f, 600), token("texto"),
+             juce::Justification::centredLeft);
+        const auto action = fileActionButton();
+        const auto remove = fileRemoveButton();
+        text(utf8(missing ? "N\xc3\xa3o encontrado" : invalid ? "Arquivo inv\xc3\xa1lido" : irInfoText_.c_str()),
+             {box.getX() + 9.0f, action.getY(), action.getX() - box.getX() - 12.0f, 22.0f}, fonts::text(12.0f, 400),
+             token("texto-apoio"), juce::Justification::centredLeft);
+        g.setColour(token(missing || invalid ? "controle-ativo" : "controle"));
+        g.fillRoundedRectangle(action, 2.0f);
+        g.fillRoundedRectangle(remove, 2.0f);
+        text(missing ? "Procurar" : "Trocar", action, fonts::text(12.0f, 600), token("texto"), juce::Justification::centred);
+        g.setColour(token("texto"));
+        const auto x = remove.withSizeKeepingCentre(6.0f, 6.0f);
+        g.drawLine({x.getTopLeft(), x.getBottomRight()}, 1.6f);
+        g.drawLine({x.getTopRight(), x.getBottomLeft()}, 1.6f);
     }
-    g.setColour(token("texto"));
-    g.setFont(fonts::text(12.0f, 600));
-    g.drawFittedText(button, box.toNearestInt(), juce::Justification::centred, 1);
 
-    const auto low = juce::Rectangle<float>{r.getX() + 18.0f, box.getBottom() + 12.0f, r.getWidth() - 36.0f,
-                                            r.getBottom() - box.getBottom() - 20.0f};
-    g.setColour(token(bad ? "aviso" : "texto"));
-    g.setFont(fonts::text(15.0f, 600));
-    g.drawFittedText(title, low.withHeight(24.0f).toNearestInt(), juce::Justification::centred, 1);
+    if (irState_ == fx::IrState::loaded) {
+        text("Resposta", {zone.getX() + 9.0f, zone.getY() + 7.0f, 120.0f, 13.0f}, fonts::text(11.0f, 400),
+             token("texto-apoio"), juce::Justification::centredLeft);
+        return;
+    }
+    const char* title = irState_ == fx::IrState::empty     ? "Sem arquivo"
+                        : irState_ == fx::IrState::missing ? "Arquivo n\xc3\xa3o encontrado"
+                                                           : "Arquivo inv\xc3\xa1lido";
+    juce::String body = irState_ == fx::IrState::empty
+                            ? utf8("O som passa limpo. Escolha ou solte um .wav aqui.")
+                        : irState_ == fx::IrState::missing
+                            ? utf8("O som passa limpo. Os ajustes est\xc3\xa3o guardados.")
+                            : utf8((fx::irReason(irError_) + " O som passa limpo.").c_str());
+    const auto middle = zone.reduced(14.0f, 0.0f).withSizeKeepingCentre(zone.getWidth() - 28.0f, 58.0f);
+    text(utf8(title), middle.withHeight(18.0f), fonts::text(14.0f, 600), token("texto"), juce::Justification::centred);
     g.setColour(token("texto-apoio"));
     g.setFont(fonts::text(12.0f, 400));
-    g.drawFittedText(body, low.withTrimmedTop(30.0f).toNearestInt(), juce::Justification::centred, 3);
+    g.drawFittedText(body, middle.withTrimmedTop(23.0f).toNearestInt(), juce::Justification::centred, 3);
 }
 
 void FxView::chooseFile()
@@ -908,21 +990,24 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         // botão Overdrive / Distortion tratado
     } else if (eqBands() > 0 && eqMouseDown(e)) {
         // ponto da curva ou célula de banda
-    } else if (spec_.graph == fx::Graph::file && fileArea().contains(p)) {
-        chooseFile();
+    } else if (spec_.graph == fx::Graph::file && fileClick(p)) {
+        // arquivo do gabinete: escolher, trocar ou remover
     } else if (window_ && a.header.contains(p)) {
         dragging_ = true;
         dragger_.startDraggingComponent(this, e);
     } else if (!window_ && a.header.contains(p) && onPieceDrag) {
-        pieceGrab_ = true;
-        onPieceDrag(0, getPosition() + e.getPosition());
+        pieceGrab_ = true;  // só vira arrasto depois de 4 px: clique e duplo clique não apagam a peça
     }
 }
 
 void FxView::mouseDrag(const juce::MouseEvent& e)
 {
     if (pieceGrab_) {
-        if (onPieceDrag) {
+        if (onPieceDrag && (pieceMoving_ || e.getDistanceFromDragStart() >= 4)) {
+            if (!pieceMoving_) {
+                pieceMoving_ = true;
+                onPieceDrag(0, getPosition() + e.getMouseDownPosition());
+            }
             onPieceDrag(1, getPosition() + e.getPosition());
         }
         return;
@@ -985,8 +1070,8 @@ void FxView::mouseDoubleClick(const juce::MouseEvent& e)
 
 bool FxView::keyPressed(const juce::KeyPress& key)
 {
-    if (pieceGrab_ && key == juce::KeyPress::escapeKey) {  // Esc cancela o arrasto da peça
-        pieceGrab_ = false;
+    if (pieceMoving_ && key == juce::KeyPress::escapeKey) {  // Esc cancela o arrasto da peça
+        pieceGrab_ = pieceMoving_ = false;
         if (onPieceDrag) {
             onPieceDrag(3, {});
         }

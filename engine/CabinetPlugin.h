@@ -23,7 +23,8 @@ public:
     explicit CabinetPlugin(tracktion::PluginCreationInfo info);
     ~CabinetPlugin() override;
 
-    // Grava o caminho no estado (undo) e carrega. Chamar só depois de checkIrFile.
+    // Grava o caminho no estado (undo) e carrega; vazio remove. Com arquivo, chamar só depois de checkIrFile.
+    // Relê mesmo que o caminho não tenha mudado (o arquivo pode ter voltado ao disco).
     void setIrPath(const juce::String& path);
     // Caminho salvo no projeto (pode ser de um undo ou de um arquivo que sumiu).
     juce::String irPath() const { return irPath_.get(); }
@@ -60,6 +61,7 @@ private:
     juce::AudioBuffer<float> dry_{2, chunk}, wet_{2, chunk};
     BandFilter lowFilter_, highFilter_;
     juce::String loadedPath_;      // último caminho tentado
+    bool reload_ = false;          // setIrPath pede nova leitura
     std::string error_;
     double sampleRate_ = 44100.0;
     double lowHz_ = 20.0, highHz_ = 20000.0;  // suavizados

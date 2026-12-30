@@ -105,6 +105,7 @@ CabinetPlugin::~CabinetPlugin() { notifyListenersOfDeletion(); }
 
 void CabinetPlugin::setIrPath(const juce::String& path)
 {
+    reload_ = true;
     irPath_ = path;
     syncIr();
 }
@@ -113,9 +114,10 @@ void CabinetPlugin::syncIr()
 {
     // Lê a árvore, não irPath_: num undo o changed() pode chegar antes de o CachedValue se atualizar.
     const auto wanted = state.getProperty(juce::Identifier("ir_path")).toString();
-    if (wanted == loadedPath_) {
+    if (wanted == loadedPath_ && !reload_) {
         return;
     }
+    reload_ = false;
     loadedPath_ = wanted;
     error_.clear();
 

@@ -236,6 +236,7 @@ void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
         pieceTo_ = pieceFrom_;
         pieceGrab_ = at.x - pieces_[static_cast<std::size_t>(pieceFrom_)]->getX();
         pieces_[static_cast<std::size_t>(pieceFrom_)]->setAlpha(0.35f);  // a peça na mão apaga um pouco
+        pieces_[static_cast<std::size_t>(pieceFrom_)]->toFront(false);
         risk_->setVisible(false);
         return;
     }
@@ -282,18 +283,18 @@ void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
 
 void ChainView::showRisk(int to)
 {
-    // x do início do slot `to` na lista nova: as peças antes dele, sem a arrastada
-    int x = kLeft;
-    int placed = 0;
-    for (std::size_t i = 0; i < pieces_.size() && placed < to; ++i) {
-        if (static_cast<int>(i) == pieceFrom_) {
-            continue;
-        }
-        x += widthOf(*pieces_[i]) + kGap;
-        ++placed;
+    std::vector<int> widths;
+    for (const auto& piece : pieces_) {
+        widths.push_back(widthOf(*piece));
     }
-    risk_->setBounds(std::max(0, x - kGap / 2), 6, 3, FxView::kCardHeight);
+    const int x = chainorder::riskX(widths, kGap, kLeft, pieceFrom_, to);
+    if (x == -1) {  // nada muda
+        risk_->setVisible(false);
+        return;
+    }
+    risk_->setBounds(std::max(0, x), 6, 3, FxView::kCardHeight);
     risk_->setVisible(true);
+    risk_->toFront(false);
 }
 
 void ChainView::resized()

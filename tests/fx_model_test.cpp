@@ -210,6 +210,10 @@ int main()
         check(faderRows(*specOf(daw::EffectKind::geq10), false) == 1, "EQ gráfico 10 cabe em uma linha");
     }
 
+    check(irReason("IR silencioso (todas as amostras são zero)") == "IR silencioso (todas as amostras são zero)." &&
+              irReason("arquivo do IR não encontrado: C:\\a.wav") == "arquivo do IR não encontrado." && irReason("").empty(),
+          "motivo do IR inválido sem o caminho");
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }

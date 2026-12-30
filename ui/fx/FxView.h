@@ -97,6 +97,12 @@ private:
     void setEq(int band, const char* suffix, double value, bool continuing);
     void showBandMenu(int band);
     juce::Rectangle<float> fileArea() const;  // área do arquivo do gabinete (peça ou janela)
+    juce::Rectangle<float> fileBox() const;   // faixa com nome e botões, em cima
+    juce::Rectangle<float> fileZone() const;  // desenho ou aviso, embaixo
+    juce::Rectangle<float> fileActionButton() const;
+    juce::Rectangle<float> fileRemoveButton() const;
+    bool fileClick(juce::Point<float> p);
+    void paintFileIcon(juce::Graphics& g, juce::Point<float> at) const;
     void paintFile(juce::Graphics& g) const;
     void chooseFile();
     void setFile(const juce::File& file);
@@ -126,9 +132,11 @@ private:
     juce::ComponentDragger dragger_;
     bool dragging_ = false;
     bool pieceGrab_ = false;  // arrasto da peça pelo cabeçalho (card), entregue a onPieceDrag
+    bool pieceMoving_ = false;  // o arrasto da peça passou do limiar
     fx::IrState irState_ = fx::IrState::empty;
     std::string irPath_;
     std::string irError_;
+    std::string irInfoText_;  // taxa e duração do IR carregado
     std::unique_ptr<juce::FileChooser> chooser_;
     std::vector<double> response_;  // dB de cada frequência de fx::eqFreqs() (EQ), lido do motor
     std::unique_ptr<FxBands> faders_;  // EQ gráfico: um fader por banda (Spec::bandFaders)

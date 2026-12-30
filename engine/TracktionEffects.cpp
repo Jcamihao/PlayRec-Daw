@@ -387,6 +387,13 @@ Status TracktionEffects::setIr(Id id, const std::string& path)
         const auto text = toJuceString(path);
         const auto file = juce::File::isAbsolutePath(text) ? juce::File(text)
                                                             : juce::File::getCurrentWorkingDirectory().getChildFile(text);
+        if (path.empty()) {  // remover: o som passa limpo; o undo devolve o arquivo
+            if (cabinet->irPath().isNotEmpty()) {
+                context_.beginChange(edit);
+                cabinet->setIrPath({});
+            }
+            return success();
+        }
         // Arquivo inválido: erro antes de qualquer mudança, o caminho antigo continua.
         if (const auto checked = checkIrFile(file); !checked.ok()) {
             return checked;

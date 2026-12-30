@@ -288,7 +288,7 @@ void FxView::mouseUp(const juce::MouseEvent& e)
 {
     if (pieceGrab_) {  // fim do arrasto da peça pelo cabeçalho (card)
         pieceGrab_ = false;
-        if (onPieceDrag) {
+        if (std::exchange(pieceMoving_, false) && onPieceDrag) {
             onPieceDrag(2, getPosition() + e.getPosition());
         }
         return;

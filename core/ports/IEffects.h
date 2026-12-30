@@ -19,6 +19,7 @@ public:
     virtual Status move(Id effect, int index) = 0;
     virtual Status setEnabled(Id effect, bool enabled) = 0;  // desligado = bypass
     // Só gabinete IR: troca o .wav (com undo) se o arquivo for válido; inválido não muda nada.
+    // path vazio remove o arquivo (o som passa limpo).
     virtual Status setIr(Id effect, const std::string& path) = 0;
     virtual Result<IrInfo> ir(Id effect) const = 0;
     virtual Result<std::vector<EffectInfo>> list(Id track) const = 0;

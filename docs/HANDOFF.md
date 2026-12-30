@@ -2,6 +2,13 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: revisão das fatias S10, S11, S17, S18, S20 e S21 (2026-12-30)
+
+- Achados e correções: o risco de destino do arrasto aparecia no lugar errado ao arrastar para a frente (agora `chainorder::riskX`, testado) e ficava atrás das peças; um clique simples no cabeçalho já apagava a peça (agora o arrasto começa depois de 4 px). Gabinete IR: a tela não seguia o desenho (faixa do arquivo de 56 px com Procurar/Trocar e Remover, aviso embaixo); "Remover" existe (`setIr` com caminho vazio, com desfazer); escolher de novo o mesmo caminho relê o arquivo; o disco só é consultado quando o motor não carregou.
+- EQ gráfico (S10, S11): o layout de faders grandes não é o do desenho (`EqGrafico`); é refeito na S13.
+- Verificado: `tests/*.cpp` verdes; build Windows EXIT=0; snapshot com `fx-ir-ausente-*`, `fx-ir-invalido-*` e `fx-ir-ok-*` olhados (ausente e inválido).
+- Não verificado: cliques, arrasto e desfazer com mouse no app aberto.
+
 ## feat/telas-efeitos: S11 EQ gráfico 15 e 31 feita (2026-12-30)
 
 - Feito: `EQ gráfico 15` e `EQ gráfico 31` (`geq15`, `geq31`) como Specs em `ui/fx/FxModel.h`, iguais ao 10 e com as frequências do motor (`geq10Freqs()`, `geq15Freqs()`, `geq31Freqs()`, espelhos de `engine/BandEqPlugin.cpp`). `geqControls(freqs)` gera os `bN-gain` e os nomes (curto e longo, ex.: "1,25 k", "1,25 kHz"). `faderRows(spec, window)`: a janela usa uma linha; a peça usa duas quando há mais de 15 bandas. `FxBands(count, rows)` reparte as colunas em linhas; a peça tem largura fixa de 360 px (`kCardFaderW`).
