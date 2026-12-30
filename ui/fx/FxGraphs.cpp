@@ -98,6 +98,59 @@ void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::
     }
 }
 
+void irResponse(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& raw,
+                const std::vector<double>& corrected, double lowCutHz, double highCutHz, bool on)
+{
+    const auto plot = area.withTrimmedTop(24.0f).withTrimmedBottom(18.0f);
+    const auto x = [&](double freq) { return plot.getX() + static_cast<float>(fx::eqFreqToX(freq)) * plot.getWidth(); };
+    const auto y = [&](double db) {
+        return plot.getY() + static_cast<float>((12.0 - std::clamp(db, -36.0, 12.0)) / 48.0) * plot.getHeight();
+    };
+    g.setColour(token("grade-forte"));
+    for (const double db : {0.0, -12.0, -24.0}) {
+        g.fillRect(plot.getX(), y(db), plot.getWidth(), 1.0f);
+    }
+    for (const double freq : {100.0, 1000.0, 10000.0}) {
+        g.fillRect(x(freq), plot.getY(), 1.0f, plot.getHeight());
+    }
+    const auto& freqs = fx::eqFreqs();
+    const auto lineOf = [&](const std::vector<double>& db) {
+        juce::Path path;
+        for (std::size_t i = 0; i < std::min(db.size(), freqs.size()); ++i) {
+            i == 0 ? path.startNewSubPath(x(freqs[i]), y(db[i])) : path.lineTo(x(freqs[i]), y(db[i]));
+        }
+        return path;
+    };
+    if (auto fill = lineOf(raw); !fill.isEmpty()) {
+        fill.lineTo(plot.getRight(), plot.getBottom());
+        fill.lineTo(plot.getX(), plot.getBottom());
+        fill.closeSubPath();
+        g.setColour(token("texto-apoio").withAlpha(0.22f));
+        g.fillPath(fill);
+    }
+    if (on) {
+        if (lowCutHz > 20.5) {
+            dashed(g, {x(lowCutHz), plot.getY(), x(lowCutHz), plot.getBottom()});
+        }
+        if (highCutHz < 19999.0) {
+            dashed(g, {x(highCutHz), plot.getY(), x(highCutHz), plot.getBottom()});
+        }
+        g.setColour(token("lampada"));
+        g.strokePath(lineOf(corrected), juce::PathStrokeType{2.0f});
+    } else {
+        g.setColour(token("texto-desabilitado"));
+        g.fillRect(plot.getX(), y(0.0) - 1.0f, plot.getWidth(), 2.0f);
+        juce::Path kept;
+        const float dashes[] = {4.0f, 4.0f};
+        juce::PathStrokeType{1.5f}.createDashedStroke(kept, lineOf(corrected), dashes, 2);
+        g.setColour(token("texto-apoio"));
+        g.fillPath(kept);
+    }
+    for (const auto& [freq, text] : {std::pair{100.0, "100 Hz"}, std::pair{1000.0, "1 kHz"}, std::pair{10000.0, "10 kHz"}}) {
+        label(g, text, {x(freq) - 30.0f, plot.getBottom() + 2.0f, 60.0f, 15.0f}, "texto-apoio", juce::Justification::centred);
+    }
+}
+
 void compressorCurve(juce::Graphics& g, juce::Rectangle<float> area, double thresholdDb, double ratio, bool on,
                      double inputDb, bool card)
 {

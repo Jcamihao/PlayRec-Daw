@@ -212,6 +212,15 @@ bool FxView::refresh()
             // só olha o disco quando o motor não carregou (refresh roda a 30 Hz)
             const bool exists = !ir.value().loaded && juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
             irState_ = fx::irStateOf(irPath_, ir.value().loaded, exists);
+            irInfoText_.clear();
+            response_.clear();
+            if (irState_ == fx::IrState::loaded) {
+                const double rate = ir.value().sampleRate, seconds = ir.value().seconds;
+                irInfoText_ = fx::trimZeros(fx::decimal(rate / 1000.0, 1)) + " kHz, " + fx::format(fx::Unit::ms, seconds * 1000.0);
+                if (const auto curve = backend_.effects().response(effect_, rate, fx::eqFreqs()); curve.ok()) {
+                    response_ = curve.value();
+                }
+            }
         }
     }
     repaint();
@@ -876,6 +885,12 @@ void FxView::paintFile(juce::Graphics& g) const
     }
 
     if (irState_ == fx::IrState::loaded) {
+        const double low = valueOf("low-cut"), high = valueOf("high-cut");
+        std::vector<double> corrected(response_.size());
+        for (std::size_t i = 0; i < response_.size(); ++i) {
+            corrected[i] = fx::irCorrectedDb(response_[i], fx::eqFreqs()[i], low, high, valueOf("volume"), valueOf("mix") / 100.0);
+        }
+        fxgraph::irResponse(g, zone.reduced(1.0f), response_, corrected, low, high, on_);
         text("Resposta", {zone.getX() + 9.0f, zone.getY() + 7.0f, 120.0f, 13.0f}, fonts::text(11.0f, 400),
              token("texto-apoio"), juce::Justification::centredLeft);
         return;

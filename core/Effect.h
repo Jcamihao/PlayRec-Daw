@@ -89,6 +89,8 @@ struct IrInfo {
     std::string path;
     bool loaded = false;
     std::string error;
+    double sampleRate = 0.0;  // do arquivo carregado
+    double seconds = 0.0;
 };
 
 struct EffectInfo {

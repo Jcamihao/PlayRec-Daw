@@ -365,9 +365,17 @@ Result<std::vector<double>> TracktionEffects::response(Id id, double sampleRate,
         if (ref.plugin == nullptr) {
             return Error{"efeito não encontrado"};
         }
+        if (auto* cabinet = dynamic_cast<CabinetPlugin*>(ref.plugin)) {
+            cabinet->syncIr();  // o caminho pode ter mudado por undo
+            auto db = cabinet->irResponseDb(freqs);
+            if (db.empty()) {
+                return Error{"o gabinete não tem IR carregado"};
+            }
+            return db;
+        }
         const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin);
         if (band == nullptr) {
-            return Error{"a curva de resposta vale só para EQ de bandas"};
+            return Error{"a curva de resposta vale só para EQ de bandas e gabinete IR"};
         }
         const auto settings = band->currentSettings();
         if (!(sampleRate >= 8000.0)) {

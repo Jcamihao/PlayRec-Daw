@@ -210,6 +210,14 @@ int main()
         check(ab.swap(second) == second && ab.active == 0, "A/B: copiar deixa os dois lados iguais");
     }
 
+    check(near(irCorrectedDb(-6.0, 1000.0, 20.0, 20000.0, 0.0, 1.0), -6.0) &&
+              near(irCorrectedDb(-6.0, 1000.0, 20.0, 20000.0, 6.0, 1.0), 0.0) &&
+              near(irCorrectedDb(-30.0, 1000.0, 20.0, 20000.0, 0.0, 0.0), 0.0),
+          "gabinete: volume soma no IR e mistura 0 é o seco");
+    check(std::abs(irCorrectedDb(0.0, 100.0, 100.0, 20000.0, 0.0, 1.0) + 3.0103) < 0.001 &&
+              std::abs(irCorrectedDb(0.0, 8000.0, 20.0, 8000.0, 0.0, 1.0) + 3.0103) < 0.001,
+          "gabinete: cortes com -3 dB na frequência de corte");
+
     check(irReason("IR silencioso (todas as amostras são zero)") == "IR silencioso (todas as amostras são zero)." &&
               irReason("arquivo do IR não encontrado: C:\\a.wav") == "arquivo do IR não encontrado." && irReason("").empty(),
           "motivo do IR inválido sem o caminho");

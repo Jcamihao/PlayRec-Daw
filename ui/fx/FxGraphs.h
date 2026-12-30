@@ -20,6 +20,11 @@ juce::Rectangle<float> eqPlot(juce::Rectangle<float> area, bool card, bool full)
 void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card,
                      bool full);
 
+// Resposta do gabinete IR: db nas frequências de fx::eqFreqs(), de +12 a -36 dB. Cinza é o arquivo (raw),
+// a linha é o que sai (corrected); os tracejados verticais são os cortes (fora de 20 Hz a 20 kHz não aparecem).
+void irResponse(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& raw,
+                const std::vector<double>& corrected, double lowCutHz, double highCutHz, bool on);
+
 // Últimos ~3 s de nível de entrada e saída, em dB.
 struct History {
     static constexpr std::size_t size = 90;

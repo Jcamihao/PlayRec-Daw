@@ -279,6 +279,20 @@ inline std::vector<Control> geqControls(const std::vector<double>& freqs)
     return out;
 }
 
+// Curva corrigida do gabinete numa frequência: o IR (rawDb) com os cortes de 12 dB/oitava, o volume e a
+// mistura com o seco, como o motor soma. Corte no extremo (20 Hz ou 20 kHz) fica desligado.
+inline double irCorrectedDb(double rawDb, double freq, double lowCutHz, double highCutHz, double volumeDb, double mix)
+{
+    double wetDb = rawDb + volumeDb;
+    if (lowCutHz > 20.5) {
+        wetDb -= 10.0 * std::log10(1.0 + std::pow(lowCutHz / freq, 4.0));
+    }
+    if (highCutHz < 19999.0) {
+        wetDb -= 10.0 * std::log10(1.0 + std::pow(freq / highCutHz, 4.0));
+    }
+    return 20.0 * std::log10(std::max(1e-5, 1.0 - mix + mix * std::pow(10.0, wetDb / 20.0)));
+}
+
 // Ganho de saída do EQ de bandas (chave "out" do motor). Fica fora de Spec::controls: não é de banda.
 inline const Control& outputControl()
 {
