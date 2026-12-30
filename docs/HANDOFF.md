@@ -277,3 +277,6 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 - Design e plano: `docs/superpowers/`
 - Prompt das telas: `docs/design/PROMPT-TELAS.md`
 - Referências visuais e ideias: `docs/referencias/` (`LEIA.md`, `features.md`)
+
+## Design novo (2026-12-30)
+O design 1798608891-72a4 está em `develop`. O plano de adequação das telas é `docs/superpowers/plans/2026-12-30-telas-v2.md`, na branch `feat/telas-v2` (tipo feat, criada de `feat/layout` com `develop` mergeada, enviada ao remoto, sem implementação). Ainda em andamento em paralelo: `feat/monitor` e `feat/efeitos` (worktree `../myDAW-fx`).
