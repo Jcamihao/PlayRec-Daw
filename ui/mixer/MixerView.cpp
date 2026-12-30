@@ -57,6 +57,15 @@ void MixerView::setHandlers(std::function<void(const daw::Status&)> onStatus, st
     }
 }
 
+void MixerView::setEffectHandlers(std::function<void(Id)> onOpen,
+                                  std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onAdd,
+                                  std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onList)
+{
+    strips_.onOpenEffect = std::move(onOpen);
+    strips_.onAddEffect = std::move(onAdd);
+    strips_.onShowEffects = std::move(onList);
+}
+
 void MixerView::paint(juce::Graphics& g)
 {
     g.fillAll(token("superficie"));

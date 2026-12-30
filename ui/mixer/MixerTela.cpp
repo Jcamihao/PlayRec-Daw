@@ -219,25 +219,43 @@ void MixerStrips::paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area,
     const float slotsH = std::clamp((static_cast<float>(getHeight()) + kAboveStrips) * 0.15f, 81.0f, 162.0f);
     g.saveState();
     g.reduceClipRegion(juce::Rectangle<float>{left, y, width, slotsH}.getSmallestIntegerContainer());
+    // um espaço por efeito, depois os plugins e o "+"; o que não cabe vira "+N", que abre a lista
+    constexpr float kRowStep = kSlotH + 3.0f;
+    const int fits = std::max(1, static_cast<int>((slotsH + 3.0f) / kRowStep));
+    const int total = static_cast<int>(ch.effects.size() + ch.plugins.size());
+    const int shown = total < fits ? total : fits - 1;
     float slotY = y;
-    for (const auto& plugin : ch.plugins) {
-        drawSlot(g, {left, slotY, width, kSlotH}, plugin, 6.0f);
-        slotY += kSlotH + 3.0f;
+    for (int i = 0; i < shown; ++i) {
+        const juce::Rectangle<float> row{left, slotY, width, kSlotH};
+        if (i < static_cast<int>(ch.effects.size())) {
+            const auto& effect = ch.effects[static_cast<std::size_t>(i)];
+            drawEffectSlot(g, row, effectTitle(effect), effect.enabled);
+            hits_.push_back({row, MixAct::effect, ch.id, static_cast<double>(i), effect.id});
+        } else {
+            drawSlot(g, row, ch.plugins[static_cast<std::size_t>(i) - ch.effects.size()], 6.0f);
+        }
+        slotY += kRowStep;
     }
+    juce::Rectangle<float> add{left, slotY, width, kSlotH};
+    if (shown < total) {
+        const auto more = add.removeFromLeft((width - 3.0f) / 2.0f);
+        add.removeFromLeft(3.0f);
+        drawEffectSlot(g, more, "+" + juce::String(total - shown), true);
+        hits_.push_back({more, MixAct::effectList, ch.id});
+    }
+    g.setColour(token("campo"));
+    g.fillRoundedRectangle(add, 2.0f);
+    drawText(g, "+", add, fonts::text(14.0f), token("texto-apoio"), juce::Justification::centred);
+    hits_.push_back({add, MixAct::effectAdd, ch.id});
     if (ch.group) {
+        slotY += kRowStep;
         const juce::String inside = juce::String(ch.childCount) + (ch.childCount == 1 ? " faixa" : " faixas") +
                                     (ch.shut && ch.childCount > 0 ? ": " + ch.childNames : juce::String{});
         g.setColour(token("texto-apoio"));
         g.setFont(fonts::text(12.0f));
-        g.drawFittedText(inside, juce::Rectangle<float>{left + 2.0f, slotY + 5.0f, width - 4.0f, slotsH - 5.0f}
+        g.drawFittedText(inside, juce::Rectangle<float>{left + 2.0f, slotY + 2.0f, width - 4.0f, std::max(0.0f, y + slotsH - slotY - 2.0f)}
                                      .getSmallestIntegerContainer(),
                          juce::Justification::topLeft, 4, 1.0f);
-    } else {
-        // inserir plugin: sem porta na fase 3, fica desabilitado
-        g.setColour(token("campo"));
-        g.fillRoundedRectangle({left, slotY, width, kSlotH}, 2.0f);
-        drawText(g, "+", {left, slotY, width, kSlotH}, fonts::text(14.0f), token("texto-desabilitado"),
-                 juce::Justification::centred);
     }
     g.restoreState();
     y += slotsH + kGap;

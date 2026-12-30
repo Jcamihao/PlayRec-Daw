@@ -2,7 +2,6 @@
 
 #include "core/Id.h"
 #include "core/Status.h"
-#include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -28,6 +27,7 @@ public:
     std::function<void(const daw::Status&)> onStatus;
     std::function<void()> onChanged;
     std::function<void(Id effect)> onOpen;
+    std::function<void(Id track, juce::Component& button)> onAddMenu;  // "+ Adicionar efeito"
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -36,9 +36,6 @@ private:
     void timerCallback() override;
     void rebuild();
     void layout();
-    void showAddMenu();
-    void closeAddMenu();
-    void addEffect(EffectKind kind);
     void shift(Id effect, int delta);
     void pieceDrag(Id effect, int phase, juce::Point<int> at);  // arrasto da peça pelo cabeçalho
     void showRisk(int to);                                       // risco vertical onde a peça cai
@@ -48,7 +45,6 @@ private:
     juce::Viewport viewport_;
     juce::Component content_;
     juce::TextButton add_;
-    std::unique_ptr<AddMenu> addMenu_;
     std::vector<std::unique_ptr<juce::Component>> pieces_;
     std::vector<std::unique_ptr<juce::Component>> retired_;  // a peça pode estar chamando: morre no próximo tique
     std::string signature_;

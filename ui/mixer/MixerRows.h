@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Effect.h"
 #include "core/Id.h"
 #include "ui/widgets/Tint.h"
 
@@ -37,6 +38,7 @@ struct ChannelModel {
     bool outOfSolo = false;  // outra faixa está em solo
     juce::String childNames;
     std::vector<juce::String> plugins;  // só nomes (porta de plugins); ausente termina em kMissing
+    std::vector<EffectInfo> effects;    // efeitos nativos, na ordem do som (faixa e grupo)
 };
 
 // Estado do mixer: canais na ordem da timeline (faixas de grupo recolhido somem) e o master.

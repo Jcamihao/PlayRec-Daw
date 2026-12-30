@@ -88,7 +88,11 @@ ChainView::ChainView(Backend& backend, TimelineView& timeline) : backend_(backen
     viewport_.setScrollBarThickness(8);
     addAndMakeVisible(viewport_);
     add_.setButtonText("+ Adicionar efeito");
-    add_.onClick = [this] { showAddMenu(); };
+    add_.onClick = [this] {
+        if (onAddMenu) {
+            onAddMenu(track_, add_);
+        }
+    };
     content_.addChildComponent(add_);
     risk_ = std::make_unique<Risk>();
     content_.addChildComponent(*risk_);
@@ -301,61 +305,6 @@ void ChainView::resized()
 {
     viewport_.setBounds(getLocalBounds().withTrimmedLeft(8 + kStripW));
     layout();
-}
-
-void ChainView::showAddMenu()
-{
-    closeAddMenu();
-    auto menu = std::make_unique<AddMenu>();
-    menu->onPick = [safe = juce::Component::SafePointer<ChainView>(this)](EffectKind kind) {
-        if (safe != nullptr) {
-            safe->closeAddMenu();
-            safe->addEffect(kind);
-        }
-    };
-    menu->onDismiss = [safe = juce::Component::SafePointer<ChainView>(this)] {
-        if (safe != nullptr) {
-            safe->closeAddMenu();
-        }
-    };
-    if (auto* top = getTopLevelComponent()) {
-        menu->showOver(*top, top->getLocalArea(&add_, add_.getLocalBounds()).getPosition());
-        addMenu_ = std::move(menu);
-    }
-}
-
-void ChainView::closeAddMenu()
-{
-    if (addMenu_ == nullptr) {
-        return;
-    }
-    // quem chamou pode estar dentro do menu: sai da tela agora e morre no próximo tique
-    addMenu_->setVisible(false);
-    retired_.push_back(std::move(addMenu_));
-}
-
-void ChainView::addEffect(EffectKind kind)
-{
-    const auto added = backend_.effects().add(track_, kind);
-    if (!added.ok()) {
-        if (onStatus) {
-            onStatus(daw::Status{added.error()});
-        }
-        return;
-    }
-    // o efeito nasce com os padrões do design, no mesmo passo de desfazer
-    if (const auto* spec = fx::specOf(kind)) {
-        for (const auto& control : spec->controls) {
-            backend_.effects().setParam(added.value(), control.key, fx::toEngine(control.map, control.def), true);
-        }
-        if (spec->bandButtons) {
-            applyBandSettings(backend_, added.value(), false, true);
-        }
-    }
-    rebuild();
-    if (onChanged) {
-        onChanged();
-    }
 }
 
 void ChainView::shift(Id effect, int delta)

@@ -2,6 +2,13 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S22 ordem e efeitos no mixer (2026-12-30)
+
+- Feito: canais do painel inferior mostram o primeiro efeito, "+N" e o botão "+"; o espaço abre a lista (`ui/mixer/EffectsPopup`, mockup OrdemJanela) com liga/desliga, arrasto de ordem, abrir janela, "Inserir efeito" e "Ver na cadeia de plugins". Na tela cheia cada efeito é um botão: clique abre a janela, arrasto muda a ordem (mockup OrdemMixer). O menu "Adicionar efeito" agora é aberto pela `MainView` (cadeia, painel e tela cheia).
+- Diferenças do design: os canais seguem o desenho atual do app (não há linhas Entrada/Monitor/Automação do OrdemMixer); canal de 60 px corta o nome do efeito; plugins VST aparecem depois dos efeitos e não são arrastáveis; arrasto na tela cheia não mostra risco de destino; o master não tem efeitos (o motor só aceita em faixa e grupo).
+- Verificado: testes verdes; build Windows EXIT=0; snapshots `mixer-efeitos-lista`, `mixer-tela-cheia-efeitos` (também 1024x600).
+- Não verificado: cliques e arrastos no app em execução (só o código), desfazer da troca de ordem, som.
+
 ## feat/telas-efeitos: S12 ganho de saída do EQ (2026-12-30)
 
 - Feito: parâmetro `out` (-12 a +12 dB, automatizável) em `BandEqPlugin`, aplicado depois das bandas com rampa de 20 ms (`daw::OutputGain` em `core/EqDesign.h`); em 0 dB parado não toca no áudio. Botão "Saída" no EQ 8 e nos gráficos; "Padrão" zera.

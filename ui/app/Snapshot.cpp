@@ -9,6 +9,7 @@
 #include "core/Pan.h"
 #include "core/TrackKind.h"
 #include "engine/Backend.h"
+#include "ui/chain/AddMenu.h"
 #include "ui/fx/FxModel.h"
 #include "ui/fx/FxView.h"
 #include "ui/session/SessionView.h"
@@ -132,6 +133,11 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::sessionMany, "session-muitas"});
     shots.push_back({"espaco", 1920, 1080, Preview::timelineEmpty, "vazio"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFullEmpty, "mixer-tela-cheia-vazio"});
+    // canais com efeitos: painel, lista aberta e tela cheia
+    shots.push_back({"espaco", 1920, 1080, Preview::effectList, "mixer-efeitos-lista", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1024, 600, Preview::effectList, "mixer-efeitos-lista-1024x600", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFullEffects, "mixer-tela-cheia-efeitos", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1024, 600, Preview::mixerFullEffects, "mixer-tela-cheia-efeitos-1024x600", -1, 0, 0, 0, true});
     shots.push_back({"espaco", 1920, 1080, Preview::sessionEmpty, "session-vazia"});
     // Larguras do navegador (240 e 460) e do cabeçalho da timeline (310 e 480); 1024x600 mostra o limite da janela
     for (const int width : {240, 460}) {
@@ -432,6 +438,23 @@ void setOnlyEffect(Backend& backend, const fx::Spec& spec)
     }
 }
 
+// Cena do mixer com efeitos: quatro na primeira faixa (um desligado) e um na segunda.
+void addSampleEffects(Backend& backend)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || tracks.value().size() < 2) {
+        return;
+    }
+    const auto first = tracks.value()[0].id;
+    for (const auto kind : {EffectKind::compressor, EffectKind::eq3, EffectKind::delay, EffectKind::reverb}) {
+        addEffectWithDefaults(backend, first, kind);
+    }
+    addEffectWithDefaults(backend, tracks.value()[1].id, EffectKind::drive);
+    if (const auto effects = backend.effects().list(first); effects.ok() && effects.value().size() > 2) {
+        backend.effects().setEnabled(effects.value()[2].id, false);
+    }
+}
+
 // Impulso sintético (43 ms, decaimento com um eco) só para o snapshot do gabinete.
 void writeImpulse(const juce::File& file)
 {
@@ -617,6 +640,10 @@ int runSnapshot(const juce::File& outputDir)
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         prepareScene(backend, shot.preview, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        const bool withEffects = shot.preview == Preview::effectList || shot.preview == Preview::mixerFullEffects;
+        if (withEffects) {
+            addSampleEffects(backend);
+        }
         if (shot.fx >= 0) {
             setOnlyEffect(backend, fx::fxSpecs()[static_cast<std::size_t>(shot.fx)]);
         }
@@ -651,7 +678,7 @@ int runSnapshot(const juce::File& outputDir)
                 ++written;
             }
         }
-        if (shot.tracks > 0) {
+        if (shot.tracks > 0 || withEffects) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
     }
