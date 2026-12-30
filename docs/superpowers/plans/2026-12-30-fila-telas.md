@@ -10,6 +10,7 @@ Pedido do dono em 2026-12-30: aplicar no app todas as telas do design até o pro
 | 4 | Edição na timeline e folha de atalhos | 3 | Ed*, FolhaEdicao, FolhaAtalhos | pronto, conferir avisos | pendente |
 | 5 | Amp NAM, gate e pedais | 5 | Amp*, CadeiaGuitarra, FolhaAmp | falta: carregar modelos NAM (biblioteca NeuralAmpModelerCore, MIT) e gate | pendente |
 | 6 | Timbres prontos | 4 | Timbre*, NavTb*, NavTimbres, FolhaTimbres | falta: salvar e aplicar cadeia | pendente |
+| 8 | Escolha de instrumento da faixa (chegou no design em 2026-12-30) | | Ins*, MenuInstrumento, FolhaEscolha | conferir o que o motor já faz | pendente |
 | 7 | Sampler e drum rack | 6 | Drum*, Smp*, SamplerSfz, FolhaDrum, FolhaSampler | existe sampler e sequenciador básicos; falta SFZ | pendente |
 
 Amp vem antes de timbres porque os timbres de guitarra usam o amp.
