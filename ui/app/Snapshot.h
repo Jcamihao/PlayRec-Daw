@@ -4,5 +4,5 @@
 
 namespace daw::ui {
 // "PlayRecDAW --snapshot <pasta>": grava PNGs de cada tema, tamanho e diálogo, e sai.
-int runSnapshot(const juce::File& outputDir);
+int runSnapshot(const juce::File& outputDir, bool openAudio);
 }  // namespace daw::ui

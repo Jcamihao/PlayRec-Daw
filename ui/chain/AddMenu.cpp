@@ -54,8 +54,13 @@ daw::Status addEffectWithDefaults(Backend& backend, Id track, EffectKind kind)
     return std::monostate{};
 }
 
-AddMenu::AddMenu()
+AddMenu::AddMenu(bool instruments)
 {
+    if (instruments) {
+        const auto category = juce::String{"Instrumento"};
+        rows_.push_back(Row{EffectKind::eq, "Drum rack", category, InstrumentKind::drumRack});
+        rows_.push_back(Row{EffectKind::eq, "Sampler SFZ", category, InstrumentKind::sfz});
+    }
     // só os nativos com tela (fxSpecs), em ordem alfabética, como no desenho
     for (const auto& spec : fx::fxSpecs()) {
         rows_.push_back(Row{spec.kind, juce::String::fromUTF8(spec.title), categoryOf(spec.kind)});
@@ -153,8 +158,14 @@ void AddMenu::mouseDown(const juce::MouseEvent& event)
 void AddMenu::mouseUp(const juce::MouseEvent& event)
 {
     const int index = rowAt(event.getPosition());
-    if (index >= 0 && onPick) {
-        onPick(rows_[static_cast<std::size_t>(index)].kind);
+    if (index < 0) {
+        return;
+    }
+    const auto& row = rows_[static_cast<std::size_t>(index)];
+    if (row.instrument && onPickInstrument) {
+        onPickInstrument(*row.instrument);
+    } else if (!row.instrument && onPick) {
+        onPick(row.kind);
     }
 }
 

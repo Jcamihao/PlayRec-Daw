@@ -254,10 +254,40 @@ void MainView::refresh()
     }
 }
 
-void MainView::openEffect(Id effect)
+bool MainView::openInstrument(Id instrument)
 {
     const auto tracks = backend_.tracks().list();
     if (!tracks.ok()) {
+        return false;
+    }
+    for (const auto& track : tracks.value()) {
+        if (backend_.instruments().on(track.id) != instrument) {
+            continue;
+        }
+        closeEffect();
+        instrumentWindow_ = makeInstrumentView(backend_, instrument, true);
+        if (!instrumentWindow_) {
+            return false;
+        }
+        const auto tag = trackTagOf(backend_, track.id);
+        instrumentWindow_->setTrack((tag.number > 0 ? juce::String{tag.number} + " " : juce::String{}) + tag.name, tag.fill,
+                                    tag.ink);
+        instrumentWindow_->onStatus = [this](const daw::Status& status) { reportStatus(status); };
+        instrumentWindow_->onChanged = [this] { refresh(); };
+        instrumentWindow_->onClose = [this] { closeEffect(); };
+        addAndMakeVisible(*instrumentWindow_);
+        instrumentWindow_->setCentrePosition(getLocalBounds().getCentre());
+        instrumentWindow_->refresh();
+        instrumentWindow_->grabKeyboardFocus();
+        return true;
+    }
+    return false;
+}
+
+void MainView::openEffect(Id effect)
+{
+    const auto tracks = backend_.tracks().list();
+    if (!tracks.ok() || openInstrument(effect)) {
         return;
     }
     for (const auto& track : tracks.value()) {
@@ -289,6 +319,11 @@ void MainView::openEffect(Id effect)
 
 void MainView::closeEffect()
 {
+    if (instrumentWindow_ != nullptr) {
+        instrumentWindow_->setVisible(false);
+        instrumentWindow_->onClose = nullptr;
+        retired_.push_back(std::move(instrumentWindow_));
+    }
     if (effectWindow_ != nullptr) {
         effectWindow_->setVisible(false);
         effectWindow_->onClose = nullptr;
@@ -300,7 +335,17 @@ void MainView::showAddEffect(Id track, juce::Component& source, juce::Rectangle<
 {
     const auto at = getLocalArea(&source, area).getPosition();  // antes de fechar: source pode ser a lista
     closeOverlay();
-    auto menu = std::make_unique<AddMenu>();
+    const auto tracks = backend_.tracks().list();
+    const bool midi = tracks.ok() && std::any_of(tracks.value().begin(), tracks.value().end(), [track](const auto& info) {
+        return info.id == track && info.kind == TrackKind::midi;
+    });
+    auto menu = std::make_unique<AddMenu>(midi && !backend_.instruments().on(track));
+    menu->onPickInstrument = [this, track](InstrumentKind kind) {
+        closeOverlay();
+        const auto added = backend_.instruments().add(track, kind);
+        reportStatus(added.ok() ? daw::Status{std::monostate{}} : daw::Status{added.error()});
+        refresh();
+    };
     menu->onPick = [this, track](EffectKind kind) {
         closeOverlay();
         reportStatus(addEffectWithDefaults(backend_, track, kind));
@@ -889,9 +934,19 @@ void MainView::applyPreview(Preview preview)
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
         case Preview::panelClosed: panelOpen_ = false; break;
         case Preview::fxChain: panel_.showPlugins(true); break;
+        case Preview::instrumentMenu:
+            panel_.showPlugins(true);
+            if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {
+                showAddEffect(tracks.value().front().id, panel_, panel_.getLocalBounds().withHeight(0).translated(40, 20));
+            }
+            break;
         case Preview::fxWindow:
             panel_.showPlugins(true);
             if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {
+                if (const auto instrument = backend_.instruments().on(tracks.value().front().id)) {
+                    openInstrument(*instrument);
+                    break;
+                }
                 if (const auto effects = backend_.effects().list(tracks.value().front().id);
                     effects.ok() && !effects.value().empty()) {
                     openEffect(effects.value().front().id);

@@ -17,6 +17,7 @@ public:
     void setValue(double shown);  // vindo do projeto
     double value() const { return value_; }
     void setOn(bool on);          // efeito desligado: textos apagados
+    void setRoomy() { roomy_ = true; }  // célula alta das janelas de instrumento: arco maior
     void setDead(bool dead);      // controle sem efeito (ganho num corte): apagado, mostra um traço
     // Automação: losango no nome e risco de fora de low a high (posição 0 a 1).
     void setAutomation(bool automated, double low, double high);
@@ -47,6 +48,7 @@ private:
 
     const fx::Control& control_;
     bool large_;
+    bool roomy_ = false;
     bool on_ = true;
     bool dragging_ = false;
     bool moved_ = false;

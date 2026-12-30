@@ -3,6 +3,7 @@
 #include "core/Id.h"
 #include "core/Status.h"
 #include "ui/fx/FxView.h"
+#include "ui/instrument/InstrumentView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -51,6 +52,8 @@ private:
     Id track_ = 0;
     bool hasTrack_ = false;
     int trackNumber_ = 0;
+    std::unique_ptr<InstrumentView> instrument_;  // sempre a primeira peça; fora de pieces_ (não se move)
+    int firstPieceX() const;
     juce::String trackName_;
     juce::Colour trackColour_;
     bool pieceDrag_ = false;  // há peça sendo arrastada

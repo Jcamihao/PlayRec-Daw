@@ -92,10 +92,12 @@ void FxKnob::paint(juce::Graphics& g)
 
     // compacto: o arco ocupa o que sobra entre o nome e o número
     const float room = (area.getHeight() - strip - 16.0f) * 0.5f;
-    const float radius = large_ ? 43.0f : (compact() ? std::min(17.0f, room - 2.0f) : 17.0f);
+    const float radius = large_ ? 43.0f : roomy_ ? 23.0f : (compact() ? std::min(17.0f, room - 2.0f) : 17.0f);
     const float cx = area.getCentreX();
-    const float cy = large_ ? strip + 64.0f : (compact() ? strip + room + 2.0f : strip + 31.0f);
-    const float stroke = large_ ? 10.0f : 4.0f;
+    const float cy = large_ ? strip + 64.0f
+                     : roomy_ ? strip + (area.getHeight() - strip - 22.0f) * 0.5f + 2.0f
+                     : (compact() ? strip + room + 2.0f : strip + 31.0f);
+    const float stroke = large_ ? 10.0f : roomy_ ? 5.5f : 4.0f;
     const auto arc = [&](float from, float to, juce::Colour colour) {
         juce::Path path;
         path.addCentredArc(cx, cy, radius, radius, 0.0f, from, to, true);

@@ -3,6 +3,7 @@
 #include "ui/chain/ChainOrder.h"
 
 #include "engine/Backend.h"
+#include "ui/instrument/InstrumentViews.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
@@ -137,6 +138,8 @@ void ChainView::rebuild()
         }
     }
     std::string signature = std::to_string(track_) + tag.name.toStdString() + std::to_string(tag.fill.getARGB());
+    const auto instrument = hasTrack_ ? backend_.instruments().on(track_) : std::nullopt;
+    signature += "|i" + std::to_string(instrument.value_or(0));
     for (const auto& effect : effects) {
         signature += "|" + std::to_string(effect.id) + (fx::specOf(effect.kind) ? "" : effect.enabled ? "+" : "-");
     }
@@ -153,6 +156,31 @@ void ChainView::rebuild()
         retired_.push_back(std::move(piece));
     }
     pieces_.clear();
+    if (instrument_) {
+        instrument_->setVisible(false);
+        retired_.push_back(std::move(instrument_));
+    }
+    if (instrument) {
+        instrument_ = makeInstrumentView(backend_, *instrument, false);
+        if (instrument_) {
+            instrument_->onStatus = [this](const daw::Status& status) {
+                if (onStatus) {
+                    onStatus(status);
+                }
+            };
+            instrument_->onChanged = [this] {
+                if (onChanged) {
+                    onChanged();
+                }
+            };
+            instrument_->onOpen = [this, id = *instrument] {
+                if (onOpen) {
+                    onOpen(id);
+                }
+            };
+            content_.addAndMakeVisible(*instrument_);
+        }
+    }
     for (const auto& effect : effects) {
         std::unique_ptr<juce::Component> piece;
         if (const auto* spec = fx::specOf(effect.kind)) {
@@ -186,9 +214,17 @@ void ChainView::rebuild()
     repaint();
 }
 
+int ChainView::firstPieceX() const
+{
+    return instrument_ ? kLeft + instrument_->preferredWidth() + kGap : kLeft;
+}
+
 void ChainView::layout()
 {
-    int x = kLeft;
+    if (instrument_) {
+        instrument_->setBounds(kLeft, 6, instrument_->preferredWidth(), InstrumentView::kCardHeight);
+    }
+    int x = firstPieceX();
     for (auto& piece : pieces_) {
         auto* view = dynamic_cast<FxView*>(piece.get());
         const int width = view != nullptr ? view->preferredWidth() : kStubW;
@@ -255,7 +291,7 @@ void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
             widths.push_back(widthOf(*other));
         }
         const int centre = at.x - pieceGrab_ + widthOf(piece) / 2;
-        const int to = chainorder::dropIndex(widths, kGap, kLeft, pieceFrom_, centre);
+        const int to = chainorder::dropIndex(widths, kGap, firstPieceX(), pieceFrom_, centre);
         if (to >= 0) {
             pieceTo_ = to;
             showRisk(to);
@@ -291,7 +327,7 @@ void ChainView::showRisk(int to)
     for (const auto& piece : pieces_) {
         widths.push_back(widthOf(*piece));
     }
-    const int x = chainorder::riskX(widths, kGap, kLeft, pieceFrom_, to);
+    const int x = chainorder::riskX(widths, kGap, firstPieceX(), pieceFrom_, to);
     if (x == -1) {  // nada muda
         risk_->setVisible(false);
         return;
