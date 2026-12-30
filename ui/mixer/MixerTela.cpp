@@ -1,4 +1,5 @@
 // Mixer em tela cheia (mockup MixerTela / Canais.dc.html): canais estreitos e altos e o master.
+#include "ui/timeline/TrackIconArt.h"
 #include "ui/mixer/MixerMaster.h"
 #include "ui/mixer/MixerStrips.h"
 
@@ -175,7 +176,13 @@ void MixerStrips::paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area,
         g.setColour(ch.tint.fio);
         g.drawRect(head, 1.0f);
     }
-    drawTypeIcon(g, {head.getX() + 7.0f, head.getY() + 6.0f, 16.0f, 12.0f}, ch, ink);
+    if (ch.icon && !ch.group) {
+        // ícone da faixa em 24 px (design FolhaIcoFaixa: Mixer em tela cheia)
+        draw::drawSvg(g, {head.getX() + 7.0f, head.getY() + 3.0f, 24.0f, 24.0f}, 24.0f, 24.0f, draw::kStroke + draw::strokeWidth(1.6f),
+                      std::string{daw::ui::trackIconBody(*ch.icon)}, ink);
+    } else {
+        drawTypeIcon(g, {head.getX() + 7.0f, head.getY() + 6.0f, 16.0f, 12.0f}, ch, ink);
+    }
     if (ch.group) {
         const juce::Rectangle<float> chevron{head.getRight() - 26.0f, head.getY() + 2.0f, 22.0f, 18.0f};
         draw::drawSvg(g, chevron.withSizeKeepingCentre(13.0f, 13.0f), 16.0f, 16.0f, draw::kStroke + draw::strokeWidth(2.5f),

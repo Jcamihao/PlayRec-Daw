@@ -376,7 +376,10 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     }
     if (!compact) {
         if (row.icon) {
-            const juce::Rectangle<float> glyph{shift + (kColourW - 14.0f) * 0.5f, stackY + upper + 5.0f, 14.0f, 14.0f};
+            // expandida: ícone de 40 px no meio do bloco; demais alturas, 14 px
+            const juce::Rectangle<float> glyph = expanded
+                ? juce::Rectangle<float>{shift + kColourW * 0.5f - 20.0f, stackY + upper + 6.0f, 40.0f, 40.0f}
+                : juce::Rectangle<float>{shift + (kColourW - 14.0f) * 0.5f, stackY + upper + 5.0f, 14.0f, 14.0f};
             drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
             hits_.push_back({glyph, Act::icon, row.id, 0});
         } else {
@@ -443,7 +446,15 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         // recolhida: M, S, R, dB, pico e um medidor fino na mesma linha
         const float dbX = right - 97.0f;
         float x = dbX - (group ? 26.0f : 52.0f);
-        drawText(g, row.name, {nameX, y1, x - 30.0f - nameX, 22.0f}, nameFont, text, juce::Justification::centredLeft);
+        // recolhida: ícone de 16 px antes do nome (design FolhaIcoFaixa)
+        float nameStart = nameX;
+        if (row.icon && !group) {
+            const juce::Rectangle<float> glyph{nameX, y1 + 3.0f, 16.0f, 16.0f};
+            drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), text);
+            hits_.push_back({glyph, Act::icon, row.id, 0});
+            nameStart += 22.0f;
+        }
+        drawText(g, row.name, {nameStart, y1, x - 30.0f - nameStart, 22.0f}, nameFont, text, juce::Justification::centredLeft);
         toggle({x - 26.0f, y1 + 1.0f, 22.0f, 20.0f}, "M", muted, "mute", "mute-texto", Act::mute);
         toggle({x, y1 + 1.0f, 22.0f, 20.0f}, "S", row.solo, "ligado", "ligado-texto", Act::solo);
         if (!group) {
@@ -648,7 +659,8 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
     const float rowB = lines == 3 ? top + 75.0f : top + height - 26.0f;
     if (row.icon) {
-        const juce::Rectangle<float> glyph{shift + 9.0f, rowB + 1.0f, 16.0f, 16.0f};
+        // compacta e normal: ícone de 20 px embaixo do nome (design FolhaIcoFaixa)
+        const juce::Rectangle<float> glyph{shift + 9.0f, rowB - 1.0f, 20.0f, 20.0f};
         drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
         hits_.push_back({glyph, Act::icon, row.id, 0});
     } else {

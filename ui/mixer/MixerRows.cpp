@@ -45,6 +45,7 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
                 continue;
             }
             channel.name = juce::String::fromUTF8(track.name.c_str());
+            channel.icon = track.icon;
             channel.muted = track.mute;
             channel.solo = track.solo;
             channel.armed = track.armed;

@@ -6,6 +6,7 @@
 #include <juce_core/juce_core.h>
 
 #include <functional>
+#include <string>
 #include <optional>
 #include <vector>
 
@@ -23,6 +24,7 @@ struct ChannelModel {
     int number = 0;       // número da faixa (grupos não têm)
     juce::String name;
     Tint tint;
+    std::optional<std::string> icon;  // id do ícone (core/TrackIcon.h); nullopt = sem ícone
     bool muted = false;
     bool solo = false;
     bool armed = false;

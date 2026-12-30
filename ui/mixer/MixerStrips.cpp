@@ -1,3 +1,4 @@
+#include "ui/timeline/TrackIconArt.h"
 #include "ui/mixer/MixerStrips.h"
 
 #include "core/GainDb.h"
@@ -70,7 +71,17 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
     g.fillRect(head);
     const auto ink = ch.muted ? token("texto-inverso") : juce::Colour{ch.tint.ink};
     const juce::String title = ch.group ? ch.name : juce::String(ch.number) + " " + ch.name;
-    drawText(g, title, head.reduced(6.0f, 0.0f), fonts::text(11.0f, 700), ink, juce::Justification::centredLeft);
+    if (!ch.group && ch.icon) {
+        // número, ícone de 17 px, nome (design FolhaIcoFaixa: Painel 17 px entre o número e o nome)
+        drawText(g, juce::String(ch.number), {head.getX() + 6.0f, head.getY(), 14.0f, head.getHeight()}, fonts::text(11.0f, 700), ink,
+                 juce::Justification::centredLeft);
+        draw::drawSvg(g, {head.getX() + 22.0f, head.getY() + 2.5f, 17.0f, 17.0f}, 24.0f, 24.0f, draw::kStroke + draw::strokeWidth(1.6f),
+                      std::string{daw::ui::trackIconBody(*ch.icon)}, ink);
+        drawText(g, ch.name, {head.getX() + 43.0f, head.getY(), head.getWidth() - 49.0f, head.getHeight()}, fonts::text(11.0f, 700), ink,
+                 juce::Justification::centredLeft);
+    } else {
+        drawText(g, title, head.reduced(6.0f, 0.0f), fonts::text(11.0f, 700), ink, juce::Justification::centredLeft);
+    }
 
     // esquerda: plugin (o primeiro), pan e M S R
     const juce::Rectangle<float> slot{ix, iy + 28.0f, leftW, 22.0f};

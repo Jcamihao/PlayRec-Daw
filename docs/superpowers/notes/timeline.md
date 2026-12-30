@@ -27,3 +27,18 @@ Diferenças que sobraram:
 - Build: C:\Users\johnm\dev\daw-test\build-timeline.bat. Build inteiro sem mudança ~16 min; incremental ~1,5 min.
 - Chrome de mockup: C:\Users\johnm\dev\daw-test\timeline-shot.bat <nome> <w> <h> <url-sem-aspas>. URL com aspas quebra (ERR_INVALID_URL).
 - Servidor de mockup: /tmp/ms8751.py (porta 8751), fora do repo.
+
+# Notas da frente timeline
+
+## Ícone da faixa (Mixer, Session, cabeçalho da timeline)
+
+- `ChannelModel.icon` (ui/mixer/MixerRows.h) recebe `track.icon` em `readMixer`. A Session usa `ChannelModel` para as faixas, então `SessionModel.h` não precisou de campo novo.
+- Desenho pelo `trackIconBody` de ui/timeline/TrackIconArt.h.
+- Medidas aplicadas (texto dos mockups FolhaIcoFaixa, IcoSession, IcoMixer, IcoAlturas):
+  - Painel do Mixer: 17 px entre o número e o nome.
+  - Mixer em tela cheia: 24 px no topo do canal.
+  - Barra da Session: 17 px entre o número e o nome.
+  - Cabeçalho da timeline: recolhida 16 px antes do nome; compacta e normal 20 px embaixo do nome; expandida 40 px no meio do bloco.
+- Os mockups Ico*.dc.html renderizam em branco no Chrome headless (conteúdo dc-import não sobe); a conferência foi pela medida escrita no FolhaIcoFaixa.
+- A expandida (40 px) passa de 3 px a mais em cada lado do bloco de 34 px. Não foi ajustado.
+- Clique no ícone não foi alterado aqui.

@@ -1,3 +1,4 @@
+#include "ui/timeline/TrackIconArt.h"
 #include "ui/session/SessionGrid.h"
 
 #include "core/Beats.h"
@@ -675,7 +676,13 @@ void SessionGrid::paint(juce::Graphics& g)
         g.drawRoundedRectangle(bar.reduced(0.5f), 4.0f, 1.0f);
         draw::drawText(g, juce::String(track.number), {bar.getX() + 9.0f, bar.getY(), 16.0f, bar.getHeight()}, fonts::text(13.0f, 700),
                        barInk, juce::Justification::centredLeft);
-        draw::drawText(g, track.name, {bar.getX() + 26.0f, bar.getY(), bar.getWidth() - 26.0f - 46.0f, bar.getHeight()},
+        const float nameX = bar.getX() + (track.icon ? 47.0f : 26.0f);
+        if (track.icon) {
+            // ícone de 17 px entre o número e o nome (design IcoSession)
+            draw::drawSvg(g, {bar.getX() + 26.0f, bar.getCentreY() - 8.5f, 17.0f, 17.0f}, 24.0f, 24.0f,
+                          draw::kStroke + draw::strokeWidth(1.6f), std::string{daw::ui::trackIconBody(*track.icon)}, barInk);
+        }
+        draw::drawText(g, track.name, {nameX, bar.getY(), bar.getRight() - 46.0f - nameX, bar.getHeight()},
                        fonts::text(13.0f, 700), barInk, juce::Justification::centredLeft);
         draw::drawText(g, track.midi ? "MIDI" : juce::String::fromUTF8("\xc3\x81udio"),
                        {bar.getRight() - 46.0f, bar.getY(), 37.0f, bar.getHeight()}, fonts::text(11.0f, 600), barInk,
