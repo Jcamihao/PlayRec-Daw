@@ -193,10 +193,15 @@ bool FxView::refresh()
         return false;
     }
     for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        bool found = false;
         for (const auto& info : params.value()) {
             if (info.key == spec_.controls[i].key) {
                 knobs_[i]->setValue(fx::fromEngine(spec_.controls[i].map, info.value));
+                found = true;
             }
+        }
+        if (spec_.kind == EffectKind::delay) {
+            knobs_[i]->setDead(!found);  // delay de projeto antigo não tem o filtro
         }
     }
     for (const auto& info : params.value()) {

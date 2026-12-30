@@ -2,6 +2,15 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: D2 filtro na realimentação do delay (2026-12-30)
+
+- Feito: delay próprio `dawDelay` (`engine/DawDelayPlugin.h`, DSP em `core/FeedbackDelay.h`) com `filter` (200 a 20000 Hz, automatizável), passa-baixas de 12 dB/oitava dentro da realimentação; botão "Filtro" na tela (criado em 8 kHz; preset 3,2 kHz).
+- Compatibilidade: projetos antigos continuam com o `delay` do Tracktion, sem filtro (o botão fica apagado). Delay novo com o filtro em 20 kHz repete como o antigo.
+- Thread de áudio: sem alocação (o anel de 2 s é reservado no `initialise`; o delay do Tracktion alocava no processamento), lock ou I/O; `tests/feedback_delay_test.cpp` conta 0 alocações.
+- Diferença do design: sem os desenhos "Ecos no tempo" e "Filtro" do mockup Efeito (fora das fatias pedidas).
+- Verificado: testes verdes; build Windows EXIT=0; snapshots `fx-delay-janela` e `fx-delay-cadeia`.
+- Não verificado: som, automação, projeto antigo aberto no app, export.
+
 ## feat/telas-efeitos: D1 pré-atraso do reverb (2026-12-30)
 
 - Feito: `pre-delay` (0 a 200 ms, automatizável) no `DawReverbPlugin`; atrasa só o som refletido, o direto é somado depois com a mesma rampa do `juce::Reverb`. A troca de atraso funde os dois toques em 512 amostras (`core/PreDelay.h`), sem estalo.

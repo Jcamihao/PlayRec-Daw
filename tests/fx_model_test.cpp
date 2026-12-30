@@ -45,7 +45,7 @@ int main()
     for (double p : {3.17, 35.0, 52.0, 95.0}) {
         check(near(fromEngine(Map::dbToPercent, toEngine(Map::dbToPercent, p)), p), "realimentação ida e volta");
     }
-    check(specOf(daw::EffectKind::delay) != nullptr && specOf(daw::EffectKind::delay)->controls.size() == 3, "delay tem 3 controles");
+    check(specOf(daw::EffectKind::delay) != nullptr && specOf(daw::EffectKind::delay)->controls.size() == 4, "delay tem 4 controles");
 
     check(format(Unit::db, -18.0) == "\xe2\x88\x92" "18,0 dB", "dB negativo");
     check(format(Unit::db, 4.0, true) == "+4,0 dB", "dB com sinal");

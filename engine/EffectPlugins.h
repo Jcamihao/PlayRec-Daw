@@ -4,6 +4,7 @@
 #include "engine/BandEqPlugin.h"
 #include "engine/CabinetPlugin.h"
 #include "engine/DawCompressorPlugin.h"
+#include "engine/DawDelayPlugin.h"
 #include "engine/DawReverbPlugin.h"
 #include "engine/DrivePlugin.h"
 #include "engine/Tracks.h"
@@ -45,7 +46,7 @@ inline const char* typeOf(EffectKind kind)
         case EffectKind::eq: return tracktion::EqualiserPlugin::xmlTypeName;
         case EffectKind::compressor: return DawCompressorPlugin::xmlTypeName;
         case EffectKind::reverb: return DawReverbPlugin::xmlTypeName;
-        case EffectKind::delay: return tracktion::DelayPlugin::xmlTypeName;
+        case EffectKind::delay: return DawDelayPlugin::xmlTypeName;
         case EffectKind::cabinet: return CabinetPlugin::xmlTypeName;
         case EffectKind::drive: return DrivePlugin::xmlTypeName;
         default: break;

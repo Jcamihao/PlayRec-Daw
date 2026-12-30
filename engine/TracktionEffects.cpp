@@ -98,6 +98,9 @@ std::string unitOf(EffectKind kind, const std::string& key)
             if (key == "feedback") {
                 return "dB";
             }
+            if (key == "filter") {
+                return "Hz";
+            }
             return key == "length" ? "ms" : "";
         case EffectKind::reverb:
             return key == "pre-delay" ? "ms" : "";
