@@ -146,3 +146,33 @@ Decisões desta fatia:
 
 Verificado: build Windows exit 0 (timeline/build-fatia3.log); tests/edit_rules_test.cpp exit 0.
 Não verificado: teclas reais (sem entrada de teclado no teste); aparência do campo Buscar contra o mockup (falta snapshot com o ajuste temporário do clone).
+
+## Fatia 4: janela Atalhos de teclado
+
+Arquivo: ui/shortcuts/ShortcutsView.cpp (aberta pelo menu do projeto, item "Atalhos de teclado"; Esc fecha).
+Conteúdo: 7 seções de FolhaAtalhos (teclas, roda, estados), 3 colunas com largura >= 1500 px e 1 coluna abaixo disso, com rolagem.
+
+Diferenças em relação ao design:
+- Botão X de fechar no canto superior direito: adicionado (o contrato pede fechar; o mockup não mostra).
+- Barra de rolagem à direita em 1920x1080: aparece porque o conteúdo passa da altura; o mockup não tem barra.
+- Metas de fonte: o título usa a escala 0,9 do tema; textos longos quebram linha como no mockup. Sobra cerca de 5 px de deriva acumulada no pé das colunas, por causa de métrica de fonte.
+
+Verificado: build Windows exit 0; snapshots atalhos-espaco, atalhos-marinho (1920x1080) e atalhos-1024x600 (uma coluna, rolagem, nada cortado) comparados com o mockup no Chrome headless.
+Não verificado: abrir com tecla e clique reais (sem entrada de teclado no teste).
+
+## Fatia 5: telas de edição (gravando, recorte, cortado, consolidado, temas, mínima)
+
+Cenas novas em applyEditScene (ui/timeline/TimelineEdit.cpp) e em applyPreview (ui/shell/MainView.cpp); snapshots em ui/app/Snapshot.cpp (ed-gravando, ed-recortar, ed-cortado, ed-consolidada, ed-tema-marinho/realeza/royal, ed-*-1024x600).
+
+Ajustes de desenho feitos nesta fatia:
+- Aviso (ui/widgets/Notice.cpp): o motivo agora quebra linha na largura livre (até o botão ou o x) e o aviso cresce em altura; a posição usa a altura real. Avisos de uma linha ficam como antes.
+- Menu de clipes com três clipes marcados nas cenas de menu (como no mockup).
+
+Diferenças que ficaram:
+- Conteúdo de amostra: nomes de clipe e de faixa do projeto de teste (ex.: "bateria_verso-20.0s") não são os do mockup.
+- Painel inferior: ed-cortado e ed-consolidada mostram o mixer; o mockup mostra o piano roll (aba "clipe"). A aba não entra no estado da prévia, então não foi reproduzida.
+- Menu de clipe: falta o item "Abrir no editor" que o mockup mostra (não implementado no app).
+- Escala 1024x600: o app reduz a timeline para caber (FitView), então a geometria não bate pixel a pixel com o mockup 1024x600. O contrato fala em 1280x720; a implementação segue o mockup (1024x600) porque é o que está em docs/design/mockups.
+
+Verificado: build Windows exit 0; ed-gravando e ed-recortar comparados com o mockup (aviso com 2 linhas na posição do mockup); ed-clipes, ed-faixas e ed-marca 1024x600 comparados em estrutura.
+Não verificado: os temas marinho/realeza/royal depois do último ajuste (não revisados visualmente de novo); teclas e cliques reais; cena ed-gravando-1024x600 após o ajuste de medida do aviso.
