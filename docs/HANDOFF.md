@@ -43,6 +43,8 @@ Fase 2 (linha de automação) com a porta `IAutomation`, depois fases 3 a 7 na o
 
 ## Ponto de retomada imediato
 
+**Telas (fases 1 e 1b) e zoom/rolagem da timeline estão na `develop` desde 2026-12-30, aprovados pelo dono no app.** Próximo: ícone por faixa (item 29) e fases 2 a 7 de `2026-12-30-telas-v2.md`. Sem aprovação: `feat/cab-overdrive` e `feat/eq8`. Build com este código: `C:\Users\johnm\dev\myDAW-telas\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`.
+
 **`feat/stems` (com `feat/midi-sampler` e `fix/importar-audio`) está na `develop` desde 2026-12-30.** O dono testou no app: importar áudio, arrastar arquivo e separar stems funcionaram. MIDI e sampler só têm testes automáticos. Falta aprovar `feat/cab-overdrive`; `feat/telas-novas` tem apenas a fase 1. Build com este código: `C:\Users\johnm\dev\myDAW-midi\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`.
 
 **A integração está na `develop` (2026-12-30), mergeada de `feat/integracao` depois de o dono testar sem ASIO e aprovar. Sem merge em `master`.** Reúne, com `merge --no-ff` sobre `origin/develop` e nesta ordem: `feat/monitor` (0efb480), `feat/telas-v2` (621f12d), `feat/efeitos` (41cc3ee) e `feat/baixa-latencia` (7527293). Essas quatro já contêm `feat/automacao`, `feat/layout`, `feat/telas-mixer` e `feat/telas-session`.
