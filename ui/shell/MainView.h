@@ -2,7 +2,9 @@
 
 #include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
+#include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
+#include "ui/mixer/EffectsPopup.h"
 #include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
 #include "ui/shell/Navigator.h"
@@ -26,7 +28,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, effectList, mixerFullEffects };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -49,6 +51,10 @@ public:
     void setMixerFull(bool full);        // mixer em tela cheia (aba Mixer)
     void openEffect(Id effect);          // janela flutuante de um efeito nativo
     void closeEffect();
+    // menu "Adicionar efeito" e lista de efeitos de um canal, numa camada sobre a tela
+    void showAddEffect(Id track, juce::Component& source, juce::Rectangle<int> area);
+    void showEffectList(Id track, juce::Component& source, juce::Rectangle<int> area);
+    void closeOverlay();
 
     std::function<void()> onQuitAllowed;
 
@@ -114,6 +120,7 @@ private:
     MenuList projectMenu_;
     ThemePicker themePicker_;
     std::unique_ptr<FxView> effectWindow_;
+    std::unique_ptr<juce::Component> overlay_;  // menu ou lista de efeitos aberta
     Scrim scrim_;
     std::unique_ptr<juce::Component> modal_;
     std::vector<std::unique_ptr<juce::Component>> retired_;  // destruídos no próximo tique (não dentro do próprio clique)

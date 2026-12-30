@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 // Interno ao engine/: não incluir de app/.
 namespace daw {
@@ -23,13 +24,16 @@ public:
     explicit CabinetPlugin(tracktion::PluginCreationInfo info);
     ~CabinetPlugin() override;
 
-    // Grava o caminho no estado (undo) e carrega. Chamar só depois de checkIrFile.
+    // Grava o caminho no estado (undo) e carrega; vazio remove. Com arquivo, chamar só depois de checkIrFile.
+    // Relê mesmo que o caminho não tenha mudado (o arquivo pode ter voltado ao disco).
     void setIrPath(const juce::String& path);
     // Caminho salvo no projeto (pode ser de um undo ou de um arquivo que sumiu).
     juce::String irPath() const { return irPath_.get(); }
     // Carrega o IR do caminho salvo se ele mudou desde a última vez. Thread de mensagens.
     void syncIr();
     IrInfo irInfo() const;
+    // Ganho do IR carregado (sem cortes, volume nem mistura) em cada frequência. Vazio sem IR.
+    std::vector<double> irResponseDb(const std::vector<double>& freqs) const;
 
     juce::String getName() const override { return "Gabinete IR"; }
     juce::String getPluginType() override { return xmlTypeName; }
@@ -60,7 +64,11 @@ private:
     juce::AudioBuffer<float> dry_{2, chunk}, wet_{2, chunk};
     BandFilter lowFilter_, highFilter_;
     juce::String loadedPath_;      // último caminho tentado
+    bool reload_ = false;          // setIrPath pede nova leitura
     std::string error_;
+    // Espectro do IR carregado, só da thread de mensagens (desenho da resposta).
+    std::vector<double> power_;
+    double binHz_ = 0.0, irRate_ = 0.0, irSeconds_ = 0.0;
     double sampleRate_ = 44100.0;
     double lowHz_ = 20.0, highHz_ = 20000.0;  // suavizados
     float gain_ = 1.0f, mix_ = 1.0f;          // suavizados (linear)

@@ -1,5 +1,7 @@
 #include "ui/chain/ChainView.h"
 
+#include "ui/chain/ChainOrder.h"
+
 #include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
@@ -11,6 +13,19 @@ namespace {
 constexpr int kStripW = 28;
 constexpr int kGap = 12;
 constexpr int kStubW = 32;
+constexpr int kLeft = 4;  // margem da primeira peça na cadeia
+
+// Risco vertical que mostra onde a peça arrastada cai.
+class Risk : public juce::Component {
+public:
+    void paint(juce::Graphics& g) override { g.fillAll(token("controle-ativo")); }
+};
+
+int widthOf(const juce::Component& piece)
+{
+    const auto* view = dynamic_cast<const FxView*>(&piece);
+    return view != nullptr ? view->preferredWidth() : kStubW;
+}
 
 // Efeito que ainda não tem FxSpec: peça estreita com o nome em pé.
 class Stub : public juce::Component {
@@ -73,8 +88,14 @@ ChainView::ChainView(Backend& backend, TimelineView& timeline) : backend_(backen
     viewport_.setScrollBarThickness(8);
     addAndMakeVisible(viewport_);
     add_.setButtonText("+ Adicionar efeito");
-    add_.onClick = [this] { showAddMenu(); };
+    add_.onClick = [this] {
+        if (onAddMenu) {
+            onAddMenu(track_, add_);
+        }
+    };
     content_.addChildComponent(add_);
+    risk_ = std::make_unique<Risk>();
+    content_.addChildComponent(*risk_);
     startTimerHz(10);
 }
 
@@ -94,6 +115,9 @@ void ChainView::refresh()
 
 void ChainView::rebuild()
 {
+    if (pieceDrag_) {  // a peça arrastada não pode sair da tela no meio do gesto
+        return;
+    }
     // faixa selecionada; sem seleção, a primeira
     std::optional<Id> chosen = timeline_.selectedRow();
     const auto tracks = backend_.tracks().list();
@@ -149,6 +173,7 @@ void ChainView::rebuild()
                 }
             };
             view->onShift = [this, id = effect.id](int delta) { shift(id, delta); };
+            view->onPieceDrag = [this, id = effect.id](int phase, juce::Point<int> at) { pieceDrag(id, phase, at); };
             piece = std::move(view);
         } else {
             piece = std::make_unique<Stub>(juce::String::fromUTF8(effect.name.c_str()), effect.enabled);
@@ -163,7 +188,7 @@ void ChainView::rebuild()
 
 void ChainView::layout()
 {
-    int x = 4;
+    int x = kLeft;
     for (auto& piece : pieces_) {
         auto* view = dynamic_cast<FxView*>(piece.get());
         const int width = view != nullptr ? view->preferredWidth() : kStubW;
@@ -197,65 +222,89 @@ void ChainView::paint(juce::Graphics& g)
                    juce::Justification::centred);
 }
 
+void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
+{
+    if (phase == 0) {
+        pieceFrom_ = -1;
+        for (std::size_t i = 0; i < pieces_.size(); ++i) {
+            const auto* view = dynamic_cast<const FxView*>(pieces_[i].get());
+            if (view != nullptr && view->effect() == effect) {
+                pieceFrom_ = static_cast<int>(i);
+            }
+        }
+        if (pieceFrom_ < 0) {
+            return;
+        }
+        pieceDrag_ = true;
+        pieceId_ = effect;
+        pieceTo_ = pieceFrom_;
+        pieceGrab_ = at.x - pieces_[static_cast<std::size_t>(pieceFrom_)]->getX();
+        pieces_[static_cast<std::size_t>(pieceFrom_)]->setAlpha(0.35f);  // a peça na mão apaga um pouco
+        pieces_[static_cast<std::size_t>(pieceFrom_)]->toFront(false);
+        risk_->setVisible(false);
+        return;
+    }
+    if (!pieceDrag_) {
+        return;
+    }
+    auto& piece = *pieces_[static_cast<std::size_t>(pieceFrom_)];
+    if (phase == 1) {
+        piece.setTopLeftPosition(at.x - pieceGrab_, piece.getY());
+        std::vector<int> widths;
+        for (const auto& other : pieces_) {
+            widths.push_back(widthOf(*other));
+        }
+        const int centre = at.x - pieceGrab_ + widthOf(piece) / 2;
+        const int to = chainorder::dropIndex(widths, kGap, kLeft, pieceFrom_, centre);
+        if (to >= 0) {
+            pieceTo_ = to;
+            showRisk(to);
+        }
+        return;
+    }
+    if (phase != 2 && phase != 3) {
+        return;
+    }
+    // soltar (2) ou Esc (3): a peça volta ao lugar; só o soltar move, num passo de desfazer
+    const int from = pieceFrom_;
+    const int to = pieceTo_;
+    pieceDrag_ = false;
+    pieceFrom_ = -1;
+    piece.setAlpha(1.0f);
+    risk_->setVisible(false);
+    if (phase == 2 && to >= 0 && to != from) {
+        const auto status = backend_.effects().move(pieceId_, to);
+        if (onStatus) {
+            onStatus(status);
+        }
+        rebuild();
+        if (onChanged) {
+            onChanged();
+        }
+    }
+    layout();
+}
+
+void ChainView::showRisk(int to)
+{
+    std::vector<int> widths;
+    for (const auto& piece : pieces_) {
+        widths.push_back(widthOf(*piece));
+    }
+    const int x = chainorder::riskX(widths, kGap, kLeft, pieceFrom_, to);
+    if (x == -1) {  // nada muda
+        risk_->setVisible(false);
+        return;
+    }
+    risk_->setBounds(std::max(0, x), 6, 3, FxView::kCardHeight);
+    risk_->setVisible(true);
+    risk_->toFront(false);
+}
+
 void ChainView::resized()
 {
     viewport_.setBounds(getLocalBounds().withTrimmedLeft(8 + kStripW));
     layout();
-}
-
-void ChainView::showAddMenu()
-{
-    closeAddMenu();
-    auto menu = std::make_unique<AddMenu>();
-    menu->onPick = [safe = juce::Component::SafePointer<ChainView>(this)](EffectKind kind) {
-        if (safe != nullptr) {
-            safe->closeAddMenu();
-            safe->addEffect(kind);
-        }
-    };
-    menu->onDismiss = [safe = juce::Component::SafePointer<ChainView>(this)] {
-        if (safe != nullptr) {
-            safe->closeAddMenu();
-        }
-    };
-    if (auto* top = getTopLevelComponent()) {
-        menu->showOver(*top, top->getLocalArea(&add_, add_.getLocalBounds()).getPosition());
-        addMenu_ = std::move(menu);
-    }
-}
-
-void ChainView::closeAddMenu()
-{
-    if (addMenu_ == nullptr) {
-        return;
-    }
-    // quem chamou pode estar dentro do menu: sai da tela agora e morre no próximo tique
-    addMenu_->setVisible(false);
-    retired_.push_back(std::move(addMenu_));
-}
-
-void ChainView::addEffect(EffectKind kind)
-{
-    const auto added = backend_.effects().add(track_, kind);
-    if (!added.ok()) {
-        if (onStatus) {
-            onStatus(daw::Status{added.error()});
-        }
-        return;
-    }
-    // o efeito nasce com os padrões do design, no mesmo passo de desfazer
-    if (const auto* spec = fx::specOf(kind)) {
-        for (const auto& control : spec->controls) {
-            backend_.effects().setParam(added.value(), control.key, fx::toEngine(control.map, control.def), true);
-        }
-        if (spec->bandButtons) {
-            applyBandSettings(backend_, added.value(), false, true);
-        }
-    }
-    rebuild();
-    if (onChanged) {
-        onChanged();
-    }
 }
 
 void ChainView::shift(Id effect, int delta)

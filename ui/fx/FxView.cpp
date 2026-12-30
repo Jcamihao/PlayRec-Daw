@@ -14,6 +14,9 @@
 namespace daw::ui {
 namespace {
 constexpr int kWindowWidth = 720;
+constexpr int kOutputW = 75;           // coluna do botão "Saída" (72 + folga)
+constexpr int kEq8CardW = 681;         // 72 da banda escolhida + 600 de curva
+constexpr float kEq8WindowH = 361.0f;  // cabeçalho, curva, fileira de bandas e dica
 constexpr int kKnobRowH = 180;   // linha de botões na janela
 constexpr int kKnobGap = 6;
 constexpr int kWindowTop = 71;   // primeira linha sem desenho grande
@@ -35,25 +38,20 @@ const char* const kFigureBases[6] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32"}
 const char* const kFigureVariations[3] = {"", ".", "T"};
 const char* const kFigureVariationNames[3] = {"Reta", "Pontuada", "Tercina"};
 
-int figureTop(const fx::Spec& spec)
+// Botões grandes só numa linha única de até 5; com duas linhas a janela não caberia em 600 px de altura.
+bool largeKnobs(const fx::Spec& spec)
 {
-    return (spec.graph == fx::Graph::none ? kWindowTop : kGraphTop) + fx::windowRows(spec) * (kKnobRowH + kKnobGap);
+    return fx::windowRows(spec) == 1 && fx::windowColumns(spec) <= 5;
 }
 
-// Botões da banda escolhida (EQ 8, janela), na mesma faixa dos botões Figura / ms.
-// Linha 0: 8 bandas; linha 1: 6 tipos; linha 2: 3 inclinações e a liga.
-constexpr float kBandRow = 24.0f;
-constexpr float kBandRowStep = 30.0f;
-constexpr int kBandTypeOrder[6] = {3, 1, 0, 5, 2, 4};  // Corta-baixas, Shelf grave, Sino, Notch, Shelf agudo, Corta-altas
-constexpr int kBandSlopes[3] = {12, 24, 48};
-
-juce::Rectangle<float> bandCell(int top, int row, int col)
+int knobRowH(const fx::Spec& spec)
 {
-    const int cols = row == 0 ? fx::kEqBands : (row == 1 ? 6 : 4);
-    const float gap = 4.0f;
-    const float cell = (static_cast<float>(kWindowWidth) - 18.0f - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
-    return {9.0f + static_cast<float>(col) * (cell + gap), static_cast<float>(top) + static_cast<float>(row) * kBandRowStep, cell,
-            kBandRow};
+    return largeKnobs(spec) ? kKnobRowH : kCellH;
+}
+
+int figureTop(const fx::Spec& spec)
+{
+    return (spec.graph == fx::Graph::none ? kWindowTop : kGraphTop) + fx::windowRows(spec) * (knobRowH(spec) + kKnobGap);
 }
 
 // Botões Overdrive / Distortion: uma linha de 24 px acima do desenho (janela do overdrive).
@@ -86,6 +84,11 @@ FigureLayout figureLayout(int top, int width)
     return l;
 }
 // Controles na peça: a ordem da peça (cardOrder) pode ser um subconjunto da janela.
+bool hasReadout(const fx::Spec& spec)
+{
+    return spec.meter || spec.graph == fx::Graph::reverbTail;
+}
+
 int shownCount(const fx::Spec& spec)
 {
     return spec.cardOrder.empty() ? static_cast<int>(spec.controls.size()) : static_cast<int>(spec.cardOrder.size());
@@ -109,12 +112,32 @@ FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
 {
     setWantsKeyboardFocus(true);
     for (std::size_t i = 0; i < spec.controls.size(); ++i) {
-        // Botão grande só quando a janela tem poucas colunas (EQ 8 usa 8 colunas: botões pequenos).
-        auto knob = std::make_unique<FxKnob>(spec.controls[i], window && fx::windowColumns(spec) <= 5);
+        auto knob = std::make_unique<FxKnob>(spec.controls[i], window && !spec.bandButtons && largeKnobs(spec));
         knob->onSet = [this, i](double shown, bool continuing) { set(static_cast<int>(i), shown, continuing); };
         knob->onGestureEnd = [this] { changed(); };
         addAndMakeVisible(*knob);
         knobs_.push_back(std::move(knob));
+    }
+    if (spec.bandFaders) {
+        // o motor só tem o ganho por banda: a frequência vem da lista fixa
+        const auto& freqs = spec.kind == EffectKind::geq10   ? fx::geq10Freqs()
+                            : spec.kind == EffectKind::geq15 ? fx::geq15Freqs()
+                                                             : fx::geq31Freqs();
+        for (std::size_t b = 0; b < freqs.size(); ++b) {
+            points_[b].freq = freqs[b];
+        }
+    }
+    if (spec.bandButtons || spec.bandFaders) {
+        outKnob_ = std::make_unique<FxKnob>(fx::outputControl(), false);
+        outKnob_->onSet = [this](double db, bool continuing) {
+            const auto status = backend_.effects().setParam(effect_, "out", db, continuing);
+            if (!status.ok() && onStatus) {
+                onStatus(status);
+            }
+            repaint();
+        };
+        outKnob_->onGestureEnd = [this] { changed(); };
+        addAndMakeVisible(*outKnob_);
     }
     setSize(preferredWidth(), preferredHeight());
     refresh();
@@ -126,11 +149,14 @@ int FxView::preferredWidth() const
     if (window_) {
         return kWindowWidth;
     }
-    const int cells = shownCount(spec_) + (spec_.meter ? 1 : 0);
+    if (bandRow()) {
+        return kEq8CardW + kOutputW;
+    }
+    const int cells = shownCount(spec_) + (hasReadout(spec_) ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
-    // Cabeçalho (nome, predefinição, ícones) precisa de 3 colunas de células, senão se sobrepõe.
-    const int cellsW = std::max((cells + 1) / 2, 3) * (kCellW + 3);
-    return 3 + graph + cellsW;
+    // O cabeçalho (nome, predefinição e os dois ícones) precisa caber inteiro.
+    const int header = static_cast<int>(std::ceil(fonts::text(13.0f, 700).getStringWidthFloat(utf8(spec_.title)))) + 30 + 8 + 84 + 4 + 52;
+    return std::max(3 + graph + (cells + 1) / 2 * (kCellW + 3), header);
 }
 
 int FxView::preferredHeight() const
@@ -138,7 +164,10 @@ int FxView::preferredHeight() const
     if (!window_) {
         return kCardHeight;
     }
-    return figureTop(spec_) - kKnobGap + kWindowFoot + ((spec_.figureButtons || spec_.bandButtons) ? kFigureH : 0);
+    if (bandRow()) {
+        return static_cast<int>(kEq8WindowH);
+    }
+    return figureTop(spec_) - kKnobGap + kWindowFoot + (spec_.figureButtons ? kFigureH : 0);
 }
 
 void FxView::setTrack(const juce::String& label, juce::Colour fill, juce::Colour ink)
@@ -166,34 +195,49 @@ bool FxView::refresh()
         return false;
     }
     for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        bool found = false;
         for (const auto& info : params.value()) {
             if (info.key == spec_.controls[i].key) {
                 knobs_[i]->setValue(fx::fromEngine(spec_.controls[i].map, info.value));
+                const auto [low, high] = fx::autoRange(spec_.controls[i], info.autoMin, info.autoMax);
+                knobs_[i]->setAutomation(info.automated, low, high);
+                found = true;
             }
+        }
+        if (spec_.kind == EffectKind::delay) {
+            knobs_[i]->setDead(!found);  // delay de projeto antigo não tem o filtro
         }
     }
     for (const auto& info : params.value()) {
+        if (outKnob_ && info.key == "out") {
+            outKnob_->setValue(info.value);
+            const auto [low, high] = fx::autoRange(fx::outputControl(), info.autoMin, info.autoMax);
+            outKnob_->setAutomation(info.automated, low, high);
+        }
         if (info.key == "type") {
             driveType_ = static_cast<int>(info.value + 0.5);
         }
-        for (int b = 0; b < fx::kEqBands; ++b) {
-            auto& band = bands_[static_cast<std::size_t>(b)];
-            if (info.key == fx::bandKey(b, "type")) {
-                band.type = static_cast<int>(info.value + 0.5);
-            } else if (info.key == fx::bandKey(b, "slope")) {
-                band.slope = static_cast<int>(info.value + 0.5);
-            } else if (info.key == fx::bandKey(b, "on")) {
-                band.on = info.value >= 0.5;
-            }
-        }
+    }
+    if (spec_.graph == fx::Graph::eqResponse) {
+        readEq();
     }
     if (spec_.graph == fx::Graph::file || spec_.graph == fx::Graph::amp) {
         if (const auto ir = backend_.effects().ir(effect_); ir.ok()) {
             irPath_ = ir.value().path;
             irError_ = ir.value().error;
             irDetail_ = ir.value().detail;
-            const bool exists = juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
+            // só olha o disco quando o motor não carregou (refresh roda a 30 Hz)
+            const bool exists = !ir.value().loaded && juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
             irState_ = fx::irStateOf(irPath_, ir.value().loaded, exists);
+            irInfoText_.clear();
+            response_.clear();
+            if (irState_ == fx::IrState::loaded) {
+                const double rate = ir.value().sampleRate, seconds = ir.value().seconds;
+                irInfoText_ = fx::trimZeros(fx::decimal(rate / 1000.0, 1)) + " kHz, " + fx::format(fx::Unit::ms, seconds * 1000.0);
+                if (const auto curve = backend_.effects().response(effect_, rate, fx::eqFreqs()); curve.ok()) {
+                    response_ = curve.value();
+                }
+            }
         }
     }
     showKnobState();
@@ -207,6 +251,9 @@ void FxView::showKnobState()
     const bool silent = spec_.graph == fx::Graph::amp && irState_ != fx::IrState::loaded;
     for (auto& knob : knobs_) {
         knob->setOn(on_ && !silent);
+    }
+    if (outKnob_) {
+        outKnob_->setOn(on_ && !silent);
     }
 }
 
@@ -263,6 +310,9 @@ void FxView::set(int index, double shown, bool continuing)
             }
         }
     }
+    if (spec_.graph == fx::Graph::eqResponse) {
+        readEq();  // a curva e os pontos acompanham o botão
+    }
     repaint();
 }
 
@@ -275,8 +325,21 @@ void FxView::apply(bool preset)
         knobs_[i]->setValue(shown);
         set(static_cast<int>(i), shown, i > 0);
     }
+    if (outKnob_) {
+        outKnob_->setValue(0.0);
+        backend_.effects().setParam(effect_, "out", 0.0, true);
+    }
     if (spec_.bandButtons) {
         applyBandSettings(backend_, effect_, preset, true);
+    } else if (eqBands() > 0 && !spec_.bandFaders) {
+        // EQ 3 e 5: Q (roda) e liga (menu do ponto) voltam ao de fábrica
+        for (int b = 0; b < eqBands(); ++b) {
+            backend_.effects().setParam(effect_, fx::bandKey(b, "q"), fx::eqDefaultQ(b, eqBands()), true);
+            backend_.effects().setParam(effect_, fx::bandKey(b, "on"), 1, true);
+        }
+    }
+    if (spec_.graph == fx::Graph::eqResponse) {
+        readEq();
     }
     changed();
 }
@@ -290,10 +353,20 @@ bool FxView::matches(bool preset) const
             return false;
         }
     }
+    if (outKnob_ && std::abs(outKnob_->value()) >= 0.05) {
+        return false;
+    }
     if (spec_.bandButtons) {
         const auto ajuste = preset ? fx::eq8Preset() : fx::eq8Padrao();
         for (std::size_t b = 0; b < ajuste.size(); ++b) {
             if (bands_[b].type != ajuste[b].type || bands_[b].slope != ajuste[b].slope || bands_[b].on != ajuste[b].on) {
+                return false;
+            }
+        }
+    } else if (!spec_.bandFaders) {
+        for (int b = 0; b < eqBands(); ++b) {
+            const auto i = static_cast<std::size_t>(b);
+            if (!bands_[i].on || std::abs(points_[i].q - fx::eqDefaultQ(b, eqBands())) > 0.01) {
                 return false;
             }
         }
@@ -377,13 +450,25 @@ FxView::Areas FxView::areas() const
         a.preset = {157.0f, 37.0f, 208.0f, 24.0f};
         a.next = {371.0f, 37.0f, 26.0f, 24.0f};
         a.menu = {w - 37.0f, 37.0f, 28.0f, 24.0f};
+        if (bandRow()) {
+            a.sideA = {406.0f, 37.0f, 28.0f, 24.0f};
+            a.sideB = {437.0f, 37.0f, 28.0f, 24.0f};
+            a.copy = {471.0f, 37.0f, 104.0f, 24.0f};
+            a.zero = {w - 37.0f - 6.0f - 88.0f, 37.0f, 88.0f, 24.0f};
+        }
     } else {
         a.header = {0.0f, 0.0f, w, kCardHeader};
         a.power = {4.0f, 3.0f, 20.0f, 21.0f};
         const float nameW = fonts::text(13.0f, 700).getStringWidthFloat(utf8(spec_.title));
-        a.preset = {30.0f + nameW + 8.0f, 3.0f, 84.0f, 21.0f};
+        a.preset = {30.0f + nameW + 8.0f, 3.0f, 84.0f, 21.0f};  // preferredWidth garante o espaço até os ícones
         a.menu = {w - 26.0f, 3.0f, 22.0f, 21.0f};
         a.openWindow = {w - 52.0f, 3.0f, 22.0f, 21.0f};
+        if (bandRow()) {  // coluna da direita, embaixo da Saída
+            const float x = eqArea().getRight() + 3.0f;
+            a.sideA = {x, 96.0f, 34.0f, 24.0f};
+            a.sideB = {x + 38.0f, 96.0f, 34.0f, 24.0f};
+            a.zero = {x, 124.0f, 72.0f, 24.0f};
+        }
     }
     return a;
 }
@@ -454,11 +539,23 @@ void FxView::paint(juce::Graphics& g)
             fxgraph::levelHistory(g, {221.0f, 67.0f, 356.0f, 204.0f}, history_, threshold, on_);
             fxgraph::compressorMeters(g, {585.0f, 67.0f, 126.0f, 204.0f}, meter_, on_);
         }
+        else if (spec_.graph == fx::Graph::reverbTail) {
+            fxgraph::reverbTail(g, {9.0f, 67.0f, 494.0f, 204.0f}, valueOf("room-size") / 100.0, valueOf("damping") / 100.0,
+                                valueOf("mix") / 100.0, valueOf("pre-delay") / 1000.0, on_, false);
+            fxgraph::reverbWidth(g, {511.0f, 67.0f, 200.0f, 204.0f}, valueOf("width") / 100.0, on_);
+        }
         else if (spec_.graph == fx::Graph::drive) {
             fxgraph::driveWave(g, {9.0f, 99.0f, 702.0f, 172.0f}, driveType_, valueOf("drive"), on_, false);
         }
         else if (spec_.graph == fx::Graph::file) {
             paintFile(g);
+        } else if (spec_.graph == fx::Graph::eqResponse) {
+            fxgraph::eqResponseCurve(g, eqArea(), response_, on_, false, bandRow());
+            if (bandRow()) {
+                paintCompare(g);
+                paintBands(g);
+            }
+            paintEqNodes(g);
         }
         else if (spec_.graph == fx::Graph::amp) {
             paintAmp(g);
@@ -469,11 +566,13 @@ void FxView::paint(juce::Graphics& g)
         if (spec_.figureButtons) {
             paintFigures(g);
         }
-        if (spec_.bandButtons) {
-            paintBands(g);
-        }
-        draw::drawText(g,
-                       utf8("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: volta ao padr\xc3\xa3o."),
+        if (!paintAutomationHint(g)) draw::drawText(g,
+                       spec_.bandFaders
+                           ? utf8("Arraste o ponto ou a banda para cima e para baixo. Shift: fino. Duplo clique: 0 dB. "
+                                  "Bot\xc3\xa3o direito: menu.")
+                           : eqBands() > 0
+                           ? utf8("Arraste o ponto. Shift: fino. Roda: Q. Duplo clique: ganho em 0 dB. Bot\xc3\xa3o direito: op\xc3\xa7\xc3\xb5" "es da banda.")
+                           : utf8("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: volta ao padr\xc3\xa3o."),
                        {11.0f, bounds.getBottom() - 24.0f, bounds.getWidth() - 22.0f, 20.0f}, fonts::text(11.0f, 400),
                        token("texto-apoio"), juce::Justification::centredLeft);
         g.setColour(token("controle-ativo"));
@@ -503,6 +602,10 @@ void FxView::paint(juce::Graphics& g)
         fxgraph::compressorCurve(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("threshold"),
                                  valueOf("ratio"), on_, meter_.inDb, true);
     }
+    if (spec_.graph == fx::Graph::reverbTail) {
+        fxgraph::reverbTail(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("room-size") / 100.0,
+                            valueOf("damping") / 100.0, valueOf("mix") / 100.0, valueOf("pre-delay") / 1000.0, on_, true);
+    }
     if (spec_.graph == fx::Graph::drive) {
         fxgraph::driveWave(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, driveType_, valueOf("drive"), on_, true);
     }
@@ -512,13 +615,25 @@ void FxView::paint(juce::Graphics& g)
     if (spec_.graph == fx::Graph::amp) {
         paintAmp(g);
     }
-    if (spec_.meter) {
+    if (spec_.graph == fx::Graph::eqResponse) {
+        fxgraph::eqResponseCurve(g, eqArea(), response_, on_, true, bandRow());
+        if (bandRow()) {
+            paintCompare(g);
+            paintBands(g);
+        }
+        paintEqNodes(g);
+    }
+    if (hasReadout(spec_)) {  // última célula: redução (compressor) ou cauda (reverb)
         const int slot = shownCount(spec_);
         const int columns = (slot + 2) / 2;
         const float x = static_cast<float>(getWidth() - (columns - slot % columns) * (kCellW + 3));
-        fxgraph::reductionCell(g, {x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(kCellW),
-                                   static_cast<float>(kCellH)},
-                               meter_.reductionDb, on_);
+        const juce::Rectangle<float> cell{x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(kCellW),
+                                          static_cast<float>(kCellH)};
+        if (spec_.meter) {
+            fxgraph::reductionCell(g, cell, meter_.reductionDb, on_);
+        } else {
+            fxgraph::reverbTailCell(g, cell, fx::reverbTailSeconds(valueOf("room-size") / 100.0), on_);
+        }
     }
     g.setColour(token("controle-ativo"));
     g.drawRect(bounds, 1.0f);
@@ -680,80 +795,6 @@ bool FxView::figureClick(juce::Point<float> p)
     return false;
 }
 
-void FxView::paintBands(juce::Graphics& g)
-{
-    const int top = figureTop(spec_);
-    const auto button = [&g, this](juce::Rectangle<float> r, const juce::String& text, bool active, bool enabled) {
-        g.setColour(token(active ? (on_ ? "ligado" : "controle-ativo") : "controle"));
-        g.fillRoundedRectangle(r, 2.0f);
-        if (active) {
-            g.setColour(token(on_ ? "lampada" : "texto-apoio"));
-            g.fillRect(r.withTop(r.getBottom() - 2.0f));
-        }
-        const char* ink = !enabled ? "texto-apoio" : (active && on_ ? "ligado-texto" : "texto");
-        draw::drawText(g, text, r, fonts::text(12.0f, 600), token(ink), juce::Justification::centred);
-    };
-    const auto band = bands_[static_cast<std::size_t>(bandSel_)];
-    for (int i = 0; i < fx::kEqBands; ++i) {
-        const std::string name = "Banda " + std::to_string(i + 1);
-        button(bandCell(top, 0, i), utf8(name.c_str()), i == bandSel_, bands_[static_cast<std::size_t>(i)].on);
-    }
-    for (int j = 0; j < 6; ++j) {
-        button(bandCell(top, 1, j), utf8(fx::eq8TypeName(kBandTypeOrder[j])), band.type == kBandTypeOrder[j], true);
-    }
-    for (int j = 0; j < 3; ++j) {
-        const std::string name = std::to_string(kBandSlopes[j]) + " dB por oitava";
-        button(bandCell(top, 2, j), utf8(name.c_str()), band.slope == kBandSlopes[j], fx::eq8IsCut(band.type));
-    }
-    button(bandCell(top, 2, 3), utf8(band.on ? "Ligada" : "Desligada"), band.on, true);
-}
-
-bool FxView::bandClick(juce::Point<float> p)
-{
-    const int top = figureTop(spec_);
-    for (int i = 0; i < fx::kEqBands; ++i) {
-        if (bandCell(top, 0, i).contains(p)) {
-            bandSel_ = i;
-            repaint();
-            return true;
-        }
-    }
-    const auto band = bands_[static_cast<std::size_t>(bandSel_)];
-    for (int j = 0; j < 6; ++j) {
-        if (bandCell(top, 1, j).contains(p)) {
-            if (kBandTypeOrder[j] != band.type) {
-                setBand(bandSel_, "type", kBandTypeOrder[j]);
-            }
-            return true;
-        }
-    }
-    for (int j = 0; j < 3; ++j) {
-        if (bandCell(top, 2, j).contains(p)) {
-            // inclinação só vale nos cortes: fora deles o botão está apagado
-            if (fx::eq8IsCut(band.type) && kBandSlopes[j] != band.slope) {
-                setBand(bandSel_, "slope", kBandSlopes[j]);
-            }
-            return true;
-        }
-    }
-    if (bandCell(top, 2, 3).contains(p)) {
-        setBand(bandSel_, "on", band.on ? 0 : 1);
-        return true;
-    }
-    return false;
-}
-
-void FxView::setBand(int band, const char* suffix, int value)
-{
-    const auto status = backend_.effects().setParam(effect_, fx::bandKey(band, suffix), value, false);
-    if (status.ok()) {
-        refresh();
-        changed();
-    } else if (onStatus) {
-        onStatus(status);
-    }
-}
-
 juce::Rectangle<float> FxView::fileArea() const
 {
     if (window_) {
@@ -762,62 +803,149 @@ juce::Rectangle<float> FxView::fileArea() const
     return {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f};
 }
 
+juce::Rectangle<float> FxView::fileBox() const
+{
+    return fileArea().withHeight(56.0f);
+}
+
+juce::Rectangle<float> FxView::fileZone() const
+{
+    return fileArea().withTrimmedTop(59.0f);
+}
+
+juce::Rectangle<float> FxView::fileRemoveButton() const
+{
+    const auto box = fileBox();
+    return {box.getRight() - 26.0f, box.getBottom() - 26.0f, 22.0f, 22.0f};
+}
+
+juce::Rectangle<float> FxView::fileActionButton() const
+{
+    const float width = irState_ == fx::IrState::missing ? 68.0f : 52.0f;  // "Procurar" ou "Trocar"
+    const auto remove = fileRemoveButton();
+    return {remove.getX() - 3.0f - width, remove.getY(), width, 22.0f};
+}
+
+bool FxView::fileClick(juce::Point<float> p)
+{
+    if (irState_ == fx::IrState::empty) {
+        if (!fileBox().contains(p)) {
+            return false;
+        }
+        chooseFile();
+        return true;
+    }
+    if (fileRemoveButton().contains(p)) {
+        const auto status = backend_.effects().setIr(effect_, {});
+        if (status.ok()) {
+            refresh();
+            changed();
+        } else if (onStatus) {
+            onStatus(status);
+        }
+        return true;
+    }
+    if (fileActionButton().contains(p)) {
+        chooseFile();
+        return true;
+    }
+    return false;
+}
+
+// Ícone do arquivo: onda (carregado), triângulo (não encontrado) ou círculo com "!" (inválido).
+void FxView::paintFileIcon(juce::Graphics& g, juce::Point<float> at) const
+{
+    const char* path = "M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0";
+    const char* colour = "texto";
+    if (irState_ == fx::IrState::missing) {
+        path = "M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v.2";
+        colour = "aviso";
+    } else if (irState_ == fx::IrState::invalid) {
+        path = "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.8v4M8 11.3v.2";
+        colour = "gravacao";
+    }
+    auto shape = juce::Drawable::parseSVGPath(path);
+    g.setColour(token(colour));
+    g.strokePath(shape, juce::PathStrokeType{1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded},
+                 juce::AffineTransform::translation(at.x, at.y));
+}
+
 void FxView::paintFile(juce::Graphics& g) const
 {
-    const auto r = fileArea();
-    const bool bad = irState_ == fx::IrState::missing || irState_ == fx::IrState::invalid;
+    const auto box = fileBox();
+    const auto zone = fileZone();
+    const auto text = [&g](const juce::String& t, juce::Rectangle<float> r, juce::Font font, juce::Colour colour,
+                           juce::Justification just) { draw::drawText(g, t, r, font, colour, just); };
+    g.setColour(token("superficie-2"));
+    g.fillRoundedRectangle(box, 2.0f);
     g.setColour(token("visor"));
-    g.fillRoundedRectangle(r, 2.0f);
-    g.setColour(token(bad ? "aviso" : "controle-ativo"));
-    g.drawRoundedRectangle(r.reduced(0.5f), 2.0f, bad ? 2.0f : 1.0f);
+    g.fillRect(zone);
 
-    // A área inteira é o botão de escolher: caixa tracejada em cima, título e motivo embaixo.
-    const auto box = r.reduced(6.0f).withHeight(52.0f);
-    juce::Path frame;
-    frame.addRectangle(box);
-    juce::Path dashed;
-    const float dashes[] = {4.0f, 3.0f};
-    juce::PathStrokeType{1.0f}.createDashedStroke(dashed, frame, dashes, 2);
-    g.setColour(token(bad ? "aviso" : "controle-ativo"));
-    g.fillPath(dashed);
-
-    juce::String button;
-    juce::String title;
-    juce::String body;
-    switch (irState_) {
-        case fx::IrState::empty:
-            button = utf8("Escolher arquivo .wav");
-            title = utf8("Sem arquivo");
-            body = utf8("O som passa limpo. Escolha ou solte um .wav aqui.");
-            break;
-        case fx::IrState::loaded:
-            button = juce::File{juce::String::fromUTF8(irPath_.c_str())}.getFileName();
-            title = utf8("Carregado");
-            body = utf8("Solte outro .wav aqui para trocar.");
-            break;
-        case fx::IrState::missing:
-            button = utf8("Procurar arquivo .wav");
-            title = utf8("Arquivo n\xc3\xa3o encontrado");
-            body = utf8("O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
-            break;
-        case fx::IrState::invalid:
-            button = utf8("Escolher outro .wav");
-            title = utf8("Arquivo inv\xc3\xa1lido");
-            body = utf8(irError_.c_str());
-            break;
+    if (irState_ == fx::IrState::empty) {
+        g.setColour(token("controle"));
+        g.fillRoundedRectangle(box, 2.0f);
+        juce::Path frame, dashed;
+        frame.addRectangle(box.reduced(0.5f));
+        const float dashes[] = {4.0f, 3.0f};
+        juce::PathStrokeType{1.0f}.createDashedStroke(dashed, frame, dashes, 2);
+        g.setColour(token("texto-apoio"));
+        g.fillPath(dashed);
+        const juce::String label = utf8("Escolher arquivo .wav");
+        const auto font = fonts::text(13.0f, 600);
+        const float width = font.getStringWidthFloat(label) + 23.0f;
+        const float x = box.getCentreX() - width / 2.0f;
+        paintFileIcon(g, {x, box.getCentreY() - 6.0f});
+        text(label, {x + 23.0f, box.getY(), width, box.getHeight()}, font, token("texto"), juce::Justification::centredLeft);
+    } else {
+        const bool missing = irState_ == fx::IrState::missing;
+        const bool invalid = irState_ == fx::IrState::invalid;
+        if (missing || invalid) {
+            g.setColour(token(missing ? "aviso" : "gravacao"));
+            g.drawRoundedRectangle(box.reduced(0.5f), 2.0f, 1.0f);
+        }
+        paintFileIcon(g, {box.getX() + 9.0f, box.getY() + 9.0f});
+        text(juce::File{juce::String::fromUTF8(irPath_.c_str())}.getFileName(),
+             {box.getX() + 31.0f, box.getY() + 4.0f, box.getWidth() - 35.0f, 22.0f}, fonts::text(13.0f, 600), token("texto"),
+             juce::Justification::centredLeft);
+        const auto action = fileActionButton();
+        const auto remove = fileRemoveButton();
+        text(utf8(missing ? "N\xc3\xa3o encontrado" : invalid ? "Arquivo inv\xc3\xa1lido" : irInfoText_.c_str()),
+             {box.getX() + 9.0f, action.getY(), action.getX() - box.getX() - 12.0f, 22.0f}, fonts::text(12.0f, 400),
+             token("texto-apoio"), juce::Justification::centredLeft);
+        g.setColour(token(missing || invalid ? "controle-ativo" : "controle"));
+        g.fillRoundedRectangle(action, 2.0f);
+        g.fillRoundedRectangle(remove, 2.0f);
+        text(missing ? "Procurar" : "Trocar", action, fonts::text(12.0f, 600), token("texto"), juce::Justification::centred);
+        g.setColour(token("texto"));
+        const auto x = remove.withSizeKeepingCentre(6.0f, 6.0f);
+        g.drawLine({x.getTopLeft(), x.getBottomRight()}, 1.6f);
+        g.drawLine({x.getTopRight(), x.getBottomLeft()}, 1.6f);
     }
-    g.setColour(token("texto"));
-    g.setFont(fonts::text(12.0f, 600));
-    g.drawFittedText(button, box.toNearestInt(), juce::Justification::centred, 1);
 
-    const auto low = juce::Rectangle<float>{r.getX() + 18.0f, box.getBottom() + 12.0f, r.getWidth() - 36.0f,
-                                            r.getBottom() - box.getBottom() - 20.0f};
-    g.setColour(token(bad ? "aviso" : "texto"));
-    g.setFont(fonts::text(15.0f, 600));
-    g.drawFittedText(title, low.withHeight(24.0f).toNearestInt(), juce::Justification::centred, 1);
+    if (irState_ == fx::IrState::loaded) {
+        const double low = valueOf("low-cut"), high = valueOf("high-cut");
+        std::vector<double> corrected(response_.size());
+        for (std::size_t i = 0; i < response_.size(); ++i) {
+            corrected[i] = fx::irCorrectedDb(response_[i], fx::eqFreqs()[i], low, high, valueOf("volume"), valueOf("mix") / 100.0);
+        }
+        fxgraph::irResponse(g, zone.reduced(1.0f), response_, corrected, low, high, on_);
+        text("Resposta", {zone.getX() + 9.0f, zone.getY() + 7.0f, 120.0f, 13.0f}, fonts::text(11.0f, 400),
+             token("texto-apoio"), juce::Justification::centredLeft);
+        return;
+    }
+    const char* title = irState_ == fx::IrState::empty     ? "Sem arquivo"
+                        : irState_ == fx::IrState::missing ? "Arquivo n\xc3\xa3o encontrado"
+                                                           : "Arquivo inv\xc3\xa1lido";
+    juce::String body = irState_ == fx::IrState::empty
+                            ? utf8("O som passa limpo. Escolha ou solte um .wav aqui.")
+                        : irState_ == fx::IrState::missing
+                            ? utf8("O som passa limpo. Os ajustes est\xc3\xa3o guardados.")
+                            : utf8((fx::irReason(irError_) + " O som passa limpo.").c_str());
+    const auto middle = zone.reduced(14.0f, 0.0f).withSizeKeepingCentre(zone.getWidth() - 28.0f, 58.0f);
+    text(utf8(title), middle.withHeight(18.0f), fonts::text(14.0f, 600), token("texto"), juce::Justification::centred);
     g.setColour(token("texto-apoio"));
     g.setFont(fonts::text(12.0f, 400));
-    g.drawFittedText(body, low.withTrimmedTop(30.0f).toNearestInt(), juce::Justification::centred, 3);
+    g.drawFittedText(body, middle.withTrimmedTop(23.0f).toNearestInt(), juce::Justification::centred, 3);
 }
 
 void FxView::chooseFile()
@@ -1068,8 +1196,46 @@ void FxView::paintAmp(juce::Graphics& g) const
     fxgraph::ampInput(g, a.meter, meter_.inDb, valueOf("gate"));
 }
 
+// Rodapé da janela quando algum botão segue a automação. false = nenhum: fica a dica de uso.
+bool FxView::paintAutomationHint(juce::Graphics& g) const
+{
+    const FxKnob* first = nullptr;
+    int count = 0;
+    for (const auto& knob : knobs_) {
+        if (knob->automated()) {
+            first = first != nullptr ? first : knob.get();
+            ++count;
+        }
+    }
+    if (outKnob_ && outKnob_->automated()) {
+        first = first != nullptr ? first : outKnob_.get();
+        ++count;
+    }
+    if (first == nullptr) {
+        return false;
+    }
+    const float y = static_cast<float>(getHeight()) - 24.0f;
+    juce::Path diamond;
+    diamond.addQuadrilateral(15.0f, y + 6.0f, 19.0f, y + 10.0f, 15.0f, y + 14.0f, 11.0f, y + 10.0f);
+    g.setColour(token("lampada"));
+    g.fillPath(diamond);
+    const juce::String who = utf8(first->control().label) + (count > 1 ? " e mais " + juce::String(count - 1) : juce::String{});
+    const juce::String text = who + utf8(count > 1 ? " seguem a automa\xc3\xa7\xc3\xa3o." : " segue a automa\xc3\xa7\xc3\xa3o.");
+    const auto bold = fonts::text(11.0f, 700);
+    const float width = bold.getStringWidthFloat(text) + 6.0f;
+    draw::drawText(g, text, {24.0f, y, width, 20.0f}, bold, token("texto"), juce::Justification::centredLeft);
+    draw::drawText(g, utf8("O risco de fora mostra at\xc3\xa9 onde ela vai."),
+                   {26.0f + width, y, static_cast<float>(getWidth()) - width - 37.0f, 20.0f}, fonts::text(11.0f, 400),
+                   token("texto-apoio"), juce::Justification::centredLeft);
+    return true;
+}
+
 void FxView::resized()
 {
+    if (bandRow()) {
+        layoutEq8();
+        return;
+    }
     const int count = static_cast<int>(knobs_.size());
     if (count == 0) {
         return;
@@ -1080,12 +1246,12 @@ void FxView::resized()
         const int top = spec_.graph == fx::Graph::none ? kWindowTop : kGraphTop;
         for (int i = 0; i < count; ++i) {
             knobs_[static_cast<std::size_t>(i)]->setBounds(9 + (i % columns) * (width + kKnobGap),
-                                                           top + (i / columns) * (kKnobRowH + kKnobGap), width, kKnobRowH);
+                                                           top + (i / columns) * (knobRowH(spec_) + kKnobGap), width, knobRowH(spec_));
         }
         return;
     }
     const int shown = shownCount(spec_);
-    const int slots = shown + (spec_.meter ? 1 : 0);
+    const int slots = shown + (hasReadout(spec_) ? 1 : 0);
     const int columns = (slots + 1) / 2;
     const int left = (spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3) + 3;  // células logo após o desenho
     for (auto& knob : knobs_) {
@@ -1125,20 +1291,63 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         // botão Figura / ms tratado
     } else if (window_ && spec_.typeButtons && typeClick(p)) {
         // botão Overdrive / Distortion tratado
-    } else if (window_ && spec_.bandButtons && bandClick(p)) {
-        // botão da banda escolhida tratado
+    } else if (compareClick(p)) {
+        // A/B, copiar ou zerar
+    } else if (eqBands() > 0 && eqMouseDown(e)) {
+        // ponto da curva ou célula de banda
     } else if (spec_.graph == fx::Graph::amp && ampClick(p)) {
         // nome, setas ou botão do modelo
-    } else if (spec_.graph == fx::Graph::file && fileArea().contains(p)) {
-        chooseFile();
+    } else if (spec_.graph == fx::Graph::file && fileClick(p)) {
+        // arquivo do gabinete: escolher, trocar ou remover
     } else if (window_ && a.header.contains(p)) {
         dragging_ = true;
         dragger_.startDraggingComponent(this, e);
+    } else if (!window_ && a.header.contains(p) && onPieceDrag) {
+        pieceGrab_ = true;  // só vira arrasto depois de 4 px: clique e duplo clique não apagam a peça
     }
 }
 
 void FxView::mouseDrag(const juce::MouseEvent& e)
 {
+    if (pieceGrab_) {
+        if (onPieceDrag && (pieceMoving_ || e.getDistanceFromDragStart() >= 4)) {
+            if (!pieceMoving_) {
+                pieceMoving_ = true;
+                onPieceDrag(0, getPosition() + e.getMouseDownPosition());
+            }
+            onPieceDrag(1, getPosition() + e.getPosition());
+        }
+        return;
+    }
+    if (eqDragging_ != EqDrag::none) {
+        if (!eqMoved_ && e.getDistanceFromDragStart() < 2) {
+            return;
+        }
+        bool continuing = eqMoved_;  // o gesto todo é um passo de desfazer
+        eqMoved_ = true;
+        const bool fine = e.mods.isShiftDown();
+        const auto i = static_cast<std::size_t>(eqDragBand_);
+        const bool hasGain = !spec_.bandButtons || bandHasGain(bands_[i].type);
+        if (eqDragging_ == EqDrag::value) {
+            const int index = eqDragBand_ + (hasGain ? 0 : fx::kEqBands);
+            const auto& control = spec_.controls[static_cast<std::size_t>(index)];
+            const double start = fx::toNorm(control, hasGain ? eqStart_.gain : eqStart_.freq);
+            const double norm = start - e.getDistanceFromDragStartY() / 170.0 * (fine ? 0.15 : 1.0);
+            setEq(eqDragBand_, hasGain ? "gain" : "freq", fx::fromNorm(control, norm), continuing);
+            return;
+        }
+        const auto plot = fxgraph::eqPlot(eqArea(), !window_, bandRow());
+        const auto to = fx::eqDrag(eqStart_, e.getDistanceFromDragStartX() / plot.getWidth(),
+                                   e.getDistanceFromDragStartY() / plot.getHeight(), fine);
+        if (hasGain) {
+            setEq(eqDragBand_, "gain", to.gain, continuing);
+            continuing = true;
+        }
+        if (spec_.kind != EffectKind::eq3 && !spec_.bandFaders) {  // EQ 3 e gráficos: só sobem e descem
+            setEq(eqDragBand_, "freq", to.freq, continuing);
+        }
+        return;
+    }
     if (dragging_) {
         juce::ComponentBoundsConstrainer limits;
         limits.setMinimumOnscreenAmounts(static_cast<int>(kWindowHeader), 100, 40, 100);
@@ -1148,6 +1357,18 @@ void FxView::mouseDrag(const juce::MouseEvent& e)
 
 void FxView::mouseDoubleClick(const juce::MouseEvent& e)
 {
+    if (const int node = eqNodeAt(e.position); node >= 0) {
+        setEq(node, "gain", 0.0, false);
+        changed();
+        return;
+    }
+    if (const int cell = bandCellAt(e.position); cell >= 0 && (spec_.bandFaders || e.position.y > bandCell(cell).getCentreY())) {
+        const bool cutFilter = !bandHasGain(bands_[static_cast<std::size_t>(cell)].type);
+        const auto& control = spec_.controls[static_cast<std::size_t>(cell + (cutFilter ? fx::kEqBands : 0))];
+        setEq(cell, cutFilter ? "freq" : "gain", control.def, false);
+        changed();
+        return;
+    }
     const auto a = areas();
     if (!window_ && a.header.contains(e.position) && !a.power.contains(e.position) && !a.menu.contains(e.position) && onOpen) {
         onOpen();
@@ -1156,6 +1377,13 @@ void FxView::mouseDoubleClick(const juce::MouseEvent& e)
 
 bool FxView::keyPressed(const juce::KeyPress& key)
 {
+    if (pieceMoving_ && key == juce::KeyPress::escapeKey) {  // Esc cancela o arrasto da peça
+        pieceGrab_ = pieceMoving_ = false;
+        if (onPieceDrag) {
+            onPieceDrag(3, {});
+        }
+        return true;
+    }
     if (window_ && key == juce::KeyPress::escapeKey && onClose) {
         onClose();
         return true;

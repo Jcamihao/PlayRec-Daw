@@ -2,7 +2,6 @@
 
 #include "core/Id.h"
 #include "core/Status.h"
-#include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -28,6 +27,7 @@ public:
     std::function<void(const daw::Status&)> onStatus;
     std::function<void()> onChanged;
     std::function<void(Id effect)> onOpen;
+    std::function<void(Id track, juce::Component& button)> onAddMenu;  // "+ Adicionar efeito"
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -36,17 +36,15 @@ private:
     void timerCallback() override;
     void rebuild();
     void layout();
-    void showAddMenu();
-    void closeAddMenu();
-    void addEffect(EffectKind kind);
     void shift(Id effect, int delta);
+    void pieceDrag(Id effect, int phase, juce::Point<int> at);  // arrasto da peça pelo cabeçalho
+    void showRisk(int to);                                       // risco vertical onde a peça cai
 
     Backend& backend_;
     TimelineView& timeline_;
     juce::Viewport viewport_;
     juce::Component content_;
     juce::TextButton add_;
-    std::unique_ptr<AddMenu> addMenu_;
     std::vector<std::unique_ptr<juce::Component>> pieces_;
     std::vector<std::unique_ptr<juce::Component>> retired_;  // a peça pode estar chamando: morre no próximo tique
     std::string signature_;
@@ -55,6 +53,12 @@ private:
     int trackNumber_ = 0;
     juce::String trackName_;
     juce::Colour trackColour_;
+    bool pieceDrag_ = false;  // há peça sendo arrastada
+    int pieceFrom_ = -1;      // índice da peça arrastada antes do arrasto
+    int pieceTo_ = -1;        // índice de destino previsto
+    int pieceGrab_ = 0;       // distância do ponto pego até a borda esquerda da peça
+    Id pieceId_ = 0;
+    std::unique_ptr<juce::Component> risk_;
 };
 
 // Nome, número e cor de uma faixa (etiqueta da janela de efeito).

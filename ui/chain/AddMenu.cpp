@@ -1,5 +1,7 @@
 #include "ui/chain/AddMenu.h"
 
+#include "engine/Backend.h"
+#include "ui/fx/FxView.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
@@ -35,6 +37,23 @@ juce::String categoryOf(EffectKind kind)
     return {};
 }
 }  // namespace
+
+daw::Status addEffectWithDefaults(Backend& backend, Id track, EffectKind kind)
+{
+    const auto added = backend.effects().add(track, kind);
+    if (!added.ok()) {
+        return daw::Status{added.error()};
+    }
+    if (const auto* spec = fx::specOf(kind)) {
+        for (const auto& control : spec->controls) {
+            backend.effects().setParam(added.value(), control.key, fx::toEngine(control.map, control.def), true);
+        }
+        if (spec->bandButtons) {
+            applyBandSettings(backend, added.value(), false, true);
+        }
+    }
+    return std::monostate{};
+}
 
 AddMenu::AddMenu()
 {

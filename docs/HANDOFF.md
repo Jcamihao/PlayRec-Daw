@@ -2,7 +2,97 @@
 
 Última atualização: 2026-12-30
 
-## feat/telas-efeitos: S07b EQ 8 tipo, inclinação e liga por banda feita (2026-12-30)
+## feat/telas-efeitos: D3 marcas de automação nos botões (2026-12-30)
+
+- Feito: `EffectParamInfo` passa a dizer se o parâmetro tem pontos de automação e os extremos da curva (`automated`, `autoMin`, `autoMax`); os botões das telas (janela e peça na cadeia) mostram o losango no nome e o risco de fora; o rodapé da janela diz quem segue a automação; nos EQs, o ponto do gráfico ganha a faixa vertical do ganho. A mistura do reverb usa a curva do `wet-level`.
+- Diferenças: os botões ainda podem ser movidos num parâmetro automatizado (a curva volta a mandar ao tocar); a faixa vem dos pontos da curva, então com um ponto só ela aparece como um traço curto. A automação continua sendo criada na linha de automação da faixa.
+- Verificado: testes verdes (`autoRange`); build Windows EXIT=0; snapshots novos `fx-reverb|delay|eq8-automacao-*`, olhados.
+- Não verificado: comportamento tocando (o valor acompanha a curva), criar ou apagar pontos com a janela aberta, projeto salvo e reaberto.
+
+## feat/telas-efeitos: D2 filtro na realimentação do delay (2026-12-30)
+
+- Feito: delay próprio `dawDelay` (`engine/DawDelayPlugin.h`, DSP em `core/FeedbackDelay.h`) com `filter` (200 a 20000 Hz, automatizável), passa-baixas de 12 dB/oitava dentro da realimentação; botão "Filtro" na tela (criado em 8 kHz; preset 3,2 kHz).
+- Compatibilidade: projetos antigos continuam com o `delay` do Tracktion, sem filtro (o botão fica apagado). Delay novo com o filtro em 20 kHz repete como o antigo.
+- Thread de áudio: sem alocação (o anel de 2 s é reservado no `initialise`; o delay do Tracktion alocava no processamento), lock ou I/O; `tests/feedback_delay_test.cpp` conta 0 alocações.
+- Diferença do design: sem os desenhos "Ecos no tempo" e "Filtro" do mockup Efeito (fora das fatias pedidas).
+- Verificado: testes verdes; build Windows EXIT=0; snapshots `fx-delay-janela` e `fx-delay-cadeia`.
+- Não verificado: som, automação, projeto antigo aberto no app, export.
+
+## feat/telas-efeitos: D1 pré-atraso do reverb (2026-12-30)
+
+- Feito: `pre-delay` (0 a 200 ms, automatizável) no `DawReverbPlugin`; atrasa só o som refletido, o direto é somado depois com a mesma rampa do `juce::Reverb`. A troca de atraso funde os dois toques em 512 amostras (`core/PreDelay.h`), sem estalo.
+- Compatibilidade: sem a propriedade no projeto o valor é 0, então projetos antigos soam igual; a tela cria o efeito com 20 ms (preset "Sala grande": 45 ms). `fx add` no console cria com 0.
+- Thread de áudio: sem alocação, lock ou I/O; o anel é alocado no `initialise`; `tests/pre_delay_test.cpp` conta 0 alocações.
+- Verificado: testes verdes; build Windows EXIT=0; snapshots do reverb.
+- Não verificado: som (inclusive se o nível do seco ficou idêntico ao anterior), automação, export.
+
+## feat/telas-efeitos: S04b desenhos do reverb (2026-12-30)
+
+- Feito: "Cauda no tempo" e "Largura" na janela, cauda e célula "Cauda" na peça (`ui/fx/FxGraphs`).
+- A duração mostrada é a fórmula do design (0,3 s a 8 s conforme o Tamanho), não uma medida do reverb do motor.
+- Verificado: testes verdes; build Windows EXIT=0; snapshots `fx-reverb-janela` e `fx-reverb-cadeia`.
+- Não verificado: som; o quanto o desenho se aproxima da cauda real.
+
+## feat/telas-efeitos: S19 curva de resposta do gabinete IR (2026-12-30)
+
+- Feito (commit fc2821d): o motor calcula a FFT do IR ao carregar (`core/IrSpectrum.h`, média de 1/6 de oitava) e a devolve por `IEffects::response`; a tela desenha o arquivo em cinza e o resultado (cortes, volume e mistura) em laranja, com taxa e duração no cartão.
+- Verificado: testes verdes (`ir_spectrum_test`, curva corrigida); build Windows EXIT=0; snapshots `fx-ir-ok-janela` e `fx-ir-ok-cadeia`.
+- Não verificado: som; a curva comparada com uma medição real; a FFT roda na thread de mensagens ao carregar (um IR de 20 s trava a tela por um instante, não medido).
+
+## feat/telas-efeitos: S13 EQ gráfico na curva e A/B (2026-12-30)
+
+- Feito: EQ gráfico 10/15/31 com pontos na curva (arrasto só de ganho), fileira de bandas embaixo, menu da banda (zerar ganho) e botão Saída; substitui os faders (`ui/fx/FxBands` apagado). EQ 8 e gráficos ganharam A e B, "Copiar para B" (janela) e "Zerar tudo".
+- A/B: dura a sessão, por projeto e efeito; não é salvo no projeto. Trocar de lado é um passo de desfazer, mas desfazer não volta a letra ativa.
+- Diferenças do mockup EqGrafico: sem o seletor 8/10/15/31 (cada tipo é um efeito separado no motor); sem espectro (o motor não mede); sem o painel de baixo com tipo, frequência e Q nos gráficos (o motor só tem ganho); banda dos gráficos não liga/desliga; EQ 8 mantém os botões da banda à esquerda.
+- Verificado: testes verdes (inclui A/B); build Windows EXIT=0; snapshots das janelas e peças do EQ 8, 10 e 31.
+- Não verificado: arrasto, menu, A/B e zerar no app em execução; som.
+
+## feat/telas-efeitos: S22 ordem e efeitos no mixer (2026-12-30)
+
+- Feito: canais do painel inferior mostram o primeiro efeito, "+N" e o botão "+"; o espaço abre a lista (`ui/mixer/EffectsPopup`, mockup OrdemJanela) com liga/desliga, arrasto de ordem, abrir janela, "Inserir efeito" e "Ver na cadeia de plugins". Na tela cheia cada efeito é um botão: clique abre a janela, arrasto muda a ordem (mockup OrdemMixer). O menu "Adicionar efeito" agora é aberto pela `MainView` (cadeia, painel e tela cheia).
+- Diferenças do design: os canais seguem o desenho atual do app (não há linhas Entrada/Monitor/Automação do OrdemMixer); canal de 60 px corta o nome do efeito; plugins VST aparecem depois dos efeitos e não são arrastáveis; arrasto na tela cheia não mostra risco de destino; o master não tem efeitos (o motor só aceita em faixa e grupo).
+- Verificado: testes verdes; build Windows EXIT=0; snapshots `mixer-efeitos-lista`, `mixer-tela-cheia-efeitos` (também 1024x600).
+- Não verificado: cliques e arrastos no app em execução (só o código), desfazer da troca de ordem, som.
+
+## feat/telas-efeitos: S12 ganho de saída do EQ (2026-12-30)
+
+- Feito: parâmetro `out` (-12 a +12 dB, automatizável) em `BandEqPlugin`, aplicado depois das bandas com rampa de 20 ms (`daw::OutputGain` em `core/EqDesign.h`); em 0 dB parado não toca no áudio. Botão "Saída" no EQ 8 e nos gráficos; "Padrão" zera.
+- Thread de áudio: sem alocação nem lock; `tests/eq_design_test.cpp` conta alocações durante o processamento (0) e mede o salto da rampa.
+- Verificado: testes verdes; build Windows EXIT=0; snapshot `fx-eq8-janela` e `fx-geq31-janela` olhados.
+- Não verificado: som; automação do `out` no app; a curva não soma o ganho de saída (mostra só as bandas).
+
+## feat/telas-efeitos: revisão das fatias S10, S11, S17, S18, S20 e S21 (2026-12-30)
+
+- Achados e correções: o risco de destino do arrasto aparecia no lugar errado ao arrastar para a frente (agora `chainorder::riskX`, testado) e ficava atrás das peças; um clique simples no cabeçalho já apagava a peça (agora o arrasto começa depois de 4 px). Gabinete IR: a tela não seguia o desenho (faixa do arquivo de 56 px com Procurar/Trocar e Remover, aviso embaixo); "Remover" existe (`setIr` com caminho vazio, com desfazer); escolher de novo o mesmo caminho relê o arquivo; o disco só é consultado quando o motor não carregou.
+- EQ gráfico (S10, S11): o layout de faders grandes não é o do desenho (`EqGrafico`); é refeito na S13.
+- Verificado: `tests/*.cpp` verdes; build Windows EXIT=0; snapshot com `fx-ir-ausente-*`, `fx-ir-invalido-*` e `fx-ir-ok-*` olhados (ausente e inválido).
+- Não verificado: cliques, arrasto e desfazer com mouse no app aberto.
+
+## feat/telas-efeitos: S11 EQ gráfico 15 e 31 feita (2026-12-30)
+
+- Feito: `EQ gráfico 15` e `EQ gráfico 31` (`geq15`, `geq31`) como Specs em `ui/fx/FxModel.h`, iguais ao 10 e com as frequências do motor (`geq10Freqs()`, `geq15Freqs()`, `geq31Freqs()`, espelhos de `engine/BandEqPlugin.cpp`). `geqControls(freqs)` gera os `bN-gain` e os nomes (curto e longo, ex.: "1,25 k", "1,25 kHz"). `faderRows(spec, window)`: a janela usa uma linha; a peça usa duas quando há mais de 15 bandas. `FxBands(count, rows)` reparte as colunas em linhas; a peça tem largura fixa de 360 px (`kCardFaderW`).
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test` com 15 e 31 bandas, linhas, nomes curtos e longos); build Windows EXIT=0 sem warning C (`build-s11.log`); `efeitos-snap.bat` EXIT=0; `fx-geq31-janela.png` e `fx-geq31-cadeia.png` olhados: 31 colunas em uma linha na janela; na peça, 16 + 15 em duas linhas, números 1 a 31, valores 0,0.
+- Diferenças do design: a janela e a peça não têm os botões de liga por banda nem o menu; a peça de 31 bandas fica com colunas de 22 px (letra de 9 pt nos valores e números). O rótulo de frequência não aparece em lugar nenhum da linha de faders (só os números); a curva tem só 100 Hz, 1 kHz e 10 kHz.
+- Não verificado: arrasto e setas em 15 e 31 no app (sem mouse nem teclado); comparação com o mockup `EqgCadeia/EqgJanela` (não renderizei a referência de 15 e 31 com o shim); legibilidade do valor em 22 px de coluna com "−12,0" (olhei só o 0,0).
+- Próximo: S12 (ganho de saída do EQ, `out` em `BandEqPlugin`, revisor obrigatório por causa da thread de áudio).
+
+## feat/telas-efeitos: S10 EQ gráfico 10 (faders) feita (2026-12-30)
+
+- Feito: `EQ gráfico 10` (`EffectKind::geq10`) como Spec em `ui/fx/FxModel.h`: 10 controles `bN-gain` (-12 a +12 dB, padrão 0, bipolar), `Graph::eqResponse` (curva reaproveitada da S08), `Spec::bandFaders` (campo novo). `geq10Controls()`, `faderGain()` (trilha inteira = 24 dB, Shift = fino) e `faderStep()` (setas, 0,5 dB) são funções puras. Componente novo `ui/fx/FxBands.{h,cpp}`: uma coluna por banda, com o número da banda em bolinha, trilha, linha de 0 dB, maçaneta e valor em cima/embaixo. Arrastar (um passo de desfazer por gesto, `continuing`), duplo clique zera, setas sobem e descem 0,5 dB. `FxView` cria o `FxBands` quando `bandFaders`: escondo os `FxKnob` (continuam sendo o dado), o fader escreve pelo mesmo `set()` e `refresh()` lê os knobs. Janela: curva e faders embaixo (702 px de largura, 472 px de altura). Peça: 3 + 236 de curva + 360 de faders.
+- Mudança de plumbing: `refresh()`, `set()` e `apply()` leem a curva por `spec_.graph == eqResponse` (antes `eqBands() > 0`); para EQ 3, 5 e 8 é o mesmo conjunto.
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test` com checks do EQ gráfico 10 e do fader); build Windows EXIT=0 sem warning C (`build-s10.log`); `efeitos-snap.bat` EXIT=0; `fx-geq10-janela.png` e `fx-geq10-cadeia.png` olhados: 10 faders, números, valores 0,0, curva plana, dica no rodapé. Referência do mockup renderizada (`ref/eqg10.png`, `shim.html?board:EqGrafico~est:b10`) e comparada.
+- Diferenças do design: sem botão Liga de cada banda (o motor tem `bN-on`, mas a fatia não pediu; fica para depois); sem frequência no fader (o desenho também não mostra; o eixo da curva é o único lugar com frequência, e aqui só tem 100 Hz, 1 kHz e 10 kHz); trilha no centro da coluna (o desenho põe a barra à direita); preset "Plano" é invenção (o desenho não deu nome para o padrão do gráfico; preset = padrão = 0 dB). Os botões 8/10/15/31, A/B, Copiar para B, Zerar tudo e o menu são da S13 e S22 ou fora; não existem aqui.
+- Não verificado: arrasto, duplo clique e setas no app (sem mouse nem teclado simulado); comparação pixel a pixel com o mockup (a referência é o layout de 10 bandas do shim, com barras e curva em posições um pouco diferentes); janela em 1280x720 e 1024x600 não olhadas em detalhe.
+- Próximo: S11 (EQ gráfico 15 e 31 com `faderRows`: 31 bandas na peça em duas linhas, na janela em uma).
+
+## feat/telas-efeitos: S08 curva de resposta dos EQs 3, 5 e 8 feita (2026-12-30)
+
+- Feito: `Graph::eqResponse` (FxModel.h) nos Specs do EQ 3, EQ 5 e EQ 8. `fx::eqFreqs()` (150 frequências de 20 Hz a 20 kHz, em log), `fx::eqFreqToX` e `fx::eqDbToY` (eixo de +16 a -16 dB, limitado). `FxView::refresh` lê `backend_.effects().response(id, 48000, eqFreqs())` e guarda em `response_`. `fxgraph::eqResponseCurve` (FxGraphs) desenha grade (12, 6, -6, -12 dB; 100 Hz, 1 kHz, 10 kHz), linha 0 dB tracejada e a curva; na janela (702x204, acima dos botões) e na peça (236x195).
+- Verificado: `fx_model_test` com eixo de frequência e dB e os três EQs com `Graph::eqResponse`; build Windows EXIT=0 sem warning C; `efeitos-snap.bat` EXIT=0; `fx-eq8-janela.png` e `fx-eq8-cadeia.png` olhados: grade e rótulos aparecem, curva plana no padrão (ganhos 0 dB, correto).
+- Diferenças do design: sem espectro (o motor não mede sinal; anotar, não criar). Taxa fixa de 48 kHz na curva (o motor usa a taxa do projeto? não conferido). Rótulos de dB não foram desenhados (só a grade).
+- Altura da janela: EQ 8 com curva e botões de banda passou de ~750 para ~960 px (não cabe em 720 px). EQ 5 e EQ 3 também cresceram. Risco para S09 e para a tela 1280x720.
+- Não verificado: forma da curva com ganho (o snapshot só tem o padrão plano); clique e arrasto (S09); comparação com o mockup renderizado.
+- Próximo: S09 (pontos arrastáveis na curva), que é [DIFÍCIL] e vai para Sonnet; antes disso, decidir se a altura da janela do EQ 8 precisa de ajuste.
 
 - Feito: chaves `bN-type`, `bN-slope`, `bN-on` do motor (`BandEqPlugin`, já existiam) na janela do EQ 8, para a banda escolhida: linha 0 = 8 bandas (escolhe a banda), linha 1 = 6 tipos, linha 2 = 3 inclinações (apagadas fora de Corta-baixas e Corta-altas) e a liga. Em `ui/fx/FxModel.h`: `BandAjuste`, `eq8Padrao()`, `eq8Preset()`, `bandKey()`, `eq8IsCut()`, `eq8TypeName()`; flag `Spec::bandButtons`. `applyBandSettings()` (FxView.h) é usado no add da cadeia (`ChainView::addEffect`), no snapshot (`ui/app/Snapshot.cpp`) e em Padrão / preset (`FxView::apply`), num passo de desfazer. Cada clique é um passo de desfazer.
 - Padrão do desenho: tipos 3,1,0,0,0,0,2,4 e bandas 1 e 8 desligadas. Preset "Limpeza geral": tipos 3,1,0,5,0,0,2,4, todas ligadas. Inclinação 12 em tudo (contrato não fixou; padrão do motor).
@@ -17,6 +107,21 @@
 - Diferenças do design: o preset "Limpeza geral" não é aplicado como ação (abre em Padrão, como nas outras fatias); a peça mostra só a banda 6 (decisão do contrato); a folha `FolhaEq8` mostra o espectro e a curva, não um card de controles, então não serviu de referência de peça; sem curva, tipo, inclinação e "ligada" por banda (S08, S07b, S09). O motor não tem parâmetro de tipo nesta fatia: nada de controle morto.
 - Não verificado: clique, arrasto e digitação no EQ 8 no app aberto (sem mouse); comparação pixel a pixel (a referência é só o espectro da folha); `Ef8Minima` (1024x600) não renderizado; o som (proibido).
 - Próximo: S07b (eq8 tipo, inclinação e liga por banda).
+
+## feat/telas-efeitos: S21 ordem na cadeia feita (2026-12-30)
+
+- Feito: arrasto da peça pelo cabeçalho na cadeia (card). Peça arrastada a 35% de opacidade, risco vertical no destino (`Risk` em ChainView). Destino pela lógica da S20 (`chainorder::dropIndex`). Soltar chama `backend_.effects().move` uma vez (um passo de desfazer); soltar no mesmo lugar não muda nada. Esc cancela (FxView::keyPressed). Janela não arrasta pela cadeia (continua movendo a janela). Peça com o motor não suportado (stub) não arrasta.
+- Mudança de código: `FxView::onPieceDrag` (fase 0 início, 1 arrasto, 2 soltar, 3 cancelar); `FxView::mouseUp` está em `ui/fx/FxEq.cpp` (já existia lá) e ganhou o caso do arrasto.
+- Verificado: testes standalone verdes; build Windows EXIT=0; `efeitos-snap.bat` EXIT=0 e `fx-eq5-cadeia.png` olhado (peça sem regressão visível).
+- Não verificado: o arrasto em si (precisa de mouse; não rodei). Risco e opacidade só pelo código, não pela tela. Peças não se afastam para abrir espaço no destino (só o risco mostra); o mockup pede o mesmo.
+- Próximo: S22 [DIFÍCIL] (ordem e efeitos na janela e no mixer; Sonnet).
+
+## feat/telas-efeitos: S20 ordem, lógica do arrasto feita (2026-12-30)
+
+- Feito: `ui/chain/ChainOrder.{h,cpp}` (sem JUCE): `chainorder::dropIndex` recebe as larguras das peças, o espaço entre elas, a origem, o índice da peça arrastada e o centro x do arrasto; devolve o índice de destino (quantas outras peças têm centro à esquerda). Igual à origem = nada muda; -1 = entrada inválida. Teste em `tests/chain_order_test.cpp`, incluído no CMake.
+- Verificado: teste standalone verde; os demais `tests/*.cpp` verdes; build Windows EXIT=0.
+- Não verificado: nada visual (esta fatia não muda tela). Ainda não ligado à cadeia: quem usa é a S21.
+- Próximo: S21 (ordem na cadeia, arrasto pelo cabeçalho da peça).
 
 ## feat/telas-efeitos: S18 gabinete IR, arquivo e estados feita (2026-12-30)
 
@@ -549,6 +654,11 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 - S17 feito: Gabinete IR com Volume, Corte de graves, Corte de agudos e Mistura (chaves do motor). Corte em 20 Hz ou 20 kHz mostra "Desligado" (unidade `cutHz`). Sem tela de arquivo ainda (S18). Ajuste de largura: peça com menos de 3 colunas de células ganhou largura mínima, senão o cabeçalho se sobrepõe; as células ficam à esquerda. Isso mexe no Overdrive e no Reverb (peça mais larga). Padrões de preset do desenho usados (-2,5 dB, 85 Hz, 6,8 kHz, 85%). Não verificado: comparação com o mockup `FolhaGabinete` renderizado; só snapshot do app.
 - S15 feito: Spec do Overdrive (Drive, Tom, Nível de saída). Teto do motor +6 dB (desenho +12). Padrões no add: 12 dB, 5 kHz, 0 dB (preset do desenho 21, 3400, -4 não usado no add, como nas outras telas).
 - Snapshot `fx-drive-janela.png` olhado: três botões, rótulos e unidades ok. Referência do mockup: o shim do Chrome abriu o Compressor em vez do Overdrive (shim, não o app), então a comparação lado a lento não foi feita.
+
+- Revisão das fatias Haiku (S01 a S08, S14 a S18) corrigida: janela do EQ 8 (24 botões, maior que 600 px) trocada pelo desenho do EQ 8 (curva, banda escolhida à esquerda, fileira de 8 bandas), na janela (720x361) e na peça (681 px); janelas com duas linhas de botões (EQ 5) usam botões pequenos e cabem em 600 px; o ícone de janela não cobre mais o nome da predefinição na peça estreita.
+- S09 feito (`ui/fx/FxEq.cpp`): pontos na curva dos EQs 3, 5 e 8. EQ 5 e 8 arrastam ganho e frequência; EQ 3 só ganho. Shift: fino. Roda sobre o ponto: Q (0,3 a 12). Duplo clique: ganho em 0 dB. Botão direito: menu da banda (tipo e dB por oitava no EQ 8, ligar/desligar, zerar ganho). No EQ 3 e no EQ 5, "Padrão" também devolve Q e liga de fábrica.
+- Diferenças do desenho: menus são `PopupMenu` (não a lista própria); sem espectro (o motor não mede); ganho de ±12 dB; inclinação 12/24/48 no menu (o desenho fixa 24). O desenho atual não traz mais a peça do EQ 8 nem a do EQ 5; a referência foi o `ListaPlugins` do commit 935a01d. O EQ 8 não tem janela no desenho: a janela usa o mesmo corpo da peça.
+- Não verificado: nenhum gesto de mouse foi executado (arrasto, roda, duplo clique, menu, desfazer do gesto, balão) e não há teste de áudio. Conferido só por testes puros, build Windows (EXIT=0) e snapshots, inclusive 1024x600.
 
 ## 11. Onde estão os detalhes
 

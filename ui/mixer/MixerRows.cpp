@@ -73,6 +73,9 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
                     }
                 }
             }
+            if (auto effects = backend.effects().list(track.id); effects.ok()) {
+                channel.effects = effects.value();
+            }
             model.channels.push_back(std::move(channel));
         }
     }

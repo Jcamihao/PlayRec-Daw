@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -20,7 +22,7 @@ enum class Unit { db, ratio, ms, hz, percent, cutHz, q, tone, gate };  // tone: 
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
-enum class Graph { none, compressor, drive, file, amp };  // file: área do arquivo do gabinete IR; amp: modelo, resposta e entrada
+enum class Graph { none, compressor, drive, file, amp, eqResponse, reverbTail };  // file: área do arquivo do gabinete IR; amp: modelo, resposta e entrada; eqResponse: curva dos EQs
 
 struct Control {
     const char* key;    // chave em IEffects::params
@@ -44,7 +46,8 @@ struct Spec {
     int windowColumns = 0;          // botões por linha na janela; 0 = todos numa linha
     bool figureButtons = false;     // janela: botões Figura / ms no tempo (controle "length")
     bool typeButtons = false;       // janela: botões Overdrive / Distortion (controle "type", não é giratório)
-    bool bandButtons = false;       // janela: botões da banda escolhida (EQ 8): tipo, inclinação e ligada
+    bool bandButtons = false;       // EQ 8: curva com pontos, banda escolhida à esquerda e fileira de bandas
+    bool bandFaders = false;        // EQ gráfico: pontos na curva e fileira de bandas, só ganho
 };
 
 // Linhas e colunas dos botões na janela.
@@ -211,6 +214,178 @@ inline std::array<BandAjuste, kEqBands> eq8Preset()
     return out;
 }
 
+// EQ gráfico: uma banda por frequência, ganho de -12 a +12 dB; frequência e Q ficam fixos no motor.
+// As frequências são as de engine/BandEqPlugin.cpp (ISO: 10 oitavas; 15 e 31 em terços e meios de oitava).
+inline const std::vector<double>& geq10Freqs()
+{
+    static const std::vector<double> freqs{31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    return freqs;
+}
+
+inline const std::vector<double>& geq15Freqs()
+{
+    static const std::vector<double> freqs{31.5, 50, 80, 125, 200, 315, 500, 800, 1250, 2000, 3150, 5000, 8000, 12500, 20000};
+    return freqs;
+}
+
+inline const std::vector<double>& geq31Freqs()
+{
+    static const std::vector<double> freqs{20,   25,   31.5, 40,   50,   63,   80,   100,  125,  160,  200,
+                                           250,  315,  400,  500,  630,  800,  1000, 1250, 1600, 2000, 2500,
+                                           3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000};
+    return freqs;
+}
+
+// Nome curto da frequência, como no desenho: "31,5", "250", "1 k", "1,25 k", "16 k".
+inline std::string trimZeros(std::string text)
+{
+    if (text.find(',') != std::string::npos) {
+        while (!text.empty() && text.back() == '0') {
+            text.pop_back();
+        }
+        if (!text.empty() && text.back() == ',') {
+            text.pop_back();
+        }
+    }
+    return text;
+}
+
+inline std::string bandShortName(double hz)
+{
+    char buffer[32];
+    const double v = hz >= 1000.0 ? hz / 1000.0 : hz;
+    std::snprintf(buffer, sizeof buffer, "%.2f", v);
+    std::string text = buffer;
+    std::replace(text.begin(), text.end(), '.', ',');
+    text = trimZeros(text);
+    return hz >= 1000.0 ? text + " k" : text;
+}
+
+// Controles do EQ gráfico: bN-gain por banda. Os nomes ficam numa lista estática (ponteiros que duram o programa).
+inline std::vector<Control> geqControls(const std::vector<double>& freqs)
+{
+    static std::deque<std::string> names;  // deque: o endereço de cada nome não muda quando cresce
+    std::vector<Control> out;
+    for (std::size_t i = 0; i < freqs.size(); ++i) {
+        names.push_back("b" + std::to_string(i + 1) + "-gain");
+        const char* key = names.back().c_str();
+        const std::string shortText = bandShortName(freqs[i]);
+        const bool kilo = freqs[i] >= 1000.0;  // "1 k" -> "1 kHz"; "63" -> "63 Hz"
+        names.push_back(kilo ? shortText.substr(0, shortText.size() - 2) + " kHz" : shortText + " Hz");
+        const char* label = names.back().c_str();
+        names.push_back(shortText);
+        const char* shortLabel = names.back().c_str();
+        out.push_back({key, label, Unit::db, -12.0, 12.0, 0.0, 0.0, false, true, Map::identity, shortLabel});
+    }
+    return out;
+}
+
+// Duração da cauda desenhada no reverb, em segundos: 0,3 s (sala 0) a 8 s (sala 1). É a estimativa do
+// design para o desenho, não uma medida do motor.
+inline double reverbTailSeconds(double room)
+{
+    return 0.3 * std::pow(8.0 / 0.3, std::clamp(room, 0.0, 1.0));
+}
+
+// Curva corrigida do gabinete numa frequência: o IR (rawDb) com os cortes de 12 dB/oitava, o volume e a
+// mistura com o seco, como o motor soma. Corte no extremo (20 Hz ou 20 kHz) fica desligado.
+inline double irCorrectedDb(double rawDb, double freq, double lowCutHz, double highCutHz, double volumeDb, double mix)
+{
+    double wetDb = rawDb + volumeDb;
+    if (lowCutHz > 20.5) {
+        wetDb -= 10.0 * std::log10(1.0 + std::pow(lowCutHz / freq, 4.0));
+    }
+    if (highCutHz < 19999.0) {
+        wetDb -= 10.0 * std::log10(1.0 + std::pow(freq / highCutHz, 4.0));
+    }
+    return 20.0 * std::log10(std::max(1e-5, 1.0 - mix + mix * std::pow(10.0, wetDb / 20.0)));
+}
+
+// Ganho de saída do EQ de bandas (chave "out" do motor). Fica fora de Spec::controls: não é de banda.
+inline const Control& outputControl()
+{
+    static const Control control{"out", "Saída", Unit::db, -12.0, 12.0, 0.0, 0.0, false, true};
+    return control;
+}
+
+// Comparação A/B de um EQ: o lado ativo é o que está no motor; `other` guarda o outro (vazio = ainda igual).
+struct AbCompare {
+    int active = 0;  // 0 = A, 1 = B
+    std::map<std::string, double> other;
+
+    // Troca de lado: recebe os valores atuais e devolve os que devem ir para o motor.
+    std::map<std::string, double> swap(const std::map<std::string, double>& current)
+    {
+        auto next = other.empty() ? current : other;
+        other = current;
+        active = 1 - active;
+        return next;
+    }
+
+    void copyToOther(const std::map<std::string, double>& current) { other = current; }
+};
+
+// Curva de resposta dos EQs: 150 frequências em log de 20 Hz a 20 kHz; eixo de dB de +16 (em cima) a -16 (embaixo).
+inline constexpr std::size_t kEqPoints = 150;
+
+inline const std::vector<double>& eqFreqs()
+{
+    static const std::vector<double> freqs = [] {
+        std::vector<double> out;
+        for (std::size_t i = 0; i < kEqPoints; ++i) {
+            out.push_back(20.0 * std::pow(1000.0, static_cast<double>(i) / static_cast<double>(kEqPoints - 1)));
+        }
+        return out;
+    }();
+    return freqs;
+}
+
+// Posição de 0 a 1 no eixo de frequência: 0 em 20 Hz, 1 em 20 kHz.
+inline double eqFreqToX(double freq)
+{
+    return std::log10(freq / 20.0) / 3.0;
+}
+
+// Posição de 0 a 1 no eixo de dB: 0 em +16, 0,5 em 0 dB, 1 em -16; fora da faixa, limitada.
+inline double eqDbToY(double db)
+{
+    return std::clamp((16.0 - db) / 32.0, 0.0, 1.0);
+}
+
+// Pontos arrastáveis na curva. Faixas de ganho e frequência do motor; Q na faixa do desenho.
+struct EqPoint {
+    double freq = 1000.0;
+    double gain = 0.0;
+    double q = 1.0;
+};
+
+// Arrasto: dx e dy são a fração da largura e da altura do desenho; fine = Shift. Um dB de tela = 1 dB.
+inline EqPoint eqDrag(EqPoint start, double dx, double dy, bool fine)
+{
+    const double m = fine ? 0.15 : 1.0;
+    start.freq = std::clamp(start.freq * std::pow(1000.0, dx * m), 20.0, 20000.0);
+    start.gain = std::clamp(start.gain - dy * 32.0 * m, -12.0, 12.0);
+    return start;
+}
+
+// Roda do mouse sobre um ponto: Q em escala log. delta positivo = mais estreito.
+inline double eqWheelQ(double q, double delta, bool fine)
+{
+    return std::clamp(q * std::exp(delta * (fine ? 0.15 : 1.0)), 0.3, 12.0);
+}
+
+// EQ 3: o ponto de cada banda fica no centro (geométrico) da sua parte, entre os dois cortes.
+inline double eq3PointFreq(int band, double low, double high)
+{
+    return band == 0 ? std::sqrt(20.0 * low) : (band == 1 ? std::sqrt(low * high) : std::sqrt(high * 20000.0));
+}
+
+// Q de fábrica do motor no EQ 3 e no EQ 5: 0,707 nas pontas (shelf), 1 nos sinos.
+inline double eqDefaultQ(int band, int bands)
+{
+    return band == 0 || band == bands - 1 ? 0.707 : 1.0;
+}
+
 inline const std::vector<Spec>& fxSpecs()
 {
     static const std::vector<Spec> specs{
@@ -222,7 +397,7 @@ inline const std::vector<Spec>& fxSpecs()
           {"output-gain", "Ganho de saída", Unit::db, -10.0, 24.0, 0.0, 4.0, false, true, Map::identity, "Ganho"}},
          {0, 1, 4, 2, 3},
          true},
-        {EffectKind::eq5, "EQ 5", "Voz limpa", Graph::none,
+        {EffectKind::eq5, "EQ 5", "Voz limpa", Graph::eqResponse,
          {{"b1-gain", "Grave", Unit::db, -12.0, 12.0, 0.0, -6.0, false, true},
           {"b2-gain", "Médio-grave", Unit::db, -12.0, 12.0, 0.0, -3.0, false, true, Map::identity, "Méd-grave"},
           {"b3-gain", "Médio", Unit::db, -12.0, 12.0, 0.0, 1.5, false, true},
@@ -236,7 +411,7 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          5},
-        {EffectKind::eq3, "EQ 3", "Mais presença", Graph::none,
+        {EffectKind::eq3, "EQ 3", "Mais presença", Graph::eqResponse,
          {{"b1-gain", "Grave", Unit::db, -12.0, 12.0, 0.0, 3.0, false, true},
           {"b2-gain", "Médio", Unit::db, -12.0, 12.0, 0.0, -2.5, false, true},
           {"b3-gain", "Agudo", Unit::db, -12.0, 12.0, 0.0, 4.0, false, true},
@@ -245,19 +420,21 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
-        {EffectKind::reverb, "Reverb", "Sala grande", Graph::none,
+        {EffectKind::reverb, "Reverb", "Sala grande", Graph::reverbTail,
          {{"room-size", "Tamanho", Unit::percent, 0.0, 100.0, 50.0, 72.0, false, false, Map::percent},
           {"damping", "Amortecimento", Unit::percent, 0.0, 100.0, 40.0, 62.0, false, false, Map::percent, "Amortec."},
           {"width", "Largura", Unit::percent, 0.0, 100.0, 100.0, 80.0, false, false, Map::percent},
+          {"pre-delay", "Pré-atraso", Unit::ms, 0.0, 200.0, 20.0, 45.0},
           {"mix", "Mistura", Unit::percent, 0.0, 100.0, 25.0, 32.0, false, false, Map::percent}},
-         {0, 1, 3, 2},
+         {0, 1, 4, 3, 2},
          false,
          0},
         {EffectKind::delay, "Delay", "Eco pontuado", Graph::none,
          {{"length", "Tempo", Unit::ms, 1.0, 2000.0, 313.0, 469.0, true, false},
           {"feedback", "Realimentação", Unit::percent, 3.17, 95.0, 35.0, 52.0, false, false, Map::dbToPercent, "Realim."},
+          {"filter", "Filtro", Unit::cutHz, 200.0, 20000.0, 8000.0, 3200.0, true, false},
           {"mix-proportion", "Mistura", Unit::percent, 0.0, 100.0, 25.0, 30.0, false, false, Map::percent}},
-         {},
+         {0, 3, 1, 2},
          false,
          0,
          true},
@@ -288,7 +465,10 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
-        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::none, eq8Controls(), {5, 13, 21}, false, 8, false, false, true},
+        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::eqResponse, eq8Controls(), {}, false, 8, false, false, true},
+        {EffectKind::geq10, "EQ gráfico 10", "Plano", Graph::eqResponse, geqControls(geq10Freqs()), {}, false, 10, false, false, false, true},
+        {EffectKind::geq15, "EQ gráfico 15", "Plano", Graph::eqResponse, geqControls(geq15Freqs()), {}, false, 15, false, false, false, true},
+        {EffectKind::geq31, "EQ gráfico 31", "Plano", Graph::eqResponse, geqControls(geq31Freqs()), {}, false, 31, false, false, false, true},
     };
     return specs;
 }
@@ -429,6 +609,16 @@ inline double driveOut(int type, double driveDb, double x)
 // Estado do arquivo de um gabinete IR, como a tela mostra. Carga é síncrona: não há "carregando".
 enum class IrState { empty, loaded, missing, invalid };
 
+// Motivo curto do IR inválido: o erro do motor sem o caminho ("...: C:\x.wav"), com ponto final.
+inline std::string irReason(const std::string& error)
+{
+    std::string text = error.substr(0, error.find(": "));
+    if (!text.empty() && text.back() != '.') {
+        text += '.';
+    }
+    return text;
+}
+
 // Sem caminho = vazio; o motor leu = carregado; caminho sem arquivo = ausente; o resto = inválido.
 inline IrState irStateOf(const std::string& path, bool loaded, bool fileExists)
 {
@@ -440,4 +630,12 @@ inline IrState irStateOf(const std::string& path, bool loaded, bool fileExists)
     }
     return fileExists ? IrState::invalid : IrState::missing;
 }
+// Faixa da automação na posição do botão (0 a 1), a partir dos extremos da curva no valor do motor.
+inline std::pair<double, double> autoRange(const Control& control, double engineMin, double engineMax)
+{
+    const double a = toNorm(control, fromEngine(control.map, engineMin));
+    const double b = toNorm(control, fromEngine(control.map, engineMax));
+    return {std::min(a, b), std::max(a, b)};
+}
+
 }  // namespace daw::ui::fx

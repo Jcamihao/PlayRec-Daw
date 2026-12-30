@@ -19,6 +19,7 @@ public:
     virtual Status move(Id effect, int index) = 0;
     virtual Status setEnabled(Id effect, bool enabled) = 0;  // desligado = bypass
     // Gabinete IR e amp: troca o .wav ou o .nam (com undo) se o arquivo for válido; inválido não muda nada.
+    // path vazio remove o arquivo (o som passa limpo).
     virtual Status setIr(Id effect, const std::string& path) = 0;
     virtual Result<IrInfo> ir(Id effect) const = 0;
     virtual Result<std::vector<EffectInfo>> list(Id track) const = 0;
@@ -29,6 +30,7 @@ public:
     // Medidores do compressor e a entrada do amp; os demais efeitos devolvem erro.
     virtual Result<EffectMeter> meter(Id effect) const = 0;
     // Ganho em dB de um EQ de bandas (bandas ligadas) em cada frequência de freqs (Hz), na taxa sampleRate.
+    // No gabinete IR: o ganho do arquivo carregado, sem cortes, volume nem mistura (sampleRate não é usado).
     virtual Result<std::vector<double>> response(Id effect, double sampleRate, const std::vector<double>& freqs) const = 0;
 };
 }  // namespace daw

@@ -1,4 +1,6 @@
 #include "ui/shell/MainView.h"
+
+#include "ui/chain/ChainView.h"
 #include "ui/session/SessionView.h"
 #include "ui/timeline/TimelineView.h"
 
@@ -107,6 +109,12 @@ MainView::MainView(Backend& backend) : backend_(backend)
     panel_.onChanged = [this] { refresh(); };
     panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
     panel_.onOpenEffect = [this](Id effect) { openEffect(effect); };
+    panel_.onAddEffect = [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+        showAddEffect(track, source, area);
+    };
+    panel_.onShowEffects = [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+        showEffectList(track, source, area);
+    };
     bar_.onAction = [this](TransportBar::Action action) { handleAction(action); };
     bar_.onTempo = [this](double value) {
         if (const auto bpm = Bpm::from(value)) {
@@ -346,6 +354,58 @@ void MainView::closeEffect()
         effectWindow_->setVisible(false);
         effectWindow_->onClose = nullptr;
         retired_.push_back(std::move(effectWindow_));  // pode estar chamando: morre no próximo tique
+    }
+}
+
+void MainView::showAddEffect(Id track, juce::Component& source, juce::Rectangle<int> area)
+{
+    const auto at = getLocalArea(&source, area).getPosition();  // antes de fechar: source pode ser a lista
+    closeOverlay();
+    auto menu = std::make_unique<AddMenu>();
+    menu->onPick = [this, track](EffectKind kind) {
+        closeOverlay();
+        reportStatus(addEffectWithDefaults(backend_, track, kind));
+        refresh();
+    };
+    menu->onDismiss = [this] { closeOverlay(); };
+    menu->showOver(*this, at);
+    overlay_ = std::move(menu);
+}
+
+void MainView::showEffectList(Id track, juce::Component& source, juce::Rectangle<int> area)
+{
+    const auto anchor = getLocalArea(&source, area);
+    closeOverlay();
+    const auto tag = trackTagOf(backend_, track);
+    const auto title = (tag.number > 0 ? juce::String{tag.number} + "  " : juce::String{}) + tag.name;
+    auto list = std::make_unique<EffectsPopup>(backend_, track, title);
+    auto* const view = list.get();
+    list->onStatus = [this](const daw::Status& status) { reportStatus(status); };
+    list->onChanged = [this] { refresh(); };
+    list->onOpen = [this](Id effect) {
+        closeOverlay();
+        openEffect(effect);
+    };
+    list->onAdd = [this, view, track] { showAddEffect(track, *view, view->panelBounds().withHeight(0)); };
+    list->onChain = [this, track] {
+        closeOverlay();
+        central_.timeline().selectRow(track, {});
+        if (mixerFull_) {
+            setMixerFull(false);
+        }
+        panel_.showPlugins(true);
+        refresh();
+    };
+    list->onDismiss = [this] { closeOverlay(); };
+    list->showOver(*this, anchor);
+    overlay_ = std::move(list);
+}
+
+void MainView::closeOverlay()
+{
+    if (overlay_ != nullptr) {
+        overlay_->setVisible(false);
+        retired_.push_back(std::move(overlay_));  // pode estar chamando: morre no próximo tique
     }
 }
 
@@ -899,7 +959,15 @@ void MainView::applyPreview(Preview preview)
                 }
             }
             break;
+        case Preview::effectList:
+            if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {
+                // ancorado onde fica o espaço de efeito do primeiro canal (no snapshot o mixer ainda não foi pintado)
+                resized();
+                showEffectList(tracks.value().front().id, panel_, {12, BottomPanel::kTabsHeight + 34, 42, 22});
+            }
+            break;
         case Preview::mixerFull: setMixerFull(true); break;
+        case Preview::mixerFullEffects: setMixerFull(true); break;
         case Preview::mixerSolo: break;      // o solo é posto pelo snapshot (prepareScene)
         case Preview::mixerFullSolo:
         case Preview::mixerFullEmpty: setMixerFull(true); break;

@@ -6,12 +6,33 @@
 
 #include <array>
 #include <cstddef>
+#include <vector>
 
 // Desenhos grandes dos efeitos. Um Graph novo ganha a sua função aqui.
 namespace daw::ui::fxgraph {
 // Curva entrada x saída. full = peça da cadeia (com rótulos dos eixos).
 void compressorCurve(juce::Graphics& g, juce::Rectangle<float> area, double thresholdDb, double ratio, bool on,
                      double inputDb, bool card);
+
+// Curva de resposta dos EQs: db nas frequências de fx::eqFreqs(); eixo de +16 a -16 dB. card = peça da cadeia.
+// full = desenho do EQ 8: a curva ocupa a área toda, com os rótulos por cima.
+juce::Rectangle<float> eqPlot(juce::Rectangle<float> area, bool card, bool full);
+void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card,
+                     bool full);
+
+// Resposta do gabinete IR: db nas frequências de fx::eqFreqs(), de +12 a -36 dB. Cinza é o arquivo (raw),
+// a linha é o que sai (corrected); os tracejados verticais são os cortes (fora de 20 Hz a 20 kHz não aparecem).
+void irResponse(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& raw,
+                const std::vector<double>& corrected, double lowCutHz, double highCutHz, bool on);
+
+// Reverb, "Cauda no tempo": barra do som direto, primeiras reflexões e a queda (tracejado: agudos, que o
+// amortecimento encurta). Ajustes de 0 a 1; preDelay em segundos. card = peça da cadeia.
+void reverbTail(juce::Graphics& g, juce::Rectangle<float> area, double room, double damping, double mix, double preDelay,
+                bool on, bool card);
+// Reverb, "Largura": leque de abertura estéreo (0 a 1).
+void reverbWidth(juce::Graphics& g, juce::Rectangle<float> area, double width, bool on);
+// Célula "Cauda" da peça: duração estimada e barra de 0 a 6 s.
+void reverbTailCell(juce::Graphics& g, juce::Rectangle<float> area, double seconds, bool on);
 
 // Últimos ~3 s de nível de entrada e saída, em dB.
 struct History {

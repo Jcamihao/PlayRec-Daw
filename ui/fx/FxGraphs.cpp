@@ -27,6 +27,258 @@ void dashed(juce::Graphics& g, juce::Line<float> line)
 }
 }  // namespace
 
+juce::Rectangle<float> eqPlot(juce::Rectangle<float> area, bool card, bool full)
+{
+    return full ? area : area.withTrimmedTop(26.0f).withTrimmedBottom(card ? 28.0f : 26.0f).reduced(9.0f, 0.0f);
+}
+
+void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card,
+                     bool full)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const auto plot = eqPlot(area, card, full);
+    const auto x = [&](double freq) { return plot.getX() + static_cast<float>(fx::eqFreqToX(freq)) * plot.getWidth(); };
+    const auto y = [&](double level) { return plot.getY() + static_cast<float>(fx::eqDbToY(level)) * plot.getHeight(); };
+    g.setColour(token("grade-forte"));
+    for (const double level : {12.0, 6.0, -6.0, -12.0}) {
+        g.fillRect(plot.getX(), y(level), plot.getWidth(), 1.0f);
+    }
+    for (const double freq : {50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0}) {
+        if (full || freq == 100.0 || freq == 1000.0 || freq == 10000.0) {
+            g.fillRect(x(freq), plot.getY(), 1.0f, plot.getHeight());
+        }
+    }
+    dashed(g, {plot.getX(), y(0.0), plot.getRight(), y(0.0)});
+    const auto& freqs = fx::eqFreqs();
+    juce::Path line;
+    for (std::size_t i = 0; i < freqs.size() && i < db.size(); ++i) {
+        if (i == 0) {
+            line.startNewSubPath(x(freqs[i]), y(db[i]));
+        } else {
+            line.lineTo(x(freqs[i]), y(db[i]));
+        }
+    }
+    if (on && !line.isEmpty()) {
+        juce::Path fill = line;
+        fill.lineTo(plot.getRight(), y(0.0));
+        fill.lineTo(plot.getX(), y(0.0));
+        fill.closeSubPath();
+        g.setColour(token("lampada").withAlpha(0.2f));
+        g.fillPath(fill);
+        g.setColour(token("lampada"));
+        g.strokePath(line, juce::PathStrokeType{2.0f});
+    } else {
+        // desligado: linha reta e a curva guardada em tracejado
+        juce::Path kept;
+        const float dashes[] = {4.0f, 4.0f};
+        juce::PathStrokeType{1.5f}.createDashedStroke(kept, line, dashes, 2);
+        g.setColour(token("texto-apoio"));
+        g.fillPath(kept);
+        g.setColour(token("texto-desabilitado"));
+        g.fillRect(plot.getX(), y(0.0) - 1.0f, plot.getWidth(), 2.0f);
+    }
+    if (full) {
+        for (const auto& [level, text] : {std::pair{12.0, "+12"}, std::pair{6.0, "+6"}, std::pair{0.0, "0"},
+                                          std::pair{-6.0, "\xe2\x88\x92" "6"}, std::pair{-12.0, "\xe2\x88\x92" "12"}}) {
+            label(g, juce::String::fromUTF8(text), {area.getX() + 4.0f, y(level) - 7.0f, 30.0f, 13.0f}, "texto-apoio",
+                  juce::Justification::centredLeft);
+        }
+    } else {
+        label(g, "Resposta", area.withHeight(26.0f).reduced(9.0f, 0.0f), card ? "texto-apoio" : "texto",
+              juce::Justification::centredLeft, card ? 400 : 700);
+    }
+    const auto foot = area.withTop(area.getBottom() - (full ? 16.0f : 26.0f));
+    for (const auto& [freq, text] : {std::pair{100.0, "100 Hz"}, std::pair{1000.0, "1 kHz"}, std::pair{10000.0, "10 kHz"}}) {
+        label(g, text, {x(freq) - 30.0f, foot.getY(), 60.0f, foot.getHeight()}, "texto-apoio", juce::Justification::centred);
+    }
+    if (!on) {
+        const juce::Rectangle<float> badge{area.getRight() - 85.0f, area.getY() + 5.0f, 80.0f, 20.0f};
+        g.setColour(token("controle"));
+        g.fillRect(badge);
+        label(g, "Desligado", badge, "texto", juce::Justification::centred, 700);
+    }
+}
+
+void irResponse(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& raw,
+                const std::vector<double>& corrected, double lowCutHz, double highCutHz, bool on)
+{
+    const auto plot = area.withTrimmedTop(24.0f).withTrimmedBottom(18.0f);
+    const auto x = [&](double freq) { return plot.getX() + static_cast<float>(fx::eqFreqToX(freq)) * plot.getWidth(); };
+    const auto y = [&](double db) {
+        return plot.getY() + static_cast<float>((12.0 - std::clamp(db, -36.0, 12.0)) / 48.0) * plot.getHeight();
+    };
+    g.setColour(token("grade-forte"));
+    for (const double db : {0.0, -12.0, -24.0}) {
+        g.fillRect(plot.getX(), y(db), plot.getWidth(), 1.0f);
+    }
+    for (const double freq : {100.0, 1000.0, 10000.0}) {
+        g.fillRect(x(freq), plot.getY(), 1.0f, plot.getHeight());
+    }
+    const auto& freqs = fx::eqFreqs();
+    const auto lineOf = [&](const std::vector<double>& db) {
+        juce::Path path;
+        for (std::size_t i = 0; i < std::min(db.size(), freqs.size()); ++i) {
+            i == 0 ? path.startNewSubPath(x(freqs[i]), y(db[i])) : path.lineTo(x(freqs[i]), y(db[i]));
+        }
+        return path;
+    };
+    if (auto fill = lineOf(raw); !fill.isEmpty()) {
+        fill.lineTo(plot.getRight(), plot.getBottom());
+        fill.lineTo(plot.getX(), plot.getBottom());
+        fill.closeSubPath();
+        g.setColour(token("texto-apoio").withAlpha(0.22f));
+        g.fillPath(fill);
+    }
+    if (on) {
+        if (lowCutHz > 20.5) {
+            dashed(g, {x(lowCutHz), plot.getY(), x(lowCutHz), plot.getBottom()});
+        }
+        if (highCutHz < 19999.0) {
+            dashed(g, {x(highCutHz), plot.getY(), x(highCutHz), plot.getBottom()});
+        }
+        g.setColour(token("lampada"));
+        g.strokePath(lineOf(corrected), juce::PathStrokeType{2.0f});
+    } else {
+        g.setColour(token("texto-desabilitado"));
+        g.fillRect(plot.getX(), y(0.0) - 1.0f, plot.getWidth(), 2.0f);
+        juce::Path kept;
+        const float dashes[] = {4.0f, 4.0f};
+        juce::PathStrokeType{1.5f}.createDashedStroke(kept, lineOf(corrected), dashes, 2);
+        g.setColour(token("texto-apoio"));
+        g.fillPath(kept);
+    }
+    for (const auto& [freq, text] : {std::pair{100.0, "100 Hz"}, std::pair{1000.0, "1 kHz"}, std::pair{10000.0, "10 kHz"}}) {
+        label(g, text, {x(freq) - 30.0f, plot.getBottom() + 2.0f, 60.0f, 15.0f}, "texto-apoio", juce::Justification::centred);
+    }
+}
+
+void reverbTail(juce::Graphics& g, juce::Rectangle<float> area, double room, double damping, double mix, double preDelay,
+                bool on, bool card)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const double tail = fx::reverbTailSeconds(room);
+    const float base = area.getBottom() - 1.0f - (card ? 28.0f : 18.0f);
+    const float top = area.getY() + 29.0f;
+    // eixo do tempo em raiz quadrada, 0 a 6 s: o começo, onde está o que se ajusta, fica mais largo
+    const auto x = [&](double t) {
+        return area.getX() + 6.0f + static_cast<float>(std::sqrt(std::clamp(t, 0.0, 6.0) / 6.0)) * (area.getWidth() - 12.0f);
+    };
+    const std::pair<double, const char*> marks[] = {{0.05, "50 ms"}, {0.25, "250 ms"}, {1.0, "1 s"}, {2.0, "2 s"}, {4.0, "4 s"}};
+    g.setColour(token("grade-forte"));
+    for (const auto& [t, text] : marks) {
+        g.fillRect(x(t), area.getY(), 1.0f, area.getHeight());
+    }
+    g.fillRect(area.getX(), base, area.getWidth(), 1.0f);
+    for (const auto& [t, text] : marks) {
+        if (!card || t > 0.1) {  // na peça os dois primeiros rótulos se encostam
+            label(g, text, {x(t) + 3.0f, base + 4.0f, 46.0f, 14.0f}, "texto-apoio", juce::Justification::centredLeft);
+        }
+    }
+    const float height = base - top;
+    const float wet = 0.3f + 0.68f * static_cast<float>(mix);
+    g.setColour(token("controle-ativo"));
+    const float direct = height * (1.0f - static_cast<float>(mix) * 0.75f);
+    g.fillRect(area.getX() + 4.0f, base - direct, 5.0f, direct);
+    if (on) {
+        const auto envelope = [&](double seconds) {
+            juce::Path path;
+            for (int i = 0; i <= 80; ++i) {
+                const double t = preDelay + std::pow(i / 80.0, 2.0) * (6.0 - preDelay);
+                const float y = base - height * wet * static_cast<float>(std::exp(-3.4 * (t - preDelay) / seconds));
+                i == 0 ? path.startNewSubPath(x(t), y) : path.lineTo(x(t), y);
+            }
+            return path;
+        };
+        const auto line = envelope(tail);
+        juce::Path fill = line;
+        fill.lineTo(x(6.0), base);
+        fill.lineTo(x(preDelay), base);
+        fill.closeSubPath();
+        g.setColour(token("lampada").withAlpha(0.2f));
+        g.fillPath(fill);
+        g.setColour(token("lampada"));
+        g.strokePath(line, juce::PathStrokeType{2.0f});
+        g.fillRect(x(preDelay) - 1.0f, base - height * wet, 2.0f, height * wet);
+        // primeiras reflexões: seis riscos, mais espaçados numa sala maior
+        constexpr double jitter[6] = {0.85, 1.20, 0.75, 1.05, 1.30, 0.90};
+        for (int i = 0; i < 6; ++i) {
+            const double t = preDelay + 0.006 + 0.012 * i * jitter[i] * (1.0 + room);
+            const float length = height * wet * (0.95f - static_cast<float>(i) * 0.09f);
+            g.fillRect(x(t), base - length, 1.0f, length);
+        }
+        juce::Path highs;
+        const float dashes[] = {4.0f, 4.0f};
+        juce::PathStrokeType{1.5f}.createDashedStroke(highs, envelope(tail * (1.0 - 0.75 * damping)), dashes, 2);
+        g.setColour(token("texto-apoio"));
+        g.fillPath(highs);
+    }
+    label(g, "Cauda no tempo", {area.getX() + 9.0f, area.getY() + 5.0f, 120.0f, 15.0f}, card ? "texto-apoio" : "texto",
+          juce::Justification::centredLeft, card ? 400 : 700);
+    if (!on) {
+        label(g, "Desligado: o som passa direto", area, "texto", juce::Justification::centred, 700);
+    } else if (!card) {
+        label(g, utf8("primeira barra: som direto. Tracejado: agudos"),
+              {area.getX() + 110.0f, area.getY() + 5.0f, 280.0f, 15.0f}, "texto-apoio", juce::Justification::centredLeft);
+        label(g, "Dura " + utf8(fx::decimal(tail, 1)) + " s", {area.getRight() - 90.0f, area.getY() + 5.0f, 81.0f, 15.0f},
+              "visor-texto", juce::Justification::centredRight, 700);
+    }
+}
+
+void reverbWidth(juce::Graphics& g, juce::Rectangle<float> area, double width, bool on)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const juce::Point<float> centre{area.getCentreX(), area.getBottom() - 24.0f};
+    const float radius = std::min(area.getWidth() / 2.0f - 14.0f, area.getHeight() - 54.0f);
+    const auto sector = [&](double degrees) {
+        const auto angle = static_cast<float>(juce::degreesToRadians(degrees));
+        juce::Path path;
+        path.startNewSubPath(centre);
+        path.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, -angle, angle);
+        path.lineTo(centre);
+        path.closeSubPath();
+        return path;
+    };
+    g.setColour(token("grade-forte"));
+    g.strokePath(sector(90.0), juce::PathStrokeType{1.0f});
+    g.fillRect(centre.x, centre.y - radius, 1.0f, radius);
+    if (on) {
+        const auto fan = sector(10.0 + 80.0 * std::clamp(width, 0.0, 1.0));
+        g.setColour(token("lampada").withAlpha(0.2f));
+        g.fillPath(fan);
+        g.setColour(token("lampada"));
+        g.strokePath(fan, juce::PathStrokeType{2.0f});
+    }
+    label(g, "Largura", {area.getX() + 9.0f, area.getY() + 5.0f, 90.0f, 15.0f}, "texto", juce::Justification::centredLeft, 700);
+    if (on) {
+        label(g, juce::String(juce::roundToInt(width * 100.0)) + "%", {area.getRight() - 59.0f, area.getY() + 5.0f, 50.0f, 15.0f},
+              "visor-texto", juce::Justification::centredRight, 700);
+    }
+    const float foot = area.getBottom() - 18.0f;
+    label(g, "E", {centre.x - radius - 6.0f, foot, 14.0f, 14.0f}, "texto-apoio", juce::Justification::centred);
+    label(g, "Centro", {centre.x - 30.0f, foot, 60.0f, 14.0f}, "texto-apoio", juce::Justification::centred);
+    label(g, "D", {centre.x + radius - 8.0f, foot, 14.0f, 14.0f}, "texto-apoio", juce::Justification::centred);
+}
+
+void reverbTailCell(juce::Graphics& g, juce::Rectangle<float> area, double seconds, bool on)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    label(g, "Cauda", area.withHeight(20.0f), "texto-apoio", juce::Justification::centred, 700);
+    const juce::Rectangle<float> bar{area.getCentreX() - 27.0f, area.getY() + 39.0f, 54.0f, 13.0f};
+    g.setColour(token("controle-ativo"));
+    g.drawRect(bar, 1.0f);
+    if (on) {
+        const float width = static_cast<float>(std::clamp(seconds / 6.0, 0.0, 1.0)) * (bar.getWidth() - 2.0f);
+        g.setColour(token("lampada"));
+        g.fillRect(bar.getRight() - 1.0f - width, bar.getY() + 1.0f, width, bar.getHeight() - 2.0f);
+    }
+    label(g, on ? utf8(fx::decimal(seconds, 1)) + " s" : juce::String::fromUTF8("\xe2\x80\x93"),
+          area.withTop(area.getBottom() - 24.0f), "visor-texto", juce::Justification::centred, 700);
+}
+
 void compressorCurve(juce::Graphics& g, juce::Rectangle<float> area, double thresholdDb, double ratio, bool on,
                      double inputDb, bool card)
 {
