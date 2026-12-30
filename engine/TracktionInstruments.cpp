@@ -30,6 +30,34 @@ InstrumentPlugin* instrumentOf(tracktion::Track& track)
     return nullptr;
 }
 
+// Instrumento VST: o primeiro plugin depois do monitor, se for um sintetizador.
+// ponytail: um VST que não abriu não diz o tipo; na primeira posição de uma faixa MIDI ele conta como instrumento.
+tracktion::ExternalPlugin* vstInstrumentOf(tracktion::Track& track)
+{
+    for (auto* plugin : track.pluginList) {
+        if (plugin->getPluginType() == juce::String{MonitorPlugin::xmlTypeName}) {
+            continue;
+        }
+        auto* external = dynamic_cast<tracktion::ExternalPlugin*>(plugin);
+        const bool synth = external != nullptr && (external->isSynth() || external->getAudioPluginInstance() == nullptr);
+        return synth ? external : nullptr;
+    }
+    return nullptr;
+}
+
+TrackInstrument describe(tracktion::Track& track)
+{
+    TrackInstrument found;
+    if (auto* own = instrumentOf(track)) {
+        const auto source = own->kind() == InstrumentKind::sfz ? InstrumentSource::sfz : InstrumentSource::drumRack;
+        found = {own->itemID.getRawID(), source, {}, builtInInstrument(source).name, false};
+    } else if (auto* external = vstInstrumentOf(track)) {
+        found = {external->itemID.getRawID(), InstrumentSource::vst, toUtf8(external->desc.createIdentifierString()),
+                 toUtf8(external->getName()), external->getAudioPluginInstance() == nullptr};
+    }
+    return found;
+}
+
 // Depois do monitor de entrada (índice 0), antes dos efeitos.
 int insertionIndex(tracktion::Track& track)
 {
@@ -64,7 +92,7 @@ Result<Id> TracktionInstruments::add(Id trackId, InstrumentKind kind)
             return track.error();
         }
         auto* target = track.value();
-        if (instrumentOf(*target) != nullptr) {
+        if (describe(*target).source != InstrumentSource::none) {
             return Error{"a faixa já tem um instrumento"};
         }
         if (!target->pluginList.canInsertPlugin()) {
@@ -114,6 +142,74 @@ Status TracktionInstruments::setEnabled(Id id, bool enabled)
         if (plugin.isEnabled() != enabled) {
             context_.beginChange(edit);
             plugin.setEnabled(enabled);
+        }
+        return success();
+    });
+}
+
+TrackInstrument TracktionInstruments::current(Id trackId) const
+{
+    const auto found = context_.withEdit([trackId](tracktion::Edit& edit) -> Result<TrackInstrument> {
+        auto* track = findAnyTrack(edit, trackId);
+        if (track == nullptr) {
+            return Error{"faixa não encontrada"};
+        }
+        return describe(*track);
+    });
+    return found.ok() ? found.value() : TrackInstrument{};
+}
+
+Status TracktionInstruments::choose(Id trackId, const InstrumentChoice& choice)
+{
+    return context_.withEdit([this, trackId, &choice](tracktion::Edit& edit) -> Status {
+        const auto track = findTrackOfKind(edit, trackId, TrackKind::midi);
+        if (!track.ok()) {
+            return track.error();
+        }
+        auto* target = track.value();
+        if (sameInstrument(choice, describe(*target))) {
+            return success();
+        }
+        // O novo é criado antes de tirar o antigo: se não abrir, nada muda.
+        tracktion::Plugin::Ptr created;
+        if (choice.source == InstrumentSource::vst) {
+            const auto description = context_.engine().getPluginManager().knownPluginList.getTypeForIdentifierString(
+                toJuceString(choice.identifier));
+            if (description == nullptr) {
+                return Error{"plugin desconhecido; rode plugin scan"};
+            }
+            created = edit.getPluginCache().createNewPlugin(tracktion::ExternalPlugin::xmlTypeName, *description);
+            auto* external = dynamic_cast<tracktion::ExternalPlugin*>(created.get());
+            if (external == nullptr || external->getLoadError().isNotEmpty()) {
+                return Error{"o plugin não abriu"};
+            }
+        } else if (choice.source != InstrumentSource::none) {
+            created = edit.getPluginCache().createNewPlugin(InstrumentPlugin::xmlTypeName, {});
+            auto* own = dynamic_cast<InstrumentPlugin*>(created.get());
+            if (own == nullptr) {
+                return Error{"não foi possível criar o instrumento"};
+            }
+            own->setKind(choice.source == InstrumentSource::sfz ? InstrumentKind::sfz : InstrumentKind::drumRack);
+        }
+        tracktion::Plugin* old = instrumentOf(*target);
+        if (old == nullptr) {
+            old = vstInstrumentOf(*target);
+        }
+        if (old == nullptr && !target->pluginList.canInsertPlugin()) {
+            return Error{"limite de plugins da faixa atingido"};
+        }
+        if (old != nullptr) {
+            old->flushPluginStateToValueTree();  // o undo devolve o antigo com os ajustes
+        }
+        context_.beginChange(edit);
+        if (old != nullptr) {
+            old->deleteFromParent();
+        }
+        if (created != nullptr) {
+            target->pluginList.insertPlugin(created, insertionIndex(*target), nullptr);
+            if (target->pluginList.indexOf(created.get()) < 0) {
+                return Error{"a faixa recusou o instrumento"};
+            }
         }
         return success();
     });

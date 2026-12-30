@@ -91,5 +91,38 @@ check(f"nota toca o sfz (pico {loud:.3f})", loud > 0.01)
 run(f"inst set {sampler} volume -40")
 check("volume -40 dB quase cala", export("sfz-baixo") < loud * 0.02)
 
+# escolha de instrumento da faixa (menu da tela)
+run(f'new! "{folder}/inst-{stamp}-escolha.tracktionedit"')
+track = run(f"track add midi teclas")[-1].split()[-1]
+
+
+def current():
+    return run(f"inst atual {track}")[-1].split(maxsplit=2)
+
+
+check("faixa nova sem instrumento", current()[1:] == ["0", "Sem instrumento"])
+run(f"fx add {track} delay")
+run(f"inst escolher {track} drum")
+first = current()
+check("escolhe o drum rack", first[2] == "Drum rack")
+run(f"inst setpad {first[1]} 0 volume -6", must=False)
+run(f'inst pad {first[1]} 0 "{folder}/bumbo-{stamp}.wav"')
+run(f"inst escolher {track} sfz")
+check("troca pelo sampler", current()[2] == "Sampler SFZ")
+check("os efeitos ficam", any("delay" in line.lower() for line in run(f"fx ls {track}")))
+run("undo")
+again = current()
+check("um desfazer traz o anterior com os ajustes", again[2] == "Drum rack"
+      and any(line.startswith("pad 0 ok") for line in run(f"inst ls {again[1]}")))
+refused = run(f"inst escolher {track} vst nao-existe", must=False, status=True)[1]
+check("plugin que não abre não tira o antigo", "desconhecido" in refused and current()[2] == "Drum rack")
+run(f"inst escolher {track} nenhum")
+check("tirar o instrumento", current()[2] == "Sem instrumento")
+run("undo")
+check("desfazer devolve o tirado", current()[2] == "Drum rack")
+audio = run(f"track add audio voz")[-1].split()[-1]
+run(f"inst escolher {audio} drum", must=False)
+check("faixa de áudio recusa", run(f"inst atual {audio}")[-1].split()[1] == "0")
+
 console.close()
 sys.exit("\n".join(failures) if failures else 0)

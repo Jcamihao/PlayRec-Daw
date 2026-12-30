@@ -12,6 +12,8 @@ public:
     Result<Id> add(Id track, InstrumentKind kind) override;
     std::optional<Id> on(Id track) const override;
     Status remove(Id instrument) override;
+    TrackInstrument current(Id track) const override;
+    Status choose(Id track, const InstrumentChoice& choice) override;
     Status setEnabled(Id instrument, bool enabled) override;
     Result<InstrumentInfo> info(Id instrument) const override;
     Status setPadSample(Id instrument, int pad, const std::filesystem::path& file) override;

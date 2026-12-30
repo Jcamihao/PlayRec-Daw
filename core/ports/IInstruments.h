@@ -2,6 +2,7 @@
 
 #include "core/Id.h"
 #include "core/Instrument.h"
+#include "core/InstrumentChoice.h"
 #include "core/Result.h"
 #include "core/Status.h"
 
@@ -19,6 +20,11 @@ public:
     virtual Result<Id> add(Id track, InstrumentKind kind) = 0;
     virtual std::optional<Id> on(Id track) const = 0;  // instrumento da faixa, se houver
     virtual Status remove(Id instrument) = 0;
+    // Instrumento da faixa, seja do PlayRec ou VST.
+    virtual TrackInstrument current(Id track) const = 0;
+    // Põe, troca ou tira (source none) num só passo de desfazer; os efeitos ficam. Se o novo não abrir,
+    // nada muda e o erro volta.
+    virtual Status choose(Id track, const InstrumentChoice& choice) = 0;
     virtual Status setEnabled(Id instrument, bool enabled) = 0;
     virtual Result<InstrumentInfo> info(Id instrument) const = 0;
 

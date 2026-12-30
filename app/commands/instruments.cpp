@@ -8,7 +8,7 @@
 
 namespace daw {
 namespace {
-const std::string help = "inst <add|pad|setpad|sfz|set|ls> (drum rack e Sampler SFZ)";
+const std::string help = "inst <add|escolher|atual|pad|setpad|sfz|set|ls> (instrumentos)";
 
 Status addInstrument(IInstruments& instruments, const Arguments& args)
 {
@@ -53,6 +53,35 @@ Status setValue(IInstruments& instruments, const Arguments& args)
     return id && value ? instruments.setValue(*id, args[1], *value) : usageError("inst set <id> <chave> <valor>");
 }
 
+Status choose(IInstruments& instruments, const Arguments& args)
+{
+    const auto usage = "inst escolher <faixa> <drum|sfz|nenhum|vst> [identificador]";
+    const auto track = args.size() == 2 || args.size() == 3 ? parseId(args[0]) : std::nullopt;
+    if (!track) {
+        return usageError(usage);
+    }
+    InstrumentChoice choice;
+    if (args[1] == "drum" || args[1] == "sfz") {
+        choice = builtInInstrument(args[1] == "drum" ? InstrumentSource::drumRack : InstrumentSource::sfz);
+    } else if (args[1] == "vst" && args.size() == 3) {
+        choice = {InstrumentSource::vst, args[2], args[2]};
+    } else if (args[1] != "nenhum") {
+        return usageError(usage);
+    }
+    return instruments.choose(*track, choice);
+}
+
+Status current(IInstruments& instruments, const Arguments& args)
+{
+    const auto track = args.size() == 1 ? parseId(args[0]) : std::nullopt;
+    if (!track) {
+        return usageError("inst atual <faixa>");
+    }
+    const auto found = instruments.current(*track);
+    std::cout << "atual " << found.id << ' ' << found.name << '\n';
+    return Status{std::monostate{}};
+}
+
 // Espera a carga terminar antes de listar.
 Status list(IInstruments& instruments, const Arguments& args)
 {
@@ -93,6 +122,8 @@ void registerInstrumentCommands(CommandRegistry& registry, IInstruments& instrum
                                   {"setpad", setPadValue},
                                   {"sfz", setSfz},
                                   {"set", setValue},
-                                  {"ls", list}});
+                                  {"ls", list},
+                                  {"escolher", choose},
+                                  {"atual", current}});
 }
 }  // namespace daw
