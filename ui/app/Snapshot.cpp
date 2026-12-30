@@ -16,6 +16,7 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -87,8 +88,23 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-padrao"});
     }
     shots.push_back({"espaco", 960, 540, Preview::devices, "tela-960x540-audio-midi"});
+    // Session: estados da grade nos 4 temas (1920x1080 e 1280x720), menus de slot, navegador recolhido e tamanhos extremos
+    for (const auto& theme : themes) {
+        for (const auto& [width, height] : sizes) {
+            shots.push_back({theme, width, height, Preview::session, "session-" + theme + "-" + juce::String{width} + "x" + juce::String{height}});
+        }
+    }
+    shots.push_back({"espaco", 1920, 1080, Preview::sessionMidi, "session-clipe-midi"});
+    shots.push_back({"espaco", 1920, 1080, Preview::sessionMenu, "session-menu-clipe"});
+    shots.push_back({"espaco", 1920, 1080, Preview::sessionColour, "session-cor-clipe"});
+    shots.push_back({"espaco", 1920, 1080, Preview::session, "session-navegador-recolhido", 0});
+    shots.push_back({"espaco", 1024, 600, Preview::session, "session-1024x600"});
+    shots.push_back({"espaco", 3840, 2160, Preview::session, "session-3840x2160"});
+    // 20 faixas: rola para o lado (tira as faixas extras depois, nos vazios)
+    shots.push_back({"espaco", 1920, 1080, Preview::sessionMany, "session-muitas"});
     shots.push_back({"espaco", 1920, 1080, Preview::timelineEmpty, "vazio"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFullEmpty, "mixer-tela-cheia-vazio"});
+    shots.push_back({"espaco", 1920, 1080, Preview::sessionEmpty, "session-vazia"});
     return shots;
 }
 
@@ -112,6 +128,52 @@ bool writeSilence(const juce::File& file, double seconds)
     juce::AudioBuffer<float> silence{1, samples};
     silence.clear();
     return writer->writeFromAudioSampleBuffer(silence, 0, samples);
+}
+
+// Cenas da Session (mockup Grade): clipes de áudio (WAV mudo) e MIDI nas faixas do exemplo.
+void populateSessionSlots(Backend& backend, const juce::File& media)
+{
+    struct SlotSpec {
+        const char* track;
+        int scene;
+        const char* clip;  // vazio = clipe MIDI
+    };
+    const std::vector<SlotSpec> slots{
+        {"Bateria", 0, "bateria_intro"}, {"Bateria", 1, "bateria_verso"}, {"Bateria", 2, "bateria_refrão"},
+        {"Bateria", 3, "bateria_ponte"}, {"Bateria", 4, "bateria_verso2"}, {"Bateria", 5, "bateria_refrão"},
+        {"Bateria", 6, "bateria_fim"},   {"Baixo", 1, ""},  {"Baixo", 2, ""},  {"Baixo", 3, ""},
+        {"Baixo", 4, ""},                {"Baixo", 5, ""},  {"Teclado", 0, ""}, {"Teclado", 1, ""},
+        {"Teclado", 2, ""},              {"Teclado", 4, ""}, {"Teclado", 5, ""}, {"Teclado", 6, ""},
+        {"Guitarra", 1, "guitarra_take2"}, {"Guitarra", 2, "guitarra_refrão"}, {"Guitarra", 5, "guitarra_refrão"},
+    };
+    if (const auto scenes = backend.session().ensureScenes(12); !scenes.ok()) {
+        std::cerr << "snapshot: cenas: " << scenes.error().message << std::endl;
+        return;
+    }
+    const auto trackId = [&backend](const char* name) -> std::optional<Id> {
+        if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+            for (const auto& track : tracks.value()) {
+                if (track.name == name) {
+                    return track.id;
+                }
+            }
+        }
+        return std::nullopt;
+    };
+    for (const auto& slot : slots) {
+        const auto id = trackId(slot.track);
+        if (!id) {
+            continue;
+        }
+        if (slot.clip[0] == '\0') {
+            backend.session().addMidiClip(*id, slot.scene, daw::Beats{8.0});
+            continue;
+        }
+        const auto file = media.getChildFile(juce::String::fromUTF8(slot.clip) + ".wav");
+        if (!writeSilence(file, 2.5) || !backend.session().importAudio(*id, slot.scene, toPath(file)).ok()) {
+            std::cerr << "snapshot: slot " << slot.clip << " não importado" << std::endl;
+        }
+    }
 }
 
 // Projeto de exemplo das telas (o mesmo do mockup Main, com 4 faixas). Só roda em projeto novo.
@@ -173,6 +235,7 @@ void populateSampleProject(Backend& backend, const juce::File& media)
             }
         }
     }
+    populateSessionSlots(backend, media);
 }
 }  // namespace
 
@@ -193,13 +256,21 @@ void prepareScene(Backend& backend, Preview preview)
             }
         }
     }
-    if (preview == Preview::timelineEmpty || preview == Preview::mixerFullEmpty) {
+    if (preview == Preview::timelineEmpty || preview == Preview::mixerFullEmpty || preview == Preview::sessionEmpty) {
         if (const auto tracks = backend.tracks().list(); tracks.ok()) {
             for (const auto& track : tracks.value()) {
                 backend.tracks().remove(track.id);
             }
         }
         return;
+    }
+    // 20 faixas no total (mockup Session com muitas faixas): completa com faixas extras
+    if (preview == Preview::sessionMany) {
+        if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+            for (auto i = tracks.value().size(); i < 20; ++i) {
+                backend.tracks().add(i % 3 == 0 ? daw::TrackKind::midi : daw::TrackKind::audio, "Faixa " + std::to_string(i + 1));
+            }
+        }
     }
     // solo só na cena do mixer (Teclado); nas outras, nenhuma faixa fica em solo
     if (const auto tracks = backend.tracks().list(); tracks.ok()) {
