@@ -92,7 +92,7 @@ void TimelineBody::paint(juce::Graphics& g)
         g.setColour(strong ? token("grade-forte") : token("grade"));
         for (auto k = TimelineZoom::firstIndex(view_.scrollBars(), step); static_cast<double>(k * step) <= last; ++k) {
             const long long bar = k * step;
-            if (bar > 0 && (bar % 4 == 0) == strong) {
+            if (bar > 0 && (bar % (step < 4 ? 4 : step * 4) == 0) == strong) {
                 g.fillRect(barX(static_cast<double>(bar)), 0.0f, 1.0f, height);
             }
         }

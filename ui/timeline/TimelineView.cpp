@@ -813,8 +813,6 @@ void TimelineView::paintBarRuler(juce::Graphics& g)
     }
     const double pxPerBar = area / visibleBars();
     const int tickStep = TimelineZoom::ruleStep(pxPerBar, 6.0);
-    // design FolhaTamanhos: número de 1 em 1 até 18 compassos na tela, de 2 em 2 até 36, de 4 em 4 acima
-    const int labelStep = visibleBars() <= 18.0 ? 1 : visibleBars() <= 36.0 ? 2 : 4;
     const double last = scrollBars() + visibleBars();
     g.setColour(token("texto-desabilitado"));
     for (auto k = TimelineZoom::firstIndex(scrollBars(), tickStep); static_cast<double>(k * tickStep) <= last; ++k) {
@@ -822,6 +820,9 @@ void TimelineView::paintBarRuler(juce::Graphics& g)
     }
     // rótulo = número do compasso (posição + 1): 1, 3, 5...
     const auto rulerFont = fonts::text(15.0f, 500);
+    // design FolhaTamanhos (1, 2, 4), dobrando quando o maior número não caberia entre dois rótulos
+    const auto widest = juce::String(static_cast<juce::int64>(std::ceil(last)) + 1);
+    const int labelStep = TimelineZoom::labelStep(visibleBars(), pxPerBar, rulerFont.getStringWidthFloat(widest) + 10.0f);
     for (auto k = TimelineZoom::firstIndex(scrollBars(), labelStep); static_cast<double>(k * labelStep) <= last; ++k) {
         const long long bar = k * labelStep;
         const float left = xOfBars(static_cast<double>(bar)) + 5.0f;
@@ -898,6 +899,11 @@ void TimelineView::paintTimeRuler(juce::Graphics& g)
             break;
         }
     }
+    // projeto muito longo ou janela estreita: dobra até o rótulo caber (ex.: "104:00")
+    const auto timeFont = fonts::text(13.0f, 500);
+    while (step < 100000 && step * pxPerSec < timeFont.getStringWidthFloat("0000:00") + 8.0f) {
+        step *= 2;
+    }
     const double scrollSec = scrollBars() * secPerBar;
     const double lastSec = (scrollBars() + visibleBars()) * secPerBar;
     g.saveState();
@@ -907,7 +913,7 @@ void TimelineView::paintTimeRuler(juce::Graphics& g)
         const juce::String label = juce::String(static_cast<juce::int64>(seconds / 60)) + ":" +
                                    juce::String(static_cast<int>(seconds % 60)).paddedLeft('0', 2);
         drawText(g, label, juce::Rectangle<float>{xOfBars(static_cast<double>(seconds) / secPerBar) + 5.0f, top, 60.0f, kTimeH},
-                 fonts::text(13.0f, 500), token("texto-apoio"), juce::Justification::centredLeft);
+                 timeFont, token("texto-apoio"), juce::Justification::centredLeft);
     }
     g.restoreState();
 }
@@ -1996,6 +2002,9 @@ void TimelineView::applyScene(Scene scene)
             if (firstTrack) {
                 openOverlay(Overlay::colourTrack, *firstTrack);
             }
+            break;
+        case Scene::zoomOut:
+            zoomView(1e9, 0.0);  // o limite do zoom out
             break;
         case Scene::trackMenu:
             if (firstTrack) {

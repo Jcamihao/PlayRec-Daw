@@ -60,8 +60,14 @@ void testLimits()
     TimelineZoom zoom;
     zoom.zoom(1e-9, 0.5, 1000.0);
     check(near(zoom.visibleBars(), TimelineZoom::kMinVisibleBars), "zoom máximo: 1 compasso");
-    zoom.zoom(1e9, 0.5, 1000.0);
-    check(near(zoom.visibleBars(), TimelineZoom::kMaxVisibleBars), "zoom mínimo: 512 compassos");
+    zoom.zoom(1e9, 0.5, TimelineZoom::extentFor(0.0));
+    check(near(zoom.visibleBars(), 40.0), "zoom mínimo: 40 compassos em projeto curto");
+    zoom.zoom(1e9, 0.5, TimelineZoom::extentFor(600.0));
+    check(near(zoom.visibleBars(), 624.0), "projeto longo cabe inteiro, com a folga do W");
+    zoom.show(0.0, 1040.0, TimelineZoom::extentFor(1000.0));
+    check(near(zoom.visibleBars(), 1040.0), "W cabe em projeto longo");
+    zoom.clampScroll(TimelineZoom::extentFor(0.0));
+    check(near(zoom.visibleBars(), 40.0), "projeto encolheu, o zoom volta ao limite");
 }
 
 void testScrollClamp()
@@ -94,6 +100,11 @@ void testSteps()
     check(TimelineZoom::ruleStep(10.0, 6.0) == 1, "grade: um compasso quando sobra espaço");
     check(TimelineZoom::ruleStep(2.0, 6.0) == 4, "grade: 4 compassos quando o zoom está baixo");
     check(TimelineZoom::ruleStep(0.5, 6.0) == 16, "grade: potência de 2 até caber");
+    check(TimelineZoom::labelStep(16.0, 100.0, 44.0) == 1, "rótulo de 1 em 1 até 18 compassos");
+    check(TimelineZoom::labelStep(32.0, 40.0, 44.0) == 2, "rótulo de 2 em 2 até 36");
+    check(TimelineZoom::labelStep(40.0, 30.0, 44.0) == 4, "rótulo de 4 em 4 acima");
+    check(TimelineZoom::labelStep(16.0, 30.0, 44.0) == 2, "janela estreita dobra o passo");
+    check(TimelineZoom::labelStep(624.0, 1.2, 44.0) == 64, "projeto longo dobra até não sobrepor");
     check(TimelineZoom::firstIndex(0.0, 4) == 0, "primeiro índice no início");
     check(TimelineZoom::firstIndex(5.0, 4) == 2, "primeiro índice arredonda para cima");
     check(TimelineZoom::firstIndex(8.0, 4) == 2, "múltiplo exato conta");

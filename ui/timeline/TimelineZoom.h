@@ -11,7 +11,7 @@ class TimelineZoom {
 public:
     static constexpr double kDefaultBars = 32.0;     // vista inicial; também a extensão mínima da rolagem
     static constexpr double kMinVisibleBars = 1.0;   // zoom máximo: um compasso na tela
-    static constexpr double kMaxVisibleBars = 512.0; // zoom mínimo
+    static constexpr double kMinMaxVisibleBars = 40.0;  // zoom mínimo: os 40 compassos do design, ou o projeto todo
     static constexpr double kTailBars = 8.0;         // folga depois do último clipe
     static constexpr double kWheelStep = 1.25;       // fator de zoom por passo da roda
     static constexpr double kKeyStep = 1.5;          // fator de zoom por tecla
@@ -21,7 +21,22 @@ public:
     double scrollBars() const { return scroll_; }
 
     // Extensão rolável: até o fim do último clipe mais a folga, e nunca menos que a vista inicial.
-    static double extentFor(double lastEndBars) { return std::max(kDefaultBars, lastEndBars + kTailBars); }
+    // A folga acompanha a do W (4% do projeto) nos projetos longos, para ele sempre caber.
+    static double extentFor(double lastEndBars)
+    {
+        return std::max(kDefaultBars, lastEndBars + std::max(kTailBars, lastEndBars * 0.04));
+    }
+
+    // Limite do zoom out: 40 compassos ou, em projeto longo, a extensão inteira.
+    static double maxVisibleFor(double extentBars) { return std::max(kMinMaxVisibleBars, extentBars); }
+
+    // Rótulos da régua: passo do design (1 até 18 compassos na tela, 2 até 36, 4 acima),
+    // dobrado enquanto dois rótulos ficariam mais perto que minPx.
+    static int labelStep(double visible, double pxPerBar, double minPx)
+    {
+        const int design = visible <= 18.0 ? 1 : visible <= 36.0 ? 2 : 4;
+        return std::max(design, ruleStep(pxPerBar, minPx));
+    }
 
     // Passo em potência de 2 (em compassos) que deixa pelo menos minPx entre marcas.
     static int ruleStep(double pxPerBar, double minPx)
@@ -61,7 +76,7 @@ public:
     void zoom(double factor, double anchor, double extentBars)
     {
         const double pinned = scroll_ + anchor * visible_;
-        visible_ = std::clamp(visible_ * factor, kMinVisibleBars, kMaxVisibleBars);
+        visible_ = std::clamp(visible_ * factor, kMinVisibleBars, maxVisibleFor(extentBars));
         scroll_ = pinned - anchor * visible_;
         clampScroll(extentBars);
     }
@@ -81,14 +96,15 @@ public:
     // Vista exata (W e voltar ao zoom de antes): limita visível e rolagem aos mesmos limites do zoom
     void show(double scroll, double visible, double extentBars)
     {
-        visible_ = std::clamp(visible, kMinVisibleBars, kMaxVisibleBars);
+        visible_ = std::clamp(visible, kMinVisibleBars, maxVisibleFor(extentBars));
         scroll_ = scroll;
         clampScroll(extentBars);
     }
 
-    // Rolagem entre o início e o fim da extensão (ou 0 se a vista já cobre tudo).
+    // Zoom no limite e rolagem entre o início e o fim da extensão (ou 0 se a vista já cobre tudo).
     void clampScroll(double extentBars)
     {
+        visible_ = std::min(visible_, maxVisibleFor(extentBars));  // o projeto encolheu: o zoom out também
         scroll_ = std::clamp(scroll_, 0.0, std::max(0.0, extentBars - visible_));
     }
 

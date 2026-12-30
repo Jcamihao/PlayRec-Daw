@@ -150,6 +150,13 @@ std::vector<Shot> shotList()
             shots.push_back({"espaco", width, height, Preview::session, prefix + "session-" + size, -1, count});
         }
     }
+    // zoom out no limite: projeto do exemplo (40 compassos) e um clipe no compasso 600 (rótulos dobram). Por último: move um clipe.
+    for (const auto preview : {Preview::zoomOut, Preview::zoomOutLong}) {
+        for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1024, 600}, {1920, 1080}}) {
+            const juce::String name = preview == Preview::zoomOut ? "zoom-max-" : "zoom-max-longo-";
+            shots.push_back({"espaco", width, height, preview, name + juce::String{width} + "x" + juce::String{height}, -1, 0, 0, 0, preview == Preview::zoomOut});
+        }
+    }
     return shots;
 }
 
@@ -405,6 +412,12 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
             }
         }
         return;
+    }
+    if (preview == Preview::zoomOutLong) {
+        if (const auto clips = backend.clips().list(); clips.ok() && !clips.value().empty()) {
+            const auto& first = clips.value().front();
+            backend.clips().move(first.id, first.track, Beats{2400.0});
+        }
     }
     // 20 faixas no total (mockup Session com muitas faixas): completa com faixas extras
     if (preview == Preview::sessionMany) {

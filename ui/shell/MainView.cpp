@@ -759,6 +759,8 @@ void MainView::applyPreview(Preview preview)
         case Preview::iconTrack: central_.timeline().applyScene(TimelineView::Scene::iconTrack); break;
         case Preview::autoLane: break;  // a faixa e os pontos são montados no snapshot
         case Preview::autoLaneTall: central_.timeline().applyScene(TimelineView::Scene::heights); break;
+        case Preview::zoomOut:
+        case Preview::zoomOutLong: central_.timeline().applyScene(TimelineView::Scene::zoomOut); break;
         case Preview::trackMenu: central_.timeline().applyScene(TimelineView::Scene::trackMenu); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
