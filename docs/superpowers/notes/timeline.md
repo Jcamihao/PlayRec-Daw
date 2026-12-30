@@ -19,7 +19,7 @@ Diferenças que sobraram:
 - Recentes do app começam vazios; o mockup mostra exemplos.
 - Ícone nos cabeçalhos de faixa (tamanho por altura), no Mixer (17 px entre número e nome, tela cheia 24 px) e na Session (17 px) NÃO feito: o ChannelModel do mixer e o SessionModel não carregam o ícone.
 
-## Item 2 (edição: Ed*, FolhaEdicao) e item 3 (FolhaAtalhos): não iniciados.
+## Item 2 (edição) e item 3 (FolhaAtalhos): estado anterior; ver a seção "Edição na timeline" abaixo.
 - Não existe folha de atalhos no app (busca por "Atalhos" em ui/ sem resultado).
 
 ## Ferramentas
@@ -40,5 +40,19 @@ Diferenças que sobraram:
   - Barra da Session: 17 px entre o número e o nome.
   - Cabeçalho da timeline: recolhida 16 px antes do nome; compacta e normal 20 px embaixo do nome; expandida 40 px no meio do bloco.
 - Os mockups Ico*.dc.html renderizam em branco no Chrome headless (conteúdo dc-import não sobe); a conferência foi pela medida escrita no FolhaIcoFaixa.
-- A expandida (40 px) passa de 3 px a mais em cada lado do bloco de 34 px. Não foi ajustado.
+- A expandida (40 px) estourava o bloco de 34 px (c1f7859). Corrigido em a43a8c8: a faixa expandida usa o cabeçalho do design e o ícone fica dentro do bloco.
 - Clique no ícone não foi alterado aqui.
+
+## Edição na timeline (commit a42faf3)
+
+Feito: menu de botão direito (clipe, vários, vazio, faixa, várias, grupo), aviso de ação impossível, marca de corte, Ctrl+C/X/V/E/J/D/G, Ctrl+Shift+G, Del, copiar e colar vários clipes e faixas, consolidar áudio e MIDI, bloqueio durante a gravação. Comandos de console: `duplicate clip|track`, `track rm <id...>`, `paste track` sem argumento.
+
+Verificado: build Windows exit 0; `tests/edit_rules_test.cpp` e `timeline_zoom_test.cpp` ok; `tests/console/teste_edicao.py --pausa 1.5` com 0 falhas (sem pausa, a checagem do desfazer do consolidar falha, porque a transação ainda não fechou); snapshots em `daw-test\timeline\molde`.
+
+Diferenças do design: menu da faixa sem "Instrumento" e "Timbre"; mantidos "Tirar do grupo" e "Separar Stems"; "Abrir no editor" desabilitado; menu de grupo sem "Ícone", como no design; faixa expandida de grupo ainda com o cabeçalho antigo. Fontes do app diferem das do navegador.
+
+Não verificado: mouse e teclado reais, gravação real (bloqueio e aviso), som.
+
+Ocorrência: as duas primeiras execuções de `teste_edicao.py` e os snapshots anteriores usaram o executável normal, que abre o dispositivo de áudio na partida (sem tocar e sem gravar). As últimas execuções usaram o ajuste temporário descrito no contrato.
+
+Restante: fatias em `.superpowers/sdd/timeline-edicao/contrato.md`.
