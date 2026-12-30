@@ -22,5 +22,5 @@ Data: 2026-12-30. Branch: `feat/stems` (a partir de `feat/midi-sampler`).
 ## Limites
 - Nada foi executado com demucs de verdade (não instalado). Teste com separador falso.
 - Pesos: ver HANDOFF (licença do htdemucs não clara; htdemucs_6s provavelmente não comercial).
-- Processos filhos do Python no Windows podem sobreviver ao cancelamento forçado (o script tenta encerrá-los pelo arquivo `cancelar`).
-- Build Windows e teste na UI não feitos neste ambiente.
+- Cancelamento: o script encerra os filhos; no Windows um Job Object garante que morrem junto com ele.
+- Revisão (2026-12-30): build Windows e testes de console feitos (ver HANDOFF, seção Stems). Janela ainda não testada.

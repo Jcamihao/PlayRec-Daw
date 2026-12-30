@@ -199,7 +199,14 @@ Limites conhecidos:
 - A curva de resposta (`fx resp`) é a do ajuste atual, não considera a suavização.
 - Reverb: usa o algoritmo e os parâmetros do `ReverbPlugin` do motor, em uma classe própria (`engine/DawReverbPlugin.h`, tipo `dawReverb`). O original parava de processar quando um bloco saía quieto, mesmo com eco ainda nos atrasos, e sons de poucos milissegundos perdiam a cauda. A cópia processa sempre.
 
-Separação de stems: clique direito no clipe de áudio na timeline, "Separar Stems" (ou o comando `stems sep`). Precisa do Python com as bibliotecas do separador (ver docs/HANDOFF.md, seção Stems). Testes do separador: `python3 tests/stems/teste_separar_stems.py`.
+Separação de stems: clique direito no clipe de áudio na timeline, "Separar Stems" (ou o comando `stems sep`). Precisa do Python com as bibliotecas do separador (Windows, Prompt de Comando):
+
+```bat
+python -m pip install --upgrade pip
+python -m pip install torch torchaudio demucs==4.1.0 numpy einops beartype rotary-embedding-torch packaging
+```
+
+GPU, downloads na primeira separação e licença dos pesos: docs/HANDOFF.md, seção Stems. Testes sem torch nem pesos: `python tests/stems/teste_separar_stems.py` e `python tests/console/teste_stems.py <daw_console> <pasta>`; MIDI: `python tests/console/teste_midi.py <daw_console> <pasta>`.
 
 Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
 
