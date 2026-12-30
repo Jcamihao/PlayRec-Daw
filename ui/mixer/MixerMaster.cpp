@@ -9,13 +9,6 @@
 namespace daw::ui::mixer {
 using draw::drawText;
 
-namespace {
-constexpr float kPad = 10.0f;
-constexpr float kScaleW = 28.0f;
-constexpr float kMeterColW = 12.0f;
-const std::vector<int> kScaleMaster{6, 0, -6, -12, -24, -100};
-}  // namespace
-
 MixerMaster::MixerMaster(Backend& backend) : MixerSurface(backend) {}
 
 void MixerMaster::setChannel(ChannelModel master)
@@ -37,41 +30,27 @@ void MixerMaster::paint(juce::Graphics& g)
         paintTall(g);
         return;
     }
-    const auto area = getLocalBounds().toFloat();
+    // painel inferior: mesmas medidas dos canais (120 px), sem plugins, pan, M, S nem R
+    using namespace compact;
+    const auto card = getLocalBounds().toFloat().reduced(0.0f, kCardInsetY);
+    juce::Path path;
+    path.addRoundedRectangle(card, 4.0f);
     g.setColour(token("controle"));
-    g.fillRoundedRectangle(area, 4.0f);
-    juce::Path card;
-    card.addRoundedRectangle(area, 4.0f);
+    g.fillPath(path);
     g.saveState();
-    g.reduceClipRegion(card);
+    g.reduceClipRegion(path);
 
-    const auto head = area.withHeight(kHeaderH);
+    const auto inner = card.reduced(kInset);
+    const auto head = inner.withHeight(kHeadH);
     g.setColour(token("texto"));
     g.fillRect(head);
-    drawText(g, "Master", head.withTrimmedLeft(kPad), fonts::text(12.0f, 700), token("texto-inverso"),
-             juce::Justification::centredLeft);
+    drawText(g, "Master", head.reduced(6.0f, 0.0f), fonts::text(11.0f, 700), token("texto-inverso"), juce::Justification::centredLeft);
 
-    const float left = area.getX() + kPad;
-    const float right = area.getRight() - kPad;
-    const float top = area.getY() + kHeaderH + 8.0f;
-    const float bottom = area.getBottom() - 8.0f;
-    const float width = right - left;
-
-    const juce::Rectangle<float> peak{left, top, width, 20.0f};
-    drawPeak(g, peak, master_.peakDb);
+    const auto peak = drawCompactReadings(g, inner, master_.peakDb, master_.levelDb);
     hits_.push_back({peak, MixAct::peak, master_.id, 0.0});
-    drawLevel(g, {left, top + 22.0f, width, 16.0f}, master_.levelDb);
-    drawVisor(g, {left, bottom - 24.0f, width, 24.0f}, draw::dbLabel(master_.gainDb, true) + " dB");
-
-    // escala, fader e medidor lado a lado (gap de 8 px), com o padding do design
-    const float faderTop = top + 40.0f + 8.0f;
-    const float faderBottom = bottom - 26.0f - 8.0f;
-    const float meterW = 2.0f * kMeterColW + 2.0f;
-    const juce::Rectangle<float> faderArea{left + kScaleW + 8.0f, faderTop, width - kScaleW - 16.0f - meterW, faderBottom - faderTop};
-    drawScale(g, {left, faderTop, kScaleW, faderBottom - faderTop}, kScaleMaster);
-    drawFader(g, faderArea, master_.gainDb, faderArea.getWidth(), false);
-    hits_.push_back({faderArea.expanded(6.0f, 0.0f), MixAct::fader, master_.id, master_.gainDb});
-    drawMeterPair(g, {right - meterW, faderTop, meterW, faderBottom - faderTop}, kMeterColW, master_.levelDb, master_.peakDb);
+    const auto fader = drawCompactFader(g, inner, master_.gainDb, master_.levelDb, master_.peakDb);
+    hits_.push_back({fader.expanded(6.0f, 0.0f), MixAct::fader, master_.id, master_.gainDb});
+    drawCompactVisor(g, {inner.getX(), inner.getY() + kPanY, inner.getWidth(), kRowH}, draw::dbLabel(master_.gainDb, true));
     g.restoreState();
 }
 

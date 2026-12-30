@@ -18,17 +18,15 @@ class Backend;
 // Mixer (mockup Mixer.dc.html): medidas em px de design (escala 1). Cores e fontes vêm dos tokens.
 namespace daw::ui::mixer {
 inline constexpr float kHeaderH = 26.0f;
-inline constexpr float kStripMinW = 178.0f;
+inline constexpr float kStripW = 120.0f;     // canal de largura fixa (tela cheia e painel inferior): não estica
 inline constexpr float kStripGap = 4.0f;
-inline constexpr float kMasterW = 136.0f;
-inline constexpr float kColW = 78.0f;  // coluna do fader; no modo alto cresce até 100 px (5,2vw)
+inline constexpr float kMasterW = 120.0f;    // master na mesma medida dos canais
 inline constexpr float kSlotH = 24.0f;
 inline constexpr float kThumbW = 34.0f;
+inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal (tela cheia)
+inline constexpr float kBodyH = 140.0f;      // painel inferior: altura do mixer
+inline constexpr float kTallMaxH = 560.0f;   // tela cheia: altura máxima, alinhada ao topo
 // tela cheia (mockup Canais)
-inline constexpr float kTallStripMinW = 102.0f;
-inline constexpr float kTallStripMaxW = 132.0f;
-inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal
-inline constexpr float kTallMasterW = 128.0f;
 
 enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi };
 
@@ -57,6 +55,26 @@ void drawPanKnob(juce::Graphics& g, juce::Rectangle<float> area, double pan, juc
 juce::String panLabel(double pan);
 void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, const char* fill,
                    bool pressed, const char* ink);
+
+// Painel inferior (140 px): canal e master usam as mesmas peças, em tamanho compacto.
+namespace compact {
+inline constexpr float kCardInsetY = 2.0f;  // folga do cartão em cima e embaixo
+inline constexpr float kInset = 4.0f;       // margem interna (cartão de 120 px)
+inline constexpr float kHeadH = 18.0f;      // cabeçalho com número e nome
+inline constexpr float kReadY = 22.0f;      // pico e nível
+inline constexpr float kZoneY = 40.0f;      // escala, fader e medidor
+inline constexpr float kZoneH = 54.0f;
+inline constexpr float kRowH = 14.0f;       // pan, visor e M S R
+inline constexpr float kPanY = 98.0f;
+inline constexpr float kKeysY = 114.0f;
+inline constexpr float kFaderThumbW = 26.0f;
+}  // namespace compact
+// Devolvem a área clicável (pico) e a do fader.
+juce::Rectangle<float> drawCompactReadings(juce::Graphics& g, juce::Rectangle<float> inner, std::optional<double> peakDb,
+                                           std::optional<double> levelDb);
+juce::Rectangle<float> drawCompactFader(juce::Graphics& g, juce::Rectangle<float> inner, double gainDb,
+                                        std::optional<double> levelDb, std::optional<double> peakDb);
+void drawCompactVisor(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& text);
 
 // Base comum: áreas clicáveis e arrastos de fader e pan. Um arrasto = um passo de desfazer.
 class MixerSurface : public juce::Component {

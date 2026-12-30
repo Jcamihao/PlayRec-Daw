@@ -23,7 +23,7 @@ private:
     void paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& channel);
 
     std::vector<ChannelModel> channels_;
-    float stripW_ = kStripMinW;
+    float stripW_ = kStripW;
     bool tall_ = false;
 };
 }  // namespace daw::ui::mixer

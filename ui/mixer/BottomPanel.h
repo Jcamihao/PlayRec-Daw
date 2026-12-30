@@ -17,7 +17,7 @@ class TimelineView;
 class BottomPanel : public juce::Component {
 public:
     static constexpr int kTabsHeight = 38;
-    static constexpr int kMixerHeight = 278;
+    static constexpr int kMixerHeight = 140;  // mixer do painel inferior (mixer::kBodyH)
 
     // timeline: dona do estado de grupo recolhido e da seleção, que o mixer segue
     BottomPanel(Backend& backend, TimelineView& timeline);
