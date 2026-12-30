@@ -83,7 +83,8 @@ protected:
     fx::IrState irState_ = fx::IrState::empty;
     std::string irPath_;
     std::string irError_;
-    std::string irDetail_;
+    std::string irDetail_;  // modelo do amp: linha da janela
+    std::string irBrief_;   // e da peça
     std::string irInfoText_;  // taxa e duração do IR carregado
     std::unique_ptr<juce::FileChooser> chooser_;
     std::vector<double> response_;  // dB de cada frequência de fx::eqFreqs() (EQ), lido do motor

@@ -76,6 +76,11 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 
 - `setIr(id, "")` no amp limpa o modelo num passo de desfazer (console: `fx ir <id> ""`). Botão "Remover" na janela. Desfazer e console não executados (exigem o app com áudio).
 
+## A4: tamanho da rede
+
+- O `.nam` não traz o nome do tamanho. "Standard" (canais 16 e 8) e "Lite" (12 e 6) saem da forma da WaveNet, pelos tamanhos fixos do treinador oficial (conhecimento sobre o treinador, não conferido no código dele). Qualquer outra forma não mostra nada.
+- Janela: "Só o amp. Rede Standard, 48 kHz."; peça: "Só o amp, Standard".
+
 ## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.

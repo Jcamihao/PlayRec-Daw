@@ -90,6 +90,7 @@ IrInfo NamAmpPlugin::modelInfo() const
     info.loaded = model_ != nullptr;
     info.error = info.path.empty() ? "nenhum modelo" : error_;
     info.detail = model_ != nullptr ? model_->detail() : std::string{};
+    info.brief = model_ != nullptr ? model_->brief() : std::string{};
     return info;
 }
 

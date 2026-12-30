@@ -101,6 +101,7 @@ bool FxGlue::refresh()
             irPath_ = ir.value().path;
             irError_ = ir.value().error;
             irDetail_ = ir.value().detail;
+            irBrief_ = ir.value().brief;
             // só olha o disco quando o motor não carregou (refresh roda a 30 Hz)
             const bool exists = !ir.value().loaded && juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
             irState_ = fx::irStateOf(irPath_, ir.value().loaded, exists);

@@ -28,8 +28,10 @@ public:
     double modelRate() const { return modelRate_; }
     double hostRate() const { return hostRate_; }
     double latencySeconds() const { return bridge_.latencySeconds(); }
-    // Ex.: "Só o amp, 48 kHz".
+    // Linha da janela, ex.: "Só o amp. Rede Standard, 48 kHz."
     const std::string& detail() const { return detail_; }
+    // Linha curta da peça, ex.: "Só o amp, Standard" (sem tamanho conhecido: "Só o amp, 48 kHz").
+    const std::string& brief() const { return brief_; }
 
 private:
     AmpModel();
@@ -38,6 +40,7 @@ private:
     RateBridge bridge_;
     std::vector<float> output_;
     std::string detail_;
+    std::string brief_;
     double modelRate_ = 48000.0;
     double hostRate_ = 48000.0;
 };

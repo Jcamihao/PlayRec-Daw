@@ -94,7 +94,8 @@ struct IrInfo {
     std::string path;
     bool loaded = false;
     std::string error;
-    std::string detail;
+    std::string detail;  // modelo do amp, linha da janela
+    std::string brief;   // o mesmo, curto, para a peça
     double sampleRate = 0.0;  // do arquivo carregado
     double seconds = 0.0;
 };

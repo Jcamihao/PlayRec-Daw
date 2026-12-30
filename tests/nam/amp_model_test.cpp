@@ -62,6 +62,13 @@ int main(int argc, char** argv)
             if (model == nullptr) {
                 continue;
             }
+            if (std::string(name) == "wavenet_a1_standard.nam") {
+                check(model->detail().find("Rede Standard, ") != std::string::npos, label + ": tamanho Standard: " + model->detail());
+                check(model->brief().find("Standard") != std::string::npos, label + ": linha curta: " + model->brief());
+            }
+            if (std::string(name) == "lstm.nam") {
+                check(model->detail().find("Rede") == std::string::npos, label + ": sem tamanho fora da WaveNet");
+            }
             std::vector<float> block(daw::AmpModel::kMaxBlock);
             double energy = 0.0;
             bool finite = true;

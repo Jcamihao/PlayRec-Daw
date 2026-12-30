@@ -795,7 +795,7 @@ void FxView::paintAmp(juce::Graphics& g) const
         chevron.lineTo(at.x + 4.0f, at.y - 2.0f);
         g.setColour(token("texto"));
         g.strokePath(chevron, juce::PathStrokeType{1.5f});
-        const juce::String detail = loaded ? juce::String::fromUTF8(irDetail_.c_str())
+        const juce::String detail = loaded ? juce::String::fromUTF8(irBrief_.c_str())
                                            : utf8(irState_ == fx::IrState::missing ? "N\xc3\xa3o encontrado" : "Arquivo inv\xc3\xa1lido");
         const float textRight = loaded ? a.previous.getX() : a.load.getX();
         draw::drawText(g, detail, {a.box.getX() + 10.0f, a.load.getY(), textRight - a.box.getX() - 14.0f, a.load.getHeight()},

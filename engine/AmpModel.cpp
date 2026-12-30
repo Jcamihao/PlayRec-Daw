@@ -15,21 +15,43 @@ std::string utf8Of(const std::filesystem::path& file)
     return {text.begin(), text.end()};
 }
 
-// Ex.: "Só o amp, 48 kHz". gear_type vem dos metadados do treino e pode faltar.
-std::string detailOf(const nam::dspData& data, double rate)
+// "Standard" ou "Lite" pelos canais das duas camadas da WaveNet: são os tamanhos fixos do treinador oficial do NAM
+// (Standard 16 e 8, Lite 12 e 6). O arquivo não diz o nome do tamanho; qualquer outra forma fica sem.
+std::string sizeOf(const nam::dspData& data)
 {
-    std::string detail;
+    const auto& config = data.config;
+    if (data.architecture != "WaveNet" || !config.is_object() || !config.contains("layers")) {
+        return {};
+    }
+    const auto& layers = config["layers"];
+    if (!layers.is_array() || layers.size() != 2 || !layers[0].contains("channels") || !layers[1].contains("channels")) {
+        return {};
+    }
+    const auto& first = layers[0]["channels"];
+    const auto& second = layers[1]["channels"];
+    if (first == 16 && second == 8) {
+        return "Standard";
+    }
+    return first == 12 && second == 6 ? "Lite" : "";
+}
+
+// O que foi gravado (metadata.gear_type, que pode faltar), o tamanho da rede e a taxa.
+void describe(const nam::dspData& data, double rate, std::string& detail, std::string& brief)
+{
+    std::string gear;
     const auto& meta = data.metadata;
     if (meta.is_object() && meta.contains("gear_type") && meta["gear_type"].is_string()) {
-        const auto gear = meta["gear_type"].get<std::string>();
-        detail = gear.find("cab") != std::string::npos ? "Amp e gabinete, " : "Só o amp, ";
+        gear = meta["gear_type"].get<std::string>().find("cab") != std::string::npos ? "Amp e gabinete" : "Só o amp";
     }
     const auto tenths = std::lround(rate / 100.0);
-    detail += std::to_string(tenths / 10);
+    std::string khz = std::to_string(tenths / 10);
     if (tenths % 10 != 0) {
-        detail += "," + std::to_string(tenths % 10);
+        khz += "," + std::to_string(tenths % 10);
     }
-    return detail + " kHz";
+    khz += " kHz";
+    const auto size = sizeOf(data);
+    detail = (gear.empty() ? "" : gear + ". ") + (size.empty() ? "" : "Rede " + size + ", ") + khz + ".";
+    brief = (gear.empty() ? "" : gear + ", ") + (size.empty() ? khz : size);
 }
 }  // namespace
 
@@ -57,7 +79,7 @@ std::unique_ptr<AmpModel> AmpModel::load(const std::filesystem::path& file, doub
         model->bridge_.init(hostRate, model->modelRate_, kMaxBlock);
         model->output_.assign(static_cast<std::size_t>(model->bridge_.maxInnerBlock()), 0.0f);
         model->dsp_->Reset(model->modelRate_, model->bridge_.maxInnerBlock());
-        model->detail_ = detailOf(data, model->modelRate_);
+        describe(data, model->modelRate_, model->detail_, model->brief_);
         return model;
     } catch (const std::exception& e) {
         error = "modelo NAM inválido: " + utf8Of(file) + " (" + e.what() + ")";
