@@ -205,34 +205,54 @@ void ChainView::resized()
 
 void ChainView::showAddMenu()
 {
-    juce::PopupMenu menu;
-    const auto& specs = fx::fxSpecs();
-    for (std::size_t i = 0; i < specs.size(); ++i) {
-        menu.addItem(static_cast<int>(i) + 1, juce::String::fromUTF8(specs[i].title));
+    closeAddMenu();
+    auto menu = std::make_unique<AddMenu>();
+    menu->onPick = [safe = juce::Component::SafePointer<ChainView>(this)](EffectKind kind) {
+        if (safe != nullptr) {
+            safe->closeAddMenu();
+            safe->addEffect(kind);
+        }
+    };
+    menu->onDismiss = [safe = juce::Component::SafePointer<ChainView>(this)] {
+        if (safe != nullptr) {
+            safe->closeAddMenu();
+        }
+    };
+    if (auto* top = getTopLevelComponent()) {
+        menu->showOver(*top, top->getLocalArea(&add_, add_.getLocalBounds()).getPosition());
+        addMenu_ = std::move(menu);
     }
-    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(add_),
-                       [safe = juce::Component::SafePointer<ChainView>(this)](int id) {
-                           if (safe == nullptr || id == 0) {
-                               return;
-                           }
-                           const auto& spec = fx::fxSpecs()[static_cast<std::size_t>(id - 1)];
-                           const auto added = safe->backend_.effects().add(safe->track_, spec.kind);
-                           if (!added.ok()) {
-                               if (safe->onStatus) {
-                                   safe->onStatus(daw::Status{added.error()});
-                               }
-                               return;
-                           }
-                           // o efeito nasce com os padrões do design, no mesmo passo de desfazer
-                           for (const auto& control : spec.controls) {
-                               safe->backend_.effects().setParam(added.value(), control.key,
-                                                                 fx::toEngine(control.map, control.def), true);
-                           }
-                           safe->rebuild();
-                           if (safe->onChanged) {
-                               safe->onChanged();
-                           }
-                       });
+}
+
+void ChainView::closeAddMenu()
+{
+    if (addMenu_ == nullptr) {
+        return;
+    }
+    // quem chamou pode estar dentro do menu: sai da tela agora e morre no próximo tique
+    addMenu_->setVisible(false);
+    retired_.push_back(std::move(addMenu_));
+}
+
+void ChainView::addEffect(EffectKind kind)
+{
+    const auto added = backend_.effects().add(track_, kind);
+    if (!added.ok()) {
+        if (onStatus) {
+            onStatus(daw::Status{added.error()});
+        }
+        return;
+    }
+    // o efeito nasce com os padrões do design, no mesmo passo de desfazer
+    if (const auto* spec = fx::specOf(kind)) {
+        for (const auto& control : spec->controls) {
+            backend_.effects().setParam(added.value(), control.key, fx::toEngine(control.map, control.def), true);
+        }
+    }
+    rebuild();
+    if (onChanged) {
+        onChanged();
+    }
 }
 
 void ChainView::shift(Id effect, int delta)
