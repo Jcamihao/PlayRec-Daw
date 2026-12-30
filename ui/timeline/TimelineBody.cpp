@@ -602,12 +602,44 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     if (row.autoTarget && row.type == TimelineView::RowType::track && !row.removing && height >= 24.0f) {
         paintAutomation(g, row, top, height, width);
     }
+    if (const auto mark = view_.mark(); mark && mark->track == row.id && !group) {
+        paintMark(g, mark->bars, top, height);
+    }
     g.restoreState();
 
     g.restoreState();
     // contorno da faixa (cabeçalho e pista), pedido do dono
     g.setColour(borda);
     g.drawRect(juce::Rectangle<float>{0.0f, top, width, height}, 1.0f);
+}
+
+// Marca de corte (design Faixas): filete de fundo, tracejado e a posição escrita embaixo.
+void TimelineBody::paintMark(juce::Graphics& g, double bars, float top, float height)
+{
+    const float x = barX(bars);
+    g.setColour(token("fundo"));
+    g.fillRect(x - 3.0f, top, 6.0f, height);
+    g.setColour(token("texto"));
+    for (float y = top; y < top + height; y += 9.0f) {
+        g.fillRect(x - 1.0f, y, 2.0f, std::min(6.0f, top + height - y));
+    }
+    if (height < 28.0f) {
+        return;
+    }
+    const juce::String where{edit::positionLabel(bars * 4.0)};
+    const auto font = fonts::number(16.0f, 500);
+    const float w = 5.0f + 12.0f + 5.0f + font.getStringWidthFloat(where) + 7.0f;
+    // perto da borda esquerda a etiqueta vai para a direita da linha
+    const bool right = x - 9.0f - w < 0.0f || bars < view_.scrollBars() + view_.visibleBars() * 0.1;
+    const juce::Rectangle<float> tag{right ? x + 6.0f : x - 6.0f - w, top + height - 24.0f, w, 20.0f};
+    g.setColour(token("fundo"));
+    g.fillRoundedRectangle(tag, 1.0f);
+    g.setColour(token("texto"));
+    g.drawRoundedRectangle(tag.reduced(0.5f), 1.0f, 1.0f);
+    drawSvg(g, {tag.getX() + 5.0f, tag.getY() + 4.0f, 12.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.6f),
+            "<circle cx=\"4\" cy=\"4\" r=\"2\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><path d=\"M5.5 5.5 14 12M5.5 10.5 14 4\"/>",
+            token("texto"));
+    drawText(g, where, tag.withTrimmedLeft(22.0f), font, token("texto"), juce::Justification::centredLeft);
 }
 
 // Cabeçalho da faixa normal, mockup Faixas (medidas do design, cab 250 / 355 / 480). Largura em uso: estreito abaixo de
@@ -1013,6 +1045,16 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
     view_.dropAutoPoint();  // o Delete só apaga o ponto enquanto ele for o último clicado
     const auto* hit = hitAt(e.position, e.mods.isPopupMenu());
     if (hit == nullptr) {
+        // vazio de uma faixa: marca o ponto
+        for (std::size_t index = 0; index < view_.rows().size(); ++index) {
+            const auto& lane = view_.rows()[index];
+            const float top = view_.rowTop(index);
+            if (lane.type == TimelineView::RowType::track && !lane.removing && e.position.x < view_.headerX()
+                && e.position.y >= top && e.position.y < top + lane.shown) {
+                view_.clickLane(lane.id, view_.barsAtX(e.position.x), e.mods.isPopupMenu());
+                return;
+            }
+        }
         view_.clearSelection();
         return;
     }
@@ -1029,9 +1071,14 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
                 view_.toggleClipMark(found.clip);  // Ctrl+clique marca vários clipes, sem arrastar
                 return;
             }
-            view_.selectClip(found.clip);
+            // botão direito num dos marcados mantém a marcação
+            const auto marked = view_.clipSelection();
+            if (!e.mods.isPopupMenu() || std::find(marked.begin(), marked.end(), found.clip) == marked.end()) {
+                view_.selectClip(found.clip);
+            }
             if (e.mods.isPopupMenu()) {
-                view_.openOverlay(TimelineView::Overlay::clipMenu, found.clip);
+                view_.openContextMenu(view_.clipSelection().size() > 1 ? edit::MenuCase::clips : edit::MenuCase::clip, found.clip,
+                                      view_.getMouseXYRelative());
                 return;
             }
             for (const auto& candidate : view_.rows()) {

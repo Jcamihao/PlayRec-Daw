@@ -16,6 +16,7 @@ public:
     Status move(Id clip, Id track, Beats at) override;
     Result<Id> split(Id clip, Beats at) override;
     Status remove(Id clip) override;
+    Status removeAll(const std::vector<Id>& clips) override;
     Status setColour(Id clip, std::optional<Colour> colour) override;
     Result<Id> consolidate(const std::vector<Id>& clips) override;
     Result<std::vector<ClipInfo>> list() const override;

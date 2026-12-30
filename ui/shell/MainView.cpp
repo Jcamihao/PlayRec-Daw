@@ -337,7 +337,7 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         return true;
     }
     if (key == juce::KeyPress::escapeKey) {
-        if (modal_ == nullptr && timeline.isVisible() && timeline.overlayOpen()) {
+        if (modal_ == nullptr && timeline.isVisible() && (timeline.overlayOpen() || timeline.noticeOpen())) {
             return timeline.keyPressed(key);
         }
         closePopovers();
@@ -776,6 +776,10 @@ void MainView::applyPreview(Preview preview)
         case Preview::zoomOut:
         case Preview::zoomOutLong: central_.timeline().applyScene(TimelineView::Scene::zoomOut); break;
         case Preview::trackMenu: central_.timeline().applyScene(TimelineView::Scene::trackMenu); break;
+        case Preview::editClip: central_.timeline().applyScene(TimelineView::Scene::editClip); break;
+        case Preview::editClips: central_.timeline().applyScene(TimelineView::Scene::editClips); break;
+        case Preview::editEmpty: central_.timeline().applyScene(TimelineView::Scene::editEmpty); break;
+        case Preview::editNotice: central_.timeline().applyScene(TimelineView::Scene::editNotice); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;

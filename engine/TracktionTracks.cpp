@@ -99,6 +99,32 @@ Status TracktionTracks::remove(Id id)
     });
 }
 
+Status TracktionTracks::removeAll(const std::vector<Id>& ids)
+{
+    return context_.withEdit([this, &ids](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
+        // Valida tudo antes: ou saem todas, ou nenhuma.
+        for (const auto id : ids) {
+            if (findAnyTrack(edit, id) == nullptr) {
+                return Error{"faixa não encontrada"};
+            }
+        }
+        if (ids.empty()) {
+            return success();
+        }
+        context_.beginChange(edit);
+        for (const auto id : ids) {
+            if (auto* track = findAnyTrack(edit, id)) {  // pode já ter saído junto com o grupo
+                edit.deleteTrack(track);
+            }
+        }
+        return success();
+    });
+}
+
 Status TracktionTracks::rename(Id id, const std::string& name)
 {
     return withAnyTrack(context_, id, [this, &name](tracktion::Edit& edit, tracktion::Track& track) -> Status {

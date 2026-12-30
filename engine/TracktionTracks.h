@@ -11,6 +11,7 @@ public:
 
     Result<Id> add(TrackKind kind, const std::string& name) override;
     Status remove(Id track) override;
+    Status removeAll(const std::vector<Id>& tracks) override;
     Status rename(Id track, const std::string& name) override;
     Status move(Id track, int index) override;
     Status arm(Id track, bool armed) override;

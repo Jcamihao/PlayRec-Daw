@@ -9,7 +9,7 @@
 namespace daw {
 namespace {
 const std::string addUsage = "track add audio|midi [nome]";
-const std::string removeUsage = "track rm <id>";
+const std::string removeUsage = "track rm <id...>";
 const std::string renameUsage = "track rename <id> <nome>";
 const std::string moveUsage = "track move <id> <posição, 0 = primeira>";
 const std::string armUsage = "track arm <id> on|off";
@@ -35,8 +35,18 @@ Status addTrack(ITracks& tracks, const Arguments& args)
 
 Status removeTrack(ITracks& tracks, const Arguments& args)
 {
-    const auto id = args.size() == 1 ? parseId(args[0]) : std::nullopt;
-    return id ? tracks.remove(*id) : usageError(removeUsage);
+    std::vector<Id> ids;
+    for (const auto& arg : args) {
+        const auto id = parseId(arg);
+        if (!id) {
+            return usageError(removeUsage);
+        }
+        ids.push_back(*id);
+    }
+    if (ids.empty()) {
+        return usageError(removeUsage);
+    }
+    return ids.size() == 1 ? tracks.remove(ids.front()) : tracks.removeAll(ids);
 }
 
 Status renameTrack(ITracks& tracks, const Arguments& args)

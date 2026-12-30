@@ -117,7 +117,7 @@ def main():
         return [
             f"new! {arquivo}",
             f"paste clip {faixas[0]} 0",
-            f"paste track {faixas[0]}",
+            "paste track",
             "track add audio A",
             "track add audio B",
             "track add midi M",
@@ -149,7 +149,7 @@ def main():
         f"copy clip {c660}", f"paste clip {fb} 20", f"cut clip {c660}",
         "clip ls", "undo", "clip ls", "redo", "clip ls",
         f"paste clip {fb} 30",
-        f"copy track {fa}", f"paste clip {fb} 40", f"paste track {fb}", "track ls",
+        f"copy track {fa}", f"paste clip {fb} 40", "paste track", "track ls",
         # consolidação: erros primeiro
         f"clip join {c440} {cb}", f"clip join {c440} {c440}", f"clip join {c440} 999999", f"clip join {c440}",
         f"cut clip {cm}", f"copy clip {cm}", "copy track 999999", f"paste clip {fm} 0",
@@ -189,17 +189,17 @@ def main():
     else:
         checa("blocos de clip ls suficientes", False, f"achei {len(blocos)}")
 
-    # track ls: cópia da faixa A entra logo abaixo de A
+    # track ls: a cópia da faixa A entra no fim da lista, com nome novo
     tl = [l for l in saida if re.match(r"^\d+: id \d+ (audio|midi)", l)][:5]  # primeira listagem (a última vem depois do reopen)
     nomes = [re.search(r'"(.*)"', l).group(1) for l in tl]
-    checa("paste track põe a cópia logo abaixo de A", nomes[:4] == ["Track 1", "A", "A (cópia)", "B"], str(nomes))
+    checa("paste track põe a cópia no fim", nomes[:5] == ["Track 1", "A", "B", "M", "A 2"], str(nomes))
     checa("paste clip com faixa copiada recusa e não cria faixa",
           any("use paste track" in l for l in saida) and len(tl) == 5, str(len(tl)))
 
     # erros de join e de clipe midi
     checa("join de clipes de faixas diferentes recusa", "erro: os clipes precisam estar na mesma faixa" in saida)
     checa("join de um clipe só recusa", "erro: uso: clip join <clipe> <clipe> [...]" in saida)
-    checa("cut de clipe MIDI recusa", "erro: só clipe de áudio entra na área de transferência" in saida)
+    checa("cut de clipe MIDI recusa", "erro: só clipe de áudio pode ser recortado" in saida)
     checa("copy track inexistente recusa", "erro: faixa não encontrada" in saida)
 
     # join com clipe MIDI no projeto e leitura (clip ls) antes do undo
@@ -249,6 +249,59 @@ def main():
             checa("vão vira silêncio", rms(vao) < 1e-4, f"rms={rms(vao):.6f}")
             checa("trecho final tem o tom de 880 Hz", rms(seg3) > 0.05 and abs(cruzamentos(seg3) / 1.8 - 1760) < 60,
                   f"rms={rms(seg3):.3f} cruz/s={cruzamentos(seg3) / 1.8:.0f}")
+
+    # vários clipes, MIDI, duplicar e apagar (segunda sessão, mesmos ids da montagem)
+    extra = [
+        f"note add {cm} 60 0 1", f"note add {cm} 64 2 1",
+        f"clip midi {fm} 8 4",
+        # dois de A: mantêm a distância (8 tempos) e cobrem o que estava embaixo
+        f"copy clip {c440} {c880}", f"paste clip {fa} 16", "clip ls",
+        "undo", "clip ls",
+        f"copy clip {c440}", f"paste clip {fm} 0",
+        f"copy clip {cm}", f"paste clip {fm} 24", "clip ls",
+        f"duplicate clip {cm}", "clip ls",
+        f"duplicate track {fa}", "track ls",
+        f"track rm {fa} {fb}", "track ls",
+        "undo", "track ls",
+        "quit!",
+    ]
+    midi = console.rodar("teste-edicao-extra", montagem(os.path.join(a.win_dir, f"x-{tag}.tracktionedit"), faixas, clipes_id) + extra)
+    listas, atual = [], {}
+    for l in midi:
+        m = re.match(r'^id (\d+) faixa (\d+) "(.*)" início (\S+) duração (\S+)$', l)
+        if m:
+            atual[int(m.group(1))] = (int(m.group(2)), m.group(3), float(m.group(4)), float(m.group(5)))
+        elif l == "ok" and atual:
+            listas.append(atual)
+            atual = {}
+    def inicios(lista, faixa):
+        return sorted(c[2] for c in lista.values() if c[0] == faixa)
+    checa("colar vários mantém a distância e cobre", len(listas) >= 4 and inicios(listas[0], fa) == [0.0, 8.0, 16.0, 24.0]
+          and c660 not in listas[0], str(listas[:1]))
+    checa("um desfazer tira os dois colados", len(listas) >= 4 and inicios(listas[1], fa) == [0.0, 8.0, 16.0] and c660 in listas[1])
+    checa("áudio em faixa MIDI recusa", "erro: este clipe não entra nesta faixa" in midi)
+    checa("copia e cola clipe MIDI", len(listas) >= 4 and 24.0 in inicios(listas[2], fm), str(inicios(listas[2], fm) if len(listas) > 2 else ""))
+    checa("duplicar põe logo depois", len(listas) >= 4 and 4.0 in inicios(listas[3], fm), str(inicios(listas[3], fm) if len(listas) > 3 else ""))
+    checa("duplicar faixa entra abaixo", any(re.match(r'^2: id \d+ audio "A 2"', l) for l in midi), str([l for l in midi if re.match(r"^\d+: id", l)]))
+
+    nomes_finais = [m.group(1) for m in (re.match(r'^\d+: id \d+ \w+ +"(.*)" ', l) for l in midi) if m]
+    # três listagens: 5 faixas (depois do duplicar), 3 (depois do rm) e 5 de novo (um só undo)
+    cheia = ["Track 1", "A", "A 2", "B", "M"]
+    checa("remover várias faixas num só desfazer", nomes_finais == cheia + ["Track 1", "A 2", "M"] + cheia, str(nomes_finais))
+
+    # consolidar MIDI: do primeiro ao último marcado, com as notas
+    junta = montagem(os.path.join(a.win_dir, f"j-{tag}.tracktionedit"), faixas, clipes_id)
+    base = junta + [f"note add {cm} 60 0 1", f"clip midi {fm} 8 4"]
+    achados = ids(console.rodar("teste-edicao-junta", base + ["quit!"]), "clipe", 6)
+    cm2 = achados[-1]
+    base2 = montagem(os.path.join(a.win_dir, f"j2-{tag}.tracktionedit"), faixas, clipes_id) + [
+        f"note add {cm} 60 0 1", f"clip midi {fm} 8 4", f"note add {cm2} 67 1 2", f"clip join {cm} {cm2}", "clip ls", "quit!"]
+    junto = console.rodar("teste-edicao-junta2", base2)
+    novo = [int(m.group(1)) for m in (re.match(r"^clipe (\d+)$", l) for l in junto) if m][-1]
+    checa("join de MIDI cria um clipe de 0 a 12", any(c[0] == fm and abs(c[2]) < 1e-6 and abs(c[3] - 12.0) < 1e-6 for c in clipes(junto).values()), str(clipes(junto)))
+    notas = console.rodar("teste-edicao-notas", [l.replace(f"j2-{tag}", f"j3-{tag}") for l in base2[:-2]] + [f"note ls {novo}", "quit!"])
+    checa("join de MIDI leva as notas", any(" 60 " in l or "60" in l.split() for l in notas) and any("67" in l.split() for l in notas),
+          str(notas[-8:]))
 
     hashes_depois = {n: sha(os.path.join(a.wsl_dir, n)) for n in hashes_antes}
     checa("WAVs de origem não mudaram", hashes_antes == hashes_depois)

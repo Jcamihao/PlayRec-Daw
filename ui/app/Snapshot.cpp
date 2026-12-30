@@ -83,6 +83,14 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::none, "icones-linhas"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
+    // edição (FolhaEdicao): menus de botão direito, marca e aviso
+    for (const auto& theme : themes) {
+        shots.push_back({theme, 1920, 1080, Preview::editClip, "ed-menu-clipe-" + theme});
+    }
+    shots.push_back({"espaco", 1920, 1080, Preview::editClips, "ed-menu-clipes"});
+    shots.push_back({"espaco", 1920, 1080, Preview::editEmpty, "ed-menu-vazio"});
+    shots.push_back({"espaco", 1920, 1080, Preview::editNotice, "ed-aviso"});
+    shots.push_back({"espaco", 1024, 600, Preview::editNotice, "ed-aviso-1024x600"});
     // W e H (design AjusteW, AjusteH, AjusteMuitas): altura por quantidade de faixas (3 = três linhas, 8 = duas, 16 = uma)
     shots.push_back({"espaco", 1920, 1080, Preview::autoW, "ajuste-w"});
     shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-3", -1, 3});

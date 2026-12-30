@@ -2,6 +2,8 @@
 
 #include "ui/stems/StemsBar.h"
 
+#include "ui/timeline/EditRules.h"
+
 #include "core/Automation.h"
 #include "core/Id.h"
 #include "core/MonitorMode.h"
@@ -26,6 +28,7 @@ class Backend;
 }
 
 namespace daw::ui {
+class Notice;
 class TimelineBody;
 
 // Timeline (tela de faixas): régua no topo e, abaixo, uma linha por faixa e por grupo, com clipes.
@@ -93,9 +96,9 @@ public:
         bool selected = false;
     };
 
-    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
+    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, inputMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, editClip, editClips, editEmpty, editNotice };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
@@ -175,14 +178,30 @@ public:
     void removeSelection();
     void selectClip(std::optional<Id> clip);
     void toggleClipMark(Id clip);  // Ctrl+clique: marca ou desmarca clipes de áudio
-    void noteClipClick(Id clip, double bars);  // último clique no clipe: ponto do Ctrl+E
-    void copySelection();   // Ctrl+C: clipe de áudio selecionado ou faixa
-    void cutSelection();    // Ctrl+X: só clipe de áudio
-    void pasteAtCursor();   // Ctrl+V: na agulha, na faixa selecionada
-    void joinSelection();   // Ctrl+J: clipes marcados da mesma faixa
-    void splitAtClick();    // Ctrl+E: corta no ponto do último clique
     std::optional<Id> selectedTrack() const;  // faixa selecionada (não grupo)
     std::vector<Id> clipSelection() const;    // marcados, mais o selecionado
+
+    // Edição (TimelineEdit.cpp). A marca de corte é uma só: o ponto do último clique, no passo de 1 tempo.
+    struct Mark {
+        Id track = 0;
+        double bars = 0.0;
+    };
+    std::optional<Mark> mark() const { return mark_; }
+    void setMark(Id track, double bars);
+    void noteClipClick(Id clip, double bars);
+    void clickLane(Id track, double bars, bool popup);
+    // Menu de botão direito com o canto no ponto `at` (coordenadas da tela da timeline).
+    void openContextMenu(edit::MenuCase kind, Id target, juce::Point<int> at);
+    void showNotice(edit::Notice kind, const std::string& names = {});
+    void closeNotice();
+    bool noticeOpen() const { return notice_ != nullptr; }
+    void copySelection();       // Ctrl+C
+    void cutSelection();        // Ctrl+X: só clipe de áudio
+    void pasteAtMark();         // Ctrl+V
+    void splitAtMark();         // Ctrl+E
+    void joinSelection();       // Ctrl+J
+    void duplicateSelection();  // Ctrl+D
+    void deleteSelection();     // Del
 
     // Ações da tela
     void addTrack(TrackKind kind);
@@ -191,7 +210,6 @@ public:
     void toggleTrackCollapsed(Id track);
     void beginRename(Id track);
     void removeTrack(Id track);
-    void removeClip(Id clip);
     void moveClip(Id clip, Id track, double startBars);
     void ungroupTrack(Id track);
     void openOverlay(Overlay kind, Id target);
@@ -250,11 +268,20 @@ private:
     void scrollEnd();     // Shift+roda para baixo: vai ao fim
     void applyWidthFit(); // W: vista do compasso 1 ao fim do último clipe
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
+    std::vector<Id> trackSelection() const;  // as de `selection` que não são grupo
+    bool isRecording() const;
+    bool blockedByRecording();  // gravando: mostra o aviso e devolve true
+    bool editKey(const juce::KeyPress& key);
+    void runMenuAction(edit::Action action, Id target);
+    void chooseClips(const std::vector<Id>& clips);
+    void chooseTracks(const std::vector<Id>& tracks);
+    void placeNotice();
+    void applyEditScene(Scene scene);  // só para o snapshot
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
     juce::String clipName(Id clip) const;
     int indexOfClipRow(Id clip) const;
-    int clipMenuX(Id clip) const;
+    int clipMenuX(Id clip) const;  // x do fim do clipe (seletor de cor)
     void beginRenameEditor(Id track, juce::Rectangle<int> area);
     void finishRename(bool commit);
     void chooseFile();
@@ -279,8 +306,8 @@ private:
     int autoPointIndex_ = -1;
     double autoPointBeats_ = 0.0;  // confere se o índice ainda é o mesmo ponto (desfazer troca a lista)
     std::set<Id> clipMarks_;       // clipes marcados com Ctrl+clique
-    std::optional<Id> clickClip_;  // último clique em clipe
-    double clickBars_ = 0.0;
+    std::optional<Mark> mark_;
+    std::unique_ptr<Notice> notice_;
     std::vector<std::unique_ptr<juce::Component>> overlays_;
     Id renameTarget_ = 0;
     std::unique_ptr<juce::TextEditor> rename_;
