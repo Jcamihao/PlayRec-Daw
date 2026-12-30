@@ -15,8 +15,8 @@
 namespace daw::ui::draw {
 constexpr float kBarH = 32.0f;       // régua
 constexpr float kHeaderW = 340.0f;   // cabeçalho das faixas
-constexpr float kLinha = 95.0f;      // linha normal (sem grupo)
-constexpr float kLinhaGrupo = 83.0f; // linha quando há grupo na tela (mockup Main)
+constexpr float kLinha = 80.0f;      // linha normal (sem grupo); o dono pediu mais baixa que o mockup
+constexpr float kLinhaGrupo = 80.0f; // linha quando há grupo na tela
 constexpr float kRecolhida = 32.0f;  // faixa recolhida
 constexpr float kColourW = 34.0f;
 constexpr float kMeterColX = 290.0f;

@@ -31,6 +31,7 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+T` | Cria faixa de áudio vazia |
 | `Ctrl+Shift+T` | Cria faixa MIDI vazia |
 | Espaço | Tocar ou parar |
+| `Tab` | Alterna entre Session e Timeline |
 
 O app abre sempre com um projeto vazio "Sem título"; o primeiro salvar pergunta o nome e leva junto o que foi gravado.
 
