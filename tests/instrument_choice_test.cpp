@@ -39,6 +39,22 @@ int main()
     load.failed = true;
     assert(load.title() == "Cordas não abriu" && !load.slow(200.0));
 
+    const InstrumentChoice piano{InstrumentSource::sfz, "", "Sampler SFZ"};
+    DropSpot spot;
+    assert(dropHint(piano, spot) == "Solte numa faixa MIDI ou no espaço vazio");
+    spot.inside = true;
+    assert(dropHint(piano, spot) == "Criar uma faixa MIDI");
+    spot.track = 7;
+    spot.name = "Guitarra";
+    assert(dropHint(piano, spot) == "Guitarra é de áudio. Solte fora das faixas para criar uma");
+    spot.midi = true;
+    spot.name = "Teclado";
+    assert(dropHint(piano, spot) == "Pôr em Teclado");
+    spot.current = {1, InstrumentSource::drumRack, "", "Drum rack", false};
+    assert(dropHint(piano, spot) == "Trocar Drum rack em Teclado");
+    spot.current = {1, InstrumentSource::sfz, "", "Sampler SFZ", false};
+    assert(dropHint(piano, spot) == "Já está em Teclado");
+
     std::cout << "instrument_choice ok\n";
     return 0;
 }

@@ -4,6 +4,7 @@
 #include "core/PluginDesc.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -114,6 +115,34 @@ inline std::vector<InstrumentGroup> instrumentGroups(const std::vector<PluginDes
 }
 
 // Aviso que aparece embaixo depois de uma escolha.
+// Onde o instrumento arrastado do navegador está: fora da timeline, no espaço vazio ou sobre uma faixa.
+struct DropSpot {
+    bool inside = false;
+    std::optional<Id> track;
+    bool midi = false;
+    std::string name;        // nome da faixa
+    TrackInstrument current;  // instrumento dela
+};
+
+// Frase que acompanha o ponteiro no arrasto (mockup InsArrasta).
+inline std::string dropHint(const InstrumentChoice& choice, const DropSpot& spot)
+{
+    if (!spot.inside) {
+        return "Solte numa faixa MIDI ou no espaço vazio";
+    }
+    if (!spot.track) {
+        return "Criar uma faixa MIDI";
+    }
+    if (!spot.midi) {
+        return spot.name + " é de áudio. Solte fora das faixas para criar uma";
+    }
+    if (spot.current.source == InstrumentSource::none) {
+        return "Pôr em " + spot.name;
+    }
+    return sameInstrument(choice, spot.current) ? "Já está em " + spot.name
+                                                : "Trocar " + spot.current.name + " em " + spot.name;
+}
+
 struct InstrumentNotice {
     enum class Action { none, undo, retry, createTrack };
     std::string title, detail, button, shortcut;

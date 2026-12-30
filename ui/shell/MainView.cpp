@@ -185,6 +185,13 @@ MainView::MainView(Backend& backend) : backend_(backend)
     addAndMakeVisible(panel_);
     addAndMakeVisible(errorBanner_);
     addChildComponent(toast_);
+    addChildComponent(dragTag_);
+    navigator_.plugins = [this] { return backend_.plugins().known(); };
+    navigator_.onPlaceInstrument = [this](const InstrumentChoice& choice) { placeInstrument(choice); };
+    navigator_.onCreateTrack = [this](const InstrumentChoice& choice) { createInstrumentTrack(choice); };
+    navigator_.onDragInstrument = [this](const InstrumentChoice& choice, juce::Point<int> screen, bool released) {
+        dragInstrument(choice, screen, released);
+    };
     addAndMakeVisible(projectMenu_);
     addAndMakeVisible(themePicker_);
     addAndMakeVisible(scrim_);
@@ -942,6 +949,55 @@ void MainView::closeModal()
     repaint();
 }
 
+void MainView::placeInstrument(const InstrumentChoice& choice)
+{
+    if (const auto selected = central_.timeline().selectedRow()) {
+        instrumentController_.choose(*selected, choice);
+    } else {
+        createInstrumentTrack(choice);
+    }
+}
+
+void MainView::createInstrumentTrack(const InstrumentChoice& choice)
+{
+    const auto tracks = backend_.tracks().list();
+    const auto name = "MIDI " + std::to_string(tracks.ok() ? tracks.value().size() + 1 : 1);
+    const auto added = backend_.tracks().add(TrackKind::midi, name);
+    if (!added.ok()) {
+        reportStatus(daw::Error{added.error().message});
+        return;
+    }
+    central_.timeline().refresh();
+    instrumentController_.choose(added.value(), choice);
+}
+
+DropSpot MainView::instrumentSpot(juce::Point<int> at)
+{
+    if (mixerFull_ || !central_.getBounds().contains(at)) {
+        return {};
+    }
+    return central_.timeline().dropSpotAt(central_.timeline().getLocalPoint(this, at));
+}
+
+void MainView::dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released)
+{
+    const auto at = getLocalPoint(nullptr, screen);
+    const auto spot = instrumentSpot(at);
+    if (!released) {
+        dragTag_.show(juce::String::fromUTF8(choice.name.c_str()), juce::String::fromUTF8(dropHint(choice, spot).c_str()), at);
+        return;
+    }
+    dragTag_.setVisible(false);
+    if (!spot.inside) {
+        return;
+    }
+    if (!spot.track) {
+        createInstrumentTrack(choice);
+    } else if (spot.midi) {
+        instrumentController_.choose(*spot.track, choice);
+    }  // faixa de áudio não aceita: a etiqueta já avisou
+}
+
 void MainView::applyInstrumentPreview(Preview preview)
 {
     const auto tracks = backend_.tracks().list();
@@ -963,6 +1019,17 @@ void MainView::applyInstrumentPreview(Preview preview)
     };
     switch (preview) {
         case Preview::instrumentPick: showInstrumentMenu(track, menuAt); break;
+        case Preview::instrumentList: navigator_.showInstruments(0); break;
+        case Preview::instrumentDrag:
+        case Preview::instrumentDragNew: {
+            navigator_.showInstruments(0);
+            central_.timeline().refresh();
+            // sobre a primeira faixa, ou no espaço vazio abaixo dela
+            const auto at = getLocalPoint(&central_.timeline(),
+                                          juce::Point<int>{420, preview == Preview::instrumentDrag ? 90 : 400});
+            dragInstrument(builtInInstrument(InstrumentSource::drumRack), localPointToGlobal(at), false);
+            break;
+        }
         case Preview::instrumentSearch: showInstrumentMenu(track, menuAt, "sam"); break;
         case Preview::instrumentNotFound: showInstrumentMenu(track, menuAt, "harpa"); break;
         case Preview::instrumentLoading: load(false, 0.0); break;
@@ -1042,6 +1109,9 @@ void MainView::applyPreview(Preview preview)
             }
             break;
         case Preview::instrumentPick:
+        case Preview::instrumentList:
+        case Preview::instrumentDrag:
+        case Preview::instrumentDragNew:
         case Preview::instrumentMixerLoading:
         case Preview::instrumentMixerFailed:
         case Preview::instrumentSearch:

@@ -1395,6 +1395,29 @@ bool TimelineView::isInterestedInFileDrag(const juce::StringArray& files)
     });
 }
 
+DropSpot TimelineView::dropSpotAt(juce::Point<int> at) const
+{
+    DropSpot spot;
+    spot.inside = viewport_.getBounds().contains(at);
+    if (!spot.inside) {
+        return spot;
+    }
+    const float inBody = static_cast<float>(at.y - viewport_.getY() + viewport_.getViewPositionY());
+    float top = 0.0f;
+    for (const auto& row : rows_) {
+        if (inBody >= top && inBody < top + row.shown && row.type == RowType::track) {
+            spot.track = row.id;
+            spot.midi = row.kind == TrackKind::midi;
+            spot.name = row.name.toStdString();
+            if (spot.midi) {
+                spot.current = backend_.instruments().current(row.id);
+            }
+        }
+        top += row.shown;
+    }
+    return spot;
+}
+
 void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
 {
     // posição do mouse: tempo (início do compasso apontado) e faixa sob o cursor

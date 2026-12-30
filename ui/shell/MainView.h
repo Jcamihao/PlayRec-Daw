@@ -4,6 +4,7 @@
 #include "ui/dialogs/Dialogs.h"
 #include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
+#include "ui/instrument/DragTag.h"
 #include "ui/instrument/InstrumentController.h"
 #include "ui/instrument/InstrumentMenu.h"
 #include "ui/instrument/InstrumentViews.h"
@@ -31,7 +32,7 @@ class Backend;
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
 enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu,
-    instrumentPick, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed,
+    instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed,
     noticePlaced, noticeRemoved, noticeFailed, noticeAudio };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
@@ -101,6 +102,11 @@ private:
     void startExport(const juce::File& file);
     void openDevices();
     void applyInstrumentPreview(Preview preview);
+    void placeInstrument(const InstrumentChoice& choice);   // na faixa escolhida (ou numa nova)
+    void createInstrumentTrack(const InstrumentChoice& choice);
+    void dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released);
+    DropSpot instrumentSpot(juce::Point<int> at);           // at: desta tela
+    DragTag dragTag_;
 
     void showModal(std::unique_ptr<juce::Component> component);
     void closeModal();

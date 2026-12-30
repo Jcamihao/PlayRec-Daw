@@ -103,6 +103,9 @@ public:
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
 
+    // onde o instrumento arrastado cai; ponto nas coordenadas desta tela
+    DropSpot dropSpotAt(juce::Point<int> at) const;
+
     void refresh();  // relê as portas, recalcula alturas e repinta
     void paint(juce::Graphics& g) override;
     void resized() override;
