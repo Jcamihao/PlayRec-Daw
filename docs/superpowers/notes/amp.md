@@ -64,3 +64,9 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 
 - Menu com grupos e setas com biblioteca cheia: não exercitados na tela.
 - Ordem de grupos e busca com acento: ASCII apenas (sem ICU).
+
+## A2: janela do amp: BLOQUEADA (não feita)
+
+- Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.
+- Sem extrair essa cola, a alternativa é duplicar ~200 linhas de backend na janela nova, ou criar um `FxView` dentro da janela (conflito de layout: 720 px fixos e cabeçalho próprio).
+- Recomendação: extrair a cola para um helper compartilhado (`ui/fx/FxGlue.{h,cpp}`), sem mudar comportamento, e só então criar `ui/fx/amp/AmpWindow`. Precisa de decisão do dono sobre mexer em `FxView` além do mínimo do contrato.
