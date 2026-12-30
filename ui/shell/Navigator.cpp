@@ -14,6 +14,12 @@ constexpr int kContentHeaderHeight = 43;
 constexpr int kMarkHeight = 26;
 constexpr int kMessageLines = 19;  // altura de cada linha do texto do estado vazio
 
+// Linhas do texto do estado vazio: com pouca largura (navegador de 240 px) o texto ganha linhas.
+int messageLinesFor(float textWidth, bool narrow)
+{
+    return textWidth < 200.0f ? 4 : narrow ? 3 : 2;
+}
+
 struct CategorySpec {
     const char* name;
     Icon icon;
@@ -266,10 +272,10 @@ void Navigator::paint(juce::Graphics& g)
 
     // Estado vazio, acima dos botões que resized() posicionou.
     const auto text = content.reduced(20, 0).toFloat();
-    const int messageHeight = kMessageLines * (narrow_ ? 3 : 2);
+    const int messageHeight = kMessageLines * messageLinesFor(text.getWidth(), narrow_);
     const float top = static_cast<float>(addFolder_.getY() - 16 - messageHeight - 10 - 20);
     g.setColour(token("texto"));
-    g.setFont(fonts::title(18.0f));
+    g.setFont(fonts::title(text.getWidth() < 200.0f ? 15.0f : 18.0f));
     g.drawFittedText("Nada por aqui ainda", text.withY(top).withHeight(20.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     juce::AttributedString message;
     message.setJustification(juce::Justification::centredTop);
@@ -295,7 +301,7 @@ void Navigator::resized()
     }
     // Bloco centrado: título, texto e dois botões (vãos de 10 px; 6 px a mais antes do primeiro).
     const int contentWidth = w - rail - 1;
-    const int messageHeight = kMessageLines * (narrow_ ? 3 : 2);
+    const int messageHeight = kMessageLines * messageLinesFor(static_cast<float>(contentWidth - 40), narrow_);
     const int block = 20 + 10 + messageHeight + 16 + 34 + 10 + 34;
     const int areaTop = kHeaderHeight + kContentHeaderHeight;
     int buttonY = areaTop + (getHeight() - areaTop - block) / 2 + 20 + 10 + messageHeight + 16;
