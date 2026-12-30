@@ -40,6 +40,12 @@ void refreshMixerParameters(tracktion::Edit& edit)
         if (auto* plugin = volumePluginOf(*track)) {
             refresh(*plugin);
         }
+        // Undo/redo muda as curvas de automação; o cache delas é atualizado aqui, sem esperar o timer.
+        for (auto* plugin : track->pluginList) {
+            for (auto* param : plugin->getAutomatableParameters()) {
+                param->updateStream();
+            }
+        }
     }
     if (const auto master = edit.getMasterVolumePlugin()) {
         refresh(*master);

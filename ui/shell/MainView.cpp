@@ -8,10 +8,12 @@
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
+#include <algorithm>
 #include <filesystem>
 
 namespace daw::ui {
 namespace {
+constexpr int kCentreMin = 480;  // o navegador aberto nunca come mais que isto da largura da janela
 constexpr int kTitleHeight = 24;
 constexpr int kBarHeight = 40;
 constexpr int kCompactWidth = 1600;  // abaixo disto somem os rótulos longos (tokens.css)
@@ -109,6 +111,11 @@ MainView::MainView(Backend& backend) : backend_(backend)
     errorBanner_.onClose = [this] { errorBanner_.setVisible(false); };
 
     navigator_.onToggle = [this] { setNavigatorOpen(!navigatorOpen()); };
+    navWidth_ = std::clamp(ThemeStore::instance().layoutWidth("navegador-largura", Navigator::kWidth), Navigator::kMinWidth,
+                           Navigator::kMaxWidth);
+    navigator_.onResize = [this](int width) { setNavigatorWidth(width, false); };
+    navigator_.onResizeEnd = [this] { setNavigatorWidth(navWidth_, true); };
+    navigator_.onResetWidth = [this] { setNavigatorWidth(Navigator::kWidth, true); };
     projectMenu_.onPick = [this](int id) { onMenuPick(id); };
     themePicker_.onClose = [this] { closePopovers(); };
 
@@ -183,6 +190,21 @@ void MainView::setNavigatorOpen(bool open)
     resized();
 }
 
+void MainView::setNavigatorWidth(int width, bool persist)
+{
+    navWidth_ = std::clamp(width, Navigator::kMinWidth, Navigator::kMaxWidth);
+    if (persist) {
+        ThemeStore::instance().setLayoutWidth("navegador-largura", navWidth_);
+        ThemeStore::instance().saveSettings();
+    }
+    resized();
+}
+
+void MainView::setTimelineHeaderWidth(int width)
+{
+    central_.timeline().setHeaderWidth(static_cast<float>(width), false);
+}
+
 void MainView::timerCallback()
 {
     retired_.clear();
@@ -232,6 +254,9 @@ void MainView::resized()
         statusBanner_.setBounds(0, top, w, statusBanner_.preferredHeight());
         top += statusBanner_.preferredHeight();
     }
+    // a janela pode ser menor que a largura pedida: o navegador encolhe sem perder a preferência
+    const int cap = std::max(Navigator::kMinWidth, std::min(Navigator::kMaxWidth, w - kCentreMin));
+    navigator_.setWidth(std::clamp(navWidth_, Navigator::kMinWidth, cap));
     navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
     navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
     // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele

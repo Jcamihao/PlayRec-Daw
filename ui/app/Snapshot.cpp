@@ -33,6 +33,10 @@ struct Shot {
     Preview preview;
     juce::String name;
     int navigator = -1;  // -1: o padrão do tamanho; 0 recolhido; 1 aberto
+    int tracks = 0;      // 0: o exemplo; N: exatamente N faixas (o exemplo volta depois da cena)
+    int navWidth = 0;    // 0: a preferência; senão a largura do navegador (sem gravar)
+    int headerWidth = 0; // 0: a preferência; senão a largura do cabeçalho da timeline (sem gravar)
+    bool sample = false; // o exemplo (4 faixas com clipes) antes da cena
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -108,6 +112,27 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::timelineEmpty, "vazio"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFullEmpty, "mixer-tela-cheia-vazio"});
     shots.push_back({"espaco", 1920, 1080, Preview::sessionEmpty, "session-vazia"});
+    // Larguras do navegador (240 e 460) e do cabeçalho da timeline (310 e 480); 1024x600 mostra o limite da janela
+    for (const int width : {240, 460}) {
+        shots.push_back({"espaco", 1920, 1080, Preview::none, juce::String{"larg-nav-"} + juce::String{width}, -1, 0, width, 0, true});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::none, "larg-nav-460-1024x600", -1, 0, 460, 0, true});
+    for (const int width : {310, 480}) {
+        shots.push_back({"espaco", 1920, 1080, Preview::none, juce::String{"larg-cab-"} + juce::String{width}, -1, 0, 0, width, true});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::none, "larg-cab-480-1024x600", -1, 0, 0, 480, true});
+    shots.push_back({"espaco", 1024, 600, Preview::none, "larg-cab-310-1024x600", -1, 0, 0, 310, true});
+    // Faixas: 1, 7 e 20, em 1024x600, 1920x1080 e 3840x2160 (no fim: o exemplo volta depois de cada cena)
+    const std::vector<std::pair<int, int>> trackSizes{{1024, 600}, {1920, 1080}, {3840, 2160}};
+    for (const int count : {1, 7, 20}) {
+        for (const auto& [width, height] : trackSizes) {
+            const auto prefix = juce::String{count} + "faixas-";
+            const auto size = juce::String{width} + "x" + juce::String{height};
+            shots.push_back({"espaco", width, height, Preview::none, prefix + "timeline-" + size, -1, count});
+            shots.push_back({"espaco", width, height, Preview::mixerFull, prefix + "mixer-tela-" + size, -1, count});
+            shots.push_back({"espaco", width, height, Preview::session, prefix + "session-" + size, -1, count});
+        }
+    }
     return shots;
 }
 
@@ -131,6 +156,18 @@ bool writeSilence(const juce::File& file, double seconds)
     juce::AudioBuffer<float> silence{1, samples};
     silence.clear();
     return writer->writeFromAudioSampleBuffer(silence, 0, samples);
+}
+
+// Arquivo do mudo: a duração entra no nome, para dois clipes com o mesmo nome nunca dividirem um WAV de outro tamanho.
+juce::File silenceFile(const juce::File& media, const char* name, double seconds)
+{
+    return media.getChildFile(juce::String::fromUTF8(name) + "-" + juce::String(seconds, 1) + "s.wav");
+}
+
+// Mudo do clipe: se o arquivo já existe (o exemplo voltando), não reescreve: o motor pode tê-lo aberto.
+bool ensureSilence(const juce::File& file, double seconds)
+{
+    return file.existsAsFile() || writeSilence(file, seconds);
 }
 
 // Cenas da Session (mockup Grade): clipes de áudio (WAV mudo) e MIDI nas faixas do exemplo.
@@ -172,8 +209,8 @@ void populateSessionSlots(Backend& backend, const juce::File& media)
             backend.session().addMidiClip(*id, slot.scene, daw::Beats{8.0});
             continue;
         }
-        const auto file = media.getChildFile(juce::String::fromUTF8(slot.clip) + ".wav");
-        if (!writeSilence(file, 2.5) || !backend.session().importAudio(*id, slot.scene, toPath(file)).ok()) {
+        const auto file = silenceFile(media, slot.clip, 2.5);
+        if (!ensureSilence(file, 2.5) || !backend.session().importAudio(*id, slot.scene, toPath(file)).ok()) {
             std::cerr << "snapshot: slot " << slot.clip << " não importado" << std::endl;
         }
     }
@@ -201,8 +238,8 @@ void addSessionTracks(Backend& backend, const juce::File& media)
     for (const int scene : {0, 1, 2, 3, 5, 6}) {
         backend.session().addMidiClip(pad.value(), scene, daw::Beats{8.0});
     }
-    const auto file = media.getChildFile(juce::String::fromUTF8("coro_refr\xc3\xa3o.wav"));
-    if (writeSilence(file, 2.5)) {
+    const auto file = silenceFile(media, "coro_refr\xc3\xa3o", 2.5);
+    if (ensureSilence(file, 2.5)) {
         for (const int scene : {2, 5}) {
             backend.session().importAudio(choir.value(), scene, toPath(file));
         }
@@ -242,6 +279,22 @@ void demoSession(session::SessionModel& model)
         } else if (track.name == "Coro") {
             model.inSession.insert(track.id);
         }
+    }
+}
+
+// Deixa exatamente N faixas: tira as que passam e acrescenta "Faixa k" (MIDI a cada três).
+void setTrackCount(Backend& backend, int count)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok()) {
+        return;
+    }
+    const auto& list = tracks.value();
+    for (auto i = static_cast<std::size_t>(count); i < list.size(); ++i) {
+        backend.tracks().remove(list[i].id);
+    }
+    for (auto i = list.size(); i < static_cast<std::size_t>(count); ++i) {
+        backend.tracks().add(i % 3 == 0 ? daw::TrackKind::midi : daw::TrackKind::audio, "Faixa " + std::to_string(i + 1));
     }
 }
 
@@ -298,8 +351,8 @@ void populateSampleProject(Backend& backend, const juce::File& media)
                 backend.clips().addMidi(id, at, length);
                 continue;
             }
-            const auto file = media.getChildFile(juce::String::fromUTF8(clip.name) + ".wav");
-            if (!writeSilence(file, clip.bars * 2.5) || !backend.clips().importAudio(id, toPath(file), at).ok()) {
+            const auto file = silenceFile(media, clip.name, clip.bars * 2.5);
+            if (!ensureSilence(file, clip.bars * 2.5) || !backend.clips().importAudio(id, toPath(file), at).ok()) {
                 std::cerr << "snapshot: clipe " << clip.name << " não importado" << std::endl;
             }
         }
@@ -409,12 +462,24 @@ int runSnapshot(const juce::File& outputDir)
     int written = 0;
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
+        if (shot.sample) {
+            populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        }
         prepareScene(backend, shot.preview, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        if (shot.tracks > 0) {
+            setTrackCount(backend, shot.tracks);
+        }
         FitView fit(backend);
         fit.setBounds(0, 0, shot.width, shot.height);
         fit.setVisible(true);
         if (shot.navigator >= 0) {
             fit.view().setNavigatorOpen(shot.navigator == 1);
+        }
+        if (shot.navWidth > 0) {
+            fit.view().setNavigatorWidth(shot.navWidth, false);
+        }
+        if (shot.headerWidth > 0) {
+            fit.view().setTimelineHeaderWidth(shot.headerWidth);
         }
         fit.view().session().setDemo(demoSession);
         fit.view().applyPreview(shot.preview);
@@ -428,6 +493,9 @@ int runSnapshot(const juce::File& outputDir)
             if (png.writeImageToStream(image, stream)) {
                 ++written;
             }
+        }
+        if (shot.tracks > 0) {
+            populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
     }
     // a cena "vazio" tira as faixas: devolve o exemplo para o próximo snapshot

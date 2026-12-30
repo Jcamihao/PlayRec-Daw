@@ -84,11 +84,51 @@ void TimelineView::setAnimationsEnabled(bool enabled)
     ThemeStore::instance().setAnimationsEnabled(enabled);
 }
 
+// Divisória entre os cabeçalhos e os clipes: arrastar muda a largura; duplo clique volta ao padrão.
+class TimelineView::HeaderEdge : public juce::Component {
+public:
+    explicit HeaderEdge(TimelineView& owner) : owner_(owner)
+    {
+        setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        startX_ = e.getScreenX();
+        startW_ = owner_.headerW_;
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        owner_.setHeaderWidth(startW_ + static_cast<float>(e.getScreenX() - startX_), false);
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        owner_.setHeaderWidth(owner_.headerPref_, true);
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent&) override
+    {
+        owner_.setHeaderWidth(draw::kHeaderDefaultW, true);
+    }
+
+private:
+    TimelineView& owner_;
+    int startX_ = 0;
+    float startW_ = 0.0f;
+};
+
 TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::make_unique<TimelineBody>(*this))
 {
     viewport_.setViewedComponent(body_.get(), false);
     viewport_.setScrollBarsShown(true, false);
     addAndMakeVisible(viewport_);
+    headerPref_ = std::clamp(static_cast<float>(ThemeStore::instance().layoutWidth("cabecalho-largura", 340)), draw::kHeaderMinW,
+                             draw::kHeaderMaxW);
+    headerW_ = headerPref_;
+    edge_ = std::make_unique<HeaderEdge>(*this);
+    addAndMakeVisible(*edge_);  // por cima da viewport: é ela que recebe o arrasto
 }
 
 TimelineView::~TimelineView()
@@ -462,14 +502,14 @@ void TimelineView::visibilityChanged()
 void TimelineView::paint(juce::Graphics& g)
 {
     const float width = static_cast<float>(getWidth());
-    const float areaWidth = static_cast<float>(body_->getWidth()) - kHeaderW;  // sem a barra de rolagem
+    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;  // sem a barra de rolagem
     g.fillAll(token("fundo"));
 
     g.setColour(token("superficie"));
     g.fillRect(0.0f, 0.0f, width, kBarH);
     g.setColour(token("borda"));
     g.fillRect(0.0f, kBarH - 1.0f, width, 1.0f);
-    g.fillRect(kHeaderW - 1.0f, 0.0f, 1.0f, kBarH);
+    g.fillRect(headerW_ - 1.0f, 0.0f, 1.0f, kBarH);
 
     const auto buttonFont = fonts::text(12.0f, 500);
     float x = 8.0f;
@@ -486,22 +526,22 @@ void TimelineView::paint(juce::Graphics& g)
     }
 
     if (loopOn_) {
-        const float x0 = kHeaderW + loopFrom_ / kBars * areaWidth;
-        const float x1 = kHeaderW + loopTo_ / kBars * areaWidth;
+        const float x0 = headerW_ + loopFrom_ / kBars * areaWidth;
+        const float x1 = headerW_ + loopTo_ / kBars * areaWidth;
         g.setColour(token("destaque"));
         g.fillRoundedRectangle(juce::Rectangle<float>{x0, 0.0f, x1 - x0, 9.0f}, 2.0f);
     }
     g.setColour(token("texto-desabilitado"));
     for (int bar = 0; bar < 32; ++bar) {
-        g.fillRect(kHeaderW + static_cast<float>(bar) / kBars * areaWidth, kBarH - 6.0f, 1.0f, 6.0f);
+        g.fillRect(headerW_ + static_cast<float>(bar) / kBars * areaWidth, kBarH - 6.0f, 1.0f, 6.0f);
     }
     const auto rulerFont = fonts::text(15.0f, 500);
     for (int bar = 1; bar <= 31; bar += 2) {
-        const float left = kHeaderW + static_cast<float>(bar - 1) / kBars * areaWidth + 5.0f;
+        const float left = headerW_ + static_cast<float>(bar - 1) / kBars * areaWidth + 5.0f;
         drawText(g, juce::String(bar), {left, kBarH - 18.0f, 40.0f, 14.0f}, rulerFont, token("texto-apoio"),
                  juce::Justification::centredLeft);
     }
-    const float cursorX = kHeaderW + cursorBars_ / kBars * areaWidth;
+    const float cursorX = headerW_ + cursorBars_ / kBars * areaWidth;
     juce::Path cursor;
     cursor.startNewSubPath(3.0f, 0.0f);
     cursor.lineTo(11.0f, 0.0f);
@@ -518,10 +558,26 @@ void TimelineView::paint(juce::Graphics& g)
 
 void TimelineView::resized()
 {
+    // a largura pedida vale até a área de clipes ficar com 200 px
+    const float cap = std::max(draw::kHeaderMinW, std::min(draw::kHeaderMaxW, static_cast<float>(getWidth()) - 200.0f));
+    headerW_ = std::clamp(headerPref_, draw::kHeaderMinW, cap);
     const auto area = getLocalBounds().withTrimmedTop(static_cast<int>(kBarH));
     viewport_.setBounds(area);
     const int height = static_cast<int>(std::ceil(bodyHeight()));
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
+    edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerW_) - 3, 0, 6, getHeight()});
+}
+
+void TimelineView::setHeaderWidth(float width, bool persist)
+{
+    headerPref_ = std::clamp(width, draw::kHeaderMinW, draw::kHeaderMaxW);
+    if (persist) {
+        ThemeStore::instance().setLayoutWidth("cabecalho-largura", juce::roundToInt(headerPref_));
+        ThemeStore::instance().saveSettings();
+    }
+    resized();
+    body_->repaint();
+    repaint();
 }
 
 void TimelineView::mouseDown(const juce::MouseEvent& e)
@@ -962,7 +1018,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto& row = rows_[static_cast<std::size_t>(index)];
         const auto track = target;
         const bool midi = row.kind == TrackKind::midi;
-        x = 176;
+        x = static_cast<int>(headerW_) - 107;  // sob a entrada da faixa (campo à direita do cabeçalho)
         dy = 26;
         items.push_back({juce::String::fromUTF8("Padr\xc3\xa3o"), "", true, false, [this, track] {
                              report(backend_.tracks().setInput(track, std::nullopt));
@@ -1049,8 +1105,8 @@ int TimelineView::clipMenuX(Id clip) const
     for (const auto& row : rows_) {
         for (const auto& paint : row.clips) {
             if (paint.id == clip) {
-                    const float areaWidth = static_cast<float>(body_->getWidth()) - kHeaderW;
-                return static_cast<int>(kHeaderW + (paint.startBars + paint.lengthBars) / kBars * areaWidth);
+                    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;
+                return static_cast<int>(headerW_ + (paint.startBars + paint.lengthBars) / kBars * areaWidth);
             }
         }
     }

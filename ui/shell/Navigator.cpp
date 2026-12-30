@@ -14,6 +14,12 @@ constexpr int kContentHeaderHeight = 43;
 constexpr int kMarkHeight = 26;
 constexpr int kMessageLines = 19;  // altura de cada linha do texto do estado vazio
 
+// Linhas do texto do estado vazio: com pouca largura (navegador de 240 px) o texto ganha linhas.
+int messageLinesFor(float textWidth, bool narrow)
+{
+    return textWidth < 200.0f ? 4 : narrow ? 3 : 2;
+}
+
 struct CategorySpec {
     const char* name;
     Icon icon;
@@ -66,6 +72,40 @@ private:
     bool labelled_ = true;
 };
 
+// Faixa invisível na borda direita: cursor de redimensionar, arrasto muda a largura, duplo clique volta ao padrão.
+class Navigator::Edge : public juce::Component {
+public:
+    explicit Edge(Navigator& owner) : owner_(owner)
+    {
+        setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        owner_.beginEdgeDrag(e.getScreenX());
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        owner_.dragEdge(e.getScreenX());
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        owner_.endEdgeDrag();
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent&) override
+    {
+        if (owner_.onResetWidth) {
+            owner_.onResetWidth();
+        }
+    }
+
+private:
+    Navigator& owner_;
+};
+
 Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("Adicionar pasta"), scan_("Escanear plugins")
 {
     for (size_t i = 0; i < kCategories.size(); ++i) {
@@ -80,6 +120,8 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
         }
     };
     addAndMakeVisible(toggle_);
+    edge_ = std::make_unique<Edge>(*this);
+    addAndMakeVisible(*edge_);
     for (auto* button : {&addFolder_, &scan_}) {
         button->setParts({KeyButton::Part::ofText(button->getName())});
         button->setPadding(14);
@@ -94,7 +136,37 @@ Navigator::~Navigator() = default;
 
 int Navigator::preferredWidth() const
 {
-    return !open_ ? kRailWidth : narrow_ ? kNarrowWidth : kWidth;
+    return open_ ? width_ : kRailWidth;
+}
+
+void Navigator::setWidth(int width)
+{
+    const int clamped = std::clamp(width, kMinWidth, kMaxWidth);
+    if (clamped != width_) {
+        width_ = clamped;
+        resized();
+        repaint();
+    }
+}
+
+void Navigator::beginEdgeDrag(int screenX)
+{
+    dragFromX_ = screenX;
+    dragStartWidth_ = width_;
+}
+
+void Navigator::dragEdge(int screenX)
+{
+    if (onResize) {
+        onResize(dragStartWidth_ + screenX - dragFromX_);
+    }
+}
+
+void Navigator::endEdgeDrag()
+{
+    if (onResizeEnd) {
+        onResizeEnd();
+    }
 }
 
 int Navigator::railWidth() const
@@ -200,10 +272,10 @@ void Navigator::paint(juce::Graphics& g)
 
     // Estado vazio, acima dos botões que resized() posicionou.
     const auto text = content.reduced(20, 0).toFloat();
-    const int messageHeight = kMessageLines * (narrow_ ? 3 : 2);
+    const int messageHeight = kMessageLines * messageLinesFor(text.getWidth(), narrow_);
     const float top = static_cast<float>(addFolder_.getY() - 16 - messageHeight - 10 - 20);
     g.setColour(token("texto"));
-    g.setFont(fonts::title(18.0f));
+    g.setFont(fonts::title(text.getWidth() < 200.0f ? 15.0f : 18.0f));
     g.drawFittedText("Nada por aqui ainda", text.withY(top).withHeight(20.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     juce::AttributedString message;
     message.setJustification(juce::Justification::centredTop);
@@ -218,6 +290,8 @@ void Navigator::resized()
     const int w = getWidth();
     const int rail = railWidth();
     const bool labelled = open_ && !narrow_;
+    edge_->setBounds(w - 6, 0, 6, getHeight());
+    edge_->setVisible(open_);
     toggle_.setBounds(open_ ? juce::Rectangle<int>{w - 36, 8, 28, 32} : juce::Rectangle<int>{(w - 32) / 2, 8, 32, 32});
     const int categoryHeight = labelled ? 48 : 38;
     int y = kHeaderHeight + 6;
@@ -227,7 +301,7 @@ void Navigator::resized()
     }
     // Bloco centrado: título, texto e dois botões (vãos de 10 px; 6 px a mais antes do primeiro).
     const int contentWidth = w - rail - 1;
-    const int messageHeight = kMessageLines * (narrow_ ? 3 : 2);
+    const int messageHeight = kMessageLines * messageLinesFor(static_cast<float>(contentWidth - 40), narrow_);
     const int block = 20 + 10 + messageHeight + 16 + 34 + 10 + 34;
     const int areaTop = kHeaderHeight + kContentHeaderHeight;
     int buttonY = areaTop + (getHeight() - areaTop - block) / 2 + 20 + 10 + messageHeight + 16;

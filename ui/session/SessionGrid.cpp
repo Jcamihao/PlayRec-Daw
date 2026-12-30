@@ -22,8 +22,7 @@ namespace {
 // Medidas do mockup Grade.dc.html (px de design, escala 1).
 constexpr float kPad = 8.0f;
 constexpr float kGap = 4.0f;
-constexpr float kColMin = 168.0f;
-constexpr float kColMax = 300.0f;
+constexpr float kColW = 140.0f;     // largura fixa de cada coluna de faixa: não estica com a janela
 constexpr float kRightW = 148.0f;   // coluna das cenas e do master (com o recuo de 8 px)
 constexpr float kRightInner = 140.0f;
 constexpr float kHeadH = 78.0f;     // 8 + cabeçalho 64 + 6
@@ -42,7 +41,7 @@ const juce::String kDash = juce::String::fromUTF8("\xe2\x80\x94");
 struct Layout {
     float contentW = 0.0f;
     float contentH = 0.0f;
-    float colW = kColMin;
+    float colW = kColW;
     int tracks = 0;
     float innerX = 0.0f;   // esquerda da coluna pinada (cenas e master)
     float headY = 0.0f;    // topo pinado do cabeçalho
@@ -61,10 +60,6 @@ Layout makeLayout(int tracks, int scenes, juce::Rectangle<int> view)
     const float vw = static_cast<float>(view.getWidth());
     const float vh = static_cast<float>(view.getHeight());
     l.tracks = tracks;
-    if (tracks > 0) {
-        const float fit = (vw - 168.0f - kGap * static_cast<float>(tracks - 1)) / static_cast<float>(tracks);
-        l.colW = std::clamp(fit, kColMin, kColMax);
-    }
     const float tracksEnd = tracks > 0 ? kPad + static_cast<float>(tracks) * l.colW + kGap * static_cast<float>(tracks - 1) : kPad;
     l.contentW = std::max(vw, tracksEnd + kGap + kRightW + kPad);
     const float slotsH = scenes > 0 ? static_cast<float>(scenes) * kSlotH + static_cast<float>(scenes - 1) * kGap + 6.0f : 6.0f;

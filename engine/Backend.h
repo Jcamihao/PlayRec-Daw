@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/ports/IAutomation.h"
 #include "core/ports/IClips.h"
 #include "core/ports/IDevices.h"
 #include "core/ports/IExporter.h"
@@ -39,6 +40,7 @@ public:
     ISession& session();
     IExporter& exporter();
     ITakes& takes();
+    IAutomation& automation();
 
 private:
     struct Impl;

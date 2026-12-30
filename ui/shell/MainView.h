@@ -39,6 +39,9 @@ public:
 
     void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
     void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
+    // largura do navegador aberto (240..460); persist grava nas preferências (só ao soltar a borda)
+    void setNavigatorWidth(int width, bool persist);
+    void setTimelineHeaderWidth(int width);  // só para o snapshot: não grava
     void togglePanel();                  // painel inferior (mixer) aberto ou recolhido
     void setMixerFull(bool full);        // mixer em tela cheia (aba Mixer)
 
@@ -106,6 +109,7 @@ private:
     bool forcedNoInput_ = false;
     bool noInputDismissed_ = false;
     bool smallScreen_ = false;
+    int navWidth_ = Navigator::kWidth;  // largura pedida pelo usuário; a janela pode mostrar menos
     bool sessionPanelOpen_ = false;  // Session nasce com o painel fechado (mockup): os canais estão na grade
     bool panelOpen_ = true;
     bool mixerFull_ = false;  // tela cheia do mixer (mockup MixerTela): sem timeline

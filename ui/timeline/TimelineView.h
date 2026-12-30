@@ -108,6 +108,10 @@ public:
     void clearSelection();
     void visibilityChanged() override;
 
+    // largura da coluna de cabeçalhos (310..480); persist grava nas preferências (ao soltar a borda)
+    float headerWidth() const { return headerW_; }
+    void setHeaderWidth(float width, bool persist);
+
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
 
     void setMute(Id track, bool muted);
@@ -156,6 +160,8 @@ private:
         bool outCurve = false;
     };
 
+    class HeaderEdge;
+
     void timerCallback() override;
     float animated(const Anim& anim, double now) const;
     void report(const daw::Status& status);
@@ -189,6 +195,9 @@ private:
 
     juce::Viewport viewport_;
     std::unique_ptr<TimelineBody> body_;
+    std::unique_ptr<HeaderEdge> edge_;
+    float headerW_ = draw::kHeaderDefaultW;     // largura em uso (limitada pela janela)
+    float headerPref_ = draw::kHeaderDefaultW;  // largura pedida pelo usuário
     float cursorBars_ = 0.0f;
     bool loopOn_ = false;
     float loopFrom_ = 0.0f;

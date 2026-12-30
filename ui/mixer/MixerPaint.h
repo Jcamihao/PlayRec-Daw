@@ -18,17 +18,17 @@ class Backend;
 // Mixer (mockup Mixer.dc.html): medidas em px de design (escala 1). Cores e fontes vêm dos tokens.
 namespace daw::ui::mixer {
 inline constexpr float kHeaderH = 26.0f;
-inline constexpr float kStripMinW = 178.0f;
 inline constexpr float kStripGap = 4.0f;
-inline constexpr float kMasterW = 136.0f;
-inline constexpr float kColW = 78.0f;  // coluna do fader; no modo alto cresce até 100 px (5,2vw)
 inline constexpr float kSlotH = 24.0f;
 inline constexpr float kThumbW = 34.0f;
-// tela cheia (mockup Canais)
-inline constexpr float kTallStripMinW = 102.0f;
-inline constexpr float kTallStripMaxW = 132.0f;
-inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal
-inline constexpr float kTallMasterW = 128.0f;
+// painel inferior (altura do mockup, 278 px): canal e master de 140 px fixos, sem esticar
+inline constexpr float kBottomStripW = 140.0f;
+inline constexpr float kMasterW = 140.0f;
+// tela cheia (mockup Canais): canais e master de 120 px fixos; até 560 px de altura, do topo
+inline constexpr float kTallStripW = 120.0f;
+inline constexpr float kTallMasterW = 120.0f;
+inline constexpr float kTallMaxH = 560.0f;
+inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal (tela cheia)
 
 enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi };
 
@@ -57,6 +57,14 @@ void drawPanKnob(juce::Graphics& g, juce::Rectangle<float> area, double pan, juc
 juce::String panLabel(double pan);
 void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, const char* fill,
                    bool pressed, const char* ink);
+
+// Peças do painel inferior em tamanho compacto (canal de 140 px).
+void drawPeakMini(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> peakDb);
+void drawLevelMini(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> levelDb);
+// Escala à esquerda, fader e medidor; zone é a coluna inteira (68 px). Devolve a área do fader.
+juce::Rectangle<float> drawFaderZone(juce::Graphics& g, juce::Rectangle<float> zone, double gainDb, std::optional<double> levelDb,
+                                     std::optional<double> peakDb);
+void drawCompactVisor(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& text);
 
 // Base comum: áreas clicáveis e arrastos de fader e pan. Um arrasto = um passo de desfazer.
 class MixerSurface : public juce::Component {

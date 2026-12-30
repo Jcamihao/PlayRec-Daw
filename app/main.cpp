@@ -30,6 +30,7 @@ int main(int argc, char* argv[])
     daw::registerColourCommands(registry, backend.tracks(), backend.clips());
     daw::registerMixerCommands(registry, backend.mixer());
     daw::registerLevelCommands(registry, backend.levels(), backend.tracks());
+    daw::registerAutomationCommands(registry, backend.automation());
     daw::registerClipCommands(registry, backend.clips());
     daw::registerTakeCommands(registry, backend.takes());
     daw::registerNoteCommands(registry, backend.notes());

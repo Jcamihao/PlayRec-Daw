@@ -27,6 +27,7 @@ add_library(daw_engine STATIC
     engine/PluginScan.cpp
     engine/PluginWindow.cpp
     engine/RecordingInputs.cpp
+    engine/TracktionAutomation.cpp
     engine/TracktionClips.cpp
     engine/TracktionDevices.cpp
     engine/TracktionExporter.cpp
@@ -48,6 +49,7 @@ add_executable(daw_console
     app/main.cpp
     app/CommandRegistry.cpp
     app/ConsoleInput.cpp
+    app/commands/automation.cpp
     app/commands/clips.cpp
     app/commands/colours.cpp
     app/commands/devices.cpp

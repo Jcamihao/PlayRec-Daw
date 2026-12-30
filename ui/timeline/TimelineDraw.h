@@ -14,13 +14,13 @@
 // Helpers de desenho do mockup Faixas (medidas em px lógicos, tema espaco; escala de texto 1).
 namespace daw::ui::draw {
 constexpr float kBarH = 32.0f;       // régua
-constexpr float kHeaderW = 340.0f;   // cabeçalho das faixas
+constexpr float kHeaderDefaultW = 340.0f;  // cabeçalho das faixas: padrão
+constexpr float kHeaderMinW = 310.0f;       // menor que isto corta M, S, R, o dB ou o pan
+constexpr float kHeaderMaxW = 480.0f;       // maior que isto desperdiça a área de clipes
 constexpr float kLinha = 80.0f;      // linha normal (sem grupo); o dono pediu mais baixa que o mockup
 constexpr float kLinhaGrupo = 80.0f; // linha quando há grupo na tela
 constexpr float kRecolhida = 32.0f;  // faixa recolhida
 constexpr float kColourW = 34.0f;
-constexpr float kMeterColX = 290.0f;
-constexpr float kMeterColW = 50.0f;
 constexpr float kBeatsPerBar = 4.0f;
 constexpr float kSpine = 24.0f;      // recuo das faixas dentro do grupo
 constexpr float kExpandida = 184.0f; // faixa expandida (no mínimo)

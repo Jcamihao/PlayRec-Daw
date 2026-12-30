@@ -194,6 +194,49 @@ void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::S
     drawText(g, label, area, fonts::text(11.0f, 700), token(ink), juce::Justification::centred);
 }
 
+void drawPeakMini(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> peakDb)
+{
+    const bool clip = clipping(peakDb);
+    g.setColour(token(clip ? "gravacao" : "visor"));
+    g.fillRoundedRectangle(area, 2.0f);
+    const auto ink = token(clip ? "gravacao-texto" : "visor-texto");
+    drawText(g, clip ? "Clip" : "Pico", area.withTrimmedLeft(4.0f), fonts::text(10.0f, 600), ink, juce::Justification::centredLeft);
+    const juce::String value = peakDb ? draw::dbLabel(*peakDb) : juce::String::fromUTF8("\xe2\x80\x94");
+    drawText(g, value, area.withTrimmedRight(4.0f), fonts::number(11.0f, 500), ink, juce::Justification::centredRight);
+}
+
+void drawLevelMini(juce::Graphics& g, juce::Rectangle<float> area, std::optional<double> levelDb)
+{
+    g.setColour(token("campo"));
+    g.fillRoundedRectangle(area, 2.0f);
+    const auto apoio = token("texto-apoio");
+    drawText(g, juce::String::fromUTF8("N\xc3\xadvel"), area.withTrimmedLeft(4.0f), fonts::text(10.0f, 500), apoio,
+             juce::Justification::centredLeft);
+    const juce::String value = levelDb ? draw::dbLabel(*levelDb) : juce::String::fromUTF8("\xe2\x80\x94");
+    drawText(g, value, area.withTrimmedRight(4.0f), fonts::number(11.0f, 500), apoio, juce::Justification::centredRight);
+}
+
+juce::Rectangle<float> drawFaderZone(juce::Graphics& g, juce::Rectangle<float> zone, double gainDb, std::optional<double> levelDb,
+                                     std::optional<double> peakDb)
+{
+    const float x = zone.getX();
+    const float y = zone.getY();
+    const float h = zone.getHeight();
+    // escala com a borda direita em x+20 (rótulo de 24 px cabe "−100" sem cortar)
+    drawScale(g, {x + 4.0f, y, 16.0f, h}, std::vector<int>{6, 0, -6, -12, -24, -100}, 9.0f);
+    const juce::Rectangle<float> fader{x + 28.0f, y, 20.0f, h};
+    drawFader(g, fader, gainDb, 20.0f, true);
+    drawMeterPair(g, {x + 52.0f, y, 14.0f, h}, 6.0f, levelDb, peakDb, 4.0f);
+    return fader;
+}
+
+void drawCompactVisor(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& text)
+{
+    g.setColour(token("visor"));
+    g.fillRoundedRectangle(area, 2.0f);
+    drawText(g, text, area, fonts::number(11.0f, 500), token("visor-texto"), juce::Justification::centred);
+}
+
 MixerSurface::MixerSurface(Backend& backend) : backend_(backend) {}
 
 const MixHit* MixerSurface::hitAt(juce::Point<float> at) const
