@@ -9,6 +9,7 @@
 #include "core/Pan.h"
 #include "core/TrackKind.h"
 #include "engine/Backend.h"
+#include "ui/fx/FxModel.h"
 #include "ui/session/SessionView.h"
 #include "ui/shell/FitView.h"
 #include "ui/theme/ThemeStore.h"
@@ -38,6 +39,7 @@ struct Shot {
     int navWidth = 0;    // 0: a preferência; senão a largura do navegador (sem gravar)
     int headerWidth = 0; // 0: a preferência; senão a largura do cabeçalho da timeline (sem gravar)
     bool sample = false; // o exemplo (4 faixas com clipes) antes da cena
+    int fx = -1;         // índice em fx::fxSpecs(): a primeira faixa fica só com este efeito
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -139,11 +141,15 @@ std::vector<Shot> shotList()
     }
     shots.push_back({"espaco", 1024, 600, Preview::none, "larg-cab-480-1024x600", -1, 0, 0, 480, true});
     shots.push_back({"espaco", 1024, 600, Preview::none, "larg-cab-310-1024x600", -1, 0, 0, 310, true});
-    // efeitos: cadeia com o compressor e a janela dele (1920x1080 e 1280x720)
-    shots.push_back({"espaco", 1920, 1080, Preview::fxChain, "fx-cadeia"});
-    shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, "fx-compressor"});
-    shots.push_back({"espaco", 1280, 720, Preview::fxWindow, "fx-compressor-1280x720"});
-    shots.push_back({"royal", 1920, 1080, Preview::fxWindow, "fx-compressor-royal"});
+    // efeitos: peça na cadeia e janela de cada um que tem tela (nomes fx-<tipo>-...)
+    for (int i = 0; i < static_cast<int>(fx::fxSpecs().size()); ++i) {
+        const auto kind = effectKindName(fx::fxSpecs()[static_cast<std::size_t>(i)].kind);
+        const auto name = juce::String{"fx-"} + juce::String{kind};
+        shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-cadeia", -1, 0, 0, 0, false, i});
+        shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-janela", -1, 0, 0, 0, false, i});
+        shots.push_back({"espaco", 1280, 720, Preview::fxWindow, name + "-janela-1280x720", -1, 0, 0, 0, false, i});
+        shots.push_back({"royal", 1920, 1080, Preview::fxWindow, name + "-janela-royal", -1, 0, 0, 0, false, i});
+    }
     // Faixas: 1, 7 e 20, em 1024x600, 1920x1080 e 3840x2160 (no fim: o exemplo volta depois de cada cena)
     const std::vector<std::pair<int, int>> trackSizes{{1024, 600}, {1920, 1080}, {3840, 2160}};
     for (const int count : {1, 7, 20}) {
@@ -391,6 +397,26 @@ void populateSampleProject(Backend& backend, const juce::File& media)
 }  // namespace
 
 // Grupo "Harmonia" (Teclado e Guitarra) só nas cenas de grupo; vazio tira todas as faixas.
+// A primeira faixa fica só com o efeito da cena, nos padrões do design.
+void setOnlyEffect(Backend& backend, const fx::Spec& spec)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || tracks.value().empty()) {
+        return;
+    }
+    const auto first = tracks.value().front().id;
+    if (const auto effects = backend.effects().list(first); effects.ok()) {
+        for (const auto& effect : effects.value()) {
+            backend.effects().remove(effect.id);
+        }
+    }
+    if (const auto added = backend.effects().add(first, spec.kind); added.ok()) {
+        for (const auto& control : spec.controls) {
+            backend.effects().setParam(added.value(), control.key, fx::toEngine(control.map, control.def), true);
+        }
+    }
+}
+
 void prepareScene(Backend& backend, Preview preview, const juce::File& media)
 {
     if (isSessionPreview(preview)) {
@@ -417,19 +443,6 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
             }
         }
         return;
-    }
-    if (preview == Preview::fxChain || preview == Preview::fxWindow) {
-        if (const auto tracks = backend.tracks().list(); tracks.ok() && !tracks.value().empty()) {
-            const auto first = tracks.value().front().id;
-            if (const auto effects = backend.effects().list(first); effects.ok() && effects.value().empty()) {
-                if (const auto added = backend.effects().add(first, EffectKind::compressor); added.ok()) {
-                    backend.effects().setParam(added.value(), "threshold", 0.126, true);  // -18 dB
-                    backend.effects().setParam(added.value(), "ratio", 0.25, true);
-                    backend.effects().setParam(added.value(), "attack", 10.0, true);
-                    backend.effects().setParam(added.value(), "release", 120.0, true);
-                }
-            }
-        }
     }
     if (preview == Preview::zoomOutLong) {
         if (const auto clips = backend.clips().list(); clips.ok() && !clips.value().empty()) {
@@ -537,6 +550,9 @@ int runSnapshot(const juce::File& outputDir)
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         prepareScene(backend, shot.preview, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        if (shot.fx >= 0) {
+            setOnlyEffect(backend, fx::fxSpecs()[static_cast<std::size_t>(shot.fx)]);
+        }
         if (shot.tracks > 0) {
             setTrackCount(backend, shot.tracks);
         }
