@@ -18,6 +18,7 @@ class IPlugins;
 class IProject;
 class ISession;
 class IStepClips;
+class ISampler;
 class ITakes;
 class ITracks;
 class ITransport;
@@ -38,6 +39,7 @@ void registerTakeCommands(CommandRegistry& registry, ITakes& takes);  // "take l
 void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& clips);  // "color track|clip"
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 void registerStepCommands(CommandRegistry& registry, IStepClips& steps);  // "step add|row|set|ls"
+void registerSamplerCommands(CommandRegistry& registry, ISampler& samplers);  // "sampler add|zone|rm|ls"
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
 void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "fx ls|add|rm|on|off|mv|params|set"
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"

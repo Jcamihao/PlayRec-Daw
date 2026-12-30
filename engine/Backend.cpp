@@ -15,6 +15,7 @@
 #include "engine/TracktionNotes.h"
 #include "engine/TracktionPlugins.h"
 #include "engine/TracktionProject.h"
+#include "engine/TracktionSamplers.h"
 #include "engine/TracktionSession.h"
 #include "engine/TracktionStepClips.h"
 #include "engine/TracktionTakes.h"
@@ -38,6 +39,7 @@ struct Backend::Impl {
     TracktionClipboard clipboard{context};
     TracktionNotes notes{context};
     TracktionStepClips stepClips{context};
+    TracktionSamplers samplers{context};
     TracktionPlugins plugins{context};
     TracktionSession session{context};
     TracktionExporter exporter{context};
@@ -63,6 +65,7 @@ IClipboard& Backend::clipboard() { return impl_->clipboard; }
 IGroups& Backend::groups() { return impl_->groups; }
 INotes& Backend::notes() { return impl_->notes; }
 IStepClips& Backend::stepClips() { return impl_->stepClips; }
+ISampler& Backend::samplers() { return impl_->samplers; }
 IPlugins& Backend::plugins() { return impl_->plugins; }
 ISession& Backend::session() { return impl_->session; }
 IExporter& Backend::exporter() { return impl_->exporter; }

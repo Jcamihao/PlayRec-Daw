@@ -105,6 +105,10 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `step row <clipe> <linha> <altura>` | Altura da linha (cada linha é um canal do StepClip, 8 por padrão) |
 | `step set <clipe> <linha> <passo> <on|off> [velocidade]` | Liga ou desliga um passo |
 | `step ls <clipe>` | Mostra a grade (# ligado, . desligado) |
+| `sampler add <faixa MIDI>` | Cria um sampler como instrumento da faixa (depois do monitor, antes dos efeitos) |
+| `sampler zone <sampler> <arquivo> <nota baixa> <nota raiz> <nota alta>` | Adiciona zona (arquivo de áudio tocado naquela faixa de notas). Drum rack: baixa = raiz = alta, uma zona por pad. Até 64 zonas |
+| `sampler rm <sampler> <zona>` | Apaga a zona |
+| `sampler ls <sampler>` | Lista as zonas |
 | `plugin scan` | Procura plugins VST3 e lista os identificadores |
 | `plugin load <faixa> <identificador>` | Carrega o plugin na faixa e mostra o id |
 | `plugin rm <id>` | Remove o plugin |

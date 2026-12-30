@@ -32,6 +32,8 @@ Relato do dono sobre ASIO (no build `myDAW-asio`, antes da integração): `laten
 
 - Fase 12 (2026-12-30): step sequencer. `core/StepPattern.h` (teste `tests/step_pattern_test.cpp`), porta `IStepClips`, adaptador `TracktionStepClips` (tracktion::StepClip). Comandos `step add|row|set|ls`. Limites: linhas fixas em 8; `StepClip::isMidi()` é falso no Tracktion. Não verificado: som, undo/redo no console Windows.
 
+- Fase 4 (2026-12-30): sampler e drum rack. `core/Sampler.h` (teste `tests/sampler_zone_test.cpp`), porta `ISampler`, adaptador `TracktionSamplers` (SamplerPlugin, zonas com undo). Comandos `sampler add|zone|rm|ls`. Limites: caminho absoluto do arquivo (não copiado para o projeto); sem DrumSamplerPlugin no Tracktion desta versão. Não verificado: som e undo no console Windows.
+
 ## Requisitos do dono para as telas (2026-12-29)
 
 - Telas idênticas ao design (`docs/design/mockups/`).
