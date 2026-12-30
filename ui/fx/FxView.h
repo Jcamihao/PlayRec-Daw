@@ -2,7 +2,6 @@
 
 #include "core/Id.h"
 #include "core/Status.h"
-#include "ui/fx/FxBands.h"
 #include "ui/fx/FxGraphs.h"
 #include "ui/fx/FxKnob.h"
 #include "ui/fx/FxModel.h"
@@ -11,6 +10,7 @@
 
 #include <array>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -62,6 +62,7 @@ public:
 private:
     struct Areas {
         juce::Rectangle<float> header, power, preset, previous, next, openWindow, menu, close;
+        juce::Rectangle<float> sideA, sideB, copy, zero;  // só EQ 8 e gráficos
     };
     Areas areas() const;
     void timerCallback() override;
@@ -83,10 +84,16 @@ private:
     void setType(int type);
     // Curva dos EQs (ui/fx/FxEq.cpp): pontos arrastáveis, fileira de bandas do EQ 8 e menu da banda.
     int eqBands() const;                       // 0 = o efeito não é EQ com curva
+    bool bandRow() const { return spec_.bandButtons || spec_.bandFaders; }  // EQ 8 e gráficos: fileira de bandas e A/B
     juce::Rectangle<float> eqArea() const;     // área do desenho
     juce::Point<float> eqNode(int band) const;  // centro do ponto
     int eqNodeAt(juce::Point<float> p) const;   // -1 = nenhum
-    juce::Rectangle<float> bandCell(int band) const;  // EQ 8: célula da banda, embaixo da curva
+    juce::Rectangle<float> bandCell(int band) const;  // EQ 8 e gráficos: célula da banda, embaixo da curva
+    void paintCompare(juce::Graphics& g) const;       // A, B, "Copiar para" e "Zerar"
+    bool compareClick(juce::Point<float> p);
+    std::map<std::string, double> values() const;     // todos os parâmetros do efeito
+    void write(const std::map<std::string, double>& values);  // num passo de desfazer
+    fx::AbCompare& compare() const;
     int bandCellAt(juce::Point<float> p) const;
     void layoutEq8();
     void readEq();                             // pontos, ajustes e curva vindos do motor
@@ -114,8 +121,9 @@ private:
     bool on_ = true;
     bool preset_ = false;  // último preset escolhido
     int driveType_ = 0;    // 0 overdrive, 1 distortion (controle "type" do motor)
-    int bandSel_ = 5;      // banda escolhida (EQ 8), 0 = banda 1
-    std::array<fx::EqPoint, fx::kEqBands> points_{};  // frequência, ganho e Q de cada banda, lidos do motor
+    int bandSel_ = 5;      // banda escolhida (EQ 8 e gráficos), 0 = banda 1
+    static constexpr int kMaxBands = 31;
+    std::array<fx::EqPoint, kMaxBands> points_{};  // frequência, ganho e Q de cada banda, lidos do motor
     enum class EqDrag { none, node, value };
     EqDrag eqDragging_ = EqDrag::none;
     int eqDragBand_ = 0;
@@ -123,7 +131,7 @@ private:
     fx::EqPoint eqStart_;
     juce::uint32 wheelTime_ = 0;  // rolagens seguidas no mesmo ponto são um só passo de desfazer
     int wheelBand_ = -1;
-    std::array<fx::BandAjuste, fx::kEqBands> bands_{};  // tipo, inclinação e ligada de cada banda, lidos do motor
+    std::array<fx::BandAjuste, kMaxBands> bands_{};  // tipo, inclinação e ligada de cada banda, lidos do motor
     EffectMeter meter_;
     fxgraph::History history_;
     std::vector<std::unique_ptr<FxKnob>> knobs_;
@@ -140,6 +148,5 @@ private:
     std::string irInfoText_;  // taxa e duração do IR carregado
     std::unique_ptr<juce::FileChooser> chooser_;
     std::vector<double> response_;  // dB de cada frequência de fx::eqFreqs() (EQ), lido do motor
-    std::unique_ptr<FxBands> faders_;  // EQ gráfico: um fader por banda (Spec::bandFaders)
 };
 }  // namespace daw::ui

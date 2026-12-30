@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S13 EQ gráfico na curva e A/B (2026-12-30)
+
+- Feito: EQ gráfico 10/15/31 com pontos na curva (arrasto só de ganho), fileira de bandas embaixo, menu da banda (zerar ganho) e botão Saída; substitui os faders (`ui/fx/FxBands` apagado). EQ 8 e gráficos ganharam A e B, "Copiar para B" (janela) e "Zerar tudo".
+- A/B: dura a sessão, por projeto e efeito; não é salvo no projeto. Trocar de lado é um passo de desfazer, mas desfazer não volta a letra ativa.
+- Diferenças do mockup EqGrafico: sem o seletor 8/10/15/31 (cada tipo é um efeito separado no motor); sem espectro (o motor não mede); sem o painel de baixo com tipo, frequência e Q nos gráficos (o motor só tem ganho); banda dos gráficos não liga/desliga; EQ 8 mantém os botões da banda à esquerda.
+- Verificado: testes verdes (inclui A/B); build Windows EXIT=0; snapshots das janelas e peças do EQ 8, 10 e 31.
+- Não verificado: arrasto, menu, A/B e zerar no app em execução; som.
+
 ## feat/telas-efeitos: S22 ordem e efeitos no mixer (2026-12-30)
 
 - Feito: canais do painel inferior mostram o primeiro efeito, "+N" e o botão "+"; o espaço abre a lista (`ui/mixer/EffectsPopup`, mockup OrdemJanela) com liga/desliga, arrasto de ordem, abrir janela, "Inserir efeito" e "Ver na cadeia de plugins". Na tela cheia cada efeito é um botão: clique abre a janela, arrasto muda a ordem (mockup OrdemMixer). O menu "Adicionar efeito" agora é aberto pela `MainView` (cadeia, painel e tela cheia).

@@ -124,7 +124,6 @@ target_sources(PlayRecDAW PRIVATE
     ui/chain/AddMenu.cpp
     ui/chain/ChainOrder.cpp
     ui/chain/ChainView.cpp
-    ui/fx/FxBands.cpp
     ui/fx/FxEq.cpp
     ui/fx/FxGraphs.cpp
     ui/fx/FxKnob.cpp

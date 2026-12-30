@@ -176,30 +176,20 @@ int main()
     {
         const Spec* geq = specOf(daw::EffectKind::geq10);
         check(geq != nullptr && geq->bandFaders && geq->graph == Graph::eqResponse && geq->controls.size() == 10 && windowRows(*geq) == 1,
-              "EQ gráfico 10: 10 faders em uma linha, com curva");
+              "EQ gráfico 10: 10 bandas, com curva");
         check(geq != nullptr && geq->controls[0].key == std::string("b1-gain") && geq->controls[9].key == std::string("b10-gain") &&
                   geq->controls[5].shortLabel == std::string("1 k") && geq->controls[9].shortLabel == std::string("16 k"),
               "EQ gráfico 10: chaves bN-gain e nomes das bandas");
         check(geq != nullptr && geq->controls[0].unit == Unit::db && near(geq->controls[0].min, -12.0) &&
                   near(geq->controls[0].max, 12.0) && near(geq->controls[0].def, 0.0) && near(geq->controls[0].preset, 0.0),
               "EQ gráfico 10: -12 a 12 dB, padrão 0");
-        check(near(faderGain(0.0, 24.0, 240.0, false), -2.4) && near(faderGain(0.0, 24.0, 240.0, true), -0.36),
-              "fader: a trilha vale 24 dB; Shift é fino");
-        check(near(faderGain(10.0, -120.0, 240.0, false), 12.0) && near(faderGain(-10.0, 120.0, 240.0, false), -12.0) &&
-                  near(faderGain(3.0, 5.0, 0.0, false), 3.0),
-              "fader limitado a ±12 dB; sem altura não muda");
-        check(near(faderStep(0.0, 1), 0.5) && near(faderStep(-0.25, -1), -0.75) && near(faderStep(12.0, 1), 12.0),
-              "setas: passo de 0,5 dB, limitado");
     }
 
     {
         const Spec* g15 = specOf(daw::EffectKind::geq15);
         const Spec* g31 = specOf(daw::EffectKind::geq31);
-        check(g15 != nullptr && g15->controls.size() == 15 && faderRows(*g15, false) == 1 && windowColumns(*g15) == 15,
-              "EQ gráfico 15: 15 faders, uma linha na peça");
-        check(g31 != nullptr && g31->controls.size() == 31 && windowRows(*g31) == 1 && faderRows(*g31, true) == 1 &&
-                  faderRows(*g31, false) == 2,
-              "EQ gráfico 31: uma linha na janela, duas na peça");
+        check(g15 != nullptr && g15->controls.size() == 15 && g31 != nullptr && g31->controls.size() == 31,
+              "EQ gráfico 15 e 31: um ganho por banda");
         check(g31 != nullptr && g31->controls[0].shortLabel == std::string("20") && g31->controls[2].shortLabel == std::string("31,5") &&
                   g31->controls[30].shortLabel == std::string("20 k") && g31->controls[30].label == std::string("20 kHz") &&
                   g31->controls[30].key == std::string("b31-gain"),
@@ -207,7 +197,17 @@ int main()
         check(bandShortName(1250.0) == "1,25 k" && bandShortName(12500.0) == "12,5 k" && bandShortName(100.0) == "100" &&
                   bandShortName(31.5) == "31,5" && bandShortName(16000.0) == "16 k",
               "nomes curtos: vírgula, sem zeros sobrando");
-        check(faderRows(*specOf(daw::EffectKind::geq10), false) == 1, "EQ gráfico 10 cabe em uma linha");
+    }
+
+    {
+        AbCompare ab;
+        const std::map<std::string, double> first{{"b1-gain", 3.0}, {"out", -1.0}};
+        const std::map<std::string, double> second{{"b1-gain", -6.0}, {"out", 0.0}};
+        check(ab.swap(first) == first && ab.active == 1, "A/B: B nasce igual a A");
+        check(ab.swap(second) == first && ab.active == 0, "A/B: voltar para A devolve o que era A");
+        check(ab.swap(first) == second && ab.active == 1, "A/B: B guardou o ajuste feito nele");
+        ab.copyToOther(second);
+        check(ab.swap(second) == second && ab.active == 0, "A/B: copiar deixa os dois lados iguais");
     }
 
     check(irReason("IR silencioso (todas as amostras são zero)") == "IR silencioso (todas as amostras são zero)." &&

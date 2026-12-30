@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -45,7 +46,7 @@ struct Spec {
     bool figureButtons = false;     // janela: botões Figura / ms no tempo (controle "length")
     bool typeButtons = false;       // janela: botões Overdrive / Distortion (controle "type", não é giratório)
     bool bandButtons = false;       // EQ 8: curva com pontos, banda escolhida à esquerda e fileira de bandas
-    bool bandFaders = false;        // EQ gráfico: um fader de ganho por banda (FxBands), em vez de botões
+    bool bandFaders = false;        // EQ gráfico: pontos na curva e fileira de bandas, só ganho
 };
 
 // Linhas e colunas dos botões na janela.
@@ -285,27 +286,22 @@ inline const Control& outputControl()
     return control;
 }
 
-// Faders do EQ gráfico: a janela usa uma linha; a peça parte em duas quando há mais de 15 bandas.
-inline int faderRows(const Spec& spec, bool window)
-{
-    return !window && spec.controls.size() > 15 ? 2 : 1;
-}
+// Comparação A/B de um EQ: o lado ativo é o que está no motor; `other` guarda o outro (vazio = ainda igual).
+struct AbCompare {
+    int active = 0;  // 0 = A, 1 = B
+    std::map<std::string, double> other;
 
-// Fader de ganho: a trilha inteira vale 24 dB (de +12 a -12). dy = pixels arrastados para baixo; fine = Shift.
-inline double faderGain(double start, double dy, double trackHeight, bool fine)
-{
-    if (trackHeight <= 0.0) {
-        return start;
+    // Troca de lado: recebe os valores atuais e devolve os que devem ir para o motor.
+    std::map<std::string, double> swap(const std::map<std::string, double>& current)
+    {
+        auto next = other.empty() ? current : other;
+        other = current;
+        active = 1 - active;
+        return next;
     }
-    const double m = fine ? 0.15 : 1.0;
-    return std::clamp(start - dy / trackHeight * 24.0 * m, -12.0, 12.0);
-}
 
-// Seta sobre um fader: 0,5 dB por passo (dir = +1 sobe, -1 desce).
-inline double faderStep(double gain, int dir)
-{
-    return std::clamp(gain + 0.5 * dir, -12.0, 12.0);
-}
+    void copyToOther(const std::map<std::string, double>& current) { other = current; }
+};
 
 // Curva de resposta dos EQs: 150 frequências em log de 20 Hz a 20 kHz; eixo de dB de +16 (em cima) a -16 (embaixo).
 inline constexpr std::size_t kEqPoints = 150;

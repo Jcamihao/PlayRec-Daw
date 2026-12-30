@@ -1,4 +1,4 @@
-// Parte do FxView que trata a curva dos EQs: pontos arrastáveis, fileira de bandas do EQ 8 e menu da banda.
+// Parte do FxView que trata a curva dos EQs: pontos arrastáveis, fileira de bandas, menu da banda e A/B.
 #include "ui/fx/FxView.h"
 
 #include "engine/Backend.h"
@@ -7,6 +7,7 @@
 #include "ui/timeline/TimelineDraw.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace daw::ui {
 namespace {
@@ -45,23 +46,28 @@ int FxView::eqBands() const
         case EffectKind::eq3: return 3;
         case EffectKind::eq5: return 5;
         case EffectKind::eq8: return fx::kEqBands;
+        case EffectKind::geq10: return 10;
+        case EffectKind::geq15: return 15;
+        case EffectKind::geq31: return 31;
         default: return 0;
     }
 }
 
 juce::Rectangle<float> FxView::eqArea() const
 {
-    if (spec_.bandButtons) {
+    if (bandRow()) {
         const float top = window_ ? 67.0f : 30.0f;
-        const float x = (window_ ? 9.0f : 3.0f) + kColumnW + kGap;
-        return {x, top, window_ ? static_cast<float>(getWidth()) - x - 9.0f - 75.0f : 600.0f, window_ ? 204.0f : 142.0f};
+        const float column = spec_.bandButtons ? kColumnW + kGap : 0.0f;  // gráficos não têm os botões à esquerda
+        const float x = (window_ ? 9.0f : 3.0f) + column;
+        const float cardW = 600.0f + (spec_.bandButtons ? 0.0f : kColumnW + kGap);
+        return {x, top, window_ ? static_cast<float>(getWidth()) - x - 9.0f - 75.0f : cardW, window_ ? 204.0f : 142.0f};
     }
     return window_ ? juce::Rectangle<float>{9.0f, 67.0f, 702.0f, 204.0f} : juce::Rectangle<float>{3.0f, 30.0f, 236.0f, 195.0f};
 }
 
 juce::Point<float> FxView::eqNode(int band) const
 {
-    const auto plot = fxgraph::eqPlot(eqArea(), !window_, spec_.bandButtons);
+    const auto plot = fxgraph::eqPlot(eqArea(), !window_, bandRow());
     const auto i = static_cast<std::size_t>(band);
     const double freq = spec_.kind == EffectKind::eq3 ? fx::eq3PointFreq(band, points_[0].freq, points_[2].freq) : points_[i].freq;
     const double gain = !spec_.bandButtons || bandHasGain(bands_[i].type) ? points_[i].gain : 0.0;
@@ -72,28 +78,33 @@ juce::Point<float> FxView::eqNode(int band) const
 
 int FxView::eqNodeAt(juce::Point<float> p) const
 {
-    // o escolhido está por cima
-    if (spec_.bandButtons && eqNode(bandSel_).getDistanceFrom(p) <= kHit) {
+    // o escolhido está por cima; entre os outros, o mais perto (31 bandas se sobrepõem)
+    if (bandRow() && eqNode(bandSel_).getDistanceFrom(p) <= kNode / 2.0f) {
         return bandSel_;
     }
-    for (int b = eqBands() - 1; b >= 0; --b) {
-        if (eqNode(b).getDistanceFrom(p) <= kHit) {
-            return b;
+    int best = -1;
+    float distance = kHit;
+    for (int b = 0; b < eqBands(); ++b) {
+        if (const float d = eqNode(b).getDistanceFrom(p); d <= distance) {
+            best = b;
+            distance = d;
         }
     }
-    return -1;
+    return best;
 }
 
 juce::Rectangle<float> FxView::bandCell(int band) const
 {
     const auto area = eqArea();
-    const float width = (area.getWidth() - kGap * (fx::kEqBands - 1)) / fx::kEqBands;
-    return {area.getX() + static_cast<float>(band) * (width + kGap), area.getBottom() + kGap, width, kBandRowH};
+    const int count = eqBands();
+    const float gap = count > fx::kEqBands ? 1.0f : kGap;
+    const float width = (area.getWidth() - gap * static_cast<float>(count - 1)) / static_cast<float>(count);
+    return {area.getX() + static_cast<float>(band) * (width + gap), area.getBottom() + kGap, width, kBandRowH};
 }
 
 int FxView::bandCellAt(juce::Point<float> p) const
 {
-    for (int b = 0; spec_.bandButtons && b < fx::kEqBands; ++b) {
+    for (int b = 0; bandRow() && b < eqBands(); ++b) {
         if (bandCell(b).contains(p)) {
             return b;
         }
@@ -103,9 +114,16 @@ int FxView::bandCellAt(juce::Point<float> p) const
 
 void FxView::layoutEq8()
 {
-    // à esquerda só os três botões da banda escolhida: ganho, frequência e Q
+    // à esquerda só os três botões da banda escolhida: ganho, frequência e Q. À direita, a Saída.
     const auto area = eqArea();
     const float cell = (area.getHeight() + kGap + kBandRowH - 2.0f * kGap) / 3.0f;
+    outKnob_->setBounds(juce::Rectangle<float>{area.getRight() + kGap, area.getY(), kColumnW, cell}.toNearestInt());
+    if (spec_.bandFaders) {
+        for (auto& knob : knobs_) {
+            knob->setVisible(false);  // no gráfico os botões são só o dado: o ponto é quem aparece
+        }
+        return;
+    }
     for (std::size_t i = 0; i < knobs_.size(); ++i) {
         const int row = static_cast<int>(i) / fx::kEqBands;
         const bool shown = static_cast<int>(i) % fx::kEqBands == bandSel_;
@@ -116,7 +134,6 @@ void FxView::layoutEq8()
         }
     }
     knobs_[static_cast<std::size_t>(bandSel_)]->setDead(!bandHasGain(bands_[static_cast<std::size_t>(bandSel_)].type));
-    outKnob_->setBounds(juce::Rectangle<float>{area.getRight() + kGap, area.getY(), kColumnW, cell}.toNearestInt());
 }
 
 void FxView::readEq()
@@ -166,23 +183,24 @@ void FxView::paintEqNodes(juce::Graphics& g) const
     }
     const auto node = [this, &g](int b) {
         const auto i = static_cast<std::size_t>(b);
-        const auto circle = juce::Rectangle<float>{kNode, kNode}.withCentre(eqNode(b));
+        const float size = eqBands() > 10 ? 15.0f : kNode;
+        const auto circle = juce::Rectangle<float>{size, size}.withCentre(eqNode(b));
         const bool live = bands_[i].on;
-        const bool selected = (spec_.bandButtons && b == bandSel_) || (eqDragging_ == EqDrag::node && b == eqDragBand_);
+        const bool selected = (bandRow() && b == bandSel_) || (eqDragging_ == EqDrag::node && b == eqDragBand_);
         const char* fill = !live ? "visor" : (!on_ ? "controle-ativo" : (selected ? "texto" : "lampada"));
         const char* ink = !live ? "texto-apoio" : (!on_ ? "texto" : (selected ? "texto-inverso" : "visor"));
         g.setColour(token(fill));
         g.fillEllipse(circle);
         g.setColour(token(!live ? "texto-apoio" : (selected ? "texto" : "visor")));
         g.drawEllipse(circle.reduced(1.0f), 2.0f);
-        draw::drawText(g, juce::String{b + 1}, circle, fonts::text(11.0f, 700), token(ink), juce::Justification::centred);
+        draw::drawText(g, juce::String{b + 1}, circle, fonts::text(size < kNode ? 9.0f : 11.0f, 700), token(ink), juce::Justification::centred);
     };
     for (int b = 0; b < eqBands(); ++b) {
-        if (!spec_.bandButtons || b != bandSel_) {
+        if (!bandRow() || b != bandSel_) {
             node(b);
         }
     }
-    if (spec_.bandButtons) {
+    if (bandRow()) {
         node(bandSel_);
     }
     // balão do arrasto: ganho (ou Q nos cortes) e frequência
@@ -206,7 +224,7 @@ void FxView::paintEqNodes(juce::Graphics& g) const
 
 void FxView::paintBands(juce::Graphics& g) const
 {
-    for (int b = 0; b < fx::kEqBands; ++b) {
+    for (int b = 0; b < eqBands(); ++b) {
         const auto i = static_cast<std::size_t>(b);
         const auto cell = bandCell(b);
         const bool selected = b == bandSel_;
@@ -216,6 +234,34 @@ void FxView::paintBands(juce::Graphics& g) const
         if (selected) {
             g.setColour(token(on_ ? "lampada" : "texto-apoio"));
             g.fillRect(cell.withTop(cell.getBottom() - 2.0f));
+        }
+        if (spec_.bandFaders) {
+            // número, barra do ganho a partir do meio e, quando cabe, o valor
+            const float size = std::min(16.0f, cell.getWidth() - 2.0f);
+            const juce::Rectangle<float> dot{cell.getCentreX() - size / 2.0f, cell.getY() + 3.0f, size, size};
+            g.setColour(token(on_ ? "lampada" : "controle-pressionado"));
+            g.fillEllipse(dot);
+            draw::drawText(g, juce::String{b + 1}, dot, fonts::text(size < 16.0f ? 9.0f : 11.0f, 700),
+                           token(on_ ? "visor" : "texto"), juce::Justification::centred);
+            const bool values = eqBands() <= 15;
+            const float top = cell.getY() + 23.0f;
+            const float height = values ? 11.0f : 22.0f;
+            const float middle = top + height / 2.0f;
+            g.setColour(token("visor"));
+            g.fillRect(cell.getCentreX() - 4.0f, top, 8.0f, height);
+            const auto length = static_cast<float>(points_[i].gain / 12.0) * height / 2.0f;
+            g.setColour(token(on_ ? "lampada" : "texto-desabilitado"));
+            g.fillRect(juce::Rectangle<float>::leftTopRightBottom(cell.getCentreX() - 4.0f, std::min(middle, middle - length),
+                                                                  cell.getCentreX() + 4.0f, std::max(middle, middle - length)));
+            g.setColour(token("texto-apoio"));
+            g.fillRect(cell.getCentreX() - 5.0f, middle - 0.5f, 10.0f, 1.0f);
+            if (values) {
+                draw::drawText(g, utf8(fx::format(fx::Unit::db, points_[i].gain, true)),
+                               cell.withTrimmedTop(35.0f).withTrimmedBottom(2.0f), fonts::text(10.0f, 600),
+                               token(!live ? "texto-apoio" : (selected ? "texto" : "visor-texto")),
+                               juce::Justification::centred);
+            }
+            continue;
         }
         // em cima: número (liga e desliga) e tipo (abre a lista)
         const auto top = cell.withHeight(25.0f);
@@ -247,7 +293,7 @@ void FxView::paintBands(juce::Graphics& g) const
 
 void FxView::selectBand(int band)
 {
-    if (spec_.bandButtons && band != bandSel_) {
+    if (bandRow() && band != bandSel_) {
         bandSel_ = band;
         layoutEq8();
         repaint();
@@ -269,7 +315,7 @@ bool FxView::eqMouseDown(const juce::MouseEvent& e)
         showBandMenu(band);
         return true;
     }
-    if (cell >= 0 && e.position.y < bandCell(cell).getCentreY()) {
+    if (spec_.bandButtons && cell >= 0 && e.position.y < bandCell(cell).getCentreY()) {
         if (e.position.x < bandCell(cell).getX() + 24.0f) {
             setEq(band, "on", bands_[static_cast<std::size_t>(band)].on ? 0.0 : 1.0, false);
             changed();
@@ -306,7 +352,7 @@ void FxView::mouseUp(const juce::MouseEvent& e)
 void FxView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     const int band = eqBands() > 0 ? eqNodeAt(e.position) : -1;
-    if (band < 0) {
+    if (band < 0 || spec_.bandFaders) {  // o Q dos gráficos é fixo no motor
         juce::Component::mouseWheelMove(e, wheel);  // rola a cadeia
         return;
     }
@@ -344,7 +390,7 @@ void FxView::showBandMenu(int band)
 {
     const auto i = static_cast<std::size_t>(band);
     juce::PopupMenu menu;
-    menu.addSectionHeader("Banda " + juce::String{band + 1});
+    menu.addSectionHeader("Banda " + juce::String{band + 1} + ", " + utf8(fx::format(fx::Unit::hz, points_[i].freq)));
     if (spec_.bandButtons) {
         for (const int type : kTypeOrder) {
             menu.addItem(10 + type, juce::String::fromUTF8(fx::eq8TypeName(type)), true, bands_[i].type == type);
@@ -357,7 +403,9 @@ void FxView::showBandMenu(int band)
         }
         menu.addSeparator();
     }
-    menu.addItem(1, bands_[i].on ? "Desligar banda" : "Ligar banda");
+    if (!spec_.bandFaders) {  // o motor não liga e desliga banda dos gráficos
+        menu.addItem(1, bands_[i].on ? "Desligar banda" : "Ligar banda");
+    }
     menu.addItem(2, "Zerar ganho", !spec_.bandButtons || bandHasGain(bands_[i].type));
     menu.showMenuAsync({}, [safe = juce::Component::SafePointer<FxView>(this), band](int id) {
         if (safe == nullptr || id == 0) {
@@ -374,5 +422,90 @@ void FxView::showBandMenu(int band)
         }
         safe->changed();
     });
+}
+
+fx::AbCompare& FxView::compare() const
+{
+    // dura a sessão, por projeto e efeito: a peça e a janela do mesmo efeito enxergam o mesmo A/B
+    static std::map<std::pair<std::string, Id>, fx::AbCompare> sides;
+    const auto path = backend_.project().path();
+    return sides[{path.ok() ? path.value().string() : std::string{}, effect_}];
+}
+
+std::map<std::string, double> FxView::values() const
+{
+    std::map<std::string, double> out;
+    if (const auto params = backend_.effects().params(effect_); params.ok()) {
+        for (const auto& info : params.value()) {
+            out[info.key] = info.value;
+        }
+    }
+    return out;
+}
+
+void FxView::write(const std::map<std::string, double>& wanted)
+{
+    const auto current = values();
+    bool continuing = false;
+    for (const auto& [key, value] : wanted) {
+        const auto found = current.find(key);
+        if (found == current.end() || found->second == value) {
+            continue;
+        }
+        const auto status = backend_.effects().setParam(effect_, key, value, continuing);
+        if (!status.ok() && onStatus) {
+            onStatus(status);
+        }
+        continuing = continuing || status.ok();
+    }
+    refresh();
+    changed();
+}
+
+void FxView::paintCompare(juce::Graphics& g) const
+{
+    const auto a = areas();
+    const int active = compare().active;
+    const auto button = [&g](juce::Rectangle<float> r, const juce::String& text, bool lit) {
+        if (r.isEmpty()) {
+            return;
+        }
+        g.setColour(token(lit ? "ligado" : "controle"));
+        g.fillRoundedRectangle(r, 2.0f);
+        if (lit) {
+            g.setColour(token("lampada"));
+            g.fillRect(r.withTop(r.getBottom() - 2.0f));
+        }
+        draw::drawText(g, text, r, fonts::text(12.0f, 700), token(lit ? "ligado-texto" : "texto"), juce::Justification::centred);
+    };
+    button(a.sideA, "A", active == 0);
+    button(a.sideB, "B", active == 1);
+    button(a.copy, active == 0 ? "Copiar para B" : "Copiar para A", false);
+    button(a.zero, window_ ? "Zerar tudo" : "Zerar", false);
+}
+
+bool FxView::compareClick(juce::Point<float> p)
+{
+    const auto a = areas();
+    if (a.sideA.contains(p) || a.sideB.contains(p)) {
+        if ((a.sideB.contains(p) ? 1 : 0) != compare().active) {
+            write(compare().swap(values()));
+            repaint();
+        }
+        return true;
+    }
+    if (a.copy.contains(p)) {
+        compare().copyToOther(values());
+        return true;
+    }
+    if (a.zero.contains(p)) {
+        std::map<std::string, double> flat{{"out", 0.0}};
+        for (int b = 0; b < eqBands(); ++b) {
+            flat[fx::bandKey(b, "gain")] = 0.0;
+        }
+        write(flat);
+        return true;
+    }
+    return false;
 }
 }  // namespace daw::ui

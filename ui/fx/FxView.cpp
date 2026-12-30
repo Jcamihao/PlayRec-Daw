@@ -12,9 +12,6 @@
 namespace daw::ui {
 namespace {
 constexpr int kWindowWidth = 720;
-constexpr int kCardFaderW = 360;  // peça do EQ gráfico: faders, em uma ou duas linhas
-constexpr int kFaderH = 150;      // janela do EQ gráfico: faders embaixo da curva
-constexpr int kGeqWindowH = 472;  // curva (204), faders e dica
 constexpr int kOutputW = 75;           // coluna do botão "Saída" (72 + folga)
 constexpr int kEq8CardW = 681;         // 72 da banda escolhida + 600 de curva
 constexpr float kEq8WindowH = 361.0f;  // cabeçalho, curva, fileira de bandas e dica
@@ -115,13 +112,13 @@ FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
         knobs_.push_back(std::move(knob));
     }
     if (spec.bandFaders) {
-        faders_ = std::make_unique<FxBands>(spec.controls.size(), fx::faderRows(spec, window));
-        faders_->onSet = [this](int band, double shown, bool continuing) {
-            knobs_[static_cast<std::size_t>(band)]->setValue(shown);  // o botão escondido segue o fader
-            set(band, shown, continuing);
-        };
-        faders_->onGestureEnd = [this] { changed(); };
-        addAndMakeVisible(*faders_);
+        // o motor só tem o ganho por banda: a frequência vem da lista fixa
+        const auto& freqs = spec.kind == EffectKind::geq10   ? fx::geq10Freqs()
+                            : spec.kind == EffectKind::geq15 ? fx::geq15Freqs()
+                                                             : fx::geq31Freqs();
+        for (std::size_t b = 0; b < freqs.size(); ++b) {
+            points_[b].freq = freqs[b];
+        }
     }
     if (spec.bandButtons || spec.bandFaders) {
         outKnob_ = std::make_unique<FxKnob>(fx::outputControl(), false);
@@ -145,11 +142,8 @@ int FxView::preferredWidth() const
     if (window_) {
         return kWindowWidth;
     }
-    if (spec_.bandButtons) {
+    if (bandRow()) {
         return kEq8CardW + kOutputW;
-    }
-    if (spec_.bandFaders) {
-        return 3 + kCardGraphW + 3 + kCardFaderW + 3 + kOutputW;
     }
     const int cells = shownCount(spec_) + (spec_.meter ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
@@ -163,11 +157,8 @@ int FxView::preferredHeight() const
     if (!window_) {
         return kCardHeight;
     }
-    if (spec_.bandButtons) {
+    if (bandRow()) {
         return static_cast<int>(kEq8WindowH);
-    }
-    if (spec_.bandFaders) {
-        return kGeqWindowH;
     }
     return figureTop(spec_) - kKnobGap + kWindowFoot + (spec_.figureButtons ? kFigureH : 0);
 }
@@ -209,11 +200,6 @@ bool FxView::refresh()
         }
         if (info.key == "type") {
             driveType_ = static_cast<int>(info.value + 0.5);
-        }
-    }
-    if (faders_) {
-        for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
-            faders_->setValue(static_cast<int>(i), knobs_[i]->value());
         }
     }
     if (spec_.graph == fx::Graph::eqResponse) {
@@ -259,9 +245,6 @@ void FxView::timerCallback()
     }
     for (auto& knob : knobs_) {
         knob->setOn(on_);
-    }
-    if (faders_) {
-        faders_->setOn(on_);
     }
     if (outKnob_) {
         outKnob_->setOn(on_);
@@ -315,7 +298,7 @@ void FxView::apply(bool preset)
     }
     if (spec_.bandButtons) {
         applyBandSettings(backend_, effect_, preset, true);
-    } else if (eqBands() > 0) {
+    } else if (eqBands() > 0 && !spec_.bandFaders) {
         // EQ 3 e 5: Q (roda) e liga (menu do ponto) voltam ao de fábrica
         for (int b = 0; b < eqBands(); ++b) {
             backend_.effects().setParam(effect_, fx::bandKey(b, "q"), fx::eqDefaultQ(b, eqBands()), true);
@@ -347,7 +330,7 @@ bool FxView::matches(bool preset) const
                 return false;
             }
         }
-    } else {
+    } else if (!spec_.bandFaders) {
         for (int b = 0; b < eqBands(); ++b) {
             const auto i = static_cast<std::size_t>(b);
             if (!bands_[i].on || std::abs(points_[i].q - fx::eqDefaultQ(b, eqBands())) > 0.01) {
@@ -372,9 +355,6 @@ void FxView::toggle()
         on_ = !on_;
         for (auto& knob : knobs_) {
             knob->setOn(on_);
-        }
-        if (faders_) {
-            faders_->setOn(on_);
         }
         if (outKnob_) {
             outKnob_->setOn(on_);
@@ -442,6 +422,12 @@ FxView::Areas FxView::areas() const
         a.preset = {157.0f, 37.0f, 208.0f, 24.0f};
         a.next = {371.0f, 37.0f, 26.0f, 24.0f};
         a.menu = {w - 37.0f, 37.0f, 28.0f, 24.0f};
+        if (bandRow()) {
+            a.sideA = {406.0f, 37.0f, 28.0f, 24.0f};
+            a.sideB = {437.0f, 37.0f, 28.0f, 24.0f};
+            a.copy = {471.0f, 37.0f, 104.0f, 24.0f};
+            a.zero = {w - 37.0f - 6.0f - 88.0f, 37.0f, 88.0f, 24.0f};
+        }
     } else {
         a.header = {0.0f, 0.0f, w, kCardHeader};
         a.power = {4.0f, 3.0f, 20.0f, 21.0f};
@@ -449,6 +435,12 @@ FxView::Areas FxView::areas() const
         a.preset = {30.0f + nameW + 8.0f, 3.0f, 84.0f, 21.0f};  // preferredWidth garante o espaço até os ícones
         a.menu = {w - 26.0f, 3.0f, 22.0f, 21.0f};
         a.openWindow = {w - 52.0f, 3.0f, 22.0f, 21.0f};
+        if (bandRow()) {  // coluna da direita, embaixo da Saída
+            const float x = eqArea().getRight() + 3.0f;
+            a.sideA = {x, 96.0f, 34.0f, 24.0f};
+            a.sideB = {x + 38.0f, 96.0f, 34.0f, 24.0f};
+            a.zero = {x, 124.0f, 72.0f, 24.0f};
+        }
     }
     return a;
 }
@@ -525,8 +517,9 @@ void FxView::paint(juce::Graphics& g)
         else if (spec_.graph == fx::Graph::file) {
             paintFile(g);
         } else if (spec_.graph == fx::Graph::eqResponse) {
-            fxgraph::eqResponseCurve(g, eqArea(), response_, on_, false, spec_.bandButtons);
-            if (spec_.bandButtons) {
+            fxgraph::eqResponseCurve(g, eqArea(), response_, on_, false, bandRow());
+            if (bandRow()) {
+                paintCompare(g);
                 paintBands(g);
             }
             paintEqNodes(g);
@@ -539,7 +532,8 @@ void FxView::paint(juce::Graphics& g)
         }
         draw::drawText(g,
                        spec_.bandFaders
-                           ? utf8("Arraste a banda para cima ou para baixo. Shift: fino. Duplo clique: 0 dB. Setas: 0,5 dB.")
+                           ? utf8("Arraste o ponto ou a banda para cima e para baixo. Shift: fino. Duplo clique: 0 dB. "
+                                  "Bot\xc3\xa3o direito: menu.")
                            : eqBands() > 0
                            ? utf8("Arraste o ponto. Shift: fino. Roda: Q. Duplo clique: ganho em 0 dB. Bot\xc3\xa3o direito: op\xc3\xa7\xc3\xb5" "es da banda.")
                            : utf8("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: volta ao padr\xc3\xa3o."),
@@ -579,8 +573,9 @@ void FxView::paint(juce::Graphics& g)
         paintFile(g);
     }
     if (spec_.graph == fx::Graph::eqResponse) {
-        fxgraph::eqResponseCurve(g, eqArea(), response_, on_, true, spec_.bandButtons);
-        if (spec_.bandButtons) {
+        fxgraph::eqResponseCurve(g, eqArea(), response_, on_, true, bandRow());
+        if (bandRow()) {
+            paintCompare(g);
             paintBands(g);
         }
         paintEqNodes(g);
@@ -947,20 +942,7 @@ void FxView::filesDropped(const juce::StringArray& files, int, int)
 
 void FxView::resized()
 {
-    if (spec_.bandFaders) {
-        for (auto& knob : knobs_) {
-            knob->setVisible(false);  // os botões são só o dado: o fader é quem aparece
-        }
-        if (window_) {
-            faders_->setBounds(9, kGraphTop, kWindowWidth - 18 - kOutputW, kFaderH);
-            outKnob_->setBounds(kWindowWidth - 9 - 72, kGraphTop, 72, kCellH);
-        } else {
-            faders_->setBounds(3 + kCardGraphW + 3, 30, kCardFaderW, 195);
-            outKnob_->setBounds(getWidth() - 75, 30, 72, kCellH);
-        }
-        return;
-    }
-    if (spec_.bandButtons) {
+    if (bandRow()) {
         layoutEq8();
         return;
     }
@@ -1019,6 +1001,8 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         // botão Figura / ms tratado
     } else if (window_ && spec_.typeButtons && typeClick(p)) {
         // botão Overdrive / Distortion tratado
+    } else if (compareClick(p)) {
+        // A/B, copiar ou zerar
     } else if (eqBands() > 0 && eqMouseDown(e)) {
         // ponto da curva ou célula de banda
     } else if (spec_.graph == fx::Graph::file && fileClick(p)) {
@@ -1060,14 +1044,14 @@ void FxView::mouseDrag(const juce::MouseEvent& e)
             setEq(eqDragBand_, hasGain ? "gain" : "freq", fx::fromNorm(control, norm), continuing);
             return;
         }
-        const auto plot = fxgraph::eqPlot(eqArea(), !window_, spec_.bandButtons);
+        const auto plot = fxgraph::eqPlot(eqArea(), !window_, bandRow());
         const auto to = fx::eqDrag(eqStart_, e.getDistanceFromDragStartX() / plot.getWidth(),
                                    e.getDistanceFromDragStartY() / plot.getHeight(), fine);
         if (hasGain) {
             setEq(eqDragBand_, "gain", to.gain, continuing);
             continuing = true;
         }
-        if (spec_.kind != EffectKind::eq3) {  // os pontos do EQ 3 só sobem e descem
+        if (spec_.kind != EffectKind::eq3 && !spec_.bandFaders) {  // EQ 3 e gráficos: só sobem e descem
             setEq(eqDragBand_, "freq", to.freq, continuing);
         }
         return;
@@ -1086,7 +1070,7 @@ void FxView::mouseDoubleClick(const juce::MouseEvent& e)
         changed();
         return;
     }
-    if (const int cell = bandCellAt(e.position); cell >= 0 && e.position.y > bandCell(cell).getCentreY()) {
+    if (const int cell = bandCellAt(e.position); cell >= 0 && (spec_.bandFaders || e.position.y > bandCell(cell).getCentreY())) {
         const bool cutFilter = !bandHasGain(bands_[static_cast<std::size_t>(cell)].type);
         const auto& control = spec_.controls[static_cast<std::size_t>(cell + (cutFilter ? fx::kEqBands : 0))];
         setEq(cell, cutFilter ? "freq" : "gain", control.def, false);
