@@ -38,6 +38,11 @@ int main()
     check(near(toEngine(Map::dbToAmp, -40.0), 0.01), "limiar mínimo do motor");
     check(near(toEngine(Map::inverse, 4.0), 0.25), "razão vira inclinação");
     check(near(toEngine(Map::percent, 25.0), 0.25) && near(fromEngine(Map::percent, 0.25), 25.0), "porcento vira fração");
+    check(near(toEngine(Map::dbToPercent, 50.0), 20.0 * std::log10(0.5)), "realimentação 50% vira dB");
+    for (double p : {3.17, 35.0, 52.0, 95.0}) {
+        check(near(fromEngine(Map::dbToPercent, toEngine(Map::dbToPercent, p)), p), "realimentação ida e volta");
+    }
+    check(specOf(daw::EffectKind::delay) != nullptr && specOf(daw::EffectKind::delay)->controls.size() == 3, "delay tem 3 controles");
 
     check(format(Unit::db, -18.0) == "\xe2\x88\x92" "18,0 dB", "dB negativo");
     check(format(Unit::db, 4.0, true) == "+4,0 dB", "dB com sinal");

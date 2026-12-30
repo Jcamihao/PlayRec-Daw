@@ -2,6 +2,15 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S05 delay tela feita (2026-12-30)
+
+- Feito: `Spec` do Delay em `fxSpecs()` (`ui/fx/FxModel.h`): Tempo (ms, log, 1 a 2000), Realimentação (peça "Realim.", `Map::dbToPercent`: motor = 20·log10(% / 100), faixa 3,17 a 95%) e Mistura (`mix-proportion`, % 0 a 100). Sem desenho, 3 botões numa linha na janela, peça em grade 2 colunas. `Map::dbToPercent` novo com teste de ida e volta (`tests/fx_model_test.cpp`).
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test` com o mapa novo); build Windows EXIT=0 (`build-s05.log`); `efeitos-snap.bat` EXIT=0, `fx-delay-cadeia.png` e `fx-delay-janela-1280x720.png` olhados: peça e janela com Tempo 313 ms, Realimentação 35%, Mistura 25%. Nomes de chave conferidos no vendor: `feedback` em dB (min..0) e `mix proportion` (vira `mix-proportion` em `keyOf`).
+- Diferenças do design: o mockup mostra o preset "Eco pontuado" (469 ms / 52% / 30%) e a snapshot mostra "Padrão" (os botões abrem no padrão, mesma situação das fatias anteriores); o motor tem Mistura padrão de 30%, o design pede 25% e a tela mostra 25%; filtro na realimentação fica de fora (D2); botões Figura / ms e modo ms ficam para S06.
+- Não verificado: comparação pixel a pixel com o mockup (sem Chrome no WSL, sem `ref-delay.png`; `Efeito.dc.html` não foi renderizado); o som do delay (proibido: dispositivo de áudio); clique, arrasto e digitação no app aberto; se o motor de fato guarda 3,17 a 95% sem clamp (conferido só no código do vendor).
+- README: não tem seção de fatias, não foi alterado.
+- Próximo: S06 (delay: botões Figura / ms).
+
 ## feat/telas-efeitos: S04 reverb tela feita (2026-12-30)
 
 - Feito: `Spec` do Reverb em `fxSpecs()` (`ui/fx/FxModel.h`): Tamanho, Amortecimento (curto "Amortec."), Largura e Mistura, todos em % (`Map::percent`, motor = mostrado / 100). Peça: Tamanho, Amortec., Mistura, Largura (`cardOrder` {0,1,3,2}); janela: os 4 numa linha. Pré-atraso fica de fora (D1), cauda e largura ficam para S04b.
