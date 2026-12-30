@@ -41,6 +41,7 @@ int main(int argc, char* argv[])
     daw::registerStemCommands(registry, backend.stems());
     daw::registerPluginCommands(registry, backend.plugins());
     daw::registerEffectCommands(registry, backend.effects());
+    daw::registerTimbreCommands(registry, backend.timbres());
     daw::registerSessionCommands(registry, backend.session(), backend.transport());
     daw::registerExportCommands(registry, backend.exporter());
 

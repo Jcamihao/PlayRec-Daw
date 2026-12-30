@@ -49,6 +49,11 @@ private:
 class DawEngineBehaviour : public tracktion::EngineBehaviour {
 public:
     bool canScanPluginsOutOfProcess() override { return true; }
+    // Testes sem dispositivo: DAW_NO_AUDIO=1 não abre entrada nem saída de áudio.
+    bool autoInitialiseDeviceManager() override
+    {
+        return juce::SystemStats::getEnvironmentVariable("DAW_NO_AUDIO", {}) != "1";
+    }
 };
 }  // namespace
 
