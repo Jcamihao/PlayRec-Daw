@@ -84,6 +84,8 @@ int main()
     check(daw::copyName("Guitarra", {"Guitarra"}) == "Guitarra 2", "cópia 2");
     check(daw::copyName("Guitarra 2", {"Guitarra", "Guitarra 2"}) == "Guitarra 3", "cópia da cópia");
 
+    check(kPastedBadgeMs == 2500.0, "selo some em 2,5 s");
+
     std::printf(failures == 0 ? "ok\n" : "%d falha(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

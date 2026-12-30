@@ -41,6 +41,8 @@ struct MenuItem {
 };
 
 inline constexpr const char* kRecordingBanner = "Gravando: só dá para copiar";
+// Selos "Colado" e "Nova" (design Faixas): somem sozinhos depois deste tempo.
+inline constexpr double kPastedBadgeMs = 2500.0;
 
 inline std::vector<MenuItem> menuFor(const MenuContext& c)
 {

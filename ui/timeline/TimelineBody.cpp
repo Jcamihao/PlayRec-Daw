@@ -672,8 +672,19 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
 
     drawSvg(g, {shift + 5.0f, top + 14.0f, 11.0f, 11.0f}, 16.0f, 16.0f, kStroke + strokeWidth(2.8f), kChevronDown, ink);
     hits_.push_back({{shift + 4.0f, top + 9.0f, 18.0f, 20.0f}, Act::trackChevron, row.id, 0});
-    drawText(g, row.name, {shift + 26.0f, top + 9.0f, blockW - 31.0f, 20.0f}, fonts::text(13.0f, 700), ink,
-             juce::Justification::centredLeft);
+    // selo "Nova" (design Faixas): ao lado do nome, 15 px, só nas faixas coladas ou duplicadas agora
+    const auto nameFont = fonts::text(13.0f, 700);
+    const float novaW = view_.pastedTrack(row.id) ? fonts::text(11.0f, 700).getStringWidthFloat(juce::String{"Nova"}) + 8.0f : 0.0f;
+    const bool novaShown = novaW > 0.0f && blockW - 31.0f >= novaW + 6.0f;
+    const float nameMax = blockW - 31.0f - (novaShown ? novaW + 6.0f : 0.0f);
+    drawText(g, row.name, {shift + 26.0f, top + 9.0f, nameMax, 20.0f}, nameFont, ink, juce::Justification::centredLeft);
+    if (novaShown) {
+        const float textW = std::min(nameFont.getStringWidthFloat(row.name), nameMax);
+        const juce::Rectangle<float> badge{shift + 26.0f + textW + 6.0f, top + 11.5f, novaW, 15.0f};
+        g.setColour(ink);
+        g.fillRoundedRectangle(badge, 1.0f);
+        drawText(g, juce::String{"Nova"}, badge, fonts::text(11.0f, 700), colourBg, juce::Justification::centred);
+    }
     // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
     const bool expanded = row.mode == 2;
     const float rowB = expanded ? top + height - 27.0f : lines == 3 ? top + 75.0f : top + height - 26.0f;
@@ -904,8 +915,20 @@ void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& c
     g.setColour(clipEdge);
     g.drawRoundedRectangle(box.reduced(1.0f), 3.0f, 2.0f);
     if (compact || boxH > 40.0f) {
-        drawText(g, clip.name, {x0 + 9.0f, boxTop + (compact ? (boxH - 13.2f) * 0.5f : 3.0f), box.getWidth() - 18.0f, 13.2f},
-                 fonts::text(11.0f, 600), clipInk, juce::Justification::centredLeft);
+        // selo "Colado" (design EdClipeColado): à direita do nome, 14 px, 11 px negrito
+        const float nameY = boxTop + (compact ? (boxH - 13.2f) * 0.5f : 3.0f);
+        const bool pasted = view_.pastedClip(clip.id);
+        const float badgeW = pasted ? fonts::text(11.0f, 700).getStringWidthFloat(juce::String{"Colado"}) + 10.0f : 0.0f;
+        const bool badgeShown = pasted && box.getWidth() > badgeW + 40.0f;
+        const float nameW = box.getWidth() - 18.0f - (badgeShown ? badgeW + 6.0f : 0.0f);
+        drawText(g, clip.name, {x0 + 9.0f, nameY, nameW, 13.2f}, fonts::text(11.0f, 600), clipInk,
+                 juce::Justification::centredLeft);
+        if (badgeShown) {
+            const juce::Rectangle<float> badge{box.getRight() - 9.0f - badgeW, nameY + (13.2f - 14.0f) * 0.5f, badgeW, 14.0f};
+            g.setColour(clipInk);
+            g.fillRoundedRectangle(badge, 1.0f);
+            drawText(g, juce::String{"Colado"}, badge, fonts::text(11.0f, 700), clipBg, juce::Justification::centred);
+        }
     }
     if (!compact && boxH > 40.0f) {
         g.setColour(clipInk);

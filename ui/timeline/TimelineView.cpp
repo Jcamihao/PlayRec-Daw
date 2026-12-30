@@ -507,7 +507,14 @@ void TimelineView::timerCallback()
                                    [this](const RowPaint& row) { return row.removing && anims_.count(row.id) == 0; }),
                     rows_.end());
     }
-    if (anims_.empty()) {
+    if (!pastedClips_.empty() || !pastedTracks_.empty()) {
+        if (now >= pastedUntil_) {
+            pastedClips_.clear();
+            pastedTracks_.clear();
+            body_->repaint();
+        }
+    }
+    if (anims_.empty() && pastedClips_.empty() && pastedTracks_.empty()) {
         stopTimer();
     }
     resized();
@@ -1850,6 +1857,7 @@ void TimelineView::applyScene(Scene scene)
         case Scene::editClips:
         case Scene::editEmpty:
         case Scene::editNotice:
+        case Scene::editPasted:
             applyEditScene(scene);
             break;
         default:

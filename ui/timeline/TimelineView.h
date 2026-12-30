@@ -98,7 +98,7 @@ public:
 
     enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, inputMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, editClip, editClips, editEmpty, editNotice };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, editClip, editClips, editEmpty, editNotice, editPasted };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
@@ -124,6 +124,8 @@ public:
     float bodyHeight() const;
     std::optional<Id> selectedRow() const { return selectedRow_; }
     std::optional<Id> selectedClip() const { return selectedClip_; }
+    bool pastedClip(Id clip) const { return pastedClips_.count(clip) > 0; }    // selo "Colado" (2,5 s)
+    bool pastedTrack(Id track) const { return pastedTracks_.count(track) > 0; }  // selo "Nova" (2,5 s)
     void selectRow(Id row, const juce::ModifierKeys& mods);
     void clearSelection();
     // Automação: escolhe o alvo da linha; cria, move e apaga pontos (desfazer no backend).
@@ -202,6 +204,7 @@ public:
     void joinSelection();       // Ctrl+J
     void duplicateSelection();  // Ctrl+D
     void deleteSelection();     // Del
+    void markPasted(const std::vector<Id>& clips, const std::vector<Id>& tracks, double ms = edit::kPastedBadgeMs);  // selos
 
     // Ações da tela
     void addTrack(TrackKind kind);
@@ -306,6 +309,9 @@ private:
     int autoPointIndex_ = -1;
     double autoPointBeats_ = 0.0;  // confere se o índice ainda é o mesmo ponto (desfazer troca a lista)
     std::set<Id> clipMarks_;       // clipes marcados com Ctrl+clique
+    std::set<Id> pastedClips_;     // colados ou duplicados: selo "Colado" até pastedUntil_
+    std::set<Id> pastedTracks_;    // faixas coladas ou duplicadas: selo "Nova"
+    double pastedUntil_ = 0.0;     // ms (contador do juce::Time)
     std::optional<Mark> mark_;
     std::unique_ptr<Notice> notice_;
     std::vector<std::unique_ptr<juce::Component>> overlays_;

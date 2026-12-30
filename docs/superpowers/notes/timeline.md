@@ -56,3 +56,26 @@ Não verificado: mouse e teclado reais, gravação real (bloqueio e aviso), som.
 Ocorrência: as duas primeiras execuções de `teste_edicao.py` e os snapshots anteriores usaram o executável normal, que abre o dispositivo de áudio na partida (sem tocar e sem gravar). As últimas execuções usaram o ajuste temporário descrito no contrato.
 
 Restante: fatias em `.superpowers/sdd/timeline-edicao/contrato.md`.
+
+## Fatia 1: selos "Colado" e "Nova" (2,5 s)
+
+Feito:
+- Colar (clipe e faixa) e duplicar marcam os itens novos (`markPasted`, `ui/timeline/TimelineEdit.cpp`). O timer da tela (60 Hz, só enquanto há selo) apaga tudo depois de `edit::kPastedBadgeMs` (2500 ms, `ui/timeline/EditRules.h`).
+- Clipe colado: selo "Colado" à direita do nome, 14 px, cor do clipe (`paintClip`, `ui/timeline/TimelineBody.cpp`).
+- Faixa colada: selo "Nova" ao lado do nome, 15 px, cor da faixa (`paintTrackHeader`).
+- Cena nova `editPasted` (snapshot `ed-colado`): um clipe e uma faixa com selo fixo, sem expirar.
+- Selo só em colar e duplicar. Dividir e juntar não marcam.
+
+Verificado:
+- `tests/edit_rules_test.cpp` com `g++ -std=c++20 -Wall -Wextra -Werror`: ok, exit 0.
+- Build Windows `build-timeline.bat`: exit 0 (`timeline/build-fatia1.log`).
+- Snapshot `timeline/fatia1/ed-colado.png`: selo "Colado" e "Nova" aparecem.
+- Mockup `EdClipeColado` pelo shim: `timeline/mock-colado.png`. Posição e cor do selo batem.
+- Mockup `EdFaixaColada`: `timeline/mock-faixacolada.png`. A faixa nova não aparece na área visível, então o "Nova" foi conferido só pelo snapshot.
+
+Diferenças que sobraram:
+- Conteúdo do projeto do snapshot é outro (faixas e clipes diferentes), e a fonte do app não é a do mockup.
+- Expiração de 2,5 s conferida só por código (sem tela ao vivo).
+- Se colar de novo antes de 2,5 s, o prazo vale do último colar (ids antigos somem junto).
+
+Ajuste temporário de snapshot: `autoInitialiseDeviceManager() false` no clone, feito e desfeito com rsync. Não commitado.

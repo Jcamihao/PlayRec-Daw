@@ -780,6 +780,7 @@ void MainView::applyPreview(Preview preview)
         case Preview::editClips: central_.timeline().applyScene(TimelineView::Scene::editClips); break;
         case Preview::editEmpty: central_.timeline().applyScene(TimelineView::Scene::editEmpty); break;
         case Preview::editNotice: central_.timeline().applyScene(TimelineView::Scene::editNotice); break;
+        case Preview::editPasted: central_.timeline().applyScene(TimelineView::Scene::editPasted); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;

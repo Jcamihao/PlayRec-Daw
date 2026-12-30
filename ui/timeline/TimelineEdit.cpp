@@ -295,6 +295,16 @@ void TimelineView::cutSelection()
     refresh();
 }
 
+// Selos "Colado" e "Nova": valem até `ms` depois; o timer da tela apaga.
+void TimelineView::markPasted(const std::vector<Id>& clips, const std::vector<Id>& tracks, double ms)
+{
+    pastedClips_.insert(clips.begin(), clips.end());
+    pastedTracks_.insert(tracks.begin(), tracks.end());
+    pastedUntil_ = juce::Time::getMillisecondCounterHiRes() + ms;
+    startTimerHz(60);
+    body_->repaint();
+}
+
 // Os colados ou duplicados ficam escolhidos.
 void TimelineView::chooseClips(const std::vector<Id>& clips)
 {
@@ -340,6 +350,7 @@ void TimelineView::pasteAtMark()
         }
         refresh();
         chooseTracks(pasted.value());
+        markPasted({}, pasted.value());
         viewport_.setViewPosition(0, std::max(0, body_->getHeight() - viewport_.getHeight()));
         return;
     }
@@ -352,6 +363,7 @@ void TimelineView::pasteAtMark()
     const auto pasted = backend_.clipboard().pasteClips(*track, Beats{bars * kBeatsPerBar});
     if (pasted.ok()) {
         chooseClips(pasted.value());
+        markPasted(pasted.value(), {});
     } else if (pasted.error().message == kPasteKindMismatch) {
         showNotice(edit::Notice::wrongKind);
     } else {
@@ -427,8 +439,10 @@ void TimelineView::duplicateSelection()
     if (clips.empty()) {
         refresh();
         chooseTracks(made.value());
+        markPasted({}, made.value());
     } else {
         chooseClips(made.value());
+        markPasted(made.value(), {});
     }
 }
 
@@ -481,6 +495,10 @@ void TimelineView::applyEditScene(Scene scene)
     } else if (scene == Scene::editClips) {
         toggleClipMark(second);
         openContextMenu(edit::MenuCase::clips, first, at);
+    } else if (scene == Scene::editPasted) {
+        // snapshot: selos fixos, sem expirar (mockups EdClipeColado e EdFaixaColada)
+        selectClip(second);
+        markPasted({second}, {other->id}, 1.0e12);
     } else if (scene == Scene::editEmpty) {
         clearSelection();
         setMark(track, gap);
