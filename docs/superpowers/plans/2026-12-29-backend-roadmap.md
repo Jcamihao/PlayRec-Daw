@@ -36,6 +36,14 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 | 29 | Ícone por faixa e por grupo, escolhido pelo usuário, desenhado no bloco de cor do cabeçalho | ícones em `docs/design/mockups/FolhaMusica.dc.html`; salvar no projeto, com desfazer e comando no console; depois do layout da timeline (etapa 1b do plano das telas) | pendente |
 | 30 | Voz ao vivo: uma cadeia para cantar em tempo real com redutor de ruído, autotune, harmonizer (coro natural, preservando o formante, guiado pelo tom ou por acordes MIDI), reverb e presets ("Limpo", "Worship" e os criados pelo usuário) | referência: LOVA (visto pelo dono em 2026-12-30). Redutor de ruído candidato: RNNoise (BSD, conferir antes de embutir). Depende da baixa latência (28) e dos presets (27) | pendente |
 
+### Voz ao vivo (item 30): o que o dono viu no LOVA (2026-12-30)
+
+É uma tela só; a nossa deve ser melhor. Motor de áudio, entrada, saída, buffer e canal de entrada o app já tem.
+
+- Controles: tipo de voz para o afinador (na imagem, "média"; presume-se grave, média ou aguda), tom da música, escala ligada ao tom, andamento (controle deslizante, 90 BPM na imagem), ganho de entrada e volume de saída (começam em 0 dB).
+- Presets de um clique (um clique liga, outro desliga), somáveis: back vocal (soprano, contralto, tenor, baixo); harmonias (duas vozes acima); delay intenso com repetições longas; autotune natural (nota firme, voz natural), moderno (efeito marcado), robótico e trap (o mais pesado).
+- Coral: o dono quer um modo de coro. Referência que ele gosta e vai mandar o link: um plugin chamado algo como "I Am Choir" (nome não confirmado).
+
 Animações (pedido do dono, 2026-12-29): abrir e fechar o navegador, e recolher/expandir, criar e remover faixas na timeline.
 
 Medidores (pedido do dono, 2026-12-29): o fader mostra o valor em dB dele; abaixo do medidor aparecem o nível atual e o maior pico que o canal já atingiu (clicar zera o pico). Vale para todo medidor do app (mixer, cabeçalhos da timeline/arrangement e Session view). Exige leitura de nível no backend (fase 7), que passa a vir antes do mixer.
