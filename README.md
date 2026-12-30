@@ -58,7 +58,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `close` | Fecha o projeto |
 | `play` | Toca |
 | `stop` | Para o transporte e os slots; o próximo `play` toca a timeline |
-| `rec` | Grava nas faixas armadas: áudio pela entrada escolhida com `in`, MIDI pelas entradas ativas (`midiin`). Sem monitoração do áudio por software |
+| `rec` | Grava nas faixas armadas: áudio pela entrada escolhida com `in`, MIDI pelas entradas ativas (`midiin`). Para ouvir a entrada ao vivo, use `track monitor` |
 | `seek <segundos>` | Move a posição |
 | `pos` | Mostra a posição em segundos |
 | `tempo <bpm>` | Define o andamento (20 a 300) |
@@ -72,6 +72,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track move <id> <posição>` | Reordena entre os irmãos do mesmo nível (0 = primeira); não muda de grupo |
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
 | `track in <id> <nome>\|padrao` | Porta de entrada desta faixa: nome de canal da entrada escolhida em `in` (o erro lista as disponíveis; "Input 1"...) ou entrada MIDI (faixas MIDI). Sem escolha: áudio usa a porta padrão e MIDI, todas as ativas. Tem undo |
+| `track monitor <id> off\|auto\|on` | Ouve a entrada da faixa pelo software, passando pelos efeitos dela (padrão `off`). `auto` silencia enquanto toca um clipe de áudio da faixa. Tem undo. Com caixa de som, `on` causa microfonia |
 | `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
 | `group add <nome> <faixa> [faixa...]` | Cria grupo (submix) com as faixas, na ordem atual, na posição da primeira; mostra o id. Faixa já em grupo ou id repetido recusa |
 | `group rm <grupo>` | Desagrupa: as faixas voltam ao nível de cima, na mesma posição e ordem; o grupo some |

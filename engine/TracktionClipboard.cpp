@@ -105,6 +105,7 @@ Status insertTrack(tracktion::Edit& edit, EngineContext& context, const juce::Va
     const auto name = state.getProperty(tracktion::IDs::name).toString();
     state.setProperty(tracktion::IDs::name, name + " (cópia)", nullptr);
     state.setProperty(armedProperty, false, nullptr);
+    state.removeProperty(monitorProperty, nullptr);  // como o armar: a cópia não dobra a entrada ao vivo
     context.beginChange(edit);
     parent.addChild(state, index, &edit.getUndoManager());
     // Mesmo motivo do track add: o nó de slots nasce nesta colagem, não numa leitura posterior.
