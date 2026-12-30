@@ -1,6 +1,7 @@
 #include "engine/Backend.h"
 
 #include "engine/EngineContext.h"
+#include "engine/TracktionClipboard.h"
 #include "engine/TracktionClips.h"
 #include "engine/TracktionDevices.h"
 #include "engine/TracktionExporter.h"
@@ -29,6 +30,7 @@ struct Backend::Impl {
     TracktionMixer mixer{context};
     TracktionLevels levels{context};
     TracktionClips clips{context};
+    TracktionClipboard clipboard{context};
     TracktionNotes notes{context};
     TracktionPlugins plugins{context};
     TracktionSession session{context};
@@ -49,6 +51,7 @@ ITracks& Backend::tracks() { return impl_->tracks; }
 IMixer& Backend::mixer() { return impl_->mixer; }
 ILevels& Backend::levels() { return impl_->levels; }
 IClips& Backend::clips() { return impl_->clips; }
+IClipboard& Backend::clipboard() { return impl_->clipboard; }
 IGroups& Backend::groups() { return impl_->groups; }
 INotes& Backend::notes() { return impl_->notes; }
 IPlugins& Backend::plugins() { return impl_->plugins; }

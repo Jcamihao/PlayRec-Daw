@@ -98,7 +98,8 @@ tracktion::Renderer::Parameters timelineParameters(tracktion::Edit& edit, const 
     return parameters;
 }
 
-Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& file)
+Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& file,
+              const tracktion::Renderer::Parameters& parameters, const juce::String& task)
 {
     const tracktion::Edit::ScopedRenderStatus renderStatus(edit, true);
     auto slotTracks = tracksPlayingSlots(edit);
@@ -106,7 +107,7 @@ Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& f
 
     context.takeWarning();
     // Roda na thread do loop de mensagens, via DawUIBehaviour::runTaskWithProgressBar.
-    const auto rendered = tracktion::Renderer::renderToFile("exportar", timelineParameters(edit, file));
+    const auto rendered = tracktion::Renderer::renderToFile(task, parameters);
     if (rendered.existsAsFile()) {
         return success();
     }
@@ -134,7 +135,28 @@ Status TracktionExporter::exportWav(const std::filesystem::path& path)
         if (edit.getLength() <= tracktion::TimeDuration{}) {
             return Error{"a timeline está vazia"};
         }
-        return render(context_, edit, file);
+        return render(context_, edit, file, timelineParameters(edit, file), "exportar");
     });
+}
+Status renderDryRange(EngineContext& context, tracktion::Edit& edit, tracktion::AudioTrack& track,
+                      tracktion::TimeRange range, const juce::File& file)
+{
+    if (file.exists()) {
+        return Error{"o arquivo já existe"};
+    }
+    const auto sources = checkAudioFilesReady(edit);
+    if (!sources.ok()) {
+        return sources;
+    }
+    auto parameters = timelineParameters(edit, file);
+    parameters.time = range;
+    // toBitSet marcaria todas as faixas: o bit é o índice da faixa na lista de todas as faixas do Edit
+    juce::BigInteger only;
+    only.setBit(tracktion::getAllTracks(edit).indexOf(&track));
+    parameters.tracksToDo = only;
+    // Sem plugins de clipe nem de faixa: o volume e o pan da faixa continuam valendo na reprodução do clipe novo.
+    parameters.usePlugins = false;
+    parameters.useMasterPlugins = false;
+    return render(context, edit, file, parameters, "consolidar");
 }
 }  // namespace daw

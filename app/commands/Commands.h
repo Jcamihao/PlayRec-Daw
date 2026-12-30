@@ -3,6 +3,7 @@
 namespace daw {
 class CommandRegistry;
 class IClips;
+class IClipboard;
 class IDevices;
 class IGroups;
 class IExporter;
@@ -25,6 +26,7 @@ void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
 void registerLevelCommands(CommandRegistry& registry, ILevels& levels, ITracks& tracks);  // "level ls|reset"
 void registerClipCommands(CommandRegistry& registry, IClips& clips);
+void registerClipboardCommands(CommandRegistry& registry, IClipboard& clipboard);  // "copy|cut|paste"
 void registerGroupCommands(CommandRegistry& registry, IGroups& groups);
 void registerTakeCommands(CommandRegistry& registry, ITakes& takes);  // "take ls|use|rename|rm"
 void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& clips);  // "color track|clip"

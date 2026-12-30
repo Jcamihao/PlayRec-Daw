@@ -32,6 +32,14 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+Shift+T` | Cria faixa MIDI vazia |
 | Espaço | Tocar ou parar |
 | `Tab` | Alterna entre Session e Timeline |
+| `M` | Abre ou fecha o mixer em tela cheia |
+| `R` | Grava; `R` de novo para |
+| `Ctrl+G` / `Ctrl+Shift+G` | Agrupa as faixas marcadas (duas ou mais, marcadas com `Ctrl`+clique), desagrupa |
+| `Ctrl+C` | Copia o clipe de áudio selecionado; sem clipe, copia a faixa selecionada (clipes, takes, plugins, cor, volume, pan, entrada) |
+| `Ctrl+X` | Recorta o clipe de áudio selecionado (só clipe de áudio) |
+| `Ctrl+V` | Cola o clipe na agulha, na faixa selecionada; faixa copiada entra abaixo da original |
+| `Ctrl+J` | Junta dois ou mais clipes de áudio marcados (`Ctrl`+clique) da mesma faixa num clipe novo; o vão vira silêncio e os arquivos originais ficam intactos |
+| `Ctrl+E` | Corta o clipe selecionado no ponto em que você clicou nele |
 
 O app abre sempre com um projeto vazio "Sem título"; o primeiro salvar pergunta o nome e leva junto o que foi gravado.
 
@@ -75,6 +83,10 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `clip mv <clipe> <faixa> <início>` | Move o clipe (faixa do mesmo tipo) |
 | `clip split <clipe> <posição>` | Corta o clipe na posição e mostra o id da segunda parte |
 | `clip rm <clipe>` | Apaga o clipe |
+| `clip join <clipe> <clipe> [...]` | Junta clipes de áudio da mesma faixa num clipe novo (arquivo `Consolidado*.wav` na pasta do projeto); os originais saem da timeline e os arquivos ficam no disco. Recusa clipes com take |
+| `copy clip <clipe>` / `copy track <faixa>` | Copia para a área de transferência (clipe de áudio ou faixa) |
+| `cut clip <clipe>` | Recorta um clipe de áudio para a área de transferência |
+| `paste clip <faixa> <início>` / `paste track [faixa]` | Cola o clipe na faixa e posição, ou a faixa abaixo da original (ou da faixa indicada) |
 | `clip ls` | Lista os clipes da timeline e dos slots (com a cena, a cor própria e o take de origem, se houver) |
 | `take ls <faixa>` | Lista os takes da faixa (id, nome, início, duração) e, em " no comp", os trechos que o comp usa |
 | `take use <take> [<início> <duração>]` | Põe no comp o trecho do take (sem intervalo, o take inteiro). Substitui o que houver no intervalo do comp. Intervalo fora do take recusa |

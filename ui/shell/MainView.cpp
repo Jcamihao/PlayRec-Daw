@@ -339,6 +339,20 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         handleAction(timelineView_ ? TransportBar::Action::session : TransportBar::Action::timeline);
         return true;
     }
+    // M abre e fecha o mixer em tela cheia (não enquanto se digita num campo de nome)
+    if (juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode())) == 'M'
+        && !key.getModifiers().isAnyModifierKeyDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        setMixerFull(!mixerFull_);
+        return true;
+    }
+    // R grava; R de novo para (não enquanto se digita num campo de nome)
+    if (juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode())) == 'R'
+        && !key.getModifiers().isAnyModifierKeyDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        handleAction(view_.state == TransportState::recording ? TransportBar::Action::stop : TransportBar::Action::record);
+        return true;
+    }
     // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui (não com o mixer em tela cheia)
     if (!mixerFull_ && timeline.isVisible() && timeline.keyPressed(key)) {
         return true;

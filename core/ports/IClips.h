@@ -20,6 +20,8 @@ public:
     virtual Result<Id> split(Id clip, Beats at) = 0;
     virtual Status remove(Id clip) = 0;
     virtual Status setColour(Id clip, std::optional<Colour> colour) = 0;  // nullopt = padrão
+    // Junta clipes de áudio da mesma faixa num clipe novo (arquivo renderizado; vãos viram silêncio).
+    virtual Result<Id> consolidate(const std::vector<Id>& clips) = 0;
     virtual Result<std::vector<ClipInfo>> list() const = 0;
 };
 }  // namespace daw

@@ -31,6 +31,7 @@ int main(int argc, char* argv[])
     daw::registerMixerCommands(registry, backend.mixer());
     daw::registerLevelCommands(registry, backend.levels(), backend.tracks());
     daw::registerClipCommands(registry, backend.clips());
+    daw::registerClipboardCommands(registry, backend.clipboard());
     daw::registerTakeCommands(registry, backend.takes());
     daw::registerNoteCommands(registry, backend.notes());
     daw::registerPluginCommands(registry, backend.plugins());
