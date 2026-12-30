@@ -66,7 +66,7 @@ private:
     double sampleRate_ = 44100.0;
     double loadedRate_ = 0.0;
     float inGain_ = 1.0f, outGain_ = 1.0f;  // suavizados (linear)
-    std::atomic<float> inDb_{-100.0f};
+    std::atomic<float> inDb_{-100.0f}, outDb_{-100.0f}, gateDb_{0.0f};  // entrada, depois do gate e ganho do gate
     std::atomic<unsigned> blocks_{0};
 };
 }  // namespace daw

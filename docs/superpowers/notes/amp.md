@@ -92,6 +92,12 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - Na aba, sem botão de abrir janela (como no desenho). Pela linha do mixer a janela genérica ainda abre, com o mesmo desenho.
 - Desenho com sinal (entrada e saída no tempo) não foi visto: o snapshot não toca áudio.
 
+## A7: entrada no tempo com o gate
+
+- O medidor do amp passou a dar também o nível depois do gate e o ganho do gate. Desenho e botão "Gate ligado/desligado" na janela (a peça segue com a barra, como no desenho).
+- O botão desliga o gate no mínimo e religa no limiar de antes (ou -50 dB).
+- Cenas `fx-{amp,gate}-sinal-{cadeia,janela}` usam um sinal de exemplo (`FxGlue::demoSignal`): o snapshot não toca áudio.
+
 ## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.

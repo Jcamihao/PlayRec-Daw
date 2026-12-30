@@ -47,6 +47,10 @@ void levelHistory(juce::Graphics& g, juce::Rectangle<float> area, const History&
 void gateLevel(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool open, bool on,
                bool dragging);
 
+// Janela do amp, "Entrada": o sinal no tempo, a saída do gate em cima e o limiar. open = gate aberto agora.
+void ampGate(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double inputDb, double gateDb, bool open,
+             bool on);
+
 // Onda do overdrive (0) ou da distortion (1): tracejado é a entrada (seno), cheio é a saída. drive em dB.
 void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double driveDb, bool on, bool card);
 

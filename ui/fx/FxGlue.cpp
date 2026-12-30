@@ -16,6 +16,9 @@ FxGlue::FxGlue(Backend& backend, Id effect, const fx::Spec& spec, bool window, b
     : backend_(backend), effect_(effect), spec_(spec), window_(window)
 {
     setWantsKeyboardFocus(true);
+    if (demoSignal) {
+        fillDemoSignal();
+    }
     for (std::size_t i = 0; i < spec.controls.size(); ++i) {
         auto knob = std::make_unique<FxKnob>(spec.controls[i], largeKnobs);
         knob->onSet = [this, i](double shown, bool continuing) { set(static_cast<int>(i), shown, continuing); };
@@ -288,6 +291,24 @@ void FxGlue::showMenu()
 }
 
 juce::File FxGlue::libraryOverride;
+bool FxGlue::demoSignal = false;
+
+// Palhetadas que decaem, como no desenho; a saída fecha abaixo de -50 dB. O snapshot não toca áudio.
+void FxGlue::fillDemoSignal()
+{
+    constexpr int starts[] = {3, 18, 45, 54, 79};
+    for (int i = 0; i < static_cast<int>(fxgraph::History::size); ++i) {
+        float db = -56.0f + static_cast<float>(i % 3) * 2.0f;
+        for (const int at : starts) {
+            if (i >= at) {
+                db = std::max(db, -9.0f - static_cast<float>(i - at) * 3.0f);
+            }
+        }
+        history_.push(db, db >= -50.0f ? db : -100.0f);
+    }
+    meter_.inDb = -9.5;
+    meter_.outDb = -9.5;
+}
 
 // Pasta de modelos do amp: Documentos/PlayRec DAW/Modelos.
 juce::File FxGlue::ampLibrary()

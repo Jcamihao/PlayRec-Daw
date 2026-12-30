@@ -32,6 +32,7 @@ public:
     static juce::File ampLibrary();                  // pasta de modelos do amp
     static juce::Array<juce::File> libraryModels();  // os .nam dela, na ordem da lista
     static juce::File libraryOverride;               // só o snapshot usa: outra pasta no lugar
+    static bool demoSignal;                          // só o snapshot usa: telas nascem com um sinal de exemplo
 
     std::function<void(const daw::Status&)> onStatus;
     std::function<void()> onChanged;  // fim de um gesto que escreveu no projeto
@@ -60,6 +61,7 @@ protected:
     void changed();
     double valueOf(const char* key) const;
     void showKnobState();
+    void fillDemoSignal();
     const char* fileExtension() const;  // "wav", "nam" ou nulo (efeito sem arquivo)
     juce::Array<juce::File> siblingModels() const;
     void showModelMenu(const juce::Array<juce::File>& files);

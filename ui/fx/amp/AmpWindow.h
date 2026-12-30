@@ -31,6 +31,7 @@ private:
     void readExtra() override;  // a lista marca o modelo atual
     void timerCallback() override;
     void reloadList();
+    void toggleGate();
     void fillList();
     void paintModel(juce::Graphics& g) const;
 
@@ -41,6 +42,7 @@ private:
     juce::ComponentDragger dragger_;
     bool dragging_ = false;
     int ticks_ = 0;
+    double gateBefore_ = -50.0;
     std::string listed_;  // modelo e estado desenhados na lista
 };
 }  // namespace daw::ui

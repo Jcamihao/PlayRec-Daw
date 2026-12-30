@@ -44,6 +44,7 @@ struct Shot {
     int fx = -1;         // índice em fx::fxSpecs(): a primeira faixa fica só com este efeito
     int ir = 0;          // gabinete: 1 com arquivo, 2 arquivo sumido, 3 arquivo inválido
     bool automate = false;  // dois parâmetros do efeito (fx) ganham curva de automação
+    bool signal = false;    // a tela do efeito nasce com um sinal de exemplo (gate e amp)
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -161,6 +162,10 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", 1024, 600, Preview::fxChain, name + "-cadeia-1024x600", -1, 0, 0, 0, false, i});
         shots.push_back({"espaco", 1024, 600, Preview::fxWindow, name + "-janela-1024x600", -1, 0, 0, 0, false, i});
         const auto automatable = fx::fxSpecs()[static_cast<std::size_t>(i)].kind;
+        if (automatable == EffectKind::gate || automatable == EffectKind::amp) {
+            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-sinal-janela", -1, 0, 0, 0, false, i, 0, false, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-sinal-cadeia", -1, 0, 0, 0, false, i, 0, false, true});
+        }
         if (automatable == EffectKind::reverb || automatable == EffectKind::delay || automatable == EffectKind::eq8) {
             shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-automacao-janela", -1, 0, 0, 0, false, i, 0, true});
             shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-automacao-cadeia", -1, 0, 0, 0, false, i, 0, true});
@@ -692,6 +697,7 @@ int runSnapshot(const juce::File& outputDir)
     int written = 0;
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
+        FxView::demoSignal = shot.signal;
         if (shot.sample) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
@@ -706,6 +712,14 @@ int runSnapshot(const juce::File& outputDir)
         }
         if (shot.automate) {
             addSampleAutomation(backend);
+        }
+        if (shot.signal) {
+            if (const auto tracks = backend.tracks().list(); tracks.ok() && !tracks.value().empty()) {
+                if (const auto effects = backend.effects().list(tracks.value().front().id);
+                    effects.ok() && !effects.value().empty() && effects.value().front().kind == EffectKind::amp) {
+                    backend.effects().setParam(effects.value().front().id, "gate", -50.0);
+                }
+            }
         }
         if (shot.ir > 0) {
             setIrState(backend, shot.ir, outputDir.getChildFile(juce::String::fromUTF8("midia")));

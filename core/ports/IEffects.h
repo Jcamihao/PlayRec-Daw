@@ -27,7 +27,7 @@ public:
     // value na unidade de EffectParamInfo::unit; fora do intervalo devolve erro.
     // continuing = mesmo gesto da chamada anterior (arrasto): não abre outro passo de desfazer.
     virtual Status setParam(Id effect, const std::string& key, double value, bool continuing = false) = 0;
-    // Medidores do compressor, do gate (reductionDb = ganho do gate) e a entrada do amp; os demais devolvem erro.
+    // Medidores do compressor, do gate e do amp (outDb = depois do gate, reductionDb = ganho do gate); os demais devolvem erro.
     virtual Result<EffectMeter> meter(Id effect) const = 0;
     // Ganho em dB de um EQ de bandas (bandas ligadas) em cada frequência de freqs (Hz), na taxa sampleRate.
     // No gabinete IR: o ganho do arquivo carregado, sem cortes, volume nem mistura (sampleRate não é usado).

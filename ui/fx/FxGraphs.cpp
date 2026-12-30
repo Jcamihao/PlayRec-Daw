@@ -472,12 +472,11 @@ void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double 
     }
 }
 
-void gateLevel(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool open, bool on,
-               bool dragging)
+namespace {
+// Entrada no tempo (fundo) e depois do gate (linha), de 0 a -80 dB, com o limiar. Comum ao Gate e ao amp.
+void gatePlot(juce::Graphics& g, juce::Rectangle<float> plot, const History& history, double thresholdDb, bool line,
+              bool dragging)
 {
-    g.setColour(token("visor"));
-    g.fillRect(area);
-    const auto plot = area.withTrimmedTop(32.0f).withTrimmedBottom(24.0f);
     const auto y = [&](double db) { return plot.getY() + static_cast<float>(-std::clamp(db, -80.0, 0.0) / 80.0) * plot.getHeight(); };
     const auto x = [&](std::size_t i) {
         return plot.getX() + plot.getWidth() * static_cast<float>(i) / static_cast<float>(History::size - 1);
@@ -496,7 +495,7 @@ void gateLevel(juce::Graphics& g, juce::Rectangle<float> area, const History& hi
     in.lineTo(x(History::size - 1), plot.getBottom());
     g.setColour(token("controle"));
     g.fillPath(in);
-    if (on) {
+    if (line) {
         g.setColour(token("lampada"));
         g.strokePath(out, juce::PathStrokeType{2.0f});
     }
@@ -507,12 +506,36 @@ void gateLevel(juce::Graphics& g, juce::Rectangle<float> area, const History& hi
     } else if (thresholdDb > NoiseGate::kOffDb) {
         dashed(g, {plot.getX(), limit, plot.getRight(), limit});
     }
+}
+}  // namespace
+
+void gateLevel(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool open, bool on,
+               bool dragging)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    gatePlot(g, area.withTrimmedTop(32.0f).withTrimmedBottom(24.0f), history, thresholdDb, on, dragging);
     const auto top = area.withHeight(28.0f).reduced(9.0f, 0.0f);
     label(g, utf8("N\xc3\xadvel"), top, "texto-apoio", juce::Justification::centredLeft);
     label(g, !on ? "Desligado" : open ? "Aberto" : "Fechado", top, on && open ? "visor-texto" : "texto-apoio",
           juce::Justification::centredRight, 700);
     label(g, utf8("Fundo: entrada. Linha: sa\xc3\xad" "da"), area.withTrimmedTop(area.getHeight() - 22.0f).reduced(9.0f, 0.0f),
           "texto-apoio", juce::Justification::centredLeft);
+}
+
+void ampGate(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double inputDb, double gateDb, bool open,
+             bool on)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const bool gated = gateDb > NoiseGate::kOffDb;
+    gatePlot(g, area.withTrimmedTop(32.0f).withTrimmedBottom(25.0f), history, gateDb, on && gated, false);
+    label(g, "Entrada", area.withHeight(32.0f).reduced(10.0f, 0.0f), "texto-apoio", juce::Justification::centredLeft);
+    const auto foot = area.withTrimmedTop(area.getHeight() - 24.0f).reduced(10.0f, 0.0f);
+    const juce::String value = inputDb <= -100.0 ? draw::kMinus + draw::kInfinity : utf8(fx::decimal(inputDb, 1));
+    label(g, value + " dB" + (inputDb > -0.05 ? " alto" : ""), foot, "visor-texto", juce::Justification::centredLeft);
+    label(g, !gated ? "Noise gate desligado" : open ? "Noise gate aberto" : "Noise gate fechado",
+          foot.withTrimmedLeft(118.0f), "texto-apoio", juce::Justification::centredLeft);
 }
 
 void ampResponse(juce::Graphics& g, juce::Rectangle<float> area, double bass, double mid, double treble, bool on)

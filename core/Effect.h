@@ -111,7 +111,7 @@ struct EffectInfo {
     bool enabled = true;
 };
 
-// Último bloco medido de um efeito (o compressor mede entrada, saída e redução; o amp só a entrada). blocks muda a cada bloco processado:
+// Último bloco medido de um efeito (o compressor mede entrada, saída e redução; o amp, a entrada e o gate). blocks muda a cada bloco processado:
 // parado = sem sinal. Picos e redução em dB.
 struct EffectMeter {
     double inDb = -100.0;

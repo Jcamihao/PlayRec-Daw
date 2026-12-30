@@ -1,11 +1,13 @@
 #include "ui/fx/amp/AmpWindow.h"
 
+#include "core/NoiseGate.h"
 #include "engine/Backend.h"
 #include "ui/fx/AmpModels.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
 
+#include <cstring>
 #include <map>
 #include <vector>
 
@@ -29,6 +31,7 @@ const juce::Rectangle<float> kFolder{157.0f, 427.0f, 82.0f, 26.0f};
 const juce::Rectangle<float> kBox{245.0f, 69.0f, 646.0f, 48.0f};
 const juce::Rectangle<float> kResponse{245.0f, 123.0f, 374.0f, 216.0f};
 const juce::Rectangle<float> kInput{625.0f, 123.0f, 266.0f, 216.0f};
+const juce::Rectangle<float> kGate{794.0f, 128.0f, 92.0f, 22.0f};  // canto do desenho da entrada
 constexpr int kKnobTop = 345, kKnobW = 103, kKnobH = 106;
 
 // Botões dentro da caixa do modelo, da direita para a esquerda.
@@ -434,7 +437,16 @@ void AmpWindow::paint(juce::Graphics& g)
         g.drawFittedText(body, kResponse.reduced(14.0f, 0.0f).withTrimmedTop(109.0f).withHeight(36.0f).toNearestInt(),
                          juce::Justification::centredTop, 2);
     }
-    fxgraph::ampInput(g, kInput, meter_.inDb, valueOf("gate"));
+    // parado (sem sinal) conta como fechado
+    const bool open = meter_.inDb > -100.0 && meter_.reductionDb > -3.0;
+    fxgraph::ampGate(g, kInput, history_, meter_.inDb, valueOf("gate"), open, on_);
+    const bool gated = valueOf("gate") > NoiseGate::kOffDb;
+    g.setColour(token(gated ? "ligado" : "controle"));
+    g.fillRoundedRectangle(kGate, 1.0f);
+    g.setColour(token(gated ? "lampada" : "controle-ativo"));
+    g.fillRect(kGate.withTop(kGate.getBottom() - 2.0f));
+    draw::drawText(g, gated ? "Gate ligado" : "Gate desligado", kGate, fonts::text(11.0f, 600),
+                   token(gated ? "ligado-texto" : "texto"), juce::Justification::centred);
 
     bool automated = false;
     for (const auto& knob : knobs_) {
@@ -446,6 +458,25 @@ void AmpWindow::paint(juce::Graphics& g)
                    {11.0f, 453.0f, 620.0f, 26.0f}, fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
     g.setColour(token("controle-ativo"));
     g.drawRect(bounds, 1.0f);
+}
+
+// O botão do desenho: desliga o noise gate (mínimo) e religa no limiar de antes, ou em -50 dB.
+void AmpWindow::toggleGate()
+{
+    for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        if (std::strcmp(spec_.controls[i].key, "gate") != 0) {
+            continue;
+        }
+        const double now = knobs_[i]->value();
+        const bool gated = now > NoiseGate::kOffDb;
+        if (gated) {
+            gateBefore_ = now;
+        }
+        const double next = gated ? spec_.controls[i].min : gateBefore_;
+        knobs_[i]->setValue(next);
+        set(static_cast<int>(i), next, false);
+        changed();
+    }
 }
 
 void AmpWindow::mouseDown(const juce::MouseEvent& e)
@@ -463,6 +494,8 @@ void AmpWindow::mouseDown(const juce::MouseEvent& e)
         apply(!preset_);  // só há dois: padrão e o do efeito
     } else if (kPreset.contains(p)) {
         showPresets();
+    } else if (kGate.contains(p)) {
+        toggleGate();
     } else if (kDefaults.contains(p)) {
         apply(false);
     } else if (kMenu.contains(p)) {

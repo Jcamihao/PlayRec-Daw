@@ -98,6 +98,8 @@ EffectMeter NamAmpPlugin::meter() const
 {
     EffectMeter meter;
     meter.inDb = inDb_.load();
+    meter.outDb = outDb_.load();
+    meter.reductionDb = gateDb_.load();
     meter.blocks = blocks_.load();
     return meter;
 }
@@ -147,13 +149,23 @@ void NamAmpPlugin::processChunk(juce::AudioBuffer<float>& dest, int start, int n
         peak = std::max(peak, std::abs(x));
         mono[i] = x;
     }
-    inDb_.store(peak > 1e-5f ? 20.0f * std::log10(peak) : -100.0f);
-    blocks_.fetch_add(1);
+    const auto toDb = [](float value) { return value > 1e-5f ? 20.0f * std::log10(value) : -100.0f; };
+    inDb_.store(toDb(peak));
     if (model_ == nullptr) {
+        outDb_.store(toDb(peak));
+        gateDb_.store(0.0f);
+        blocks_.fetch_add(1);
         return;  // passa limpo: dest não foi tocado
     }
 
     noiseGate_.process(mono, n, gate_.getCurrentValue());
+    float gated = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        gated = std::max(gated, std::abs(mono[i]));
+    }
+    outDb_.store(toDb(gated));
+    gateDb_.store(20.0f * std::log10(std::max(noiseGate_.gain(), 1e-5f)));
+    blocks_.fetch_add(1);
     model_->process(mono, n);
     const auto bands = ampTone(bass_.getCurrentValue(), mid_.getCurrentValue(), treble_.getCurrentValue());
     float* data[1] = {mono};
