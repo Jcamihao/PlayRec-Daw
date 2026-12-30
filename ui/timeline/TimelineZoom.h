@@ -72,6 +72,12 @@ public:
         clampScroll(extentBars);
     }
 
+    // H: altura de cada faixa normal, dividindo o que sobra da área (de 32 a 160 px)
+    static float fitHeight(float area, int rows)
+    {
+        return std::clamp(std::floor(area / static_cast<float>(std::max(1, rows))), 32.0f, 160.0f);
+    }
+
     // Vista exata (W e voltar ao zoom de antes): limita visível e rolagem aos mesmos limites do zoom
     void show(double scroll, double visible, double extentBars)
     {

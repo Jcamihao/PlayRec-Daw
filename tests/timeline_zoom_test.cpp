@@ -23,6 +23,13 @@ bool near(double a, double b)
 
 using daw::ui::TimelineZoom;
 
+void testFitHeight()
+{
+    check(near(TimelineZoom::fitHeight(525.0f, 5), 105.0), "H divide a área pelas faixas");
+    check(near(TimelineZoom::fitHeight(525.0f, 3), 160.0), "H não passa de 160");
+    check(near(TimelineZoom::fitHeight(525.0f, 40), 32.0) && near(TimelineZoom::fitHeight(-80.0f, 0), 32.0), "H não fica abaixo de 32");
+}
+
 void testDefaults()
 {
     TimelineZoom zoom;
@@ -97,6 +104,7 @@ void testSteps()
 int main()
 {
     testDefaults();
+    testFitHeight();
     testZoomKeepsAnchor();
     testLimits();
     testScrollClamp();

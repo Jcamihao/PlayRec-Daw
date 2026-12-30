@@ -77,6 +77,9 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::iconTrack, "icone-faixa"});
     // automação (design FolhaFaixa): linha de volume na faixa Baixo, com pontos
     shots.push_back({"espaco", 1920, 1080, Preview::autoLane, "auto-faixa"});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoLane, "auto-250", -1, 0, 0, 250});
+    shots.push_back({"espaco", 1920, 1080, Preview::autoLaneTall, "auto-expandida"});
+    shots.push_back({"espaco", 1920, 1080, Preview::trackMenu, "faixa-menu"});
     shots.push_back({"espaco", 1920, 1080, Preview::none, "icones-linhas"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
@@ -464,7 +467,7 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
                 }
             }
             backend.tracks().setIcon(track.id, icon);
-            if (preview == Preview::autoLane && track.name == "Baixo") {
+            if ((preview == Preview::autoLane || preview == Preview::autoLaneTall) && track.name == "Baixo") {
                 const AutomationTarget volume{AutomationTarget::Kind::volume};
                 backend.automation().select(track.id, volume);
                 const double beats[] = {0.0, 8.0, 16.0, 24.0, 40.0, 48.0, 64.0};

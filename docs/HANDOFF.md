@@ -6,6 +6,7 @@
 
 - Worktree: `/home/caminhao/coding/myDAW-d2`. Clone de build no Windows: `C:\Users\johnm\dev\myDAW-d2` (sincronizar copiando os arquivos alterados; origin do clone é o caminho do worktree). Build: `C:\Users\johnm\dev\daw-test\build-d2.bat`. Snapshot: `d2-snap.bat <nome>`; referência do mockup: `d2-shot.bat` com o servidor `tools/mockserve/server.py` (porta 8731).
 - Feito: item A, W e H (commit 8c462b5); item B, ícone por faixa e grupo (roadmap 29, commit cb1bb92); item C, linha de automação (fase 2 do plano, item 1e do plano), commit no log desta branch.
+- Revisão dos três itens (2026-12-30): corrigidos o clique no cabeçalho de faixa automatizada (criava ponto), o Delete apagando ponto em vez do clipe, o texto quebrado do item Ícone, o bloqueio dos clipes sob a linha e o H, que agora segue o design (recolher ou expandir não o desliga). Build Windows exit 0, testes de `tests/*.cpp` verdes, snapshot em `daw-test\d2\rev`. Mouse e teclado reais não foram testados.
 - Não verificado no app aberto com mouse (ícones, linha de automação) nem o comando `track icon` no console (o console não foi rodado para não abrir dispositivo). Ver as notas "NÃO verificado" em `docs/superpowers/plans/2026-12-30-telas-v2.md` (itens 1c, 1d e 1e).
 - Armadilha: edição no worktree WSL não aparece no build Windows até copiar para o clone.
 

@@ -385,7 +385,7 @@ void ColourPicker::paintTabs(juce::Graphics& g) const
     if (!iconsOn_) {
         return;
     }
-    const juce::String labels[] = {"Cor", juce::String::fromUTF8("\xc3\xad" "cone")};
+    const juce::String labels[] = {"Cor", juce::String::fromUTF8("\xc3\x8d" "cone")};
     for (int index = 0; index < 2; ++index) {
         const bool active = (index == 1) == onIcon_;
         g.setColour(token(active ? "destaque" : "controle"));
@@ -420,7 +420,7 @@ void ColourPicker::paint(juce::Graphics& g)
     g.fillRoundedRectangle(box, 5.0f);
     g.setColour(token("controle-ativo"));
     g.drawRoundedRectangle(box.reduced(0.5f), 5.0f, 1.0f);
-    const juce::String heading = onIcon_ ? juce::String::fromUTF8("\xc3\xad" "cone de ") + subject_ : title_;
+    const juce::String heading = onIcon_ ? juce::String::fromUTF8("\xc3\x8d" "cone de ") + subject_ : title_;
     drawText(g, heading, {12.0f, 12.0f, 240.0f, 24.0f}, fonts::title(15.0f), token("texto"), juce::Justification::centredLeft);
 
     // fechar (X)

@@ -69,6 +69,9 @@ public:
         std::optional<AutomationTarget> autoTarget;  // alvo mostrado na linha de automação; nullopt = sem linha
         juce::String autoName;                       // nome do alvo ("Volume", "Pan", ...)
         std::vector<AutomationPoint> autoPoints;     // pontos do alvo, em ordem de tempo
+        double autoBase = 0.5;  // valor atual do alvo: onde fica a linha sem pontos
+        bool autoVol = false;   // Volume tem pontos (losango no dB)
+        bool autoPan = false;   // Pan tem pontos (losango no pan)
         bool noInput = false;                    // sem canal de entrada aberto na placa (monitor apagado)
         bool hasInput = false;
         juce::String input;
@@ -92,7 +95,7 @@ public:
 
     enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
@@ -125,6 +128,8 @@ public:
     int addAutoPoint(Id track, const AutomationTarget& target, double beats, double value);
     int moveAutoPoint(Id track, const AutomationTarget& target, int index, double beats, double value, bool continuing);
     void selectAutoPoint(Id track, int index);
+    void dropAutoPoint();
+    bool removeSelectedAutoPoint();  // false: nada escolhido à vista
     int selectedAutoPoint(Id track) const { return autoPointTrack_ && *autoPointTrack_ == track ? autoPointIndex_ : -1; }
     void visibilityChanged() override;
 
@@ -272,6 +277,7 @@ private:
     std::optional<Id> selectedClip_;
     std::optional<Id> autoPointTrack_;  // ponto selecionado (Delete apaga)
     int autoPointIndex_ = -1;
+    double autoPointBeats_ = 0.0;  // confere se o índice ainda é o mesmo ponto (desfazer troca a lista)
     std::set<Id> clipMarks_;       // clipes marcados com Ctrl+clique
     std::optional<Id> clickClip_;  // último clique em clipe
     double clickBars_ = 0.0;
