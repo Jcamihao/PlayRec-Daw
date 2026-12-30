@@ -1,6 +1,7 @@
-#include "engine/BandEqPlugin.h"
 #include "engine/EngineContext.h"
 
+#include "engine/BandEqPlugin.h"
+#include "engine/DawReverbPlugin.h"
 #include "engine/PluginWindow.h"
 
 #include <algorithm>
@@ -50,6 +51,7 @@ EngineContext::EngineContext()
     : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
 {
     registerBandEqTypes(engine_.getPluginManager());
+    engine_.getPluginManager().createBuiltInType<DawReverbPlugin>();
 }
 
 EngineContext::~EngineContext()

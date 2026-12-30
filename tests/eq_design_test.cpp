@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <vector>
 
 using daw::BandSettings;
@@ -76,6 +77,53 @@ int main()
     BandSettings zero = bell;
     zero.gainDb = 0.0;
     expectNear("sino 0 dB: 0 dB", at(zero, 1000.0), 0.0, 0.0);
+
+    // Processamento no tempo: troca de topologia sem clique e sem resto de NaN.
+    {
+        daw::BandFilter filter;
+        BandSettings s{true, BandType::bell, 1000.0, 12.0, 1.0, 12};
+        float phase = 0.0f, last = 0.0f, maxStep = 0.0f;
+        std::vector<float> block(64);
+        float* data[1] = {block.data()};
+        const auto runBlocks = [&](int blocks) {
+            for (int b = 0; b < blocks; ++b) {
+                for (auto& x : block) {
+                    x = 0.2f * std::sin(phase);
+                    phase += 0.0131f;  // ~100 Hz
+                }
+                filter.update(s, fs);
+                filter.process(data, 1, static_cast<int>(block.size()));
+                for (const float y : block) {
+                    maxStep = std::max(maxStep, std::fabs(y - last));
+                    last = y;
+                }
+            }
+        };
+        runBlocks(100);
+        maxStep = 0.0f;
+        const BandType types[] = {BandType::lowCut, BandType::bell, BandType::highCut, BandType::notch};
+        for (const auto type : types) {
+            s.type = type;
+            s.slopeDb = 48;
+            runBlocks(100);
+            s.enabled = false;
+            runBlocks(100);
+            s.enabled = true;
+            runBlocks(100);
+        }
+        const bool smooth = maxStep < 0.02f;
+        std::printf("%s troca de tipo/ligada sem salto: maior passo %.4f\n", smooth ? "ok  " : "FAIL", maxStep);
+        failures += smooth ? 0 : 1;
+
+        s = {true, BandType::bell, 1000.0, 6.0, 1.0, 12};
+        runBlocks(10);
+        block.assign(block.size(), std::numeric_limits<float>::quiet_NaN());
+        filter.process(data, 1, static_cast<int>(block.size()));
+        runBlocks(10);
+        const bool recovered = std::isfinite(last);
+        std::printf("%s recupera depois de NaN na entrada\n", recovered ? "ok  " : "FAIL");
+        failures += recovered ? 0 : 1;
+    }
 
     std::printf("%s (%d falhas)\n", failures == 0 ? "PASSOU" : "FALHOU", failures);
     return failures == 0 ? 0 : 1;

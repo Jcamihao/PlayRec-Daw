@@ -119,6 +119,113 @@ inline std::size_t designBand(const BandSettings& band, double sampleRate, std::
     return 1;
 }
 
+// Filtro de uma banda no tempo (até 4 biquads, 2 canais), sem alocação. Quando a topologia muda
+// (ligada, tipo ou inclinação), faz um crossfade do filtro antigo para o novo em 10 ms, sem clique.
+class BandFilter {
+public:
+    void reset()
+    {
+        state_ = {};
+        oldState_ = {};
+        fadeLeft_ = 0;
+        designed_ = false;
+    }
+
+    // Recalcula os coeficientes se os ajustes mudaram. Uma troca de topologia pedida durante um
+    // crossfade espera ele acabar.
+    void update(BandSettings s, double sampleRate)
+    {
+        const bool topologyChanged =
+            designed_ && (s.enabled != last_.enabled || s.type != last_.type || s.slopeDb != last_.slopeDb);
+        if (topologyChanged && fadeLeft_ > 0) {
+            s.enabled = last_.enabled;
+            s.type = last_.type;
+            s.slopeDb = last_.slopeDb;
+        }
+        if (designed_ && s.enabled == last_.enabled && s.type == last_.type && s.slopeDb == last_.slopeDb &&
+            s.freq == last_.freq && s.gainDb == last_.gainDb && s.q == last_.q) {
+            return;
+        }
+        if (topologyChanged && fadeLeft_ == 0) {
+            oldCoefs_ = coefs_;
+            oldCount_ = count_;
+            oldState_ = state_;
+            state_ = {};
+            fadeLength_ = fadeLeft_ = std::max(1, static_cast<int>(0.01 * sampleRate));
+        }
+        const auto previous = count_;
+        count_ = designBand(s, sampleRate, coefs_);
+        // Seções que estavam paradas guardam amostras velhas: zera antes de voltar a usar.
+        for (std::size_t i = previous; i < count_; ++i) {
+            state_[0][i] = {};
+            state_[1][i] = {};
+        }
+        last_ = s;
+        designed_ = true;
+    }
+
+    // Processa n amostras no lugar; data tem channels ponteiros (1 ou 2).
+    void process(float* const* data, int channels, int n)
+    {
+        if (count_ == 0 && fadeLeft_ == 0) {
+            return;
+        }
+        for (int c = 0; c < channels && c < 2; ++c) {
+            float* d = data[c];
+            auto& now = state_[static_cast<std::size_t>(c)];
+            auto& before = oldState_[static_cast<std::size_t>(c)];
+            int fade = fadeLeft_;
+            for (int t = 0; t < n; ++t) {
+                const double x = d[t];
+                double y = run(coefs_, count_, now, x);
+                if (fade > 0) {
+                    const double mix = static_cast<double>(fade) / fadeLength_;
+                    y += (run(oldCoefs_, oldCount_, before, x) - y) * mix;
+                    --fade;
+                }
+                d[t] = static_cast<float>(y);
+            }
+            // NaN ou infinito na entrada ficaria preso na realimentação para sempre.
+            for (std::size_t i = 0; i < count_; ++i) {
+                if (!std::isfinite(now[i].y1) || !std::isfinite(now[i].y2)) {
+                    now = {};
+                    break;
+                }
+            }
+        }
+        fadeLeft_ = std::max(0, fadeLeft_ - n);
+    }
+
+private:
+    struct State {
+        double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+    };
+    using Sections = std::array<Biquad, maxSections>;
+    using Chain = std::array<State, maxSections>;
+
+    static double run(const Sections& coefs, std::size_t count, Chain& chain, double x)
+    {
+        for (std::size_t i = 0; i < count; ++i) {
+            const Biquad& q = coefs[i];
+            State& s = chain[i];
+            const double y = q.b0 * x + q.b1 * s.x1 + q.b2 * s.x2 - q.a1 * s.y1 - q.a2 * s.y2;
+            s.x2 = s.x1;
+            s.x1 = x;
+            s.y2 = s.y1;
+            s.y1 = y;
+            x = y;
+        }
+        return x;
+    }
+
+    Sections coefs_{}, oldCoefs_{};
+    std::array<Chain, 2> state_{}, oldState_{};
+    std::size_t count_ = 0, oldCount_ = 0;
+    int fadeLeft_ = 0, fadeLength_ = 1;
+    BandSettings last_;
+    bool designed_ = false;
+};
+
 // Curva de resposta: ganho em dB de todas as bandas ligadas, na frequência freq (Hz).
 // Para a tela desenhar a curva: chamar para cada frequência do eixo.
 inline double responseDb(const std::vector<BandSettings>& bands, double sampleRate, double freq)

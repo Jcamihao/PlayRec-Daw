@@ -119,6 +119,11 @@ Result<Id> TracktionEffects::add(Id trackId, EffectKind kind)
         if (track->pluginList.indexOf(created.get()) < 0) {
             return Error{"a faixa recusou o efeito"};
         }
+        // Grava os padrões no estado, sem undo. Sem a propriedade, o undo de um ajuste a apaga, o
+        // refresh do parâmetro a recria dentro do histórico e o redo se perde.
+        for (auto* param : created->getAutomatableParameters()) {
+            param->setParameter(param->getCurrentValue(), juce::sendNotification);
+        }
         return Id{created->itemID.getRawID()};
     });
 }

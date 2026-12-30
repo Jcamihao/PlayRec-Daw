@@ -5,7 +5,6 @@
 #include "core/Status.h"
 #include "engine/Conversions.h"
 
-#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -60,18 +59,13 @@ private:
         tracktion::ParameterWithStateValue freq, gain, q;  // automatizáveis
         juce::CachedValue<float> type, slope, on;          // com undo, sem automação
         double smFreq = 0.0, smGain = 0.0, smQ = 0.0;      // suavizados (rampa de 20 ms)
-        bool designed = false;
-        BandSettings lastDesigned;
-        std::array<Biquad, maxSections> coefs{};
-        std::size_t count = 0;
+        bool primed = false;                               // smX já iniciados
+        BandFilter filter;
     };
 
     BandSettings settingsOf(const Band& band) const;
-    double& stateAt(std::size_t band, std::size_t section, std::size_t channel, std::size_t slot);
-
     const BandLayout& layout_;
     std::vector<std::unique_ptr<Band>> bands_;
-    std::vector<double> state_;  // band x seção x canal x (x1, x2, y1, y2); alocado no construtor
     double sampleRate_ = 44100.0;
 };
 

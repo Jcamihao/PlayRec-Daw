@@ -2,6 +2,7 @@
 
 #include "core/Effect.h"
 #include "engine/BandEqPlugin.h"
+#include "engine/DawReverbPlugin.h"
 #include "engine/Tracks.h"
 
 #include <optional>
@@ -34,7 +35,7 @@ inline const char* typeOf(EffectKind kind)
     switch (kind) {
         case EffectKind::eq: return tracktion::EqualiserPlugin::xmlTypeName;
         case EffectKind::compressor: return tracktion::CompressorPlugin::xmlTypeName;
-        case EffectKind::reverb: return tracktion::ReverbPlugin::xmlTypeName;
+        case EffectKind::reverb: return DawReverbPlugin::xmlTypeName;
         case EffectKind::delay: return tracktion::DelayPlugin::xmlTypeName;
         default: break;
     }

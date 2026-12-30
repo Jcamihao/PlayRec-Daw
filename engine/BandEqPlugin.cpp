@@ -59,13 +59,6 @@ private:
 
 std::string idOf(std::size_t band) { return "b" + std::to_string(band + 1); }
 
-// Mesmo ajuste que o áudio usa: compara para decidir se recalcula o filtro.
-bool same(const BandSettings& a, const BandSettings& b)
-{
-    return a.enabled == b.enabled && a.type == b.type && a.freq == b.freq && a.gainDb == b.gainDb && a.q == b.q &&
-           a.slopeDb == b.slopeDb;
-}
-
 bool isBandKey(const std::string& key, std::size_t& index, std::string& suffix, std::size_t bands)
 {
     if (key.size() < 4 || key[0] != 'b') {
@@ -109,7 +102,6 @@ BandEqPlugin::BandEqPlugin(tracktion::PluginCreationInfo info, const BandLayout&
 {
     auto* um = std::addressof(edit.getUndoManager());
     bands_.reserve(layout_.bands.size());
-    state_.assign(layout_.bands.size() * maxSections * 2 * 4, 0.0);
     for (std::size_t i = 0; i < layout_.bands.size(); ++i) {
         const auto& d = layout_.bands[i];
         const auto id = idOf(i);
@@ -134,16 +126,13 @@ BandEqPlugin::BandEqPlugin(tracktion::PluginCreationInfo info, const BandLayout&
     }
 }
 
-BandEqPlugin::~BandEqPlugin() = default;
+BandEqPlugin::~BandEqPlugin() { notifyListenersOfDeletion(); }
 
 BandSettings BandEqPlugin::settingsOf(const Band& band) const
 {
     BandSettings s;
     s.enabled = band.on.get() >= 0.5f;
     s.type = static_cast<BandType>(std::clamp(static_cast<int>(std::lround(band.type.get())), 0, 5));
-    s.freq = band.smFreq;
-    s.gainDb = band.smGain;
-    s.q = band.smQ;
     s.slopeDb = static_cast<int>(std::lround(band.slope.get()));
     return s;
 }
@@ -231,19 +220,14 @@ void BandEqPlugin::initialise(const tracktion::PluginInitialisationInfo& info)
 {
     sampleRate_ = info.sampleRate;
     reset();
-    for (auto& band : bands_) {
-        band->designed = false;  // força o cálculo no primeiro bloco
-    }
 }
 
 void BandEqPlugin::reset()
 {
-    std::fill(state_.begin(), state_.end(), 0.0);
-}
-
-double& BandEqPlugin::stateAt(std::size_t band, std::size_t section, std::size_t channel, std::size_t slot)
-{
-    return state_[((band * maxSections + section) * 2 + channel) * 4 + slot];
+    for (auto& band : bands_) {
+        band->primed = false;  // força o cálculo no primeiro bloco, sem rampa nem crossfade
+        band->filter.reset();
+    }
 }
 
 void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
@@ -251,52 +235,35 @@ void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
     if (fc.destBuffer == nullptr) {
         return;
     }
+    const juce::ScopedNoDenormals noDenormals;
     const int n = fc.bufferNumSamples;
+    const int chans = juce::jmin(2, fc.destBuffer->getNumChannels());
+    float* data[2] = {};
+    for (int ch = 0; ch < chans; ++ch) {
+        data[ch] = fc.destBuffer->getWritePointer(ch, fc.bufferStartSample);
+    }
     // Suavização por bloco: 20 ms de constante de tempo, sem salto ao mudar parâmetro.
     const double k = 1.0 - std::exp(-static_cast<double>(n) / (0.02 * sampleRate_));
     for (auto& band : bands_) {
         const auto targetFreq = static_cast<double>(band->freq.getCurrentValue());
         const auto targetGain = static_cast<double>(band->gain.getCurrentValue());
         const auto targetQ = static_cast<double>(band->q.getCurrentValue());
-        if (!band->designed) {
+        if (!band->primed) {
             band->smFreq = targetFreq;
             band->smGain = targetGain;
             band->smQ = targetQ;
+            band->primed = true;
         } else {
             band->smFreq += (targetFreq - band->smFreq) * k;
             band->smGain += (targetGain - band->smGain) * k;
             band->smQ += (targetQ - band->smQ) * k;
         }
-        const auto s = settingsOf(*band);
-        if (!band->designed || !same(s, band->lastDesigned)) {
-            band->count = designBand(s, sampleRate_, band->coefs);
-            band->lastDesigned = s;
-            band->designed = true;
-        }
-    }
-
-    const int chans = juce::jmin(2, fc.destBuffer->getNumChannels());
-    for (std::size_t b = 0; b < bands_.size(); ++b) {
-        const auto& band = *bands_[b];
-        for (std::size_t sec = 0; sec < band.count; ++sec) {
-            const auto& q = band.coefs[sec];
-            for (int c = 0; c < chans; ++c) {
-                float* d = fc.destBuffer->getWritePointer(c, fc.bufferStartSample);
-                double& x1 = stateAt(b, sec, static_cast<std::size_t>(c), 0);
-                double& x2 = stateAt(b, sec, static_cast<std::size_t>(c), 1);
-                double& y1 = stateAt(b, sec, static_cast<std::size_t>(c), 2);
-                double& y2 = stateAt(b, sec, static_cast<std::size_t>(c), 3);
-                for (int t = 0; t < n; ++t) {
-                    const double x = d[t];
-                    const double y = q.b0 * x + q.b1 * x1 + q.b2 * x2 - q.a1 * y1 - q.a2 * y2;
-                    x2 = x1;
-                    x1 = x;
-                    y2 = y1;
-                    y1 = y;
-                    d[t] = static_cast<float>(y);
-                }
-            }
-        }
+        auto s = settingsOf(*band);
+        s.freq = band->smFreq;
+        s.gainDb = band->smGain;
+        s.q = band->smQ;
+        band->filter.update(s, sampleRate_);
+        band->filter.process(data, chans, n);
     }
 }
 
