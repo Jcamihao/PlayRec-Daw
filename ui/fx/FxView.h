@@ -10,6 +10,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace daw {
@@ -18,7 +19,7 @@ class Backend;
 
 namespace daw::ui {
 // Um efeito nativo na tela: peça compacta da cadeia (card) ou janela flutuante. Tudo vem de fx::Spec.
-class FxView : public juce::Component, private juce::Timer {
+class FxView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer {
 public:
     static constexpr int kCardHeight = 228;
 
@@ -43,6 +44,8 @@ public:
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseDoubleClick(const juce::MouseEvent& e) override;
     bool keyPressed(const juce::KeyPress& key) override;
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;  // gabinete: .wav solto na peça
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 private:
     struct Areas {
@@ -66,6 +69,10 @@ private:
     bool typeClick(juce::Point<float> p);  // botões Overdrive / Distortion (janela)
     void paintTypes(juce::Graphics& g);
     void setType(int type);
+    juce::Rectangle<float> fileArea() const;  // área do arquivo do gabinete (peça ou janela)
+    void paintFile(juce::Graphics& g) const;
+    void chooseFile();
+    void setFile(const juce::File& file);
 
     Backend& backend_;
     Id effect_;
@@ -81,5 +88,9 @@ private:
     juce::Colour trackFill_, trackInk_;
     juce::ComponentDragger dragger_;
     bool dragging_ = false;
+    fx::IrState irState_ = fx::IrState::empty;
+    std::string irPath_;
+    std::string irError_;
+    std::unique_ptr<juce::FileChooser> chooser_;
 };
 }  // namespace daw::ui

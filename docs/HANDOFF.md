@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S18 gabinete IR, arquivo e estados feita (2026-12-30)
+
+- Feito: `Graph::file` (valor novo do enum) e `irStateOf` (vazio, carregado, ausente, inválido) em `ui/fx/FxModel.h`; o Gabinete IR usa `Graph::file`. `FxView` ganha a área do arquivo: na peça (236x195, no lugar do desenho) e na janela (702x204, acima dos botões). Botão de escolher por `juce::FileChooser` (só `*.wav`, começa na pasta do arquivo atual); arrastar `.wav` para a peça ou a janela (`FileDragAndDropTarget`); `setIr` com um passo de desfazer; erro do motor vai para a barra de status. `refresh()` lê `ir()` a cada 30 Hz.
+- Verificado: `tests/*.cpp` verdes no WSL (inclui `irStateOf` e o desenho do gabinete); build Windows EXIT=0 (`build-s18c.log`); `efeitos-snap.bat` EXIT=0; `fx-ir-janela.png` e `fx-ir-cadeia.png` olhados: estado "Sem arquivo" na janela e na peça, comparado com `ListaPlugins` (`est=semarquivo`).
+- Diferenças do design: o estado vazio do mockup tem botão com ícone de onda e fundo cheio; aqui é caixa tracejada sem ícone. Sem botão "Remover" (o motor não limpa o IR; anotado, não criado). Sem "Carregando" (carga é síncrona). Taxa e duração não são mostradas. Motivo de inválido vem do texto de erro do motor.
+- Não verificado: estados "Arquivo não encontrado" e "Arquivo inválido" no app (o snapshot só tem o vazio); escolher, arrastar e soltar, Cancelar e desfazer no app aberto (sem mouse); carregar um .wav real (som proibido). `GabJanela.dc.html` do mockup é a janela do plugin externo, não o gabinete nativo, então não serviu de referência.
+- Próximo: S07 (eq8: controles).
+
 ## feat/telas-efeitos: S06 delay Figura / ms feita (2026-12-30)
 
 - Feito: `figureList()` (13 figuras, da 1/32 à 1/1, em semínimas), `figureMs`, `figureAt` (figura quando `length` é igual ao tempo arredondado da figura; senão tempo livre), `nearestFigure`, `figureBase`/`figureVariation`/`figureIndex` em `ui/fx/FxModel.h`. `Spec` ganhou `figureButtons` (só o Delay liga). Janela: painel embaixo da linha de botões (Figura | ms, 6 figuras, Reta / Pontuada / Tercina, texto "313 ms em 96 BPM"; em ms: "Figura mais próxima" e "Encaixar na figura"). BPM vem de `backend_.transport().tempo()` (padrão 120 se falhar). Peça não tem botões.

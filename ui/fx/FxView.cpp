@@ -141,6 +141,14 @@ bool FxView::refresh()
             driveType_ = static_cast<int>(info.value + 0.5);
         }
     }
+    if (spec_.graph == fx::Graph::file) {
+        if (const auto ir = backend_.effects().ir(effect_); ir.ok()) {
+            irPath_ = ir.value().path;
+            irError_ = ir.value().error;
+            const bool exists = juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
+            irState_ = fx::irStateOf(irPath_, ir.value().loaded, exists);
+        }
+    }
     repaint();
     return true;
 }
@@ -386,6 +394,9 @@ void FxView::paint(juce::Graphics& g)
         else if (spec_.graph == fx::Graph::drive) {
             fxgraph::driveWave(g, {9.0f, 99.0f, 702.0f, 172.0f}, driveType_, valueOf("drive"), on_, false);
         }
+        else if (spec_.graph == fx::Graph::file) {
+            paintFile(g);
+        }
         if (spec_.typeButtons) {
             paintTypes(g);
         }
@@ -425,6 +436,9 @@ void FxView::paint(juce::Graphics& g)
     }
     if (spec_.graph == fx::Graph::drive) {
         fxgraph::driveWave(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, driveType_, valueOf("drive"), on_, true);
+    }
+    if (spec_.graph == fx::Graph::file) {
+        paintFile(g);
     }
     if (spec_.meter) {
         const int slot = static_cast<int>(spec_.controls.size());
@@ -594,6 +608,117 @@ bool FxView::figureClick(juce::Point<float> p)
     return false;
 }
 
+juce::Rectangle<float> FxView::fileArea() const
+{
+    if (window_) {
+        return {9.0f, 67.0f, 702.0f, 204.0f};
+    }
+    return {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f};
+}
+
+void FxView::paintFile(juce::Graphics& g) const
+{
+    const auto r = fileArea();
+    const bool bad = irState_ == fx::IrState::missing || irState_ == fx::IrState::invalid;
+    g.setColour(token("visor"));
+    g.fillRoundedRectangle(r, 2.0f);
+    g.setColour(token(bad ? "aviso" : "controle-ativo"));
+    g.drawRoundedRectangle(r.reduced(0.5f), 2.0f, bad ? 2.0f : 1.0f);
+
+    // A área inteira é o botão de escolher: caixa tracejada em cima, título e motivo embaixo.
+    const auto box = r.reduced(6.0f).withHeight(52.0f);
+    juce::Path frame;
+    frame.addRectangle(box);
+    juce::Path dashed;
+    const float dashes[] = {4.0f, 3.0f};
+    juce::PathStrokeType{1.0f}.createDashedStroke(dashed, frame, dashes, 2);
+    g.setColour(token(bad ? "aviso" : "controle-ativo"));
+    g.fillPath(dashed);
+
+    juce::String button;
+    juce::String title;
+    juce::String body;
+    switch (irState_) {
+        case fx::IrState::empty:
+            button = utf8("Escolher arquivo .wav");
+            title = utf8("Sem arquivo");
+            body = utf8("O som passa limpo. Escolha ou solte um .wav aqui.");
+            break;
+        case fx::IrState::loaded:
+            button = juce::File{juce::String::fromUTF8(irPath_.c_str())}.getFileName();
+            title = utf8("Carregado");
+            body = utf8("Solte outro .wav aqui para trocar.");
+            break;
+        case fx::IrState::missing:
+            button = utf8("Procurar arquivo .wav");
+            title = utf8("Arquivo n\xc3\xa3o encontrado");
+            body = utf8("O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
+            break;
+        case fx::IrState::invalid:
+            button = utf8("Escolher outro .wav");
+            title = utf8("Arquivo inv\xc3\xa1lido");
+            body = utf8(irError_.c_str());
+            break;
+    }
+    g.setColour(token("texto"));
+    g.setFont(fonts::text(12.0f, 600));
+    g.drawFittedText(button, box.toNearestInt(), juce::Justification::centred, 1);
+
+    const auto low = juce::Rectangle<float>{r.getX() + 18.0f, box.getBottom() + 12.0f, r.getWidth() - 36.0f,
+                                            r.getBottom() - box.getBottom() - 20.0f};
+    g.setColour(token(bad ? "aviso" : "texto"));
+    g.setFont(fonts::text(15.0f, 600));
+    g.drawFittedText(title, low.withHeight(24.0f).toNearestInt(), juce::Justification::centred, 1);
+    g.setColour(token("texto-apoio"));
+    g.setFont(fonts::text(12.0f, 400));
+    g.drawFittedText(body, low.withTrimmedTop(30.0f).toNearestInt(), juce::Justification::centred, 3);
+}
+
+void FxView::chooseFile()
+{
+    const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
+    const auto start = current.getParentDirectory().isDirectory() ? current.getParentDirectory() : juce::File{};
+    chooser_ = std::make_unique<juce::FileChooser>(utf8("Escolher arquivo do gabinete IR"), start, "*.wav", true);
+    chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe = juce::Component::SafePointer<FxView>(this)](const juce::FileChooser& chosen) {
+                              const auto file = chosen.getResult();
+                              if (safe != nullptr && file != juce::File{}) {
+                                  safe->setFile(file);
+                              }
+                          });
+}
+
+void FxView::setFile(const juce::File& file)
+{
+    // Arquivo inválido: o motor recusa e o caminho antigo continua; o erro vai para a barra de status.
+    const auto status = backend_.effects().setIr(effect_, file.getFullPathName().toStdString());
+    if (status.ok()) {
+        refresh();
+        changed();
+    } else if (onStatus) {
+        onStatus(status);
+    }
+}
+
+bool FxView::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    return spec_.graph == fx::Graph::file &&
+           std::any_of(files.begin(), files.end(), [](const juce::String& name) {
+               return juce::File{name}.hasFileExtension("wav");
+           });
+}
+
+void FxView::filesDropped(const juce::StringArray& files, int, int)
+{
+    for (const auto& name : files) {
+        const juce::File file{name};
+        if (file.hasFileExtension("wav")) {
+            setFile(file);
+            return;
+        }
+    }
+}
+
 void FxView::resized()
 {
     const int count = static_cast<int>(knobs_.size());
@@ -646,6 +771,8 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         // botão Figura / ms tratado
     } else if (window_ && spec_.typeButtons && typeClick(p)) {
         // botão Overdrive / Distortion tratado
+    } else if (spec_.graph == fx::Graph::file && fileArea().contains(p)) {
+        chooseFile();
     } else if (window_ && a.header.contains(p)) {
         dragging_ = true;
         dragger_.startDraggingComponent(this, e);

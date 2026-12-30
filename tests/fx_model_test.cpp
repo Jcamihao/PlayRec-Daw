@@ -111,6 +111,13 @@ int main()
               specOf(daw::EffectKind::drive)->typeButtons,
           "overdrive tem desenho e botões de tipo");
 
+    check(irStateOf("", false, false) == IrState::empty, "sem caminho é vazio");
+    check(irStateOf("a.wav", true, true) == IrState::loaded, "IR lido é carregado");
+    check(irStateOf("a.wav", false, false) == IrState::missing, "caminho sem arquivo é ausente");
+    check(irStateOf("a.wav", false, true) == IrState::invalid, "arquivo que não carrega é inválido");
+    check(specOf(daw::EffectKind::cabinet) != nullptr && specOf(daw::EffectKind::cabinet)->graph == Graph::file,
+          "gabinete tem área do arquivo");
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }

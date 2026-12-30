@@ -18,7 +18,7 @@ enum class Unit { db, ratio, ms, hz, percent, cutHz };  // cutHz: corte de filtr
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
-enum class Graph { none, compressor, drive };
+enum class Graph { none, compressor, drive, file };  // file: área do arquivo do gabinete IR
 
 struct Control {
     const char* key;    // chave em IEffects::params
@@ -186,7 +186,7 @@ inline const std::vector<Spec>& fxSpecs()
          0,
          false,
          true},
-        {EffectKind::cabinet, "Gabinete IR", "Caixa fechada", Graph::none,
+        {EffectKind::cabinet, "Gabinete IR", "Caixa fechada", Graph::file,
          {{"volume", "Volume", Unit::db, -24.0, 12.0, 0.0, -2.5, false, true},
           {"low-cut", "Corte de graves", Unit::cutHz, 20.0, 1000.0, 20.0, 85.0, true, false, Map::identity, "Graves"},
           {"high-cut", "Corte de agudos", Unit::cutHz, 2000.0, 20000.0, 20000.0, 6800.0, true, false, Map::identity, "Agudos"},
@@ -326,5 +326,20 @@ inline double driveShape(int type, double x)
 inline double driveOut(int type, double driveDb, double x)
 {
     return driveShape(type, x * std::pow(10.0, driveDb / 20.0));
+}
+
+// Estado do arquivo de um gabinete IR, como a tela mostra. Carga é síncrona: não há "carregando".
+enum class IrState { empty, loaded, missing, invalid };
+
+// Sem caminho = vazio; o motor leu = carregado; caminho sem arquivo = ausente; o resto = inválido.
+inline IrState irStateOf(const std::string& path, bool loaded, bool fileExists)
+{
+    if (path.empty()) {
+        return IrState::empty;
+    }
+    if (loaded) {
+        return IrState::loaded;
+    }
+    return fileExists ? IrState::invalid : IrState::missing;
 }
 }  // namespace daw::ui::fx
