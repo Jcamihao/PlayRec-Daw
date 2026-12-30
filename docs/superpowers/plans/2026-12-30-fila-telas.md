@@ -5,7 +5,7 @@ Pedido do dono em 2026-12-30: aplicar no app todas as telas do design até o pro
 | Ordem | Bloco | Prompt | Design (mockups) | Motor | Estado |
 |---|---|---|---|---|---|
 | 1 | Efeitos nativos, EQ gráfico, IR, drive, ordem na cadeia | 1, 2, 3A | Ef*, Eqg*, Gab*, Ovd*, Ordem* | pronto, com ajustes | em andamento (`feat/telas-efeitos`, contratos S01 a S22, D1 a D3) |
-| 2 | Revisão Sonnet do bloco 1 e exe para o dono testar | | | | pendente |
+| 2 | Revisão Sonnet do bloco 1 (sem entregar exe ainda) | | | | pendente |
 | 3 | Ícone de faixa conforme o desenho novo | 3B | Ico*, FolhaIcoFaixa, SeletorCor | pronto | pendente |
 | 4 | Edição na timeline e folha de atalhos | 3 | Ed*, FolhaEdicao, FolhaAtalhos | pronto, conferir avisos | pendente |
 | 5 | Amp NAM, gate e pedais | 5 | Amp*, CadeiaGuitarra, FolhaAmp | falta: carregar modelos NAM (biblioteca NeuralAmpModelerCore, MIT) e gate | pendente |
@@ -15,3 +15,5 @@ Pedido do dono em 2026-12-30: aplicar no app todas as telas do design até o pro
 Amp vem antes de timbres porque os timbres de guitarra usam o amp.
 
 Cada bloco depois do 1 começa com o Sonnet lendo o design e escrevendo `.superpowers/sdd/<bloco>/contrato.md`.
+
+**Entrega (pedido do dono, 2026-12-30):** o exe só vai para o dono quando todos os blocos estiverem prontos; não pedir teste no meio. Cada bloco é revisado pelo Sonnet antes do seguinte. Como nada entra em `develop` sem o teste dele, os blocos se empilham na mesma linha: cada branch nova sai da anterior (começando em `feat/telas-efeitos`).
