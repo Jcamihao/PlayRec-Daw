@@ -7,7 +7,9 @@
 - Código: `ui/fx/` (FxModel.h com a tabela de efeitos, FxKnob, FxGraphs, FxView), `ui/chain/ChainView` (aba Plugins), `engine/DawCompressorPlugin.h` (medidores), `IEffects::meter` e `setParam(..., continuing)`.
 - Decisão do dono: os itens 2 a 5 NÃO serão feitos por este agente; viram fatias pequenas em `.superpowers/sdd/telas-efeitos/contrato.md`.
 - Verificado: build Windows exit 0, testes de `tests/*.cpp` verdes no WSL, snapshot (`fx-cadeia`, `fx-compressor*`) olhado contra o mockup. PNGs em `C:\Users\johnm\dev\daw-test\efeitos`.
-- NÃO verificado: mouse e teclado no app aberto, menus, desfazer na tela, medidores com som, janela em 1280x720 olhada só se o PNG for aberto, console e `fx_redo_test.py` (abrem dispositivo).
+- Design mesclado depois do item 1: versão 1798652878-e321 (telas Timbre* fora do escopo).
+- NÃO verificado: mouse e teclado no app aberto, menus, desfazer na tela, medidores com som, console e `fx_redo_test.py` (abrem dispositivo).
+- Próximo passo: fatia S01 do contrato.
 - Diferenças contra o design: faixas do motor (limiar -40 a 0 dB, razão 1,1 a 20, ataque 0,3 a 200 ms, soltura 10 a 300 ms, ganho -10 a +24 dB); curva com joelho duro e razão na amplitude (é o que o motor faz; o design mostra joelho de 6 dB); sem marca de automação; o botão de recolher da peça virou o de abrir janela; preset "alterado" aparece como "*" na peça; "+ Adicionar efeito" é um menu simples até o MenuEfeitos.
 
 ## Branch atual: feat/telas-efeitos (histórico do item 0)
