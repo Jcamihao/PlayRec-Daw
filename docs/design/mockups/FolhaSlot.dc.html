@@ -193,6 +193,7 @@ h1,h2,h3,p{margin:0}
 <script type="text/x-dc" data-dc-script data-props='{"tema": {"editor": "enum", "options": ["espaco", "realeza", "marinho", "royal"], "default": "espaco"}, "$preview": {"width": 1920, "height": 1590}}'>
 class Component extends DCLogic {
   renderVals() {
+    const ICONES = {}, ICAT = [];
     const BARS = 32, v = (n) => 'var(--' + n + ')';
     const rnd = (seed) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
     const wave = (kind, bars, seed, de = 0, len = bars, em = 0) => {
@@ -279,6 +280,10 @@ class Component extends DCLogic {
     if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; });
     const N0 = FAIXAS.length + 1, gravaOn = vivo.grava !== false;
     (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push(tipo.copia ? { ...tipo.copia, n: N0 + k, nova: true } : { n: N0 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (N0 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true }));
+    if (vivo.corF) FAIXAS.forEach((t) => { if (vivo.corF[t.n] !== undefined) t.c = vivo.corF[t.n]; });
+    // ÍCONE da faixa: o que a pessoa escolheu; sem escolha, o do tipo. 'nenhum' deixa o lugar vazio
+    const ICPROJ = (vivo.icoProj ?? this.props.icones === 'projeto') ? { 1: 'Bateria', 2: 'Baixo', 3: 'Piano', 4: 'Guitarra', 5: 'Sintetizador', 6: 'Microfone de estúdio', 7: 'Coro' } : {};
+    const iconeDe = (t) => (vivo.icones ?? {})[t.n] ?? t.ic ?? ICPROJ[t.n] ?? (t.midi ? 'MIDI' : 'Áudio'), desenhoIc = (nome) => { const [s, f, r] = ICONES[nome] ?? ['', '', 0]; return { s, f, r: r ? 'rotate(' + r + ' 12 12)' : '' }; };
     if (vivo.edc) FAIXAS.forEach((t) => { if (vivo.edc[t.n]) t.clips = vivo.edc[t.n]; });
     const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };
     FAIXAS.forEach((t) => Object.assign(t, ordena(t.n, t.plugs.concat((vivo.extra ?? {})[t.n] ?? []))));
@@ -317,7 +322,7 @@ class Component extends DCLogic {
     const botoes = (t) => {
       const semArm = semEntrada && !t.midi, arm = t.arm && !semArm;
       return {
-        qtG: t.filhos ? String(t.filhos.length) : '0', mBg: t.mute ? v('mute') : v('controle'), mFg: t.mute ? v('mute-texto') : v('texto'), ativo: !t.mute, sOn: false, nBg: t.mute ? v('controle') : v('ligado'), nFg: t.mute ? v('texto-apoio') : v('ligado-texto'), somRot: (t.g ? 'Grupo ' : 'Faixa ' + t.n + ' ') + (t.mute ? 'muda: clique liga o som' : 'com som: clique deixa muda'), fr: pc(reta(t.db ?? 0)), sBg: v('controle'), sFg: v('texto'),
+        ico: t.g ? { s: 'M3 5h6l2 2.500h10V19H3z', f: '', r: '' } : desenhoIc(iconeDe(t)), icNome: t.g ? 'Grupo' : iconeDe(t) === 'nenhum' ? 'Sem ícone' : iconeDe(t), temIc: !!t.g || iconeDe(t) !== 'nenhum', qtG: t.filhos ? String(t.filhos.length) : '0', mBg: t.mute ? v('mute') : v('controle'), mFg: t.mute ? v('mute-texto') : v('texto'), ativo: !t.mute, sOn: false, nBg: t.mute ? v('controle') : v('ligado'), nFg: t.mute ? v('texto-apoio') : v('ligado-texto'), somRot: (t.g ? 'Grupo ' : 'Faixa ' + t.n + ' ') + (t.mute ? 'muda: clique liga o som' : 'com som: clique deixa muda'), fr: pc(reta(t.db ?? 0)), sBg: v('controle'), sFg: v('texto'),
         mOn: !!t.mute, rOn: !!arm, rBg: arm ? v('gravacao') : semArm ? v('superficie-2') : v('controle'), rFg: arm ? v('gravacao-texto') : semArm ? v('texto-desabilitado') : v('texto-apoio'), semArm,
         kind: t.tl ? 'Timeline muda' : t.midi ? 'MIDI' : 'Áudio', kindCor: t.tl ? v('aviso') : v('texto-apoio'), color: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').bg, corInk: t.mute ? v('texto-inverso') : tinta(t.c, 'faixa').ink, luz: t.clipou ? v('medidor-pico') : 'transparent', med: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').med, fio: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').fio, eGrupo: !!t.g, eFaixa: !t.g, icon: t.g ? 'M1.5 2h5l1.5 2h6.5v7h-13z' : t.midi ? 'M2 2h5M8 6h6M3 10h6' : 'M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0'
       };

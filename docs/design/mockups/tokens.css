@@ -661,6 +661,7 @@
   --curva-padrao: cubic-bezier(0.3, 0, 0.1, 1);
   --curva-saida: cubic-bezier(0.4, 0, 0.6, 1);
 }
+.sem-ico:hover{outline:1px dashed currentColor;outline-offset:-2px}
 /* barra de transporte: abaixo de 1656 px de janela, somem os rótulos longos */
 @media (max-width:1655px){.larga{display:none!important}}
 @media (max-width:1459px){.barra-t{--bt-vao:7px;--bt-num:54px;--bt-pos:78px;--bt-toque:26px}.folgada{display:none!important}}

@@ -1341,9 +1341,9 @@
       "y": 164
     },
     "SeletorCor.dc.html": {
-      "h": 432,
+      "h": 425,
       "page": "sistema",
-      "title": "Seletor de cor (peça)",
+      "title": "Janela de cor e ícone (peça)",
       "w": 300,
       "x": 4000,
       "y": 4774
@@ -2100,32 +2100,14 @@
       "x": 0,
       "y": 0
     },
-    "GabJanela.dc.html": {
-      "expand": "fill",
-      "h": 1080,
-      "page": "guitarra",
-      "title": "Gabinete IR em janela grande",
-      "w": 1920,
-      "x": 2000,
-      "y": 0
-    },
-    "OvdJanela.dc.html": {
-      "expand": "fill",
-      "h": 1080,
-      "page": "guitarra",
-      "title": "Overdrive em janela grande, tipo distortion",
-      "w": 1920,
-      "x": 4000,
-      "y": 0
-    },
     "GabSemArquivo.dc.html": {
       "expand": "fill",
       "h": 1080,
       "page": "guitarra",
       "title": "Gabinete IR recém-adicionado, sem arquivo",
       "w": 1920,
-      "x": 0,
-      "y": 1200
+      "x": 2000,
+      "y": 0
     },
     "AddCadeia.dc.html": {
       "expand": "fill",
@@ -2133,8 +2115,8 @@
       "page": "guitarra",
       "title": "Menu de adicionar efeito, aberto na cadeia",
       "w": 1920,
-      "x": 2000,
-      "y": 1200
+      "x": 4000,
+      "y": 0
     },
     "AddMixer.dc.html": {
       "expand": "fill",
@@ -2142,8 +2124,8 @@
       "page": "guitarra",
       "title": "O mesmo menu, aberto no + do Mixer",
       "w": 1920,
-      "x": 4000,
-      "y": 1200
+      "x": 6000,
+      "y": 0
     },
     "GabRealeza.dc.html": {
       "expand": "fill",
@@ -2152,7 +2134,7 @@
       "title": "Gabinete IR e Overdrive no tema Realeza",
       "w": 1920,
       "x": 0,
-      "y": 2400
+      "y": 1200
     },
     "GabMarinho.dc.html": {
       "expand": "fill",
@@ -2161,7 +2143,7 @@
       "title": "Gabinete IR e Overdrive no tema Marinho",
       "w": 1920,
       "x": 2000,
-      "y": 2400
+      "y": 1200
     },
     "GabRoyal.dc.html": {
       "expand": "fill",
@@ -2170,7 +2152,7 @@
       "title": "Gabinete IR e Overdrive no tema Royal",
       "w": 1920,
       "x": 4000,
-      "y": 2400
+      "y": 1200
     },
     "GabMinima.dc.html": {
       "expand": "fill",
@@ -2179,25 +2161,7 @@
       "title": "1024x600: Overdrive e Gabinete IR na cadeia",
       "w": 1024,
       "x": 0,
-      "y": 3600
-    },
-    "GabMinimaJanela.dc.html": {
-      "expand": "fill",
-      "h": 600,
-      "page": "guitarra",
-      "title": "1024x600: Gabinete IR em janela",
-      "w": 1024,
-      "x": 1104,
-      "y": 3600
-    },
-    "OvdMinimaJanela.dc.html": {
-      "expand": "fill",
-      "h": 600,
-      "page": "guitarra",
-      "title": "1024x600: Overdrive em janela",
-      "w": 1024,
-      "x": 2208,
-      "y": 3600
+      "y": 2400
     },
     "AddMinima.dc.html": {
       "expand": "fill",
@@ -2205,35 +2169,152 @@
       "page": "guitarra",
       "title": "1024x600: menu de adicionar efeito",
       "w": 1024,
-      "x": 3312,
-      "y": 3600
+      "x": 1104,
+      "y": 2400
     },
     "FolhaGabinete.dc.html": {
       "expand": "fill",
-      "h": 3766,
+      "h": 2240,
       "page": "guitarra",
       "title": "Gabinete IR: estados e regras",
       "w": 1920,
       "x": 0,
-      "y": 4320
+      "y": 3120
     },
     "FolhaOverdrive.dc.html": {
       "expand": "fill",
-      "h": 2738,
+      "h": 1653,
       "page": "guitarra",
       "title": "Overdrive: estados e regras",
       "w": 1920,
       "x": 2000,
-      "y": 4320
+      "y": 3120
     },
-    "JanelaFx.dc.html": {
+    "IcoJanela.dc.html": {
       "expand": "fill",
-      "h": 420,
-      "page": "sistema",
-      "title": "Janela do Gabinete IR e do Overdrive (peça)",
-      "w": 760,
-      "x": 4500,
-      "y": 5402
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícone da faixa: a janela de cor, na aba Ícone",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "IcoCor.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "A mesma janela, na aba Cor",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "IcoBusca.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Buscando um ícone pelo nome",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "IcoMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Menu da faixa com o item Ícone",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "IcoAlturas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícones no cabeçalho: recolhida, expandida e normal; e no Mixer",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "IcoColuna.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícones com a coluna das faixas recolhida",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "IcoSession.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícones nos canais da Session",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "IcoMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícones nos canais do Mixer em tela cheia",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "IcoRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícone da faixa no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "IcoMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícone da faixa no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "IcoRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "icofaixa",
+      "title": "Ícone da faixa no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "IcoMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "icofaixa",
+      "title": "1024x600: escolha de ícone",
+      "w": 1024,
+      "x": 0,
+      "y": 3600
+    },
+    "IcoMinimaAlturas.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "icofaixa",
+      "title": "1024x600: ícones no cabeçalho estreito",
+      "w": 1024,
+      "x": 1104,
+      "y": 3600
+    },
+    "FolhaIcoFaixa.dc.html": {
+      "expand": "fill",
+      "h": 4231,
+      "page": "icofaixa",
+      "title": "Ícone da faixa: janela, cabeçalho, canais e regras",
+      "w": 1920,
+      "x": 0,
+      "y": 4320
     }
   },
   "createdOnFiles": {
@@ -2627,8 +2708,6 @@
     "FolhaAtalhos.dc.html",
     "FolhaEdicao.dc.html",
     "GabCadeia.dc.html",
-    "GabJanela.dc.html",
-    "OvdJanela.dc.html",
     "GabSemArquivo.dc.html",
     "AddCadeia.dc.html",
     "AddMixer.dc.html",
@@ -2636,12 +2715,23 @@
     "GabMarinho.dc.html",
     "GabRoyal.dc.html",
     "GabMinima.dc.html",
-    "GabMinimaJanela.dc.html",
-    "OvdMinimaJanela.dc.html",
     "AddMinima.dc.html",
     "FolhaGabinete.dc.html",
     "FolhaOverdrive.dc.html",
-    "JanelaFx.dc.html"
+    "IcoJanela.dc.html",
+    "IcoCor.dc.html",
+    "IcoBusca.dc.html",
+    "IcoMenu.dc.html",
+    "IcoAlturas.dc.html",
+    "IcoColuna.dc.html",
+    "IcoSession.dc.html",
+    "IcoMixer.dc.html",
+    "IcoRealeza.dc.html",
+    "IcoMarinho.dc.html",
+    "IcoRoyal.dc.html",
+    "IcoMinima.dc.html",
+    "IcoMinimaAlturas.dc.html",
+    "FolhaIcoFaixa.dc.html"
   ],
   "pages": [
     {
@@ -2699,6 +2789,10 @@
     {
       "id": "cor",
       "name": "Cor"
+    },
+    {
+      "id": "icofaixa",
+      "name": "Ícone da faixa"
     },
     {
       "id": "navegador",
