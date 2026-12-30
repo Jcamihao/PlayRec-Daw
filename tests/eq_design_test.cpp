@@ -3,8 +3,25 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
+#include <new>
 #include <vector>
+
+// Conta alocações: o processamento na thread de áudio não pode alocar.
+namespace {
+std::size_t allocations = 0;
+}
+void* operator new(std::size_t size)
+{
+    ++allocations;
+    if (void* p = std::malloc(size > 0 ? size : 1)) {
+        return p;
+    }
+    throw std::bad_alloc{};
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 using daw::BandSettings;
 using daw::BandType;
@@ -123,6 +140,35 @@ int main()
         const bool recovered = std::isfinite(last);
         std::printf("%s recupera depois de NaN na entrada\n", recovered ? "ok  " : "FAIL");
         failures += recovered ? 0 : 1;
+    }
+
+    {
+        daw::OutputGain out;
+        std::vector<float> left(256, 0.5f), right(256, 0.5f);
+        float* data[2] = {left.data(), right.data()};
+        const std::size_t before = allocations;
+        out.process(data, 2, 256, 0.0, fs);
+        const bool untouched = left[0] == 0.5f && left[255] == 0.5f;
+        float previous = 0.5f, maxStep = 0.0f;
+        for (int block = 0; block < 200; ++block) {
+            left.assign(left.size(), 0.5f);  // mesmo tamanho: não aloca
+            right.assign(right.size(), 0.5f);
+            for (int done = 0; done < 256; done += 32) {
+                float* part[2] = {data[0] + done, data[1] + done};
+                out.process(part, 2, 32, 12.0, fs);
+            }
+            for (const float x : left) {
+                maxStep = std::fmax(maxStep, std::fabs(x - previous));
+                previous = x;
+            }
+        }
+        const bool noAlloc = allocations == before;
+        expectNear("saída +12 dB", 20.0 * std::log10(left[255] / 0.5), 12.0, 0.01);
+        expectNear("saída +12 dB no canal direito", 20.0 * std::log10(right[255] / 0.5), 12.0, 0.01);
+        const bool ok = untouched && noAlloc && maxStep < 0.01f;
+        std::printf("%s saída: 0 dB não toca, sem alocação, rampa sem salto (maior passo %.4f)\n", ok ? "ok  " : "FAIL",
+                    maxStep);
+        failures += ok ? 0 : 1;
     }
 
     std::printf("%s (%d falhas)\n", failures == 0 ? "PASSOU" : "FALHOU", failures);

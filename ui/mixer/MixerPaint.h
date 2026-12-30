@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Effect.h"
 #include "core/Id.h"
 #include "core/Status.h"
 #include "core/TrackKind.h"
@@ -30,14 +31,22 @@ inline constexpr float kTallMasterW = 120.0f;
 inline constexpr float kTallMaxH = 560.0f;
 inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal (tela cheia)
 
-enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi };
+enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi, effect, effectList, effectAdd };
 
 struct MixHit {
     juce::Rectangle<float> area;
     MixAct act = MixAct::mute;
     Id row = 0;
-    double value = 0.0;  // valor atual (pan) para o arrasto
+    double value = 0.0;  // valor atual (pan) ou posição do efeito, para o arrasto
+    Id effect = 0;
 };
+
+// Nome de tela do efeito (título da especificação; sem tela, o nome do motor).
+juce::String effectTitle(const EffectInfo& effect);
+// Etiqueta que segue o mouse no arrasto de um efeito (mockup OrdemMixer), centrada em at.
+void drawEffectChip(juce::Graphics& g, juce::Point<float> at, const juce::String& name);
+// Espaço de efeito clicável; desligado fica apagado.
+void drawEffectSlot(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, bool on);
 
 // Fader vertical: 0 dB em 70,8% da altura; mark desenha a marca de 0 dB.
 void drawFader(juce::Graphics& g, juce::Rectangle<float> area, double gainDb, float thumbW, bool mark);
@@ -75,6 +84,10 @@ public:
     std::function<void()> onChanged;          // depois de escrever no projeto: reler já, sem esperar o tick
     std::function<void(Id)> onToggleGroup;    // seta do canal de grupo (tela cheia)
     std::function<void(TrackKind)> onAddTrack;  // botões do mixer vazio (tela cheia)
+    std::function<void(Id effect)> onOpenEffect;
+    // track e área do botão tocado (coordenadas deste componente): quem abre o menu ou a lista é o dono
+    std::function<void(Id track, juce::Component& source, juce::Rectangle<int> area)> onAddEffect;
+    std::function<void(Id track, juce::Component& source, juce::Rectangle<int> area)> onShowEffects;
 
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
@@ -88,6 +101,7 @@ protected:
     void resetPeaks(std::optional<Id> row);  // nullopt = todos (duplo clique)
     void report(const daw::Status& status);
     void changed();
+    void paintEffectDrag(juce::Graphics& g);  // etiqueta do efeito arrastado, por cima de tudo
 
     Backend& backend_;
     std::vector<MixHit> hits_;
@@ -99,5 +113,7 @@ private:
     bool dragMoved_ = false;
     MixHit drag_;
     float dragStartY_ = 0.0f;
+    juce::Point<float> pointer_;
+    juce::String dragName_;
 };
 }  // namespace daw::ui::mixer

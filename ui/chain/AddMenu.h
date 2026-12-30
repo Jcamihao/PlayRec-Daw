@@ -1,6 +1,8 @@
 #pragma once
 
 #include "core/Effect.h"
+#include "core/Id.h"
+#include "core/Status.h"
 #include "ui/fx/FxModel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -8,7 +10,14 @@
 #include <functional>
 #include <vector>
 
+namespace daw {
+class Backend;
+}
+
 namespace daw::ui {
+// Põe o efeito na faixa já com os padrões do design, num só passo de desfazer.
+daw::Status addEffectWithDefaults(Backend& backend, Id track, EffectKind kind);
+
 // Menu "Adicionar efeito" da cadeia: os efeitos nativos com tela, por nome, sobre uma camada que cobre a janela.
 // Clique fora ou Esc fecha sem escolher; clique num nome devolve o tipo para quem chamou.
 class AddMenu : public juce::Component {

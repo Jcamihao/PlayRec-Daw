@@ -1,5 +1,7 @@
 #include "engine/CabinetPlugin.h"
 
+#include "core/IrSpectrum.h"
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -55,6 +57,29 @@ std::string decodeIr(const juce::File& file, IrData& out)
     return {};
 }
 
+// Potência de cada raia da FFT do IR (média dos canais). Devolve a largura da raia em Hz.
+double irPower(const IrData& data, std::vector<double>& power)
+{
+    int order = 11;  // pelo menos 2048 pontos, para o grave ter raias
+    while ((1 << order) < data.buffer.getNumSamples()) {
+        ++order;
+    }
+    const int size = 1 << order;
+    juce::dsp::FFT fft(order);
+    std::vector<float> work(static_cast<std::size_t>(size) * 2);
+    power.assign(static_cast<std::size_t>(size / 2) + 1, 0.0);
+    const int channels = data.buffer.getNumChannels();
+    for (int c = 0; c < channels; ++c) {
+        std::fill(work.begin(), work.end(), 0.0f);
+        std::copy_n(data.buffer.getReadPointer(c), data.buffer.getNumSamples(), work.begin());
+        fft.performFrequencyOnlyForwardTransform(work.data(), true);
+        for (std::size_t k = 0; k < power.size(); ++k) {
+            power[k] += static_cast<double>(work[k]) * work[k] / channels;
+        }
+    }
+    return data.sampleRate / size;
+}
+
 // Chave do console: suavização de um parâmetro em passos, como no EQ de bandas.
 float smoothStep(float current, float target, int step, double sampleRate)
 {
@@ -105,6 +130,7 @@ CabinetPlugin::~CabinetPlugin() { notifyListenersOfDeletion(); }
 
 void CabinetPlugin::setIrPath(const juce::String& path)
 {
+    reload_ = true;
     irPath_ = path;
     syncIr();
 }
@@ -113,9 +139,10 @@ void CabinetPlugin::syncIr()
 {
     // Lê a árvore, não irPath_: num undo o changed() pode chegar antes de o CachedValue se atualizar.
     const auto wanted = state.getProperty(juce::Identifier("ir_path")).toString();
-    if (wanted == loadedPath_) {
+    if (wanted == loadedPath_ && !reload_) {
         return;
     }
+    reload_ = false;
     loadedPath_ = wanted;
     error_.clear();
 
@@ -123,9 +150,14 @@ void CabinetPlugin::syncIr()
     // na hora. Trocar o IR de um Convolution em uso só vale depois de process() e de uma thread dele.
     std::unique_ptr<juce::dsp::Convolution> next;
     IrData data;
+    power_.clear();
+    irRate_ = irSeconds_ = 0.0;
     if (wanted.isNotEmpty()) {
         error_ = decodeIr(juce::File(wanted), data);
         if (error_.empty()) {
+            irRate_ = data.sampleRate;
+            irSeconds_ = data.buffer.getNumSamples() / data.sampleRate;
+            binHz_ = irPower(data, power_);
             next = std::make_unique<juce::dsp::Convolution>();
             next->loadImpulseResponse(std::move(data.buffer), data.sampleRate, juce::dsp::Convolution::Stereo::yes,
                                       juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
@@ -151,7 +183,14 @@ IrInfo CabinetPlugin::irInfo() const
     info.path = toUtf8(irPath_.get());
     info.loaded = convolution_ != nullptr;
     info.error = info.path.empty() ? "nenhum arquivo de IR" : error_;
+    info.sampleRate = irRate_;
+    info.seconds = irSeconds_;
     return info;
+}
+
+std::vector<double> CabinetPlugin::irResponseDb(const std::vector<double>& freqs) const
+{
+    return power_.empty() ? std::vector<double>{} : irBandDb(power_, binHz_, freqs);
 }
 
 void CabinetPlugin::initialise(const tracktion::PluginInitialisationInfo& info)

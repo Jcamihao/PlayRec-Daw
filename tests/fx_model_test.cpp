@@ -45,7 +45,7 @@ int main()
     for (double p : {3.17, 35.0, 52.0, 95.0}) {
         check(near(fromEngine(Map::dbToPercent, toEngine(Map::dbToPercent, p)), p), "realimentação ida e volta");
     }
-    check(specOf(daw::EffectKind::delay) != nullptr && specOf(daw::EffectKind::delay)->controls.size() == 3, "delay tem 3 controles");
+    check(specOf(daw::EffectKind::delay) != nullptr && specOf(daw::EffectKind::delay)->controls.size() == 4, "delay tem 4 controles");
 
     check(format(Unit::db, -18.0) == "\xe2\x88\x92" "18,0 dB", "dB negativo");
     check(format(Unit::db, 4.0, true) == "+4,0 dB", "dB com sinal");
@@ -127,7 +127,19 @@ int main()
     const Spec* eq8 = specOf(daw::EffectKind::eq8);
     check(eq8 != nullptr && eq8->controls.size() == 24 && windowColumns(*eq8) == 8 && windowRows(*eq8) == 3,
           "EQ 8: 24 controles em 3 linhas de 8");
-    check(eq8 != nullptr && eq8->cardOrder == std::vector<int>({5, 13, 21}), "peça do EQ 8 mostra só a banda 6");
+    {
+        const EqPoint a{1000.0, 0.0, 1.0};
+        const auto b = eqDrag(a, 1.0 / 3.0, -0.25, false);
+        check(near(b.freq, 10000.0) && near(b.gain, 8.0) && near(b.q, 1.0), "arrasto: um terço da largura é uma década, para cima soma dB");
+        check(near(eqDrag(a, 0.0, -0.25, true).gain, 1.2), "Shift: ajuste fino");
+        check(near(eqDrag(a, 2.0, -2.0, false).freq, 20000.0) && near(eqDrag(a, -2.0, 2.0, false).gain, -12.0), "arrasto limitado");
+        check(eqWheelQ(1.0, 0.2, false) > 1.0 && eqWheelQ(1.0, -0.2, false) < 1.0, "roda muda o Q nos dois sentidos");
+        check(near(eqWheelQ(12.0, 1.0, false), 12.0) && near(eqWheelQ(0.3, -1.0, false), 0.3), "Q limitado");
+        check(near(eq3PointFreq(1, 200.0, 3200.0), 800.0) && near(eq3PointFreq(0, 200.0, 3200.0), std::sqrt(4000.0)) &&
+                  near(eq3PointFreq(2, 200.0, 3200.0), 8000.0),
+              "pontos do EQ 3 no centro de cada parte");
+        check(near(eqDefaultQ(0, 3), 0.707) && near(eqDefaultQ(1, 3), 1.0) && near(eqDefaultQ(4, 5), 0.707), "Q de fábrica");
+    }
     check(format(Unit::q, 0.71) == "0,71" && format(Unit::q, 12.0) == "12,00", "Q sem ':1', 2 casas, vírgula");
     check(eq8 != nullptr && eq8->controls[13].key == std::string("b6-freq") && eq8->controls[13].preset == 3400.0,
           "banda 6 tem frequência com preset 3,4 kHz");
@@ -153,6 +165,77 @@ int main()
         }
         check(ok, "preset Limpeza geral: tipos e todas ligadas");
     }
+
+    check(eqFreqs().size() == 150 && near(eqFreqs().front(), 20.0) && near(eqFreqs().back(), 20000.0), "150 frequências de 20 Hz a 20 kHz");
+    check(near(eqFreqToX(20.0), 0.0) && near(eqFreqToX(20000.0), 1.0) && near(eqFreqToX(1000.0), std::log10(50.0) / 3.0),
+          "eixo de frequência em log");
+    check(near(eqDbToY(0.0), 0.5) && near(eqDbToY(16.0), 0.0) && near(eqDbToY(-16.0), 1.0) && near(eqDbToY(40.0), 0.0) &&
+              near(eqDbToY(-40.0), 1.0),
+          "eixo de dB de +16 a -16, limitado");
+    check(specOf(daw::EffectKind::eq5)->graph == Graph::eqResponse && specOf(daw::EffectKind::eq3)->graph == Graph::eqResponse &&
+              specOf(daw::EffectKind::eq8)->graph == Graph::eqResponse,
+          "EQ 3, 5 e 8 têm curva de resposta");
+
+    {
+        const Spec* geq = specOf(daw::EffectKind::geq10);
+        check(geq != nullptr && geq->bandFaders && geq->graph == Graph::eqResponse && geq->controls.size() == 10 && windowRows(*geq) == 1,
+              "EQ gráfico 10: 10 bandas, com curva");
+        check(geq != nullptr && geq->controls[0].key == std::string("b1-gain") && geq->controls[9].key == std::string("b10-gain") &&
+                  geq->controls[5].shortLabel == std::string("1 k") && geq->controls[9].shortLabel == std::string("16 k"),
+              "EQ gráfico 10: chaves bN-gain e nomes das bandas");
+        check(geq != nullptr && geq->controls[0].unit == Unit::db && near(geq->controls[0].min, -12.0) &&
+                  near(geq->controls[0].max, 12.0) && near(geq->controls[0].def, 0.0) && near(geq->controls[0].preset, 0.0),
+              "EQ gráfico 10: -12 a 12 dB, padrão 0");
+    }
+
+    {
+        const Spec* g15 = specOf(daw::EffectKind::geq15);
+        const Spec* g31 = specOf(daw::EffectKind::geq31);
+        check(g15 != nullptr && g15->controls.size() == 15 && g31 != nullptr && g31->controls.size() == 31,
+              "EQ gráfico 15 e 31: um ganho por banda");
+        check(g31 != nullptr && g31->controls[0].shortLabel == std::string("20") && g31->controls[2].shortLabel == std::string("31,5") &&
+                  g31->controls[30].shortLabel == std::string("20 k") && g31->controls[30].label == std::string("20 kHz") &&
+                  g31->controls[30].key == std::string("b31-gain"),
+              "EQ gráfico 31: nomes e chaves das bandas");
+        check(bandShortName(1250.0) == "1,25 k" && bandShortName(12500.0) == "12,5 k" && bandShortName(100.0) == "100" &&
+                  bandShortName(31.5) == "31,5" && bandShortName(16000.0) == "16 k",
+              "nomes curtos: vírgula, sem zeros sobrando");
+    }
+
+    {
+        AbCompare ab;
+        const std::map<std::string, double> first{{"b1-gain", 3.0}, {"out", -1.0}};
+        const std::map<std::string, double> second{{"b1-gain", -6.0}, {"out", 0.0}};
+        check(ab.swap(first) == first && ab.active == 1, "A/B: B nasce igual a A");
+        check(ab.swap(second) == first && ab.active == 0, "A/B: voltar para A devolve o que era A");
+        check(ab.swap(first) == second && ab.active == 1, "A/B: B guardou o ajuste feito nele");
+        ab.copyToOther(second);
+        check(ab.swap(second) == second && ab.active == 0, "A/B: copiar deixa os dois lados iguais");
+    }
+
+    check(near(irCorrectedDb(-6.0, 1000.0, 20.0, 20000.0, 0.0, 1.0), -6.0) &&
+              near(irCorrectedDb(-6.0, 1000.0, 20.0, 20000.0, 6.0, 1.0), 0.0) &&
+              near(irCorrectedDb(-30.0, 1000.0, 20.0, 20000.0, 0.0, 0.0), 0.0),
+          "gabinete: volume soma no IR e mistura 0 é o seco");
+    check(std::abs(irCorrectedDb(0.0, 100.0, 100.0, 20000.0, 0.0, 1.0) + 3.0103) < 0.001 &&
+              std::abs(irCorrectedDb(0.0, 8000.0, 20.0, 8000.0, 0.0, 1.0) + 3.0103) < 0.001,
+          "gabinete: cortes com -3 dB na frequência de corte");
+
+    check(near(reverbTailSeconds(0.0), 0.3) && near(reverbTailSeconds(1.0), 8.0) && near(reverbTailSeconds(2.0), 8.0) &&
+              specOf(daw::EffectKind::reverb)->graph == Graph::reverbTail,
+          "reverb: cauda desenhada de 0,3 s a 8 s");
+
+    {
+        const Control percent{"mix", "Mistura", Unit::percent, 0.0, 100.0, 25.0, 32.0, false, false, Map::percent};
+        const auto [low, high] = autoRange(percent, 0.2, 0.7);
+        const Control inverted{"x", "X", Unit::percent, 0.0, 100.0, 0.0, 0.0, false, false, Map::inverse};
+        const auto [a, b] = autoRange(inverted, 0.2, 0.7);
+        check(near(low, 0.2) && near(high, 0.7) && a < b, "automação: faixa na posição do botão, sempre em ordem");
+    }
+
+    check(irReason("IR silencioso (todas as amostras são zero)") == "IR silencioso (todas as amostras são zero)." &&
+              irReason("arquivo do IR não encontrado: C:\\a.wav") == "arquivo do IR não encontrado." && irReason("").empty(),
+          "motivo do IR inválido sem o caminho");
 
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";

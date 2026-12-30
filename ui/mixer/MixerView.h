@@ -23,6 +23,11 @@ public:
     void setHandlers(std::function<void(const daw::Status&)> onStatus, std::function<void()> onChanged,
                      std::function<void(Id)> onToggleGroup, std::function<void(TrackKind)> onAddTrack);
 
+    // efeitos dos canais: abrir a janela, menu de inserir e lista (o master não tem)
+    void setEffectHandlers(std::function<void(Id)> onOpen,
+                           std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onAdd,
+                           std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onList);
+
     void paint(juce::Graphics& g) override;
     void resized() override;
 

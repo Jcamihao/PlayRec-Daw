@@ -9,6 +9,7 @@
 #include "core/Pan.h"
 #include "core/TrackKind.h"
 #include "engine/Backend.h"
+#include "ui/chain/AddMenu.h"
 #include "ui/fx/FxModel.h"
 #include "ui/fx/FxView.h"
 #include "ui/session/SessionView.h"
@@ -41,6 +42,8 @@ struct Shot {
     int headerWidth = 0; // 0: a preferência; senão a largura do cabeçalho da timeline (sem gravar)
     bool sample = false; // o exemplo (4 faixas com clipes) antes da cena
     int fx = -1;         // índice em fx::fxSpecs(): a primeira faixa fica só com este efeito
+    int ir = 0;          // gabinete: 1 com arquivo, 2 arquivo sumido, 3 arquivo inválido
+    bool automate = false;  // dois parâmetros do efeito (fx) ganham curva de automação
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -131,6 +134,11 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::sessionMany, "session-muitas"});
     shots.push_back({"espaco", 1920, 1080, Preview::timelineEmpty, "vazio"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFullEmpty, "mixer-tela-cheia-vazio"});
+    // canais com efeitos: painel, lista aberta e tela cheia
+    shots.push_back({"espaco", 1920, 1080, Preview::effectList, "mixer-efeitos-lista", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1024, 600, Preview::effectList, "mixer-efeitos-lista-1024x600", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFullEffects, "mixer-tela-cheia-efeitos", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1024, 600, Preview::mixerFullEffects, "mixer-tela-cheia-efeitos-1024x600", -1, 0, 0, 0, true});
     shots.push_back({"espaco", 1920, 1080, Preview::sessionEmpty, "session-vazia"});
     // Larguras do navegador (240 e 460) e do cabeçalho da timeline (310 e 480); 1024x600 mostra o limite da janela
     for (const int width : {240, 460}) {
@@ -150,6 +158,21 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-janela", -1, 0, 0, 0, false, i});
         shots.push_back({"espaco", 1280, 720, Preview::fxWindow, name + "-janela-1280x720", -1, 0, 0, 0, false, i});
         shots.push_back({"royal", 1920, 1080, Preview::fxWindow, name + "-janela-royal", -1, 0, 0, 0, false, i});
+        shots.push_back({"espaco", 1024, 600, Preview::fxChain, name + "-cadeia-1024x600", -1, 0, 0, 0, false, i});
+        shots.push_back({"espaco", 1024, 600, Preview::fxWindow, name + "-janela-1024x600", -1, 0, 0, 0, false, i});
+        const auto automatable = fx::fxSpecs()[static_cast<std::size_t>(i)].kind;
+        if (automatable == EffectKind::reverb || automatable == EffectKind::delay || automatable == EffectKind::eq8) {
+            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-automacao-janela", -1, 0, 0, 0, false, i, 0, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-automacao-cadeia", -1, 0, 0, 0, false, i, 0, true});
+        }
+        if (fx::fxSpecs()[static_cast<std::size_t>(i)].graph == fx::Graph::file) {
+            const char* const states[] = {"-ok", "-ausente", "-invalido"};
+            for (int state = 1; state <= 3; ++state) {
+                const juce::String suffix{states[state - 1]};
+                shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + suffix + "-cadeia", -1, 0, 0, 0, false, i, state});
+                shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + suffix + "-janela", -1, 0, 0, 0, false, i, state});
+            }
+        }
     }
     // Faixas: 1, 7 e 20, em 1024x600, 1920x1080 e 3840x2160 (no fim: o exemplo volta depois de cada cena)
     const std::vector<std::pair<int, int>> trackSizes{{1024, 600}, {1920, 1080}, {3840, 2160}};
@@ -426,6 +449,97 @@ void setOnlyEffect(Backend& backend, const fx::Spec& spec)
     }
 }
 
+// Cena do mixer com efeitos: quatro na primeira faixa (um desligado) e um na segunda.
+void addSampleEffects(Backend& backend)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || tracks.value().size() < 2) {
+        return;
+    }
+    const auto first = tracks.value()[0].id;
+    for (const auto kind : {EffectKind::compressor, EffectKind::eq3, EffectKind::delay, EffectKind::reverb}) {
+        addEffectWithDefaults(backend, first, kind);
+    }
+    addEffectWithDefaults(backend, tracks.value()[1].id, EffectKind::drive);
+    if (const auto effects = backend.effects().list(first); effects.ok() && effects.value().size() > 2) {
+        backend.effects().setEnabled(effects.value()[2].id, false);
+    }
+}
+
+// Curva de dois pontos (25% a 75% do intervalo) em parâmetros do efeito da primeira faixa.
+void addSampleAutomation(Backend& backend)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || tracks.value().empty()) {
+        return;
+    }
+    const auto track = tracks.value().front().id;
+    const auto targets = backend.automation().targets(track);
+    if (!targets.ok()) {
+        return;
+    }
+    for (const auto& info : targets.value()) {
+        const auto& param = info.target.param;
+        if (info.target.kind == AutomationTarget::Kind::plugin &&
+            (param == "room size" || param == "wet level" || param == "filter" || param == "b3-gain")) {
+            backend.automation().add(track, info.target, AutomationPoint{Beats{0.0}, 0.25});
+            backend.automation().add(track, info.target, AutomationPoint{Beats{8.0}, 0.75});
+        }
+    }
+}
+
+// Impulso sintético (43 ms, decaimento com um eco) só para o snapshot do gabinete.
+void writeImpulse(const juce::File& file)
+{
+    juce::AudioBuffer<float> buffer{1, 2048};
+    buffer.clear();
+    juce::Random random{7};
+    for (int i = 0; i < buffer.getNumSamples(); ++i) {
+        const float decay = std::exp(-static_cast<float>(i) / 160.0f);
+        buffer.setSample(0, i, i == 0 ? 0.8f : 0.25f * decay * (random.nextFloat() * 2.0f - 1.0f));
+    }
+    file.deleteFile();
+    auto* stream = new juce::FileOutputStream(file);
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> writer{stream->openedOk() ? wav.createWriterFor(stream, 48000.0, 1, 24, {}, 0)
+                                                                       : nullptr};
+    if (writer == nullptr) {
+        delete stream;  // sem writer o stream continua nosso
+        return;
+    }
+    writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
+}
+
+// Leva o gabinete da primeira faixa ao estado pedido. Os estados de erro saem de um desfazer: troca A por B,
+// estraga A no disco e desfaz (o projeto volta a apontar para A).
+void setIrState(Backend& backend, int state, const juce::File& media)
+{
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok() || tracks.value().empty()) {
+        return;
+    }
+    const auto effects = backend.effects().list(tracks.value().front().id);
+    if (!effects.ok() || effects.value().empty()) {
+        return;
+    }
+    const auto id = effects.value().front().id;
+    const auto a = media.getChildFile("gab_4x12_fechado.wav");
+    const auto b = media.getChildFile("gab_2x12_aberto.wav");
+    writeImpulse(a);
+    writeImpulse(b);
+    backend.effects().setIr(id, a.getFullPathName().toStdString());
+    if (state == 1) {
+        return;
+    }
+    backend.effects().setIr(id, b.getFullPathName().toStdString());
+    if (state == 2) {
+        a.deleteFile();
+    } else {
+        a.replaceWithText("isto nao e um wav");
+    }
+    backend.history().undo();
+}
+
 void prepareScene(Backend& backend, Preview preview, const juce::File& media)
 {
     if (isSessionPreview(preview)) {
@@ -559,8 +673,18 @@ int runSnapshot(const juce::File& outputDir)
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         prepareScene(backend, shot.preview, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        const bool withEffects = shot.preview == Preview::effectList || shot.preview == Preview::mixerFullEffects;
+        if (withEffects) {
+            addSampleEffects(backend);
+        }
         if (shot.fx >= 0) {
             setOnlyEffect(backend, fx::fxSpecs()[static_cast<std::size_t>(shot.fx)]);
+        }
+        if (shot.automate) {
+            addSampleAutomation(backend);
+        }
+        if (shot.ir > 0) {
+            setIrState(backend, shot.ir, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         if (shot.tracks > 0) {
             setTrackCount(backend, shot.tracks);
@@ -590,7 +714,7 @@ int runSnapshot(const juce::File& outputDir)
                 ++written;
             }
         }
-        if (shot.tracks > 0) {
+        if (shot.tracks > 0 || withEffects) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
     }

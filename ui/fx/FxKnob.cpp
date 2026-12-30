@@ -36,29 +36,65 @@ void FxKnob::setOn(bool on)
     }
 }
 
+void FxKnob::setDead(bool dead)
+{
+    if (dead != dead_) {
+        dead_ = dead;
+        setInterceptsMouseClicks(!dead, false);
+        setWantsKeyboardFocus(!dead);
+        setAlpha(dead ? 0.35f : 1.0f);
+        repaint();
+    }
+}
+
+void FxKnob::setAutomation(bool automated, double low, double high)
+{
+    if (automated != automated_ || (automated && (std::abs(low - autoLow_) > 1e-6 || std::abs(high - autoHigh_) > 1e-6))) {
+        automated_ = automated;
+        autoLow_ = low;
+        autoHigh_ = high;
+        setDescription(automated ? "Automatizado" : "");
+        repaint();
+    }
+}
+
 juce::Rectangle<float> FxKnob::valueArea() const
 {
     const auto w = static_cast<float>(getWidth());
     const auto h = static_cast<float>(getHeight());
     return large_ ? juce::Rectangle<float>{w / 2.0f - 39.0f, h - 31.0f, 78.0f, 22.0f}
-                  : juce::Rectangle<float>{2.0f, h - 22.0f, w - 4.0f, 18.0f};
+                  : juce::Rectangle<float>{2.0f, h - (compact() ? 16.0f : 22.0f), w - 4.0f, compact() ? 15.0f : 18.0f};
 }
 
 void FxKnob::paint(juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
-    const float strip = large_ ? 22.0f : 20.0f;
+    const float strip = large_ ? 22.0f : (compact() ? 17.0f : 20.0f);
     g.setColour(token("superficie-2"));
     g.fillRect(area);
     g.setColour(token(dragging_ ? "texto" : "controle"));
     g.fillRect(area.withHeight(strip));
-    draw::drawText(g, juce::String::fromUTF8(!large_ && control_.shortLabel ? control_.shortLabel : control_.label), area.withHeight(strip).reduced(3.0f, 0.0f),
-                   fonts::text(11.0f, 600), token(dragging_ ? "texto-inverso" : (on_ ? "texto" : "texto-apoio")),
+    const auto name = juce::String::fromUTF8(!large_ && control_.shortLabel ? control_.shortLabel : control_.label);
+    const auto font = fonts::text(11.0f, 600);
+    auto title = area.withHeight(strip).reduced(3.0f, 0.0f);
+    if (automated_) {  // losango antes do nome, os dois centrados juntos
+        const float width = std::min(title.getWidth(), font.getStringWidthFloat(name) + 12.0f);
+        title = title.withSizeKeepingCentre(width, title.getHeight());
+        const auto mark = title.removeFromLeft(12.0f).withSizeKeepingCentre(7.0f, 7.0f);
+        juce::Path diamond;
+        diamond.addQuadrilateral(mark.getCentreX(), mark.getY(), mark.getRight(), mark.getCentreY(), mark.getCentreX(),
+                                 mark.getBottom(), mark.getX(), mark.getCentreY());
+        g.setColour(token("lampada"));
+        g.fillPath(diamond);
+    }
+    draw::drawText(g, name, title, font, token(dragging_ ? "texto-inverso" : (on_ ? "texto" : "texto-apoio")),
                    juce::Justification::centred);
 
-    const float radius = large_ ? 43.0f : 17.0f;
+    // compacto: o arco ocupa o que sobra entre o nome e o número
+    const float room = (area.getHeight() - strip - 16.0f) * 0.5f;
+    const float radius = large_ ? 43.0f : (compact() ? std::min(17.0f, room - 2.0f) : 17.0f);
     const float cx = area.getCentreX();
-    const float cy = large_ ? strip + 64.0f : strip + 31.0f;
+    const float cy = large_ ? strip + 64.0f : (compact() ? strip + room + 2.0f : strip + 31.0f);
     const float stroke = large_ ? 10.0f : 4.0f;
     const auto arc = [&](float from, float to, juce::Colour colour) {
         juce::Path path;
@@ -75,6 +111,15 @@ void FxKnob::paint(juce::Graphics& g)
     const auto at = [&](float angle, float r) {
         return juce::Point<float>{cx + r * std::sin(angle), cy - r * std::cos(angle)};
     };
+    if (automated_) {
+        juce::Path range;
+        const float outer = radius + stroke * (large_ ? 1.0f : 1.1f);
+        // faixa sem largura (curva parada) ainda aparece como um ponto
+        range.addCentredArc(cx, cy, outer, outer, 0.0f, angleOf(autoLow_), std::max(angleOf(autoHigh_), angleOf(autoLow_) + 0.05f),
+                            true);
+        g.setColour(token("texto"));
+        g.strokePath(range, juce::PathStrokeType{large_ ? 2.5f : 1.5f});
+    }
     const float mark = angleOf(fx::toNorm(control_, control_.def));
     g.setColour(token("texto-apoio"));
     g.drawLine({at(mark, radius + stroke * 0.4f), at(mark, radius + stroke * 1.2f)}, large_ ? 3.0f : 1.5f);
@@ -87,7 +132,7 @@ void FxKnob::paint(juce::Graphics& g)
         g.fillRoundedRectangle(box, 2.0f);
     }
     if (editor_ == nullptr) {
-        draw::drawText(g, utf8(fx::format(control_.unit, value_, control_.bipolar)), box,
+        draw::drawText(g, dead_ ? utf8("\xe2\x80\x93") : utf8(fx::format(control_.unit, value_, control_.bipolar)), box,
                        fonts::text(13.0f, 600), token(on_ ? "visor-texto" : "texto-apoio"),
                        juce::Justification::centred);
     }

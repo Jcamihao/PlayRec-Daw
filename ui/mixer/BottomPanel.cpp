@@ -36,6 +36,27 @@ BottomPanel::BottomPanel(Backend& backend, TimelineView& timeline)
             onOpenEffect(effect);
         }
     };
+    chain_.onAddMenu = [this](Id track, juce::Component& source) {
+        if (onAddEffect) {
+            onAddEffect(track, source, source.getLocalBounds().withHeight(0));
+        }
+    };
+    mixer_.setEffectHandlers(
+        [this](Id effect) {
+            if (onOpenEffect) {
+                onOpenEffect(effect);
+            }
+        },
+        [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+            if (onAddEffect) {
+                onAddEffect(track, source, area);
+            }
+        },
+        [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+            if (onShowEffects) {
+                onShowEffects(track, source, area);
+            }
+        });
     mixer_.setHandlers(
         [this](const daw::Status& status) {
             if (onStatus) {

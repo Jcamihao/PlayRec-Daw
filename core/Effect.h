@@ -95,6 +95,8 @@ struct IrInfo {
     bool loaded = false;
     std::string error;
     std::string detail;
+    double sampleRate = 0.0;  // do arquivo carregado
+    double seconds = 0.0;
 };
 
 struct EffectInfo {
@@ -129,5 +131,8 @@ struct EffectParamInfo {
     double min = 0.0;
     double max = 1.0;
     double value = 0.0;
+    bool automated = false;  // tem pontos de automação: autoMin e autoMax são os extremos da curva, em unit
+    double autoMin = 0.0;
+    double autoMax = 0.0;
 };
 }  // namespace daw

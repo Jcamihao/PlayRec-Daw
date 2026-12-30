@@ -82,6 +82,9 @@ std::string unitOf(EffectKind kind, const std::string& key)
         return "Hz";
     }
     if (bandLayoutOf(kind) != nullptr) {
+        if (key == "out") {
+            return "dB";
+        }
         return key.find("gain") != std::string::npos ? "dB" : "";
     }
     switch (kind) {
@@ -99,9 +102,12 @@ std::string unitOf(EffectKind kind, const std::string& key)
             if (key == "feedback") {
                 return "dB";
             }
+            if (key == "filter") {
+                return "Hz";
+            }
             return key == "length" ? "ms" : "";
         case EffectKind::reverb:
-            return "";
+            return key == "pre-delay" ? "ms" : "";
     }
     return "";
 }
@@ -254,17 +260,40 @@ Result<std::vector<EffectParamInfo>> TracktionEffects::params(Id id) const
         }
         const auto kind = *kindOfPlugin(*ref.plugin);
         std::vector<EffectParamInfo> params;
+        double wetMin = 0.0, wetMax = 0.0;  // curva do wet-level do reverb, para a mistura
+        bool wetAutomated = false;
         for (auto* param : ref.plugin->getAutomatableParameters()) {
             const auto key = keyOf(param->paramID);
-            params.push_back({key, nameOf(kind, key, param->getParameterName()), unitOf(kind, key),
-                              param->valueRange.start, param->valueRange.end, param->getCurrentValue()});
+            EffectParamInfo info{key, nameOf(kind, key, param->getParameterName()), unitOf(kind, key),
+                                 param->valueRange.start, param->valueRange.end, param->getCurrentValue()};
+            const auto& curve = param->getCurve();
+            for (int i = 0; i < curve.getNumPoints(); ++i) {
+                const double value = curve.getPointValue(i);
+                info.autoMin = info.automated ? std::min(info.autoMin, value) : value;
+                info.autoMax = info.automated ? std::max(info.autoMax, value) : value;
+                info.automated = true;
+            }
+            if (kind == EffectKind::reverb && key == "wet-level") {
+                wetAutomated = info.automated;
+                wetMin = info.autoMin;
+                wetMax = info.autoMax;
+            }
+            params.push_back(info);
         }
         if (auto* delay = dynamic_cast<tracktion::DelayPlugin*>(ref.plugin)) {
             params.push_back({"length", nameOf(kind, "length", {}), unitOf(kind, "length"), minDelayMs, maxDelayMs,
                               static_cast<double>(delay->lengthMs.get())});
         }
         if (dynamic_cast<tracktion::ReverbPlugin*>(ref.plugin) != nullptr) {
-            params.push_back({"mix", nameOf(kind, "mix", {}), unitOf(kind, "mix"), 0.0, 1.0, reverbMixOfPlugin(*ref.plugin)});
+            const double mix = reverbMixOfPlugin(*ref.plugin);
+            EffectParamInfo info{"mix", nameOf(kind, "mix", {}), unitOf(kind, "mix"), 0.0, 1.0, mix};
+            if (wetAutomated) {  // a mistura não é parâmetro do motor: a faixa sai da curva do wet-level
+                const double dry = daw::reverbLevelsOf(mix).second;
+                info.automated = true;
+                info.autoMin = daw::reverbMixOf(wetMin, dry);
+                info.autoMax = daw::reverbMixOf(wetMax, dry);
+            }
+            params.push_back(info);
         }
         if (const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin)) {
             band->listSettings(params);
@@ -369,9 +398,17 @@ Result<std::vector<double>> TracktionEffects::response(Id id, double sampleRate,
         if (ref.plugin == nullptr) {
             return Error{"efeito não encontrado"};
         }
+        if (auto* cabinet = dynamic_cast<CabinetPlugin*>(ref.plugin)) {
+            cabinet->syncIr();  // o caminho pode ter mudado por undo
+            auto db = cabinet->irResponseDb(freqs);
+            if (db.empty()) {
+                return Error{"o gabinete não tem IR carregado"};
+            }
+            return db;
+        }
         const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin);
         if (band == nullptr) {
-            return Error{"a curva de resposta vale só para EQ de bandas"};
+            return Error{"a curva de resposta vale só para EQ de bandas e gabinete IR"};
         }
         const auto settings = band->currentSettings();
         if (!(sampleRate >= 8000.0)) {
@@ -395,6 +432,16 @@ Status TracktionEffects::setIr(Id id, const std::string& path)
         const auto text = toJuceString(path);
         const auto file = juce::File::isAbsolutePath(text) ? juce::File(text)
                                                             : juce::File::getCurrentWorkingDirectory().getChildFile(text);
+        if (path.empty()) {  // remover: o som passa limpo; o undo devolve o arquivo
+            if (cabinet == nullptr) {
+                return Error{"o amp ainda não remove o modelo"};
+            }
+            if (cabinet->irPath().isNotEmpty()) {
+                context_.beginChange(edit);
+                cabinet->setIrPath({});
+            }
+            return success();
+        }
         // Arquivo inválido: erro antes de qualquer mudança, o caminho antigo continua.
         if (const auto checked = amp != nullptr ? checkNamFile(file) : checkIrFile(file); !checked.ok()) {
             return checked;

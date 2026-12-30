@@ -39,6 +39,9 @@ public:
     std::function<void(const daw::Status&)> onStatus;
 
     std::function<void(Id effect)> onOpenEffect;
+    // menu de inserir e lista de efeitos de um canal; area em coordenadas de source
+    std::function<void(Id track, juce::Component& source, juce::Rectangle<int> area)> onAddEffect;
+    std::function<void(Id track, juce::Component& source, juce::Rectangle<int> area)> onShowEffects;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
