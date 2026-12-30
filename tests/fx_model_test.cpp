@@ -59,6 +59,9 @@ int main()
     check(format(Unit::cutHz, 85.0) == "85 Hz" && format(Unit::cutHz, 6800.0) == "6,8 kHz", "corte entre os extremos mostra Hz");
     check(parse(Unit::cutHz, "6,8 k") == 6800.0, "digitar kHz num corte");
     check(specOf(daw::EffectKind::cabinet) != nullptr && specOf(daw::EffectKind::cabinet)->controls.size() == 4, "gabinete tem 4 controles");
+    check(specOf(daw::EffectKind::amp) != nullptr && specOf(daw::EffectKind::amp)->controls.size() == 6, "amp tem 6 controles");
+    check(format(Unit::tone, 5.0) == "5,0", "tom do amp com uma casa");
+    check(format(Unit::gate, -80.0) == "Desligado" && format(Unit::gate, -50.0) == "\xe2\x88\x92" "50,0 dB", "noise gate no mínimo desliga");
 
     check(parse(Unit::db, "\xe2\x88\x92" "12,5 dB") == -12.5, "digitar com vírgula");
     check(parse(Unit::hz, "6,8 k") == 6800.0, "digitar kHz");

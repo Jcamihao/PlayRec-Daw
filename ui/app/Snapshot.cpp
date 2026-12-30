@@ -418,6 +418,11 @@ void setOnlyEffect(Backend& backend, const fx::Spec& spec)
         if (spec.bandButtons) {
             applyBandSettings(backend, added.value(), false, true);
         }
+        // Só para conferir a tela do amp com modelo: caminho de um .nam na variável de ambiente.
+        const auto model = juce::SystemStats::getEnvironmentVariable("DAW_SNAPSHOT_NAM", {});
+        if (spec.kind == EffectKind::amp && model.isNotEmpty()) {
+            backend.effects().setIr(added.value(), model.toStdString());
+        }
     }
 }
 

@@ -48,7 +48,7 @@ public:
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseDoubleClick(const juce::MouseEvent& e) override;
     bool keyPressed(const juce::KeyPress& key) override;
-    bool isInterestedInFileDrag(const juce::StringArray& files) override;  // gabinete: .wav solto na peça
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;  // gabinete (.wav) e amp (.nam): arquivo solto na peça
     void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 private:
@@ -78,6 +78,15 @@ private:
     void setBand(int band, const char* suffix, int value);
     juce::Rectangle<float> fileArea() const;  // área do arquivo do gabinete (peça ou janela)
     void paintFile(juce::Graphics& g) const;
+    void showKnobState();
+    const char* fileExtension() const;  // "wav", "nam" ou nulo (efeito sem arquivo)
+    struct AmpAreas {
+        juce::Rectangle<float> box, name, previous, next, load, graph, meter;
+    };
+    AmpAreas ampAreas() const;
+    juce::Array<juce::File> siblingModels() const;
+    bool ampClick(juce::Point<float> p);
+    void paintAmp(juce::Graphics& g) const;
     void chooseFile();
     void setFile(const juce::File& file);
 
@@ -100,6 +109,7 @@ private:
     fx::IrState irState_ = fx::IrState::empty;
     std::string irPath_;
     std::string irError_;
+    std::string irDetail_;
     std::unique_ptr<juce::FileChooser> chooser_;
 };
 }  // namespace daw::ui

@@ -15,11 +15,12 @@
 // Lógica das telas de efeito, sem JUCE (testada em tests/fx_model_test.cpp).
 // Um efeito novo entra quase só como mais um FxSpec em fxSpecs().
 namespace daw::ui::fx {
-enum class Unit { db, ratio, ms, hz, percent, cutHz, q };  // q: fator Q do filtro, 2 casas, sem ":1"  // cutHz: corte de filtro, 20 Hz ou 20 kHz = "Desligado"
+enum class Unit { db, ratio, ms, hz, percent, cutHz, q, tone, gate };  // tone: 0 a 10; gate: no mínimo = "Desligado"
+//  // q: fator Q do filtro, 2 casas, sem ":1"  // cutHz: corte de filtro, 20 Hz ou 20 kHz = "Desligado"
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
-enum class Graph { none, compressor, drive, file };  // file: área do arquivo do gabinete IR
+enum class Graph { none, compressor, drive, file, amp };  // file: área do arquivo do gabinete IR; amp: modelo, resposta e entrada
 
 struct Control {
     const char* key;    // chave em IEffects::params
@@ -277,6 +278,16 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
+        {EffectKind::amp, "Amp NAM", "Base crunch", Graph::amp,
+         {{"input", "Entrada", Unit::db, -20.0, 20.0, 0.0, 4.5, false, true},
+          {"bass", "Grave", Unit::tone, 0.0, 10.0, 5.0, 4.0},
+          {"mid", "Médio", Unit::tone, 0.0, 10.0, 5.0, 6.5},
+          {"treble", "Agudo", Unit::tone, 0.0, 10.0, 5.0, 5.5},
+          {"gate", "Noise gate", Unit::gate, -80.0, 0.0, -80.0, -50.0},
+          {"output", "Saída", Unit::db, -40.0, 12.0, 0.0, -3.0, false, true}},
+         {},
+         false,
+         0},
         {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::none, eq8Controls(), {5, 13, 21}, false, 8, false, false, true},
     };
     return specs;
@@ -354,6 +365,8 @@ inline std::string format(Unit unit, double v, bool sign = false)
             return v >= 999.5 ? decimal(v / 1000.0, 1) + " kHz" : decimal(v, 0) + " Hz";
         case Unit::percent: return decimal(v, 0) + "%";
         case Unit::q: return decimal(v, 2);
+        case Unit::tone: return decimal(v, 1);
+        case Unit::gate: return v <= -79.5 ? "Desligado" : format(Unit::db, v);
         case Unit::cutHz:
             if (v <= 20.5 || v >= 19999.5) {
                 return "Desligado";

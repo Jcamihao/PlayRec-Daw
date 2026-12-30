@@ -1,5 +1,7 @@
 #include "ui/fx/FxGraphs.h"
 
+#include "core/AmpTone.h"
+#include "core/NoiseGate.h"
 #include "ui/fx/FxModel.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
@@ -215,6 +217,65 @@ void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double 
     if (!card) {
         label(g, juce::String(type == 0 ? "Overdrive" : "Distortion"),
               {plot.getX() + 8.0f, plot.getY() + 4.0f, 160.0f, 18.0f}, "texto-apoio", juce::Justification::centredLeft, 700);
+    }
+}
+
+void ampResponse(juce::Graphics& g, juce::Rectangle<float> area, double bass, double mid, double treble, bool on)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    label(g, "Resposta", {area.getX() + 9.0f, area.getY() + 4.0f, 120.0f, 18.0f}, "texto-apoio",
+          juce::Justification::centredLeft);
+    const auto plot = area.withTrimmedTop(26.0f);
+    const auto x = [&](double hz) {
+        return plot.getX() + static_cast<float>(std::log(hz / 20.0) / std::log(1000.0)) * plot.getWidth();
+    };
+    const auto y = [&](double db) { return plot.getCentreY() - static_cast<float>(db / 18.0) * plot.getHeight() * 0.5f; };
+    g.setColour(token("grade-forte"));
+    for (const double hz : {100.0, 1000.0, 10000.0}) {
+        g.fillRect(x(hz), plot.getY(), 1.0f, plot.getHeight());
+    }
+    g.fillRect(plot.getX(), y(6.0), plot.getWidth(), 1.0f);
+    g.fillRect(plot.getX(), y(-6.0), plot.getWidth(), 1.0f);
+    const auto tone = ampTone(bass, mid, treble);
+    const std::vector<BandSettings> bands{tone.begin(), tone.end()};
+    juce::Path line;
+    for (int i = 0; i <= 120; ++i) {
+        const double hz = 20.0 * std::pow(1000.0, i / 120.0);
+        const juce::Point<float> p{x(hz), y(std::clamp(responseDb(bands, 48000.0, hz), -18.0, 18.0))};
+        if (i == 0) {
+            line.startNewSubPath(p);
+        } else {
+            line.lineTo(p);
+        }
+    }
+    juce::Path fill = line;
+    fill.lineTo(plot.getRight(), plot.getBottom());
+    fill.lineTo(plot.getX(), plot.getBottom());
+    fill.closeSubPath();
+    g.setColour(token("controle").withAlpha(0.6f));
+    g.fillPath(fill);
+    g.setColour(token(on ? "lampada" : "texto-desabilitado"));
+    g.strokePath(line, juce::PathStrokeType{2.0f});
+}
+
+void ampInput(juce::Graphics& g, juce::Rectangle<float> area, double inputDb, double gateDb)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const auto top = area.withHeight(20.0f).reduced(9.0f, 0.0f);
+    label(g, "Entrada", top, "texto-apoio", juce::Justification::centredLeft);
+    const juce::String value = inputDb <= -100.0 ? draw::kMinus + draw::kInfinity : utf8(fx::decimal(inputDb, 1));
+    label(g, value + " dB" + (inputDb > 0.0 ? " alto" : ""), top, "visor-texto", juce::Justification::centredRight, 700);
+    const juce::Rectangle<float> bar{area.getX() + 9.0f, area.getY() + 21.0f, area.getWidth() - 18.0f, 8.0f};
+    g.setColour(token("controle-ativo"));
+    g.drawRect(bar, 1.0f);
+    const auto at = [&bar](double db) { return static_cast<float>(std::clamp((db + 72.0) / 72.0, 0.0, 1.0)) * (bar.getWidth() - 2.0f); };
+    g.setColour(token(inputDb > 0.0 ? "medidor-pico" : "medidor"));
+    g.fillRect(bar.getX() + 1.0f, bar.getY() + 1.0f, at(inputDb), bar.getHeight() - 2.0f);
+    if (gateDb > NoiseGate::kOffDb) {
+        g.setColour(token("texto"));
+        g.fillRect(bar.getX() + 1.0f + at(gateDb), bar.getY() - 2.0f, 2.0f, bar.getHeight() + 4.0f);
     }
 }
 }  // namespace daw::ui::fxgraph

@@ -185,16 +185,27 @@ bool FxView::refresh()
             }
         }
     }
-    if (spec_.graph == fx::Graph::file) {
+    if (spec_.graph == fx::Graph::file || spec_.graph == fx::Graph::amp) {
         if (const auto ir = backend_.effects().ir(effect_); ir.ok()) {
             irPath_ = ir.value().path;
             irError_ = ir.value().error;
+            irDetail_ = ir.value().detail;
             const bool exists = juce::File{juce::String::fromUTF8(irPath_.c_str())}.existsAsFile();
             irState_ = fx::irStateOf(irPath_, ir.value().loaded, exists);
         }
     }
+    showKnobState();
     repaint();
     return true;
+}
+
+// Botões apagados com o efeito desligado e no amp sem modelo (o som passa limpo).
+void FxView::showKnobState()
+{
+    const bool silent = spec_.graph == fx::Graph::amp && irState_ != fx::IrState::loaded;
+    for (auto& knob : knobs_) {
+        knob->setOn(on_ && !silent);
+    }
 }
 
 void FxView::timerCallback()
@@ -221,9 +232,6 @@ void FxView::timerCallback()
             onClose();
         }
         return;
-    }
-    for (auto& knob : knobs_) {
-        knob->setOn(on_);
     }
     if (const auto meter = backend_.effects().meter(effect_); meter.ok()) {
         // blocos parados = transporte parado: os medidores caem
@@ -303,9 +311,7 @@ void FxView::toggle()
     const auto status = backend_.effects().setEnabled(effect_, !on_);
     if (status.ok()) {
         on_ = !on_;
-        for (auto& knob : knobs_) {
-            knob->setOn(on_);
-        }
+        showKnobState();
         repaint();
         changed();
     } else if (onStatus) {
@@ -452,6 +458,9 @@ void FxView::paint(juce::Graphics& g)
         else if (spec_.graph == fx::Graph::file) {
             paintFile(g);
         }
+        else if (spec_.graph == fx::Graph::amp) {
+            paintAmp(g);
+        }
         if (spec_.typeButtons) {
             paintTypes(g);
         }
@@ -497,6 +506,9 @@ void FxView::paint(juce::Graphics& g)
     }
     if (spec_.graph == fx::Graph::file) {
         paintFile(g);
+    }
+    if (spec_.graph == fx::Graph::amp) {
+        paintAmp(g);
     }
     if (spec_.meter) {
         const int slot = shownCount(spec_);
@@ -810,7 +822,9 @@ void FxView::chooseFile()
 {
     const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
     const auto start = current.getParentDirectory().isDirectory() ? current.getParentDirectory() : juce::File{};
-    chooser_ = std::make_unique<juce::FileChooser>(utf8("Escolher arquivo do gabinete IR"), start, "*.wav", true);
+    const bool amp = spec_.graph == fx::Graph::amp;
+    chooser_ = std::make_unique<juce::FileChooser>(utf8(amp ? "Escolher modelo do amp" : "Escolher arquivo do gabinete IR"),
+                                                   start, amp ? "*.nam" : "*.wav", true);
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safe = juce::Component::SafePointer<FxView>(this)](const juce::FileChooser& chosen) {
                               const auto file = chosen.getResult();
@@ -832,11 +846,16 @@ void FxView::setFile(const juce::File& file)
     }
 }
 
+const char* FxView::fileExtension() const
+{
+    return spec_.graph == fx::Graph::amp ? "nam" : (spec_.graph == fx::Graph::file ? "wav" : nullptr);
+}
+
 bool FxView::isInterestedInFileDrag(const juce::StringArray& files)
 {
-    return spec_.graph == fx::Graph::file &&
-           std::any_of(files.begin(), files.end(), [](const juce::String& name) {
-               return juce::File{name}.hasFileExtension("wav");
+    const auto* extension = fileExtension();
+    return extension != nullptr && std::any_of(files.begin(), files.end(), [extension](const juce::String& name) {
+               return juce::File{name}.hasFileExtension(extension);
            });
 }
 
@@ -844,11 +863,159 @@ void FxView::filesDropped(const juce::StringArray& files, int, int)
 {
     for (const auto& name : files) {
         const juce::File file{name};
-        if (file.hasFileExtension("wav")) {
+        if (const auto* extension = fileExtension(); extension != nullptr && file.hasFileExtension(extension)) {
             setFile(file);
             return;
         }
     }
+}
+
+// Modelo do amp: caixa do arquivo (nome, setas, carregar), resposta do tom e medidor de entrada.
+FxView::AmpAreas FxView::ampAreas() const
+{
+    const auto r = fileArea();
+    AmpAreas a;
+    a.box = r.withHeight(56.0f);
+    a.graph = {r.getX(), a.box.getBottom() + 3.0f, r.getWidth(), r.getHeight() - 56.0f - 33.0f - 6.0f};
+    a.meter = r.withTop(r.getBottom() - 33.0f);
+    a.name = a.box.withHeight(28.0f);
+    const float right = a.box.getRight();
+    const float y = a.box.getY() + 30.0f;
+    a.previous = {right - 116.0f, y, 22.0f, 22.0f};
+    a.next = {right - 91.0f, y, 22.0f, 22.0f};
+    a.load = {right - 66.0f, y, 62.0f, 22.0f};
+    return a;
+}
+
+// Os .nam da mesma pasta do modelo atual, em ordem de nome.
+juce::Array<juce::File> FxView::siblingModels() const
+{
+    juce::Array<juce::File> files;
+    const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
+    if (!irPath_.empty() && current.getParentDirectory().isDirectory()) {
+        files = current.getParentDirectory().findChildFiles(juce::File::findFiles, false, "*.nam");
+        files.sort();
+    }
+    return files;
+}
+
+bool FxView::ampClick(juce::Point<float> p)
+{
+    const auto a = ampAreas();
+    if (irState_ == fx::IrState::empty) {
+        if (!a.box.contains(p)) {
+            return false;
+        }
+        chooseFile();
+        return true;
+    }
+    if (a.load.contains(p)) {
+        chooseFile();
+        return true;
+    }
+    const auto files = siblingModels();
+    const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
+    if (irState_ == fx::IrState::loaded && (a.previous.contains(p) || a.next.contains(p))) {
+        if (const int count = files.size(); count > 1) {
+            const int step = a.next.contains(p) ? 1 : count - 1;
+            setFile(files[(std::max(0, files.indexOf(current)) + step) % count]);
+        }
+        return true;
+    }
+    if (a.name.contains(p) && !files.isEmpty()) {
+        juce::PopupMenu menu;
+        for (int i = 0; i < files.size(); ++i) {
+            menu.addItem(i + 1, files[i].getFileName(), true, files[i] == current);
+        }
+        menu.showMenuAsync({}, [safe = juce::Component::SafePointer<FxView>(this), files](int id) {
+            if (safe != nullptr && id > 0) {
+                safe->setFile(files[id - 1]);
+            }
+        });
+        return true;
+    }
+    return false;
+}
+
+void FxView::paintAmp(juce::Graphics& g) const
+{
+    const auto a = ampAreas();
+    const bool empty = irState_ == fx::IrState::empty;
+    const bool loaded = irState_ == fx::IrState::loaded;
+    const bool bad = !empty && !loaded;
+    const auto button = [&g](juce::Rectangle<float> r, const juce::String& text) {
+        g.setColour(token("controle"));
+        g.fillRoundedRectangle(r, 2.0f);
+        draw::drawText(g, text, r, fonts::text(12.0f, 700), token("texto"), juce::Justification::centred);
+    };
+    // ícone do modelo (um amplificador): caixa com a faixa dos botões em cima
+    const auto icon = [&g](float x, float y) {
+        g.setColour(token("texto"));
+        g.drawRect(juce::Rectangle<float>{x, y, 13.0f, 11.0f}, 1.2f);
+        g.fillRect(x, y + 3.0f, 13.0f, 1.0f);
+    };
+
+    g.setColour(token(empty ? "visor" : "superficie"));
+    g.fillRoundedRectangle(a.box, 2.0f);
+    if (empty) {
+        juce::Path frame;
+        frame.addRectangle(a.box.reduced(0.5f));
+        juce::Path dashed;
+        const float dashes[] = {4.0f, 3.0f};
+        juce::PathStrokeType{1.0f}.createDashedStroke(dashed, frame, dashes, 2);
+        g.setColour(token("controle-ativo"));
+        g.fillPath(dashed);
+        icon(a.box.getCentreX() - 56.0f, a.box.getCentreY() - 5.5f);
+        draw::drawText(g, "Carregar .nam", a.box.withTrimmedLeft(16.0f), fonts::text(13.0f, 700), token("texto"),
+                       juce::Justification::centred);
+    } else {
+        if (bad) {
+            g.setColour(token("aviso"));
+            g.drawRoundedRectangle(a.box.reduced(0.5f), 2.0f, 1.5f);
+        }
+        icon(a.box.getX() + 10.0f, a.box.getY() + 10.0f);
+        draw::drawText(g, juce::File{juce::String::fromUTF8(irPath_.c_str())}.getFileName(),
+                       a.name.withTrimmedLeft(31.0f).withTrimmedRight(28.0f), fonts::text(13.0f, 700), token("texto"),
+                       juce::Justification::centredLeft);
+        juce::Path chevron;
+        const juce::Point<float> at{a.name.getRight() - 15.0f, a.name.getCentreY()};
+        chevron.startNewSubPath(at.x - 4.0f, at.y - 2.0f);
+        chevron.lineTo(at.x, at.y + 2.0f);
+        chevron.lineTo(at.x + 4.0f, at.y - 2.0f);
+        g.setColour(token("texto"));
+        g.strokePath(chevron, juce::PathStrokeType{1.5f});
+        const juce::String detail = loaded ? juce::String::fromUTF8(irDetail_.c_str())
+                                           : utf8(irState_ == fx::IrState::missing ? "N\xc3\xa3o encontrado" : "Arquivo inv\xc3\xa1lido");
+        const float textRight = loaded ? a.previous.getX() : a.load.getX();
+        draw::drawText(g, detail, {a.box.getX() + 10.0f, a.load.getY(), textRight - a.box.getX() - 14.0f, a.load.getHeight()},
+                       fonts::text(11.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
+        if (loaded) {
+            button(a.previous, utf8("\xe2\x80\xb9"));
+            button(a.next, utf8("\xe2\x80\xba"));
+        }
+        button(a.load, loaded ? "Carregar" : "Procurar");
+    }
+
+    if (loaded) {
+        fxgraph::ampResponse(g, a.graph, valueOf("bass"), valueOf("mid"), valueOf("treble"), on_);
+    } else {
+        g.setColour(token("visor"));
+        g.fillRect(a.graph);
+        const auto title = empty ? utf8("Sem modelo")
+                                 : utf8(irState_ == fx::IrState::missing ? "Modelo n\xc3\xa3o encontrado" : "Modelo inv\xc3\xa1lido");
+        const auto body = utf8(empty ? "O som passa limpo. Carregue um .nam ou solte um aqui."
+                                     : "O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
+        const auto text = a.graph.reduced(14.0f, 0.0f);
+        g.setColour(token("texto"));
+        g.setFont(fonts::text(14.0f, 700));
+        g.drawFittedText(title, text.withTrimmedTop(a.graph.getHeight() * 0.5f - 34.0f).withHeight(22.0f).toNearestInt(),
+                         juce::Justification::centred, 1);
+        g.setColour(token("texto-apoio"));
+        g.setFont(fonts::text(12.0f, 400));
+        g.drawFittedText(body, text.withTrimmedTop(a.graph.getHeight() * 0.5f - 8.0f).withHeight(40.0f).toNearestInt(),
+                         juce::Justification::centred, 2);
+    }
+    fxgraph::ampInput(g, a.meter, meter_.inDb, valueOf("gate"));
 }
 
 void FxView::resized()
@@ -910,6 +1077,8 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         // botão Overdrive / Distortion tratado
     } else if (window_ && spec_.bandButtons && bandClick(p)) {
         // botão da banda escolhida tratado
+    } else if (spec_.graph == fx::Graph::amp && ampClick(p)) {
+        // nome, setas ou botão do modelo
     } else if (spec_.graph == fx::Graph::file && fileArea().contains(p)) {
         chooseFile();
     } else if (window_ && a.header.contains(p)) {
