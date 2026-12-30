@@ -610,13 +610,13 @@
       "h": 3090,
       "is_interactive": true,
       "page": "tamanhos",
-      "title": "Monitor, tamanhos e atalhos: folha",
+      "title": "Monitor e tamanhos",
       "w": 1920,
       "x": 0,
       "y": 0
     },
     "FolhaTransporte.dc.html": {
-      "h": 4530,
+      "h": 4691,
       "page": "transporte",
       "title": "Transporte: momentos e estados",
       "w": 1920,
@@ -1758,38 +1758,20 @@
       "x": 0,
       "y": 0
     },
-    "EfJanela.dc.html": {
-      "expand": "fill",
-      "h": 1080,
-      "page": "efeitos",
-      "title": "Janela do Compressor",
-      "w": 1920,
-      "x": 2000,
-      "y": 0
-    },
     "EfMinima.dc.html": {
       "expand": "fill",
       "h": 600,
       "page": "efeitos",
-      "title": "1024x600: EQ e compressor na aba",
+      "title": "1024x600: Compressor, Delay e Reverb na aba",
       "w": 1024,
-      "x": 4000,
-      "y": 0
-    },
-    "EfMinimaJanela.dc.html": {
-      "expand": "fill",
-      "h": 600,
-      "page": "efeitos",
-      "title": "1024x600: janela do Compressor",
-      "w": 1024,
-      "x": 5104,
+      "x": 6000,
       "y": 0
     },
     "EfRealeza.dc.html": {
       "expand": "fill",
       "h": 1080,
       "page": "efeitos",
-      "title": "EQ na aba, no tema Realeza",
+      "title": "Efeitos no tema Realeza",
       "w": 1920,
       "x": 0,
       "y": 1200
@@ -1798,7 +1780,7 @@
       "expand": "fill",
       "h": 1080,
       "page": "efeitos",
-      "title": "Janela do Delay, no tema Marinho",
+      "title": "Efeitos no tema Marinho",
       "w": 1920,
       "x": 2000,
       "y": 1200
@@ -1807,19 +1789,10 @@
       "expand": "fill",
       "h": 1080,
       "page": "efeitos",
-      "title": "Janela do Reverb, no tema Royal",
+      "title": "Efeitos no tema Royal",
       "w": 1920,
       "x": 4000,
       "y": 1200
-    },
-    "FolhaEq5.dc.html": {
-      "expand": "fill",
-      "h": 1887,
-      "page": "efeitos",
-      "title": "EQ de 5 bandas: estados e regras",
-      "w": 1920,
-      "x": 0,
-      "y": 2400
     },
     "FolhaEq3.dc.html": {
       "expand": "fill",
@@ -1827,70 +1800,34 @@
       "page": "efeitos",
       "title": "EQ de 3 bandas: estados e regras",
       "w": 1920,
-      "x": 2000,
+      "x": 4624,
       "y": 2400
     },
     "FolhaCompressor.dc.html": {
       "expand": "fill",
-      "h": 2724,
+      "h": 1947,
       "page": "efeitos",
       "title": "Compressor: estados e regras",
       "w": 1920,
-      "x": 4000,
+      "x": 6624,
       "y": 2400
     },
     "FolhaReverb.dc.html": {
       "expand": "fill",
-      "h": 2724,
+      "h": 1887,
       "page": "efeitos",
       "title": "Reverb: estados e regras",
       "w": 1920,
-      "x": 6000,
+      "x": 8624,
       "y": 2400
     },
     "FolhaDelay.dc.html": {
       "expand": "fill",
-      "h": 2983,
+      "h": 1611,
       "page": "efeitos",
       "title": "Delay: estados e regras",
       "w": 1920,
-      "x": 8000,
-      "y": 2400
-    },
-    "Efeito.dc.html": {
-      "expand": "fill",
-      "h": 496,
-      "page": "sistema",
-      "title": "Janela de efeito nativo (peça)",
-      "w": 720,
-      "x": 4500,
-      "y": 4774
-    },
-    "Ef8Tela.dc.html": {
-      "expand": "fill",
-      "h": 1080,
-      "page": "efeitos",
-      "title": "EQ de 8 bandas na aba, na Guitarra",
-      "w": 1920,
-      "x": 6000,
-      "y": 1200
-    },
-    "Ef8Minima.dc.html": {
-      "expand": "fill",
-      "h": 600,
-      "page": "efeitos",
-      "title": "1024x600: EQ de 8 bandas",
-      "w": 1024,
-      "x": 6208,
-      "y": 0
-    },
-    "FolhaEq8.dc.html": {
-      "expand": "fill",
-      "h": 2599,
-      "page": "efeitos",
-      "title": "EQ de 8 bandas: estados e regras",
-      "w": 1920,
-      "x": 10000,
+      "x": 10624,
       "y": 2400
     },
     "EqgCadeia.dc.html": {
@@ -1899,8 +1836,8 @@
       "page": "efeitos",
       "title": "EQ gráfico na cadeia, painel de 420 px",
       "w": 1920,
-      "x": 0,
-      "y": 5700
+      "x": 2000,
+      "y": 0
     },
     "EqgJanela.dc.html": {
       "expand": "fill",
@@ -1908,8 +1845,8 @@
       "page": "efeitos",
       "title": "EQ gráfico em janela grande",
       "w": 1920,
-      "x": 2000,
-      "y": 5700
+      "x": 4000,
+      "y": 0
     },
     "EqgMinima.dc.html": {
       "expand": "fill",
@@ -1917,8 +1854,8 @@
       "page": "efeitos",
       "title": "1024x600: EQ gráfico na cadeia, painel de 320 px",
       "w": 1024,
-      "x": 4000,
-      "y": 5700
+      "x": 7104,
+      "y": 0
     },
     "EqgMinimaJanela.dc.html": {
       "expand": "fill",
@@ -1926,17 +1863,17 @@
       "page": "efeitos",
       "title": "1024x600: EQ gráfico em janela, 31 bandas",
       "w": 1024,
-      "x": 5104,
-      "y": 5700
+      "x": 8208,
+      "y": 0
     },
     "FolhaEqg.dc.html": {
       "expand": "fill",
-      "h": 4713,
+      "h": 4793,
       "page": "efeitos",
       "title": "EQ gráfico: janela grande, estados e regras",
       "w": 2160,
       "x": 0,
-      "y": 6900
+      "y": 2400
     },
     "FolhaEqgPeca.dc.html": {
       "expand": "fill",
@@ -1945,7 +1882,7 @@
       "title": "EQ gráfico: peça na cadeia, estados e alturas",
       "w": 2304,
       "x": 2240,
-      "y": 6900
+      "y": 2400
     },
     "EqGrafico.dc.html": {
       "expand": "fill",
@@ -1953,8 +1890,350 @@
       "page": "sistema",
       "title": "Janela do EQ gráfico (peça)",
       "w": 960,
-      "x": 5300,
+      "x": 4500,
       "y": 4774
+    },
+    "EdProto.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Protótipo: marque, corte, consolide, cole e agrupe",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "EdSelecao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Ctrl+clique: três clipes de áudio marcados, em duas faixas",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "EdMarca.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Botão direito no clipe: menu e marca de corte",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "EdCortado.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Depois do Ctrl+E: o clipe vira dois",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "EdConsolidaAntes.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Antes de consolidar: três clipes com vãos",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "EdConsolidaDepois.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Depois do Ctrl+J: um clipe só, com silêncio nos vãos",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "EdClipeColado.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Clipe recém-colado, na marca",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "EdFaixaColada.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Faixa recém-colada, no fim da lista",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "EdFaixas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Três faixas marcadas, antes de agrupar",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "EdMenuFaixa.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Botão direito na faixa",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "EdAvisoFaixas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Aviso: consolidar clipes de faixas diferentes",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "EdAvisoRecortar.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Aviso: recortar uma faixa",
+      "w": 1920,
+      "x": 6000,
+      "y": 2400
+    },
+    "EdAvisoGravando.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Aviso: editar durante a gravação",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "EdRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Edição no tema Realeza",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "EdMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Edição no tema Marinho",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "EdRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "edicao",
+      "title": "Edição no tema Royal",
+      "w": 1920,
+      "x": 6000,
+      "y": 3600
+    },
+    "EdMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "edicao",
+      "title": "1024x600: clipes marcados e menu",
+      "w": 1024,
+      "x": 0,
+      "y": 4800
+    },
+    "EdMinimaMarca.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "edicao",
+      "title": "1024x600: marca de corte e menu do clipe",
+      "w": 1024,
+      "x": 1104,
+      "y": 4800
+    },
+    "EdMinimaFaixas.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "edicao",
+      "title": "1024x600: menu das faixas marcadas",
+      "w": 1024,
+      "x": 2208,
+      "y": 4800
+    },
+    "EdMinimaAviso.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "edicao",
+      "title": "1024x600: aviso durante a gravação",
+      "w": 1024,
+      "x": 3312,
+      "y": 4800
+    },
+    "FolhaAtalhos.dc.html": {
+      "expand": "fill",
+      "h": 1333,
+      "page": "edicao",
+      "title": "Atalhos",
+      "w": 1920,
+      "x": 0,
+      "y": 5520
+    },
+    "FolhaEdicao.dc.html": {
+      "expand": "fill",
+      "h": 4601,
+      "page": "edicao",
+      "title": "Edição na Timeline: estados, menus, avisos e regras",
+      "w": 1920,
+      "x": 2000,
+      "y": 5520
+    },
+    "GabCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Guitarra com Overdrive, Amplificador e Gabinete IR na aba de plugins",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "GabJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Gabinete IR em janela grande",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "OvdJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Overdrive em janela grande, tipo distortion",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "GabSemArquivo.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Gabinete IR recém-adicionado, sem arquivo",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "AddCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Menu de adicionar efeito, aberto na cadeia",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "AddMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "O mesmo menu, aberto no + do Mixer",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "GabRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Gabinete IR e Overdrive no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "GabMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Gabinete IR e Overdrive no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "GabRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "guitarra",
+      "title": "Gabinete IR e Overdrive no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "GabMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "guitarra",
+      "title": "1024x600: Overdrive e Gabinete IR na cadeia",
+      "w": 1024,
+      "x": 0,
+      "y": 3600
+    },
+    "GabMinimaJanela.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "guitarra",
+      "title": "1024x600: Gabinete IR em janela",
+      "w": 1024,
+      "x": 1104,
+      "y": 3600
+    },
+    "OvdMinimaJanela.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "guitarra",
+      "title": "1024x600: Overdrive em janela",
+      "w": 1024,
+      "x": 2208,
+      "y": 3600
+    },
+    "AddMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "guitarra",
+      "title": "1024x600: menu de adicionar efeito",
+      "w": 1024,
+      "x": 3312,
+      "y": 3600
+    },
+    "FolhaGabinete.dc.html": {
+      "expand": "fill",
+      "h": 3766,
+      "page": "guitarra",
+      "title": "Gabinete IR: estados e regras",
+      "w": 1920,
+      "x": 0,
+      "y": 4320
+    },
+    "FolhaOverdrive.dc.html": {
+      "expand": "fill",
+      "h": 2738,
+      "page": "guitarra",
+      "title": "Overdrive: estados e regras",
+      "w": 1920,
+      "x": 2000,
+      "y": 4320
+    },
+    "JanelaFx.dc.html": {
+      "expand": "fill",
+      "h": 420,
+      "page": "sistema",
+      "title": "Janela do Gabinete IR e do Overdrive (peça)",
+      "w": 760,
+      "x": 4500,
+      "y": 5402
     }
   },
   "createdOnFiles": {
@@ -2310,28 +2589,59 @@
     "TransV1Session.dc.html",
     "TransV1Minima.dc.html",
     "EfCadeia.dc.html",
-    "EfJanela.dc.html",
     "EfMinima.dc.html",
-    "EfMinimaJanela.dc.html",
     "EfRealeza.dc.html",
     "EfMarinho.dc.html",
     "EfRoyal.dc.html",
-    "FolhaEq5.dc.html",
     "FolhaEq3.dc.html",
     "FolhaCompressor.dc.html",
     "FolhaReverb.dc.html",
     "FolhaDelay.dc.html",
-    "Efeito.dc.html",
-    "Ef8Tela.dc.html",
-    "Ef8Minima.dc.html",
-    "FolhaEq8.dc.html",
     "EqgCadeia.dc.html",
     "EqgJanela.dc.html",
     "EqgMinima.dc.html",
     "EqgMinimaJanela.dc.html",
     "FolhaEqg.dc.html",
     "FolhaEqgPeca.dc.html",
-    "EqGrafico.dc.html"
+    "EqGrafico.dc.html",
+    "EdProto.dc.html",
+    "EdSelecao.dc.html",
+    "EdMarca.dc.html",
+    "EdCortado.dc.html",
+    "EdConsolidaAntes.dc.html",
+    "EdConsolidaDepois.dc.html",
+    "EdClipeColado.dc.html",
+    "EdFaixaColada.dc.html",
+    "EdFaixas.dc.html",
+    "EdMenuFaixa.dc.html",
+    "EdAvisoFaixas.dc.html",
+    "EdAvisoRecortar.dc.html",
+    "EdAvisoGravando.dc.html",
+    "EdRealeza.dc.html",
+    "EdMarinho.dc.html",
+    "EdRoyal.dc.html",
+    "EdMinima.dc.html",
+    "EdMinimaMarca.dc.html",
+    "EdMinimaFaixas.dc.html",
+    "EdMinimaAviso.dc.html",
+    "FolhaAtalhos.dc.html",
+    "FolhaEdicao.dc.html",
+    "GabCadeia.dc.html",
+    "GabJanela.dc.html",
+    "OvdJanela.dc.html",
+    "GabSemArquivo.dc.html",
+    "AddCadeia.dc.html",
+    "AddMixer.dc.html",
+    "GabRealeza.dc.html",
+    "GabMarinho.dc.html",
+    "GabRoyal.dc.html",
+    "GabMinima.dc.html",
+    "GabMinimaJanela.dc.html",
+    "OvdMinimaJanela.dc.html",
+    "AddMinima.dc.html",
+    "FolhaGabinete.dc.html",
+    "FolhaOverdrive.dc.html",
+    "JanelaFx.dc.html"
   ],
   "pages": [
     {
@@ -2349,6 +2659,14 @@
     {
       "id": "efeitos",
       "name": "Efeitos nativos"
+    },
+    {
+      "id": "guitarra",
+      "name": "Gabinete IR e Overdrive"
+    },
+    {
+      "id": "edicao",
+      "name": "Edição na Timeline"
     },
     {
       "id": "tamanhos",
