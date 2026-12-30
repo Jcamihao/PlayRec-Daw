@@ -47,8 +47,8 @@ private:
     void paintEmpty(juce::Graphics& g, float width);
     void paintRowDrag(juce::Graphics& g, float width);
     Drop dropAt(float y) const;
-    static float faderLeft(const TimelineView::RowPaint& row);
-    static float faderWidth(const TimelineView::RowPaint& row);
+    float faderLeft(const TimelineView::RowPaint& row) const;
+    float faderWidth(const TimelineView::RowPaint& row) const;
     const Hit* hitAt(juce::Point<float> at) const;
     const TimelineView::RowPaint* rowOf(Id id) const;
 
