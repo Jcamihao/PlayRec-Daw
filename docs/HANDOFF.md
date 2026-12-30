@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-**`feat/stems` (contém `feat/midi-sampler`), revisada, compilada no Windows e enviada ao remoto, SEM merge em `develop`.** Falta o dono instalar o Python/demucs (seção "Stems") e testar a janela. O texto abaixo sobre `feat/integracao` continua valendo para a branch base.
+**`feat/stems` (com `feat/midi-sampler` e `fix/importar-audio`) está na `develop` desde 2026-12-30.** O dono testou no app: importar áudio, arrastar arquivo e separar stems funcionaram. MIDI e sampler só têm testes automáticos. Falta aprovar `feat/cab-overdrive`; `feat/telas-novas` tem apenas a fase 1. Build com este código: `C:\Users\johnm\dev\myDAW-midi\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`.
 
 **A integração está na `develop` (2026-12-30), mergeada de `feat/integracao` depois de o dono testar sem ASIO e aprovar. Sem merge em `master`.** Reúne, com `merge --no-ff` sobre `origin/develop` e nesta ordem: `feat/monitor` (0efb480), `feat/telas-v2` (621f12d), `feat/efeitos` (41cc3ee) e `feat/baixa-latencia` (7527293). Essas quatro já contêm `feat/automacao`, `feat/layout`, `feat/telas-mixer` e `feat/telas-session`.
 
@@ -84,7 +84,7 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Atual (2026-12-30): `feat/stems`, worktree `/home/caminhao/coding/myDAW-midi`: (feat, base `feat/midi-sampler`, que é base de `feat/integracao`). Empilhadas, sem merge em `develop`: `feat/midi-sampler` (fases 5, 11, 12, 4) -> `feat/stems` (fase 13). Fase 6 pulada; fases 14 a 16 canceladas; 17 a 19 suspensas. Todas enviadas ao remoto (`git push -u origin <branch>`). `feat/cab-overdrive` não foi tocada.
+- Atual (2026-12-30): base `develop` (worktree `/home/caminhao/coding/myDAW-integracao`), com as fases 5, 11, 12, 4 e 13. Fase 6 pulada; fases 14 a 16 canceladas; 17 a 19 suspensas. Abertas: `feat/cab-overdrive` e `feat/telas-novas`, ambas no remoto.
 
 - `feat/integracao` foi mergeada na `develop` em 2026-12-30 (`merge --no-ff`) e apagada. Base para trabalho novo: `develop`.
 - Há trabalho em paralelo, em outros worktrees, em `feat/stems`, `feat/cab-overdrive` e `feat/midi-sampler`, todos com a integração no histórico.
