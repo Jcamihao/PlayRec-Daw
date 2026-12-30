@@ -30,6 +30,8 @@ Relato do dono sobre ASIO (no build `myDAW-asio`, antes da integração): `laten
 
 - Fase 11 (2026-12-30): trava de escala no backend. `core/Scale.h` (teste `tests/scale_test.cpp`), comando `note scale`. A trava em si (bloquear e mostrar no piano roll) é da tela; a escala não é guardada no projeto ainda.
 
+- Fase 12 (2026-12-30): step sequencer. `core/StepPattern.h` (teste `tests/step_pattern_test.cpp`), porta `IStepClips`, adaptador `TracktionStepClips` (tracktion::StepClip). Comandos `step add|row|set|ls`. Limites: linhas fixas em 8; `StepClip::isMidi()` é falso no Tracktion. Não verificado: som, undo/redo no console Windows.
+
 ## Requisitos do dono para as telas (2026-12-29)
 
 - Telas idênticas ao design (`docs/design/mockups/`).

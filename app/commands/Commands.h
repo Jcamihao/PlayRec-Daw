@@ -17,6 +17,7 @@ class ILevels;
 class IPlugins;
 class IProject;
 class ISession;
+class IStepClips;
 class ITakes;
 class ITracks;
 class ITransport;
@@ -36,6 +37,7 @@ void registerGroupCommands(CommandRegistry& registry, IGroups& groups);
 void registerTakeCommands(CommandRegistry& registry, ITakes& takes);  // "take ls|use|rename|rm"
 void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& clips);  // "color track|clip"
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
+void registerStepCommands(CommandRegistry& registry, IStepClips& steps);  // "step add|row|set|ls"
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
 void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "fx ls|add|rm|on|off|mv|params|set"
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"

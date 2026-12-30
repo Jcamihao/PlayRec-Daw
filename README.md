@@ -101,6 +101,10 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `note transpose <clipe> <semitons>` | Soma semitons; recusa tudo se alguma nota sair de 0..127 |
 | `note scale <clipe> <raiz 0..11> <escala>` | Puxa as notas para a escala mais perto (empate vai para baixo). Escalas: major, minor, harmonic-minor, dorian, mixolydian, pentatonic, minor-pentatonic. A trava visual é da tela |
 | `note humanise <clipe> <variação de tempo> <variação de velocidade> [semente]` | Sorteia desvio de início e de velocidade; mesma semente, mesmo resultado |
+| `step add <faixa> <início> <passos 2..64> [tamanho do passo, padrão 0.25]` | Cria clipe de passos (StepClip) na faixa MIDI; duração = passos x tamanho do passo |
+| `step row <clipe> <linha> <altura>` | Altura da linha (cada linha é um canal do StepClip, 8 por padrão) |
+| `step set <clipe> <linha> <passo> <on|off> [velocidade]` | Liga ou desliga um passo |
+| `step ls <clipe>` | Mostra a grade (# ligado, . desligado) |
 | `plugin scan` | Procura plugins VST3 e lista os identificadores |
 | `plugin load <faixa> <identificador>` | Carrega o plugin na faixa e mostra o id |
 | `plugin rm <id>` | Remove o plugin |

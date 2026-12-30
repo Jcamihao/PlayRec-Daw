@@ -60,6 +60,7 @@ add_library(daw_engine STATIC
     engine/TracktionPlugins.cpp
     engine/TracktionProject.cpp
     engine/TracktionSession.cpp
+    engine/TracktionStepClips.cpp
     engine/TracktionTracks.cpp
     engine/TracktionTransport.cpp
     engine/Takes.cpp
@@ -86,6 +87,7 @@ add_executable(daw_console
     app/commands/plugins.cpp
     app/commands/project.cpp
     app/commands/session.cpp
+    app/commands/steps.cpp
     app/commands/takes.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)
