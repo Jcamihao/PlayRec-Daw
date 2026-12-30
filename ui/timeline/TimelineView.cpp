@@ -132,7 +132,7 @@ TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::mak
     edge_ = std::make_unique<HeaderEdge>(*this);
     addAndMakeVisible(*edge_);  // por cima da viewport: é ela que recebe o arrasto
     stemsBar_ = std::make_unique<ui::StemsBar>(backend_);
-    addAndMakeVisible(*stemsBar_);
+    addChildComponent(*stemsBar_);  // nasce escondida; a própria barra se mostra
 }
 
 TimelineView::~TimelineView()
