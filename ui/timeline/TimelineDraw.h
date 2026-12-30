@@ -27,7 +27,6 @@ constexpr float kColourW = 34.0f;
 constexpr float kBeatsPerBar = 4.0f;
 constexpr float kSpine = 24.0f;      // recuo das faixas dentro do grupo
 constexpr float kExpandida = 184.0f; // faixa expandida (no mínimo)
-constexpr float kBars = 32.0f;
 
 inline const juce::String kMinus = juce::String::fromUTF8("\xe2\x88\x92");
 inline const juce::String kInfinity = juce::String::fromUTF8("\xe2\x88\x9e");

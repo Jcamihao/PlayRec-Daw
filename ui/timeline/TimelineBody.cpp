@@ -7,6 +7,7 @@
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
+#include "ui/timeline/TimelineZoom.h"
 #include "ui/widgets/LevelMeter.h"
 
 #include <algorithm>
@@ -33,8 +34,7 @@ TimelineBody::TimelineBody(TimelineView& view) : view_(view) {}
 
 float TimelineBody::barX(double bars) const
 {
-    const float areaWidth = static_cast<float>(getWidth()) - view_.headerWidth();
-    return view_.headerWidth() + static_cast<float>(bars) / kBars * areaWidth;
+    return view_.xOfBars(bars);
 }
 
 void TimelineBody::paint(juce::Graphics& g)
@@ -42,22 +42,30 @@ void TimelineBody::paint(juce::Graphics& g)
     hits_.clear();
     const float width = static_cast<float>(getWidth());
     const float height = static_cast<float>(getHeight());
+    const float hw = view_.headerWidth();
+    // tudo que é tempo (laço, grade, clipes, cursor) fica à direita do cabeçalho
+    const auto area = juce::Rectangle<int>{juce::roundToInt(hw), 0, juce::roundToInt(width - hw), juce::roundToInt(height)};
     g.fillAll(token("fundo"));
 
+    g.saveState();
+    g.reduceClipRegion(area);
     if (view_.loopOn()) {
         g.setColour(token("loop-fundo"));
         g.fillRect(barX(view_.loopFromBars()), 0.0f, barX(view_.loopToBars()) - barX(view_.loopFromBars()), height);
     }
-    g.setColour(token("grade"));
-    for (int bar = 1; bar <= 31; ++bar) {
-        if (bar % 4 != 0) {
-            g.fillRect(barX(bar), 0.0f, 1.0f, height);
+    // grade: passo que deixa pelo menos 6 px entre linhas; linha forte a cada 4 compassos
+    const int step = TimelineZoom::ruleStep(view_.areaWidth() / static_cast<float>(view_.visibleBars()), 6.0);
+    const double last = view_.scrollBars() + view_.visibleBars();
+    for (const bool strong : {false, true}) {
+        g.setColour(strong ? token("grade-forte") : token("grade"));
+        for (auto k = TimelineZoom::firstIndex(view_.scrollBars(), step); static_cast<double>(k * step) <= last; ++k) {
+            const long long bar = k * step;
+            if (bar > 0 && (bar % 4 == 0) == strong) {
+                g.fillRect(barX(static_cast<double>(bar)), 0.0f, 1.0f, height);
+            }
         }
     }
-    g.setColour(token("grade-forte"));
-    for (int bar = 4; bar <= 28; bar += 4) {
-        g.fillRect(barX(bar), 0.0f, 1.0f, height);
-    }
+    g.restoreState();
 
     const auto& rows = view_.rows();
     bool anyRow = false;
@@ -95,8 +103,11 @@ void TimelineBody::paint(juce::Graphics& g)
         paintEmpty(g, width);
     }
 
+    g.saveState();
+    g.reduceClipRegion(area);
     g.setColour(token("cursor"));
     g.fillRect(barX(view_.cursorBars()) - 1.0f, 0.0f, 2.0f, height);
+    g.restoreState();
 
     if (rowDrag_) {
         paintRowDrag(g, width);
@@ -407,7 +418,9 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     g.setColour(borda);
     g.fillRect(view_.headerWidth() - 1.0f, top, 1.0f, height);
 
-    // clipes da faixa, ou o resumo do grupo
+    // clipes da faixa, ou o resumo do grupo: recortados na área de clipes (o cabeçalho fica limpo)
+    g.saveState();
+    g.reduceClipRegion(juce::Rectangle<int>{juce::roundToInt(view_.headerWidth()), 0, getWidth(), getHeight()});
     if (group) {
         if (!row.shut) {
             g.setColour(row.tint.fio);
@@ -424,6 +437,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     for (const auto& clip : row.clips) {
         paintClip(g, clip, row.id, top, height, clip.id == dragClip_ ? static_cast<float>(dragOffsetBars_) : 0.0f, compact);
     }
+    g.restoreState();
 
     g.restoreState();
     // contorno da faixa (cabeçalho e pista), pedido do dono
@@ -665,7 +679,11 @@ void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& c
         g.drawRect(box.reduced(2.0f), 2.0f);
     }
     g.restoreState();
-    hits_.push_back({box, Act::clip, track, clip.id});
+    // o acerto é só a parte visível (fora da área de clipes não há clique de clipe)
+    const auto inArea = box.getIntersection(juce::Rectangle<float>{view_.headerWidth(), 0.0f, static_cast<float>(getWidth()), static_cast<float>(getHeight())});
+    if (!inArea.isEmpty()) {
+        hits_.push_back({inArea, Act::clip, track, clip.id});
+    }
 }
 
 // Grupo em que a faixa arrastada entraria (ou nullopt = fora de grupo), pela linha sob o ponteiro.
@@ -749,6 +767,14 @@ const TimelineView::RowPaint* TimelineBody::rowOf(Id id) const
     return index < 0 ? nullptr : &view_.rows()[static_cast<std::size_t>(index)];
 }
 
+void TimelineBody::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // Ctrl/Shift: zoom e rolagem da timeline; sem modificador, a roda rola as faixas (viewport)
+    if (!view_.wheelZoomOrScroll(e.getEventRelativeTo(&view_), wheel)) {
+        Component::mouseWheelMove(e, wheel);
+    }
+}
+
 void TimelineBody::mouseMove(const juce::MouseEvent& e)
 {
     const auto* hit = hitAt(e.position);
@@ -775,8 +801,7 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::emptyImport: view_.importAudio(); return;
         case Act::clip: {
             // ponto do clique (em compassos) para o Ctrl+E
-            const float areaWidth = static_cast<float>(getWidth()) - view_.headerWidth();
-            view_.noteClipClick(found.clip, (static_cast<double>(e.position.x) - view_.headerWidth()) / areaWidth * kBars);
+            view_.noteClipClick(found.clip, view_.barsAtX(e.position.x));
             if (e.mods.isCtrlDown() && !e.mods.isPopupMenu()) {
                 view_.toggleClipMark(found.clip);  // Ctrl+clique marca vários clipes, sem arrastar
                 return;
@@ -876,8 +901,7 @@ void TimelineBody::mouseDrag(const juce::MouseEvent& e)
             repaint();
         }
     } else if (dragAct_ == Act::clip) {
-        const float areaWidth = static_cast<float>(getWidth()) - view_.headerWidth();
-        const double deltaBars = (static_cast<double>(e.position.x) - dragStart_.x) / areaWidth * kBars;
+        const double deltaBars = (static_cast<double>(e.position.x) - dragStart_.x) * view_.barsPerPixel();
         const double target = std::max(0.0, std::round(dragClipStart_ + deltaBars));
         dragOffsetBars_ = target - dragClipStart_;
         // conta como arrasto se mudou de compasso ou saiu da linha

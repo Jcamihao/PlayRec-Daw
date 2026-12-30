@@ -1,10 +1,13 @@
 #pragma once
 
+#include "ui/stems/StemsBar.h"
+
 #include "core/Id.h"
 #include "core/MonitorMode.h"
 #include "core/Status.h"
 #include "core/TrackKind.h"
 #include "ui/timeline/TimelineShapes.h"
+#include "ui/timeline/TimelineZoom.h"
 #include "ui/widgets/Tint.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -26,7 +29,7 @@ class TimelineBody;
 
 // Timeline (tela de faixas): régua no topo e, abaixo, uma linha por faixa e por grupo, com clipes.
 // Medidas e cores do mockup Faixas.dc.html; tudo vem das portas do Backend. Sem backend = desabilitado.
-class TimelineView : public juce::Component, private juce::Timer {
+class TimelineView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer {
 public:
     // Cor de faixa ou clipe: token do tema (paleta padrão) ou cor escolhida pelo usuário.
     using Tint = daw::ui::Tint;
@@ -94,6 +97,7 @@ public:
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 
     // Corpo e snapshot
     Backend& backend() { return backend_; }
@@ -111,9 +115,23 @@ public:
     void clearSelection();
     void visibilityChanged() override;
 
+    // arquivos de áudio arrastados do Explorer
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
+
     // largura da coluna de cabeçalhos (310..480); persist grava nas preferências (ao soltar a borda)
     float headerWidth() const { return headerW_; }
     void setHeaderWidth(float width, bool persist);
+
+    // zoom e rolagem horizontal (compassos); a área de clipes fica à direita do cabeçalho
+    float areaWidth() const;               // largura da área de clipes, em px
+    float xOfBars(double bars) const;      // x na tela (cabeçalho incluído) do compasso
+    double barsAtX(float x) const;         // compasso sob x (x na tela)
+    double barsPerPixel() const;           // compassos por px na área de clipes
+    double visibleBars() const { return zoom_.visibleBars(); }
+    double scrollBars() const { return zoom_.scrollBars(); }
+    // Ctrl (zoom) ou Shift (rolagem) com a roda: true se consumiu o evento; campo de texto fica com a roda
+    bool wheelZoomOrScroll(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
 
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
 
@@ -153,6 +171,7 @@ public:
     void moveClip(Id clip, Id track, double startBars);
     void ungroupTrack(Id track);
     void openOverlay(Overlay kind, Id target);
+    void openStemsDialog(Id clip);  // "Separar Stems": janelinha de opções sobre a timeline
     void applyScene(Scene scene);
     void closeOverlay(juce::Component* which = nullptr);  // nullptr = todas as camadas
     bool overlayOpen() const { return !overlays_.empty(); }
@@ -178,6 +197,10 @@ private:
     void timerCallback() override;
     float animated(const Anim& anim, double now) const;
     void report(const daw::Status& status);
+    void zoomView(double factor, double anchor);  // anchor: fração da área (0 esquerda, 1 direita)
+    void zoomByKey(double factor);                 // agulha visível fica parada; senão, o centro
+    void scrollView(double bars);
+    void applyView();
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
@@ -187,8 +210,11 @@ private:
     void beginRenameEditor(Id track, juce::Rectangle<int> area);
     void finishRename(bool commit);
     void chooseFile();
+    // sem faixa de destino (ou destino que não é de áudio) cria uma com o nome do arquivo
+    void importFile(const juce::File& file, std::optional<Id> track, double bars);
 
     Backend& backend_;
+    std::unique_ptr<ui::StemsBar> stemsBar_;  // progresso da separação, canto inferior direito
     std::vector<RowPaint> rows_;
     std::set<Id> collapsedGroups_;
     std::map<Id, int> modes_;
@@ -220,6 +246,8 @@ private:
     float loopTo_ = 0.0f;
     juce::Rectangle<float> addButton_;
     juce::Rectangle<float> importButton_;
+    TimelineZoom zoom_;
+    double extentBars_ = TimelineZoom::kDefaultBars;  // fim do último clipe mais folga
 
     std::map<Id, float> targets_;
     friend class TimelineBody;

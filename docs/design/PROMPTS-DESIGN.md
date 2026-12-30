@@ -7,11 +7,12 @@ Um prompt por vez, na ordem abaixo. Cada um já traz as regras comuns.
 | 1 | Efeitos nativos | agora (backend em andamento) |
 | 2 | EQ gráfico | agora (backend em andamento) |
 | 3 | Edição na timeline e atalhos | agora (backend em andamento) |
+| 3A | Gabinete IR e overdrive | agora (backend pronto) |
 | 4 | Timbres prontos | antes do item de amp |
 | 5 | Amp e pedais | junto do item de amp |
 | 6 | Sampler e drum rack | depois |
 | 7 | Palco | depois |
-| 8 | Stems, YouTube e IA | por último |
+| 8 | Stems, YouTube e IA | stems: agora (backend em andamento); o resto por último |
 
 ## 1. Efeitos nativos
 
@@ -44,7 +45,18 @@ No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componen
 Desenhe na Timeline: seleção de vários clipes de áudio (Ctrl+clique); marca do ponto do último clique, onde o corte acontece; clipe cortado em dois; vários clipes da mesma faixa antes e depois de consolidar (o vão vira silêncio); clipe e faixa recém-colados; várias faixas marcadas antes de agrupar.
 Menu de contexto do clipe e da faixa com o atalho ao lado de cada item: copiar (Ctrl+C), recortar (Ctrl+X, só clipe de áudio), colar (Ctrl+V), cortar aqui (Ctrl+E), consolidar (Ctrl+J), agrupar (Ctrl+G), desagrupar (Ctrl+Shift+G).
 Avisos quando a ação não pode ser feita: consolidar clipes de faixas diferentes; recortar uma faixa; agir durante a gravação.
-Atualize a folha de atalhos com: Tab (Session e Timeline), M (mixer em tela cheia), R (grava e para), Ctrl+B, Ctrl+T, Ctrl+Shift+T, Ctrl+Z, Ctrl+Y, Ctrl+G, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+J, Ctrl+E.
+Atualize a folha de atalhos com: Tab (Session e Timeline), M (mixer em tela cheia), R (grava e para), Ctrl+B, Ctrl+T, Ctrl+Shift+T, Ctrl+Z, Ctrl+Y, Ctrl+G, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+J, Ctrl+E, Ctrl+= e Ctrl+- (zoom), Ctrl+roda (zoom), Shift+roda (rolagem horizontal).
+```
+
+## 3A. Gabinete IR e overdrive
+
+```text
+No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componentes das telas atuais. Nenhum estado depende só da cor, alvos de clique de pelo menos 22 px, números com vírgula decimal. Desenhe também o caso de janela 1024x600.
+Desenhe dois efeitos nativos, cada um como peça compacta na cadeia de plugins do painel de baixo (liga/desliga, nome, preset, abrir janela, menu) e como janela grande. Inclua os dois no menu de adicionar efeito.
+Gabinete IR: botão para escolher o arquivo .wav, nome do arquivo carregado, trocar e remover, volume em dB, corte de graves e corte de agudos em Hz (no extremo da escala aparecem como desligados), mistura de 0 a 100%.
+Estados do gabinete: sem arquivo (o som passa limpo), carregando, carregado, arquivo ausente, arquivo inválido (com o motivo), desligado.
+Overdrive e distortion (um efeito só): chave de tipo entre overdrive e distortion, drive em dB, tom em Hz, nível de saída em dB.
+Estados comuns: padrão, ajustado, desligado, parâmetro com automação, valor sendo arrastado.
 ```
 
 ## 4. Timbres prontos
@@ -60,8 +72,7 @@ Desenhe: categoria Timbres no navegador, separada por violão, guitarra, piano e
 ```text
 No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componentes das telas atuais. Nenhum estado depende só da cor, alvos de clique de pelo menos 22 px, números com vírgula decimal. Desenhe também o caso de janela 1024x600.
 Desenhe, como peça compacta na cadeia e como janela:
-Gabinete IR: carregar arquivo .wav, lista de IRs, volume, corte de graves, corte de agudos, mistura, forma de onda do IR, arquivo ausente.
-Overdrive e distortion: ganho, tom, volume, mistura.
+O gabinete IR e o overdrive já foram desenhados no prompt 3A: reaproveite as peças.
 Amp NAM: carregar modelo, lista de modelos, ganho de entrada, saída, grave, médio, agudo, noise gate, modelo ausente.
 Mostre uma cadeia completa de guitarra (gate, overdrive, amp, gabinete, EQ, delay, reverb).
 ```
@@ -85,5 +96,5 @@ Modo palco, legível de longe e difícil de errar: setlist com ordem arrastável
 
 ```text
 No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componentes das telas atuais. Nenhum estado depende só da cor, alvos de clique de pelo menos 22 px, números com vírgula decimal. Desenhe também o caso de janela 1024x600.
-Desenhe: separar um clipe em stems (escolha do modelo, progresso, cancelar, resultado como grupo com uma faixa por stem, erro); baixar áudio do YouTube (colar link, aviso de usar só conteúdo com permissão, progresso, resultado no navegador, erro); gerador por IA (descrição do que criar, progresso, ouvir antes de inserir, inserir na timeline, erro).
+Desenhe: separar um clipe em stems (item "Separar Stems" no menu de clique direito do clipe de áudio; janela pequena de opções com modelo padrão de 4 stems, voz, bateria, baixo e outros, ou estendido de 6 stems, com guitarra e piano; quais stems manter; mutar a pista original, marcado por padrão; usar GPU; botões Separar e Cancelar; barra de progresso com cancelar; resultado como grupo abaixo da pista de origem, com uma faixa por stem; erro, inclusive Python ou Demucs ausente); baixar áudio do YouTube (colar link, aviso de usar só conteúdo com permissão, progresso, resultado no navegador, erro); gerador por IA (descrição do que criar, progresso, ouvir antes de inserir, inserir na timeline, erro).
 ```

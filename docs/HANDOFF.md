@@ -35,6 +35,8 @@ Fase 2 (linha de automação) com a porta `IAutomation`, depois fases 3 a 7 na o
 
 ## Ponto de retomada imediato
 
+**`feat/stems` (com `feat/midi-sampler` e `fix/importar-audio`) está na `develop` desde 2026-12-30.** O dono testou no app: importar áudio, arrastar arquivo e separar stems funcionaram. MIDI e sampler só têm testes automáticos. Falta aprovar `feat/cab-overdrive`; `feat/telas-novas` tem apenas a fase 1. Build com este código: `C:\Users\johnm\dev\myDAW-midi\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`.
+
 **A integração está na `develop` (2026-12-30), mergeada de `feat/integracao` depois de o dono testar sem ASIO e aprovar. Sem merge em `master`.** Reúne, com `merge --no-ff` sobre `origin/develop` e nesta ordem: `feat/monitor` (0efb480), `feat/telas-v2` (621f12d), `feat/efeitos` (41cc3ee) e `feat/baixa-latencia` (7527293). Essas quatro já contêm `feat/automacao`, `feat/layout`, `feat/telas-mixer` e `feat/telas-session`.
 
 Executáveis com ASIO (build de 2026-12-30, exit 0, sem patch):
@@ -54,6 +56,43 @@ Verificado em 2026-12-30:
 NÃO verificado: som real, ASIO4ALL, monitor ao vivo, troca de driver/buffer/taxa com placa, app gráfico aberto (só compilado), teclas e mouse.
 
 Relato do dono sobre ASIO (no build `myDAW-asio`, antes da integração): `latency` mostrou ASIO4ALL v2, 44100 Hz, 3,9 ms com buffer 128, mas não saiu áudio e houve um estouro distorcido. O dono disse que já sabe a causa e vai testar depois. Não investigado.
+
+## Backend por fases (roadmap 2026-12-29), branch empilhada `feat/midi-sampler`
+
+- Fase 5 (2026-12-30): ferramentas MIDI `note quantise|transpose|humanise`. Core `core/MidiTools.h` (teste standalone `tests/midi_tools_test.cpp`, verde no WSL). Engine `TracktionNotes` (uma transação de undo por operação). Syntax-check do engine e do console OK com os headers do Tracktion. Não verificado: execução no console Windows e efeito no som.
+
+- Fase 11 (2026-12-30): trava de escala no backend. `core/Scale.h` (teste `tests/scale_test.cpp`), comando `note scale`. A trava em si (bloquear e mostrar no piano roll) é da tela; a escala não é guardada no projeto ainda.
+
+- Fase 12 (2026-12-30): step sequencer. `core/StepPattern.h` (teste `tests/step_pattern_test.cpp`), porta `IStepClips`, adaptador `TracktionStepClips` (tracktion::StepClip). Comandos `step add|row|set|ls`. Limites: linhas fixas em 8; `StepClip::isMidi()` é falso no Tracktion. Não verificado: som, undo/redo no console Windows.
+
+- Fase 4 (2026-12-30): sampler e drum rack. `core/Sampler.h` (teste `tests/sampler_zone_test.cpp`), porta `ISampler`, adaptador `TracktionSamplers` (SamplerPlugin, zonas com undo). Comandos `sampler add|zone|rm|ls`. Limites: caminho absoluto do arquivo (não copiado para o projeto); sem DrumSamplerPlugin no Tracktion desta versão. Não verificado: som e undo no console Windows.
+
+- Fase 13 (2026-12-30, branch `feat/stems`): separação de stems. Script próprio `tools/stems/separar_stems.py` (processo separado), modelos `roformer_hybrid` (padrão) e `htdemucs_6s`. Core `core/StemJob.h` e `core/JsonLine.h`. Engine `StemRunner` (thread própria) e `TracktionStems` (grupo, faixas, clipes e mute num único desfazer). Console `stems sep|status|cancel|config`. UI: "Separar Stems" no menu do clipe de áudio, janelinha de opções, barra de progresso com cancelar. Instalação e verificação: seção "Stems" abaixo.
+- Fases 14, 15 e 16 canceladas (Stem-Machine não entra no DAW). Fases 17 a 19 (palco) suspensas pelo dono. Fase 6 (capture MIDI) pulada: sem CaptureManager no Tracktion desta versão.
+- Stems: licença dos PESOS (decisão do dono antes de distribuir). Código do demucs MIT. Autor do demucs: a licença dos pesos do htdemucs "não é clara" (dados do MusDB só para pesquisa); o htdemucs_6s provavelmente é CC-BY-NC. Pesos do motor de voz (MelBandRoformer, HuggingFace KimberleyJSN) indicam MIT no card, README vazio. Código vendorizado (Music-Source-Separation-Training e BS-RoFormer) é MIT; ver `tools/stems/vendor/README.md`. Verificado pela web em 2026-12-30; não baixado nem instalado.
+
+## Stems: instalar e rodar
+
+O DAW não instala nada. O dono roda, no Prompt de Comando do Windows (o Python 3.12 já existe na máquina; em 2026-12-30 ele não tinha numpy, torch nem demucs):
+
+```bat
+python -m pip install --upgrade pip
+python -m pip install torch torchaudio demucs==4.1.0 numpy einops beartype rotary-embedding-torch packaging
+python -c "import torch, torchaudio, demucs, numpy, einops, beartype, rotary_embedding_torch, packaging; print('ok', torch.cuda.is_available())"
+```
+
+- Com placa NVIDIA e "Usar GPU", instalar antes o torch com CUDA, com o comando que https://pytorch.org/get-started/locally/ indicar para Windows e pip. Sem isso o torch é só CPU.
+- Os comandos acima não foram executados neste ambiente; a resolução de versões é presumida a partir dos metadados do PyPI.
+- Downloads na primeira separação, por HTTPS e com aviso na barra: motor de voz (913 MB, `%USERPROFILE%\.playrec\modelos`, revisão e SHA-256 fixados em `roformer.py`) e modelos do demucs (site da Meta, cache do torch hub).
+- Pela janela: o DAW usa o `python` do PATH e acha `tools\stems\separar_stems.py` subindo a partir do executável. Fora disso, no console: `stems config python=<python.exe> script=<repo>\tools\stems\separar_stems.py` (a configuração vale só até fechar).
+
+Segurança dos pesos: `torch.load` de um checkpoint executa código se o arquivo for malicioso. O motor de voz abre com `weights_only=True` e hash completo. Os checkpoints do demucs são pickles de modelo inteiro e só abrem no modo antigo se o nome for um dos dois oficiais e o SHA-256 começar como o publicado (8 caracteres: a Meta não publica o hash inteiro). O carregamento pelo Hugging Face do demucs 4.1 não é usado.
+
+Comportamento: cancelar, fechar ou trocar o projeto e sair encerram o Python e os filhos e apagam a pasta incompleta; salvar o projeto durante a separação leva os stems junto; gravando, os stems esperam o stop. Clipe com loop, esticado, transposto, invertido ou em slot da Session é recusado. O mute vale para a faixa original inteira.
+
+Testes (2026-12-30): `python tests/stems/teste_separar_stems.py` (verde no Windows e no WSL); `python tests/console/teste_stems.py <daw_console> <pasta>` (31 checagens, 0 falhas) e `teste_midi.py` (mesmo uso, 16 ciclos, 0 falhas) com o separador falso e console sem dispositivo; `tests/stems/teste_wav_io.py` precisa de numpy e ainda não rodou. NÃO verificado: separação de verdade (nenhum pacote nem peso instalado), download, GPU, janela e menu (só compilados), som, stems durante gravação.
+
+Clone e build deste trabalho: `C:\Users\johnm\dev\myDAW-midi`, script `C:\Users\johnm\dev\daw-test\build-midi.bat` (`DAW_ASIO=ON`); executáveis em `build\Release\daw_console.exe` e `build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`.
 
 ## Requisitos do dono para as telas (2026-12-29)
 
@@ -75,6 +114,10 @@ DAW pessoal (nome provisório "daw"), para uso próprio, sem pagar Ableton. A fa
 Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW` (build no Windows). Remoto privado `origin` = `git@github.com:Jcamihao/myDAW.git` (criado pelo dono em 2026-12-29). Branches: `master`, `develop` e a de trabalho.
 
 ### Branch de trabalho
+
+- Atual (2026-12-30): `feat/zoom-timeline` (tipo feat, base `develop` em 798aaf8, worktree `/home/caminhao/coding/myDAW-zoom`). Aberta, SEM merge em `develop`: o dono pediu só a branch. Código em b709632; docs no commit seguinte.
+
+- Atual (2026-12-30): base `develop` (worktree `/home/caminhao/coding/myDAW-integracao`), com as fases 5, 11, 12, 4 e 13. Fase 6 pulada; fases 14 a 16 canceladas; 17 a 19 suspensas. Abertas: `feat/cab-overdrive` e `feat/telas-novas`, ambas no remoto.
 
 - `feat/integracao` foi mergeada na `develop` em 2026-12-30 (`merge --no-ff`) e apagada. Base para trabalho novo: `develop`.
 - Há trabalho em paralelo, em outros worktrees, em `feat/stems`, `feat/cab-overdrive` e `feat/midi-sampler`, todos com a integração no histórico.
@@ -171,6 +214,16 @@ O estado geral está em "Ponto de retomada imediato". Abaixo, os detalhes por á
 - `fx ls|add|rm|on|off|mv|params|set|resp`: `eq`, `comp`, `reverb`, `delay` e EQs próprios `eq3`, `eq5`, `geq10`, `geq15`, `geq31`. Detalhes no README, seção "Efeitos". Sem tela ainda.
 - Verificado por amostra na branch `feat/efeitos` (export); na integração, o `fx_redo_test.py` foi repetido.
 - Limites: master sem efeitos; tipo, inclinação e ligada são lidos pela thread de áudio sem atômico; Q só vale no corte de 12 dB; a escolha das frequências do `geq15` precisa de confirmação do dono. Não verificado: tempo real, ouvido, grupo, faixa mono, clique no `fx on|off`.
+
+### Zoom e rolagem da timeline (branch `feat/zoom-timeline`, 2026-12-30)
+
+- Conta em `ui/timeline/TimelineZoom.h` (sem JUCE). Vista de 1 a 512 compassos visíveis; começa em 32. Rolagem vai até o fim do último clipe mais 8 compassos, nunca menos que 32.
+- Atalhos: Ctrl+= / Ctrl+- (e do numérico), Ctrl+roda (zoom com o compasso sob o mouse parado), Shift+roda (rolagem; para cima avança). Sem barra de rolagem nova. Cabeçalhos não mudam; desenho recortado fora da coluna de cabeçalhos.
+- Régua, grade, laço, clipes, agulha, clique, Ctrl+E, arrasto de clipe e arquivo solto do Explorer usam a mesma conversão tempo-pixel (`TimelineView::xOfBars`, `barsAtX`, `barsPerPixel`).
+- Shift+roda: vale o maior eixo (deltaX ou deltaY), com a inversão de `isReversed` do JUCE. A direção segue o pedido do dono (para cima avança); não foi testada na máquina.
+- Verificado: `g++ -std=c++20 -Wall -Wextra -Werror` com `tests/timeline_zoom_test.cpp` (OK); `build-midi.bat` no clone `myDAW-midi` com os 6 arquivos copiados, exit 0, sem warning nos arquivos da timeline.
+- NÃO verificado: nenhuma tecla, roda ou arrasto no app (não foi aberto, de propósito). Shift+roda no Windows, `isReversed`, régua com rótulos em zoom alto/baixo, drop de arquivo com zoom, arrasto de clipe com zoom.
+- Limites: Ctrl+roda sobre a barra vertical da timeline rola na vertical; cada evento da roda é um passo (touchpad acelera); o nome do clipe não acompanha a parte visível quando o início está fora da tela; sem rolagem automática no arrasto.
 
 ### Atalhos e área de transferência
 
