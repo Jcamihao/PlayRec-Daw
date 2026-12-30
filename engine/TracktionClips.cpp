@@ -182,6 +182,9 @@ Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
         if (!idle.ok()) {
             return idle.error();
         }
+        // O timer de transação do Tracktion (350 ms, pela fila de mensagens) corta o desfazer no meio do join;
+        // com o inibidor, o join inteiro (render incluso) fica numa transação só.
+        tracktion::Edit::UndoTransactionInhibitor inhibitor(edit);
         const std::set<Id> ids(clipIds.begin(), clipIds.end());
         if (ids.size() < 2) {
             return Error{"selecione dois ou mais clipes (Ctrl+clique) da mesma faixa"};
@@ -226,12 +229,14 @@ Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
             return Error{"não foi possível criar a pasta do projeto"};
         }
         const auto file = folder.getNonexistentChildFile("Consolidado", ".wav", false);
+        // A transação começa antes do render: o Tracktion grava no undo durante o render (RenderOptions),
+        // e fora da transação do join o desfazer deixava o clipe consolidado no lugar.
+        context_.beginChange(edit);
         const auto rendered = renderDryRange(context_, edit, *track, {*first, *last}, file);
         if (!rendered.ok()) {
             return rendered.error();
         }
         reserveItemIds(edit);
-        context_.beginChange(edit);
         for (auto* clip : clips) {  // os originais saem da timeline; os arquivos ficam no disco
             clip->removeFromParent();
         }

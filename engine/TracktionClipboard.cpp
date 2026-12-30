@@ -58,8 +58,8 @@ void renewTakeIds(tracktion::Edit& edit, juce::ValueTree& state)
     visitTree(state, relink);
 }
 
-Status pasteClip(tracktion::Edit& edit, EngineContext& context, const juce::ValueTree& source, std::optional<Id> trackId,
-                 Beats at)
+Status insertClip(tracktion::Edit& edit, EngineContext& context, const juce::ValueTree& source, std::optional<Id> trackId,
+                  Beats at)
 {
     if (!trackId) {
         return Error{"selecione a faixa de destino"};
@@ -87,7 +87,7 @@ Status pasteClip(tracktion::Edit& edit, EngineContext& context, const juce::Valu
     return success();
 }
 
-Status pasteTrack(tracktion::Edit& edit, EngineContext& context, const juce::ValueTree& source, Id origin,
+Status insertTrack(tracktion::Edit& edit, EngineContext& context, const juce::ValueTree& source, Id origin,
                   std::optional<Id> trackId)
 {
     tracktion::Track* reference = origin != 0 ? findAnyTrack(edit, origin) : nullptr;
@@ -107,6 +107,12 @@ Status pasteTrack(tracktion::Edit& edit, EngineContext& context, const juce::Val
     state.setProperty(armedProperty, false, nullptr);
     context.beginChange(edit);
     parent.addChild(state, index, &edit.getUndoManager());
+    // Mesmo motivo do track add: o nó de slots nasce nesta colagem, não numa leitura posterior.
+    for (auto* track : tracktion::getAudioTracks(edit)) {
+        if (track->state == state) {
+            track->getClipSlotList();
+        }
+    }
     return success();
 }
 }  // namespace
@@ -186,20 +192,37 @@ Status TracktionClipboard::copyTrack(Id trackId)
     });
 }
 
-Status TracktionClipboard::paste(std::optional<Id> trackId, Beats at)
+Status TracktionClipboard::pasteClip(Id trackId, Beats at)
 {
     return context_.withEdit([this, trackId, at](tracktion::Edit& edit) -> Status {
         const auto idle = checkNotRecording(edit);
         if (!idle.ok()) {
             return idle;
         }
-        if (kind_ == ClipboardKind::clip) {
-            return pasteClip(edit, context_, clip_, trackId, at);
-        }
         if (kind_ == ClipboardKind::track) {
-            return pasteTrack(edit, context_, track_, trackOrigin_, trackId);
+            return Error{"a área de transferência tem uma faixa; use paste track"};
         }
-        return Error{"área de transferência vazia"};
+        if (kind_ != ClipboardKind::clip) {
+            return Error{"área de transferência vazia"};
+        }
+        return insertClip(edit, context_, clip_, trackId, at);
+    });
+}
+
+Status TracktionClipboard::pasteTrack(std::optional<Id> trackId)
+{
+    return context_.withEdit([this, trackId](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
+        if (kind_ == ClipboardKind::clip) {
+            return Error{"a área de transferência tem um clipe; use paste clip"};
+        }
+        if (kind_ != ClipboardKind::track) {
+            return Error{"área de transferência vazia"};
+        }
+        return insertTrack(edit, context_, track_, trackOrigin_, trackId);
     });
 }
 }  // namespace daw

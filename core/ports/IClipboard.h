@@ -19,7 +19,9 @@ public:
     virtual Status cutClip(Id clip) = 0;     // copia e tira da timeline, num passo de desfazer
     // Faixa de áudio ou MIDI: clipes, takes, plugins, cor, volume, pan e entrada. Não copia o armado.
     virtual Status copyTrack(Id track) = 0;
-    // Clipe: entra na faixa de áudio na posição. Faixa: entra abaixo da original; se ela não existe, abaixo de track.
-    virtual Status paste(std::optional<Id> track, Beats at) = 0;
+    // Clipe (só se a área de transferência tem clipe): entra na faixa de áudio na posição.
+    virtual Status pasteClip(Id track, Beats at) = 0;
+    // Faixa (só se a área de transferência tem faixa): entra abaixo da original; se ela não existe, abaixo de track.
+    virtual Status pasteTrack(std::optional<Id> track) = 0;
 };
 }  // namespace daw

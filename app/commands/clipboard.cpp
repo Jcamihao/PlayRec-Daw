@@ -38,7 +38,7 @@ Status pasteClipCommand(IClipboard& clipboard, const Arguments& args)
 {
     const auto track = args.size() == 2 ? parseId(args[0]) : std::nullopt;
     const auto at = args.size() == 2 ? parseBeats(args[1]) : std::nullopt;
-    return track && at ? clipboard.paste(*track, *at) : usageError(pasteUsage);
+    return track && at ? clipboard.pasteClip(*track, *at) : usageError(pasteUsage);
 }
 
 Status pasteTrackCommand(IClipboard& clipboard, const Arguments& args)
@@ -53,7 +53,7 @@ Status pasteTrackCommand(IClipboard& clipboard, const Arguments& args)
             return usageError(pasteUsage);
         }
     }
-    return clipboard.paste(reference, Beats{0.0});
+    return clipboard.pasteTrack(reference);
 }
 }  // namespace
 

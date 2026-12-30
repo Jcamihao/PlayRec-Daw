@@ -15,7 +15,8 @@ public:
     Status copyClip(Id clip) override;
     Status cutClip(Id clip) override;
     Status copyTrack(Id track) override;
-    Status paste(std::optional<Id> track, Beats at) override;
+    Status pasteClip(Id track, Beats at) override;
+    Status pasteTrack(std::optional<Id> track) override;
 
 private:
     EngineContext& context_;

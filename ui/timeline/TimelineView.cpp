@@ -561,8 +561,22 @@ void TimelineView::cutSelection()
 
 void TimelineView::pasteAtCursor()
 {
-    const double at = std::max(0.0, static_cast<double>(cursorBars_)) * kBeatsPerBar;
-    report(backend_.clipboard().paste(selectedTrack(), Beats{at}));
+    const auto kind = backend_.clipboard().kind();
+    if (!kind.ok()) {
+        report(kind.error());
+    } else if (kind.value() == ClipboardKind::track) {
+        report(backend_.clipboard().pasteTrack(selectedTrack()));  // faixa: abaixo da original
+    } else if (kind.value() == ClipboardKind::clip) {
+        const auto track = selectedTrack();
+        if (!track) {
+            report(Error{"selecione a faixa de destino"});
+        } else {
+            const double at = std::max(0.0, static_cast<double>(cursorBars_)) * kBeatsPerBar;
+            report(backend_.clipboard().pasteClip(*track, Beats{at}));  // clipe: na agulha, na faixa selecionada
+        }
+    } else {
+        report(Error{"área de transferência vazia"});
+    }
     refresh();
 }
 
