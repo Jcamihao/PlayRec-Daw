@@ -9,7 +9,7 @@ public:
     explicit MixerStrips(Backend& backend);
 
     void setChannels(std::vector<ChannelModel> channels);
-    void setGeometry(float stripW, float colW, bool tall);
+    void setGeometry(float stripW, bool tall);
     void paint(juce::Graphics& g) override;
 
 protected:
@@ -19,10 +19,11 @@ protected:
 
 private:
     void paintStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& channel);
+    void paintTall(juce::Graphics& g);  // tela cheia (mockup Canais), em MixerTela.cpp
+    void paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& channel);
 
     std::vector<ChannelModel> channels_;
     float stripW_ = kStripMinW;
-    float colW_ = kColW;
     bool tall_ = false;
 };
 }  // namespace daw::ui::mixer

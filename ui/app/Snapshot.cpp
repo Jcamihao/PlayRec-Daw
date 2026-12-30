@@ -68,6 +68,15 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::mixerSolo, "mixer-solo"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFull, "mixer-tela-cheia"});
     shots.push_back({"espaco", 1280, 720, Preview::mixerFull, "mixer-tela-cheia-1280x720"});
+    for (const auto& theme : {"realeza", "marinho", "royal"}) {
+        shots.push_back({theme, 1920, 1080, Preview::none, juce::String{"mixer-painel-"} + theme});
+        shots.push_back({theme, 1920, 1080, Preview::mixerFull, juce::String{"mixer-tela-cheia-"} + theme});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::mixerFull, "mixer-tela-cheia-1024x600"});
+    shots.push_back({"espaco", 3840, 2160, Preview::mixerFull, "mixer-tela-cheia-3840x2160"});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFullSolo, "mixer-tela-cheia-solo"});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFullGroup, "mixer-tela-cheia-grupo-aberto"});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFullGroupShut, "mixer-tela-cheia-grupo-recolhido"});
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
@@ -79,6 +88,7 @@ std::vector<Shot> shotList()
     }
     shots.push_back({"espaco", 960, 540, Preview::devices, "tela-960x540-audio-midi"});
     shots.push_back({"espaco", 1920, 1080, Preview::timelineEmpty, "vazio"});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFullEmpty, "mixer-tela-cheia-vazio"});
     return shots;
 }
 
@@ -183,7 +193,7 @@ void prepareScene(Backend& backend, Preview preview)
             }
         }
     }
-    if (preview == Preview::timelineEmpty) {
+    if (preview == Preview::timelineEmpty || preview == Preview::mixerFullEmpty) {
         if (const auto tracks = backend.tracks().list(); tracks.ok()) {
             for (const auto& track : tracks.value()) {
                 backend.tracks().remove(track.id);
@@ -194,13 +204,14 @@ void prepareScene(Backend& backend, Preview preview)
     // solo só na cena do mixer (Teclado); nas outras, nenhuma faixa fica em solo
     if (const auto tracks = backend.tracks().list(); tracks.ok()) {
         for (const auto& track : tracks.value()) {
-            const bool solo = preview == Preview::mixerSolo && track.name == "Teclado";
+            const bool solo = (preview == Preview::mixerSolo || preview == Preview::mixerFullSolo) && track.name == "Teclado";
             if (track.kind != TrackKind::group && track.solo != solo) {
                 backend.mixer().setSolo(track.id, solo);
             }
         }
     }
-    const bool needGroup = preview == Preview::groupOpen || preview == Preview::groupCollapsed || preview == Preview::groupMenu;
+    const bool needGroup = preview == Preview::groupOpen || preview == Preview::groupCollapsed || preview == Preview::groupMenu ||
+                           preview == Preview::mixerFullGroup || preview == Preview::mixerFullGroupShut;
     if (needGroup && !group && teclado && guitarra) {
         backend.groups().add("Harmonia", {*teclado, *guitarra});
     } else if (!needGroup && group) {

@@ -16,28 +16,53 @@ constexpr float kArrowW = 28.0f;
 constexpr float kDotD = 7.0f;
 }  // namespace
 
-BottomPanel::BottomPanel(Backend& backend, const TimelineView& timeline)
+BottomPanel::BottomPanel(Backend& backend, TimelineView& timeline)
     : backend_(backend), timeline_(timeline), mixer_(backend)
 {
     addAndMakeVisible(mixer_);
-    mixer_.setStatusHandler([this](const daw::Status& status) {
-        if (onStatus) {
-            onStatus(status);
-        }
-    });
+    mixer_.setHandlers(
+        [this](const daw::Status& status) {
+            if (onStatus) {
+                onStatus(status);
+            }
+        },
+        [this] {
+            if (onChanged) {
+                onChanged();
+            }
+        },
+        [this](Id group) {
+            timeline_.toggleGroupCollapsed(group);
+            if (onChanged) {
+                onChanged();
+            }
+        },
+        [this](TrackKind kind) {
+            if (onAddTrack) {
+                onAddTrack(kind);
+            }
+        });
 }
 
 void BottomPanel::refresh(bool hasInput)
 {
+    hasInput_ = hasInput;
     deviceName_ = juce::String::fromUTF8(backend_.devices().status().input.c_str());
-    mixer_.setModel(readMixer(backend_, hasInput, [this](Id group) { return timeline_.groupShut(group); }));
+    if (open_) {
+        mixer_.setModel(readMixer(backend_, hasInput, [this](Id group) { return timeline_.groupShut(group); },
+                                  timeline_.selectedRow()));
+    }
     repaint();
 }
 
 void BottomPanel::setOpen(bool open)
 {
+    const bool opened = open && !open_;
     open_ = open;
     mixer_.setVisible(open);
+    if (opened) {
+        refresh(hasInput_);
+    }
 }
 
 void BottomPanel::setTall(bool tall)
@@ -56,8 +81,9 @@ void BottomPanel::paint(juce::Graphics& g)
     const auto tabFont = fonts::text(13.0f, 600);
     float x = 8.0f;
     const float mixerW = tabFont.getStringWidthFloat(juce::String{"Mixer"}) + 24.0f;
+    mixerTab_ = {x, kTabY, mixerW, kTabH};
     g.setColour(token("controle-ativo"));
-    g.fillRoundedRectangle({x, kTabY, mixerW, kTabH}, 3.0f);
+    g.fillRoundedRectangle(mixerTab_, 3.0f);
     drawText(g, "Mixer", {x, kTabY, mixerW, kTabH}, tabFont, token("texto"), juce::Justification::centred);
     x += mixerW + 4.0f;
     for (const char* name : {"Piano roll", "Plugins"}) {
@@ -104,6 +130,10 @@ void BottomPanel::mouseDown(const juce::MouseEvent& e)
     if (arrowArea_.contains(e.position)) {
         if (onToggle) {
             onToggle();
+        }
+    } else if (mixerTab_.contains(e.position)) {
+        if (onFull) {
+            onFull();
         }
     } else if (deviceArea_.contains(e.position)) {
         if (onDevices) {

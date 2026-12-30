@@ -2,6 +2,7 @@
 
 #include "core/Id.h"
 #include "core/Status.h"
+#include "core/TrackKind.h"
 #include "ui/mixer/MixerRows.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -23,8 +24,13 @@ inline constexpr float kMasterW = 136.0f;
 inline constexpr float kColW = 78.0f;  // coluna do fader; no modo alto cresce até 100 px (5,2vw)
 inline constexpr float kSlotH = 24.0f;
 inline constexpr float kThumbW = 34.0f;
+// tela cheia (mockup Canais)
+inline constexpr float kTallStripMinW = 102.0f;
+inline constexpr float kTallStripMaxW = 132.0f;
+inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal
+inline constexpr float kTallMasterW = 128.0f;
 
-enum class MixAct { mute, solo, arm, pan, fader, peak };
+enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi };
 
 struct MixHit {
     juce::Rectangle<float> area;
@@ -41,8 +47,12 @@ void drawLevel(juce::Graphics& g, juce::Rectangle<float> area, std::optional<dou
 void drawVisor(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& text);
 // Medidor estéreo: duas colunas iguais (o motor mede um sinal só).
 void drawMeterPair(juce::Graphics& g, juce::Rectangle<float> area, float columnW, std::optional<double> levelDb,
-                   std::optional<double> peakDb);
-void drawScale(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<int>& marks);
+                   std::optional<double> peakDb, float lampH = 5.0f);
+void drawScale(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<int>& marks, float fontPx = 15.0f);
+// Botão de armar; desarmável só quando canArm (faixa de áudio sem entrada fica apagada).
+void drawArm(juce::Graphics& g, juce::Rectangle<float> area, bool armed, bool canArm);
+// Espaço de plugin com o nome; plugin ausente aparece em cor de aviso.
+void drawSlot(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& plugin, float padX);
 void drawPanKnob(juce::Graphics& g, juce::Rectangle<float> area, double pan, juce::Colour arc);
 juce::String panLabel(double pan);
 void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, const char* fill,
@@ -54,6 +64,9 @@ public:
     explicit MixerSurface(Backend& backend);
 
     std::function<void(const daw::Status&)> onStatus;
+    std::function<void()> onChanged;          // depois de escrever no projeto: reler já, sem esperar o tick
+    std::function<void(Id)> onToggleGroup;    // seta do canal de grupo (tela cheia)
+    std::function<void(TrackKind)> onAddTrack;  // botões do mixer vazio (tela cheia)
 
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
@@ -66,6 +79,7 @@ protected:
     virtual bool setPan(const MixHit& hit, double pan, bool continuing) = 0;
     void resetPeaks(std::optional<Id> row);  // nullopt = todos (duplo clique)
     void report(const daw::Status& status);
+    void changed();
 
     Backend& backend_;
     std::vector<MixHit> hits_;

@@ -24,9 +24,19 @@ void MixerMaster::setChannel(ChannelModel master)
     repaint();
 }
 
+void MixerMaster::setTall(bool tall)
+{
+    tall_ = tall;
+    repaint();
+}
+
 void MixerMaster::paint(juce::Graphics& g)
 {
     hits_.clear();
+    if (tall_) {
+        paintTall(g);
+        return;
+    }
     const auto area = getLocalBounds().toFloat();
     g.setColour(token("controle"));
     g.fillRoundedRectangle(area, 4.0f);

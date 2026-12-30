@@ -84,6 +84,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
     panel_.onStatus = [this](const daw::Status& status) { reportStatus(status); };
     panel_.onToggle = [this] { togglePanel(); };
     panel_.onDevices = [this] { openDevices(); };
+    panel_.onFull = [this] { setMixerFull(!mixerFull_); };
+    panel_.onChanged = [this] { refresh(); };
+    panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
     bar_.onAction = [this](TransportBar::Action action) { handleAction(action); };
     bar_.onTempo = [this](double value) {
         if (const auto bpm = Bpm::from(value)) {
@@ -192,6 +195,7 @@ void MainView::refresh()
     title_.setMenuOpen(projectMenuOpen_);
     bar_.setNavigatorOpen(navigatorOpen());
     bar_.setPanelOpen(panelOpen_);
+    bar_.setMixerFull(mixerFull_);
     bar_.update(view_, timelineView_);
     panel_.refresh(view_.hasInput);
     central_.setView(timelineView_ ? "Timeline" : "Session", view_.projectOpen);
@@ -232,6 +236,7 @@ void MainView::resized()
     // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
     panel_.setOpen(panelOpen_);
     if (mixerFull_) {
+        central_.timeline().closeOverlay();
         central_.setVisible(false);
         panel_.setTall(true);
         panel_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top);
@@ -271,8 +276,8 @@ bool MainView::keyPressed(const juce::KeyPress& key)
     if (modal_ != nullptr) {
         return false;
     }
-    // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui
-    if (timeline.isVisible() && timeline.keyPressed(key)) {
+    // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui (não com o mixer em tela cheia)
+    if (!mixerFull_ && timeline.isVisible() && timeline.keyPressed(key)) {
         return true;
     }
     const auto modifiers = key.getModifiers();
@@ -348,17 +353,31 @@ void MainView::handleAction(TransportBar::Action action)
         case TransportBar::Action::exportWav: chooseExportPath(); break;
         case TransportBar::Action::devices: openDevices(); break;
         case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
-        case TransportBar::Action::timeline: timelineView_ = true; break;
-        case TransportBar::Action::session: timelineView_ = false; break;
+        case TransportBar::Action::timeline: timelineView_ = true; setMixerFull(false); break;
+        case TransportBar::Action::session: timelineView_ = false; setMixerFull(false); break;
         case TransportBar::Action::bottomPanel: togglePanel(); break;
     }
     refresh();
 }
 
+// Na tela cheia, o botão do painel e a seta voltam para a tela com o painel aberto embaixo.
 void MainView::togglePanel()
 {
+    if (mixerFull_) {
+        setMixerFull(false);
+        return;
+    }
     panelOpen_ = !panelOpen_;
     resized();
+    refresh();
+}
+
+void MainView::setMixerFull(bool full)
+{
+    mixerFull_ = full;
+    panelOpen_ = panelOpen_ || full;
+    resized();
+    refresh();
 }
 
 void MainView::tapTempo()
@@ -644,8 +663,18 @@ void MainView::applyPreview(Preview preview)
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
         case Preview::panelClosed: panelOpen_ = false; break;
-        case Preview::mixerFull: mixerFull_ = true; break;
+        case Preview::mixerFull: setMixerFull(true); break;
         case Preview::mixerSolo: break;      // o solo é posto pelo snapshot (prepareScene)
+        case Preview::mixerFullSolo:
+        case Preview::mixerFullEmpty: setMixerFull(true); break;
+        case Preview::mixerFullGroup:
+            central_.timeline().applyScene(TimelineView::Scene::groupOpen);
+            setMixerFull(true);
+            break;
+        case Preview::mixerFullGroupShut:
+            central_.timeline().applyScene(TimelineView::Scene::groupCollapsed);
+            setMixerFull(true);
+            break;
     }
     resized();
 }

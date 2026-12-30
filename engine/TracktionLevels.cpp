@@ -7,6 +7,7 @@
 namespace daw {
 namespace {
 constexpr double kSilence = -100.0;
+constexpr juce::uint32 kReadWindowMs = 40;  // menor que o tick da interface (100 ms)
 
 double clampDb(double db)
 {
@@ -44,6 +45,16 @@ void TracktionLevels::Channel::attach(tracktion::LevelMeasurer* target)
 }
 
 double TracktionLevels::Channel::levelDb() const
+{
+    const auto now = juce::Time::getMillisecondCounter();
+    if (readAt == 0 || now - readAt >= kReadWindowMs) {
+        cachedDb = read();
+        readAt = now;
+    }
+    return cachedDb;
+}
+
+double TracktionLevels::Channel::read() const
 {
     if (client == nullptr) {
         return kSilence;

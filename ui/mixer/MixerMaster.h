@@ -9,6 +9,7 @@ public:
     explicit MixerMaster(Backend& backend);
 
     void setChannel(ChannelModel master);
+    void setTall(bool tall);
     void paint(juce::Graphics& g) override;
 
 protected:
@@ -17,6 +18,9 @@ protected:
     bool setPan(const MixHit& hit, double pan, bool continuing) override;
 
 private:
+    void paintTall(juce::Graphics& g);  // tela cheia (mockup Canais), em MixerTela.cpp
+
     ChannelModel master_;
+    bool tall_ = false;
 };
 }  // namespace daw::ui::mixer

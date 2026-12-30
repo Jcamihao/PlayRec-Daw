@@ -91,25 +91,25 @@ void drawVisor(juce::Graphics& g, juce::Rectangle<float> area, const juce::Strin
 }
 
 void drawMeterPair(juce::Graphics& g, juce::Rectangle<float> area, float columnW, std::optional<double> levelDb,
-                   std::optional<double> peakDb)
+                   std::optional<double> peakDb, float lampH)
 {
     const double level = levelDb.value_or(-100.0);
     const double peak = peakDb.value_or(-100.0);
     for (int column = 0; column < 2; ++column) {
         const float x = area.getX() + static_cast<float>(column) * (columnW + 2.0f);
-        const juce::Rectangle<float> lamp{x, area.getY(), columnW, 5.0f};
-        const juce::Rectangle<float> bar{x, area.getY() + 7.0f, columnW, area.getHeight() - 7.0f};
+        const juce::Rectangle<float> lamp{x, area.getY(), columnW, lampH};
+        const juce::Rectangle<float> bar{x, area.getY() + lampH + 2.0f, columnW, area.getHeight() - lampH - 2.0f};
         draw::drawMeter(g, lamp, bar, level, peak, clipping(peakDb), token("texto"));
     }
 }
 
-void drawScale(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<int>& marks)
+void drawScale(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<int>& marks, float fontPx)
 {
     for (const int mark : marks) {
         const float y = area.getBottom() - static_cast<float>(clamp01(heightOfDb(mark) / 100.0)) * area.getHeight();
         juce::String label = mark > 0 ? "+" : "";
         label += mark == 0 ? juce::String{"0"} : juce::String(mark).replace("-", draw::kMinus);
-        drawText(g, label, {area.getX(), y - 7.0f, area.getWidth(), 14.0f}, fonts::number(15.0f, 500), token("texto-apoio"),
+        drawText(g, label, {area.getX(), y - 7.0f, area.getWidth(), 14.0f}, fonts::number(fontPx, 500), token("texto-apoio"),
                  juce::Justification::centredRight);
     }
 }
@@ -126,28 +126,64 @@ juce::String panLabel(double pan)
 void drawPanKnob(juce::Graphics& g, juce::Rectangle<float> area, double pan, juce::Colour arc)
 {
     const auto centre = area.getCentre();
-    const float radius = 14.0f;
-    const double sweep = juce::degreesToRadians(pan * kPanSweep);
-    juce::Path base;
-    base.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, -juce::MathConstants<float>::pi * 0.75f,
-                       juce::MathConstants<float>::pi * 0.75f, true);
+    const float unit = area.getWidth() / 34.0f;  // viewBox do SVG do mockup
+    const float radius = 14.0f * unit;
+    const auto sweep = static_cast<float>(juce::degreesToRadians(pan * kPanSweep));
+    const auto dot = [&](float angle, float size) {
+        g.fillEllipse(centre.x + radius * std::sin(angle) - size / 2.0f, centre.y - radius * std::cos(angle) - size / 2.0f,
+                      size, size);
+    };
+    // trilho pontilhado (stroke-dasharray 0.1 6.5 com pontas redondas)
     g.setColour(token("texto-desabilitado"));
-    g.strokePath(base, juce::PathStrokeType{2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
-    if (pan != 0.0) {
+    for (int i = 0; i < 10; ++i) {
+        dot(-juce::MathConstants<float>::pi * 0.75f + static_cast<float>(i) * 6.6f / 14.0f, 2.2f * unit);
+    }
+    g.setColour(arc);
+    if (pan == 0.0) {
+        dot(0.0f, 2.5f * unit);
+    } else {
         juce::Path value;
-        value.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, 0.0f, static_cast<float>(sweep), true);
-        g.setColour(arc);
-        g.strokePath(value, juce::PathStrokeType{2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
+        value.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, 0.0f, sweep, true);
+        g.strokePath(value, juce::PathStrokeType{2.5f * unit, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
     }
     g.setColour(token("controle-ativo"));
-    g.fillEllipse(centre.x - 10.0f, centre.y - 10.0f, 20.0f, 20.0f);
+    g.fillEllipse(juce::Rectangle<float>{20.0f * unit, 20.0f * unit}.withCentre(centre));
     g.setColour(token("campo"));
-    g.drawEllipse(centre.x - 10.0f + 0.75f, centre.y - 10.0f + 0.75f, 18.5f, 18.5f, 1.5f);
+    g.drawEllipse(juce::Rectangle<float>{20.0f * unit, 20.0f * unit}.withCentre(centre), 1.5f * unit);
     juce::Path hand;
     hand.startNewSubPath(centre);
-    hand.lineTo(centre.x + 9.0f * static_cast<float>(std::sin(sweep)), centre.y - 9.0f * static_cast<float>(std::cos(sweep)));
+    hand.lineTo(centre.x + 9.0f * unit * std::sin(sweep), centre.y - 9.0f * unit * std::cos(sweep));
     g.setColour(token("texto"));
-    g.strokePath(hand, juce::PathStrokeType{2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
+    g.strokePath(hand, juce::PathStrokeType{2.5f * unit, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
+}
+
+void drawArm(juce::Graphics& g, juce::Rectangle<float> area, bool armed, bool canArm)
+{
+    if (canArm) {
+        draw::drawKey(g, area, token(armed ? "gravacao" : "controle"), armed, 2.0f);
+    } else {
+        g.setColour(token("superficie-2"));
+        g.fillRoundedRectangle(area, 2.0f);
+    }
+    draw::drawSvg(g, {area.getCentreX() - 5.0f, area.getCentreY() - 5.0f, 10.0f, 10.0f}, 10.0f, 10.0f,
+                  "fill=\"currentColor\"", "<circle cx=\"5\" cy=\"5\" r=\"4.5\"/>",
+                  token(!canArm ? "texto-desabilitado" : armed ? "gravacao-texto" : "texto-apoio"));
+}
+
+void drawSlot(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& plugin, float padX)
+{
+    const bool missing = plugin.endsWith(kMissing);
+    const auto ink = token(missing ? "aviso" : "texto");
+    g.setColour(token(missing ? "aviso-fundo" : "controle"));
+    g.fillRoundedRectangle(area, 2.0f);
+    auto text = area.reduced(padX, 0.0f);
+    if (missing) {
+        draw::drawSvg(g, {text.getX(), area.getCentreY() - 7.0f, 14.0f, 14.0f}, 14.0f, 14.0f,
+                      draw::kStroke + draw::strokeWidth(1.6f), "<path d=\"M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v0.1\"/>", ink);
+        text.removeFromLeft(19.0f);
+    }
+    drawText(g, missing ? plugin.upToLastOccurrenceOf(kMissing, false, false) : plugin, text, fonts::text(11.0f, 500),
+             ink, juce::Justification::centredLeft);
 }
 
 void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, const char* fill,
@@ -176,6 +212,18 @@ void MixerSurface::mouseDown(const juce::MouseEvent& e)
         return;
     }
     const MixHit hit = *found;
+    if (hit.act == MixAct::group) {
+        if (onToggleGroup) {
+            onToggleGroup(hit.row);
+        }
+        return;
+    }
+    if (hit.act == MixAct::addAudio || hit.act == MixAct::addMidi) {
+        if (onAddTrack) {
+            onAddTrack(hit.act == MixAct::addAudio ? TrackKind::audio : TrackKind::midi);
+        }
+        return;
+    }
     if (hit.act == MixAct::fader || hit.act == MixAct::pan) {
         dragging_ = true;
         dragMoved_ = false;
@@ -184,6 +232,7 @@ void MixerSurface::mouseDown(const juce::MouseEvent& e)
         return;
     }
     onClick(hit);
+    changed();
 }
 
 void MixerSurface::mouseDrag(const juce::MouseEvent& e)
@@ -195,11 +244,13 @@ void MixerSurface::mouseDrag(const juce::MouseEvent& e)
         const double position = clamp01((static_cast<double>(drag_.area.getBottom()) - e.position.y) / drag_.area.getHeight());
         if (setGain(drag_, draw::dbOfPosition(position), dragMoved_)) {
             dragMoved_ = true;
+            changed();
         }
     } else if (drag_.act == MixAct::pan) {
         const double pan = std::clamp(drag_.value + (static_cast<double>(dragStartY_) - e.position.y) / 100.0, -1.0, 1.0);
         if (setPan(drag_, pan, dragMoved_)) {
             dragMoved_ = true;
+            changed();
         }
     }
 }
@@ -214,6 +265,7 @@ void MixerSurface::mouseDoubleClick(const juce::MouseEvent& e)
     const MixHit* found = hitAt(e.position);
     if (found != nullptr && found->act == MixAct::peak) {
         resetPeaks(std::nullopt);
+        changed();
     }
 }
 
@@ -225,6 +277,13 @@ void MixerSurface::resetPeaks(std::optional<Id> row)
     }
     for (const auto& level : backend_.levels().levels()) {
         report(backend_.levels().resetPeak(level.track));
+    }
+}
+
+void MixerSurface::changed()
+{
+    if (onChanged) {
+        onChanged();
     }
 }
 

@@ -2,6 +2,7 @@
 
 #include "ui/mixer/MixerMaster.h"
 #include "ui/mixer/MixerRows.h"
+#include "core/TrackKind.h"
 #include "ui/mixer/MixerStrips.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -10,7 +11,7 @@
 
 namespace daw::ui {
 // Mixer inteiro: canais com rolagem horizontal à esquerda e o master fixo à direita.
-// Tall = tela cheia do mockup (MixerTela): coluna do fader mais larga e escala ao lado do fader.
+// Tall = tela cheia do mockup (MixerTela), com os canais de Canais.dc.html.
 class MixerView : public juce::Component {
 public:
     explicit MixerView(Backend& backend);
@@ -18,7 +19,9 @@ public:
 
     void setModel(const MixerModel& model);
     void setTall(bool tall);
-    void setStatusHandler(std::function<void(const daw::Status&)> onStatus);
+    // chamado uma vez, pelo dono: erros, releitura após escrita, seta de grupo e botões do mixer vazio
+    void setHandlers(std::function<void(const daw::Status&)> onStatus, std::function<void()> onChanged,
+                     std::function<void(Id)> onToggleGroup, std::function<void(TrackKind)> onAddTrack);
 
     void paint(juce::Graphics& g) override;
     void resized() override;

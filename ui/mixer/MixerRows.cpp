@@ -7,7 +7,8 @@
 #include <map>
 
 namespace daw::ui {
-MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(Id)>& groupShut)
+MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(Id)>& groupShut,
+                     std::optional<Id> selected)
 {
     MixerModel model;
     std::map<Id, LevelInfo> levels;
@@ -18,9 +19,19 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
     model.projectOpen = tracks.ok();
     if (tracks.ok()) {
         std::map<Id, int> childCount;
+        std::map<Id, juce::StringArray> childNames;
+        std::map<Id, bool> soloInside;  // grupo com faixa em solo
+        std::map<Id, bool> soloGroup;
+        bool anySolo = false;
         for (const auto& track : tracks.value()) {
+            anySolo = anySolo || track.solo;
+            if (track.kind == TrackKind::group) {
+                soloGroup[track.id] = track.solo;
+            }
             if (track.group) {
                 ++childCount[*track.group];
+                childNames[*track.group].add(juce::String::fromUTF8(track.name.c_str()));
+                soloInside[*track.group] = soloInside[*track.group] || track.solo;
             }
         }
         int number = 0;
@@ -37,6 +48,9 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
             channel.muted = track.mute;
             channel.solo = track.solo;
             channel.armed = track.armed;
+            channel.selected = selected && *selected == track.id;
+            channel.outOfSolo = anySolo && !track.solo && !(channel.group ? soloInside[track.id]
+                                                                          : track.group && soloGroup[*track.group]);
             channel.canArm = !channel.group && (channel.midi || hasInput);
             channel.gainDb = track.gain.value();
             channel.pan = track.pan.value();
@@ -47,6 +61,8 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
             if (channel.group) {
                 channel.tint = track.colour ? tintOfHex(track.colour->hex()) : tintOfToken("faixa", 8);
                 channel.childCount = childCount[track.id];
+                channel.childNames = childNames[track.id].joinIntoString(", ");
+                channel.shut = groupShut(track.id);
             } else {
                 channel.number = ++number;
                 const int defaultIndex = (channel.number - 1) % 8 + 1;

@@ -20,6 +20,7 @@ public:
     void setCompact(bool compact);
     void setNavigatorOpen(bool open) { navigatorOpen_ = open; }  // vale no próximo update
     void setPanelOpen(bool open) { panelOpen_ = open; }
+    void setMixerFull(bool full) { mixerFull_ = full; }  // nem Session nem Timeline acesos (mockup MixerTela)
     bool isCompact() const { return compact_; }
 
     std::function<void(Action)> onAction;
@@ -35,6 +36,7 @@ private:
     bool compact_ = false;
     bool navigatorOpen_ = true;
     bool panelOpen_ = true;
+    bool mixerFull_ = false;
     TransportView lastView_;
     bool lastTimeline_ = true;
 

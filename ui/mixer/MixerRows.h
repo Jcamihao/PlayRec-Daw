@@ -32,7 +32,11 @@ struct ChannelModel {
     std::optional<double> levelDb;
     std::optional<double> peakDb;
     int childCount = 0;
-    std::vector<juce::String> plugins;  // só nomes (porta de plugins)
+    bool selected = false;   // faixa selecionada na timeline
+    bool shut = false;       // grupo recolhido
+    bool outOfSolo = false;  // outra faixa está em solo
+    juce::String childNames;
+    std::vector<juce::String> plugins;  // só nomes (porta de plugins); ausente termina em kMissing
 };
 
 // Estado do mixer: canais na ordem da timeline (faixas de grupo recolhido somem) e o master.
@@ -42,6 +46,9 @@ struct MixerModel {
     ChannelModel master;
 };
 
+inline const char* const kMissing = " (ausente)";  // sufixo do motor para plugin não carregado
+
 // groupShut diz se o grupo está recolhido; o mixer usa o mesmo estado da timeline.
-MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(Id)>& groupShut);
+MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(Id)>& groupShut,
+                     std::optional<Id> selected);
 }  // namespace daw::ui

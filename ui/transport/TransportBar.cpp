@@ -208,8 +208,8 @@ void TransportBar::update(const TransportView& view, bool timelineView)
         audioBtn_.setParts({Part::ofText(juce::String::fromUTF8("Sem áudio"))});
         audioBtn_.setRole(Role::alert);
     }
-    sessionBtn_.setRole(timelineView ? Role::dim : Role::active);
-    timelineBtn_.setRole(timelineView ? Role::active : Role::dim);
+    sessionBtn_.setRole(timelineView || mixerFull_ ? Role::dim : Role::active);
+    timelineBtn_.setRole(timelineView && !mixerFull_ ? Role::active : Role::dim);
     repaint();
     relayout();
 }

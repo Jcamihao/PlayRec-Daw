@@ -8,14 +8,14 @@ namespace daw::ui {
 namespace {
 constexpr float kEdge = 8.0f;
 constexpr float kMasterGap = 4.0f;
-constexpr float kTallColMax = 100.0f;
-constexpr float kTallColVw = 0.052f;  // clamp(78px, 5,2vw, 100px) do modo alto
+constexpr int kScrollBar = 8;
 }  // namespace
 
 MixerView::MixerView(Backend& backend) : strips_(backend), master_(backend)
 {
     viewport_.setViewedComponent(&strips_, false);
     viewport_.setScrollBarsShown(false, true);
+    viewport_.setScrollBarThickness(kScrollBar);
     addAndMakeVisible(viewport_);
     addAndMakeVisible(master_);
 }
@@ -27,6 +27,7 @@ MixerView::~MixerView()
 
 void MixerView::setModel(const MixerModel& model)
 {
+    viewport_.getHorizontalScrollBar().setColour(juce::ScrollBar::thumbColourId, token("controle-ativo"));
     strips_.setChannels(model.channels);
     master_.setChannel(model.master);
     if (model.channels.size() != channels_) {
@@ -39,14 +40,21 @@ void MixerView::setTall(bool tall)
 {
     if (tall != tall_) {
         tall_ = tall;
+        master_.setTall(tall);
         layoutStrips();
     }
 }
 
-void MixerView::setStatusHandler(std::function<void(const daw::Status&)> onStatus)
+void MixerView::setHandlers(std::function<void(const daw::Status&)> onStatus, std::function<void()> onChanged,
+                            std::function<void(Id)> onToggleGroup, std::function<void(TrackKind)> onAddTrack)
 {
-    strips_.onStatus = onStatus;
-    master_.onStatus = std::move(onStatus);
+    for (mixer::MixerSurface* surface : {static_cast<mixer::MixerSurface*>(&strips_),
+                                         static_cast<mixer::MixerSurface*>(&master_)}) {
+        surface->onStatus = onStatus;
+        surface->onChanged = onChanged;
+        surface->onToggleGroup = onToggleGroup;
+        surface->onAddTrack = onAddTrack;
+    }
 }
 
 void MixerView::paint(juce::Graphics& g)
@@ -59,7 +67,7 @@ void MixerView::resized()
     layoutStrips();
 }
 
-// Mesma conta do flex do mockup: cada canal parte de 178 px e divide a sobra; sem sobra, rola.
+// Mesma conta do flex do mockup: cada canal parte da largura mínima e divide a sobra; sem sobra, rola.
 void MixerView::layoutStrips()
 {
     const float width = static_cast<float>(getWidth());
@@ -67,26 +75,33 @@ void MixerView::layoutStrips()
     if (width <= 0.0f || height <= 0.0f) {
         return;
     }
-    const float masterX = width - kEdge - mixer::kMasterW;
-    const float areaW = std::max(0.0f, masterX - kMasterGap - kEdge);
+    // tela cheia: os canais começam 8 px para dentro (dentro do próprio componente) e o master é mais estreito
+    const float masterW = tall_ ? mixer::kTallMasterW : mixer::kMasterW;
+    const float masterX = width - kEdge - masterW;
+    const float areaX = tall_ ? 0.0f : kEdge;
+    const float areaW = std::max(0.0f, masterX - kMasterGap - areaX);
     const float bodyH = std::max(0.0f, height - kEdge);
     const float count = static_cast<float>(channels_);
+    const float minW = tall_ ? mixer::kTallStripMinW : mixer::kStripMinW;
+    const float pad = tall_ ? mixer::kStripPad : 0.0f;
 
-    float stripW = mixer::kStripMinW;
+    float stripW = minW;
     float contentW = areaW;
     if (channels_ > 0) {
-        const float natural = count * mixer::kStripMinW + (count - 1.0f) * mixer::kStripGap;
+        const float natural = pad + count * minW + (count - 1.0f) * mixer::kStripGap;
         if (natural < areaW) {
             stripW += (areaW - natural) / count;
+            if (tall_) {
+                stripW = std::min(stripW, mixer::kTallStripMaxW);
+            }
         } else {
             contentW = natural;
         }
     }
-    const float colW = tall_ ? std::clamp(kTallColVw * width, mixer::kColW, kTallColMax) : mixer::kColW;
 
-    viewport_.setBounds(juce::roundToInt(kEdge), 0, juce::roundToInt(areaW), juce::roundToInt(bodyH));
-    strips_.setGeometry(stripW, colW, tall_);
+    viewport_.setBounds(juce::roundToInt(areaX), 0, juce::roundToInt(areaW), juce::roundToInt(height));
+    strips_.setGeometry(stripW, tall_);
     strips_.setSize(juce::roundToInt(contentW), juce::roundToInt(bodyH));
-    master_.setBounds(juce::roundToInt(masterX), 0, juce::roundToInt(mixer::kMasterW), juce::roundToInt(bodyH));
+    master_.setBounds(juce::roundToInt(masterX), 0, juce::roundToInt(masterW), juce::roundToInt(bodyH));
 }
 }  // namespace daw::ui

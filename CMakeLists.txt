@@ -92,6 +92,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/mixer/MixerPaint.cpp
     ui/mixer/MixerRows.cpp
     ui/mixer/MixerStrips.cpp
+    ui/mixer/MixerTela.cpp
     ui/mixer/MixerView.cpp
     ui/shell/CentralView.cpp
     ui/shell/MainView.cpp

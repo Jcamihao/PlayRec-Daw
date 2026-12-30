@@ -18,8 +18,6 @@ constexpr float kPadR = 8.0f;
 constexpr float kPadV = 8.0f;
 constexpr float kPanH = 34.0f;
 constexpr float kKeyH = 24.0f;
-constexpr int kTallSlots = 5;
-const std::vector<int> kScaleTall{6, 0, -6, -12, -18, -24, -40, -100};
 }  // namespace
 
 MixerStrips::MixerStrips(Backend& backend) : MixerSurface(backend) {}
@@ -30,10 +28,9 @@ void MixerStrips::setChannels(std::vector<ChannelModel> channels)
     repaint();
 }
 
-void MixerStrips::setGeometry(float stripW, float colW, bool tall)
+void MixerStrips::setGeometry(float stripW, bool tall)
 {
     stripW_ = stripW;
-    colW_ = colW;
     tall_ = tall;
     repaint();
 }
@@ -41,6 +38,10 @@ void MixerStrips::setGeometry(float stripW, float colW, bool tall)
 void MixerStrips::paint(juce::Graphics& g)
 {
     hits_.clear();
+    if (tall_) {
+        paintTall(g);
+        return;
+    }
     const auto area = getLocalBounds().toFloat();
     if (channels_.empty()) {
         g.setColour(token("fundo"));
@@ -89,28 +90,17 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
     const float innerR = area.getRight() - kPadR;
     const float innerT = area.getY() + kHeaderH + kPadV;
     const float innerB = area.getBottom() - kPadV;
-    const float colX = innerR - colW_;
+    const float colX = innerR - kColW;
     const float leftW = colX - 8.0f - innerL;
     const auto apoio = token("texto-apoio");
 
     float y = innerT;
-    const auto slotFont = fonts::text(11.0f, 500);
     for (const auto& plugin : ch.plugins) {
-        g.setColour(token("controle"));
-        g.fillRoundedRectangle({innerL, y, leftW, kSlotH}, 2.0f);
-        drawText(g, plugin, {innerL + 7.0f, y, leftW - 14.0f, kSlotH}, slotFont, token("texto"),
-                 juce::Justification::centredLeft);
+        drawSlot(g, {innerL, y, leftW, kSlotH}, plugin, 7.0f);
         y += kSlotH + 4.0f;
     }
-    if (tall_) {
-        for (auto slot = static_cast<int>(ch.plugins.size()); slot < kTallSlots; ++slot) {
-            g.setColour(token("superficie"));
-            g.fillRoundedRectangle({innerL, y, leftW, kSlotH}, 2.0f);
-            y += kSlotH + 4.0f;
-        }
-    }
     if (ch.group) {
-        drawText(g, "Grupo, " + juce::String(ch.childCount) + " faixas", {innerL, y, leftW, 16.0f}, fonts::text(12.0f, 500),
+        drawText(g, "Grupo, " + juce::String(ch.childCount) + (ch.childCount == 1 ? " faixa" : " faixas"), {innerL, y, leftW, 16.0f}, fonts::text(12.0f, 500),
                  apoio, juce::Justification::centredLeft);
     } else {
         // inserir plugin: sem porta na fase 3, fica desabilitado
@@ -123,7 +113,7 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
     const float keysY = innerB - kKeyH;
     const float panY = keysY - 4.0f - kPanH;
     const juce::Rectangle<float> knob{innerL, panY, kPanH, kPanH};
-    drawPanKnob(g, knob, ch.pan, ch.tint.fio);
+    drawPanKnob(g, knob, ch.pan, ch.muted ? token("faixa-muda") : ch.tint.fio);
     hits_.push_back({knob, MixAct::pan, ch.id, ch.pan});
     drawText(g, "Pan", {innerL + 42.0f, panY + 2.0f, 60.0f, 14.0f}, fonts::text(11.0f, 500), apoio,
              juce::Justification::centredLeft);
@@ -140,39 +130,26 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
     drawKeyButton(g, keyArea(1), "S", ch.solo ? "ligado" : "controle", ch.solo, ch.solo ? "ligado-texto" : "texto");
     hits_.push_back({keyArea(1), MixAct::solo, ch.id, 0.0});
     if (!ch.group) {
-        const auto arm = keyArea(2);
+        drawArm(g, keyArea(2), ch.armed, ch.canArm);
         if (ch.canArm) {
-            draw::drawKey(g, arm, token(ch.armed ? "gravacao" : "controle"), ch.armed, 2.0f);
-            draw::drawSvg(g, {arm.getCentreX() - 5.0f, arm.getCentreY() - 5.0f, 10.0f, 10.0f}, 10.0f, 10.0f,
-                          "fill=\"currentColor\"", "<circle cx=\"5\" cy=\"5\" r=\"4.5\"/>",
-                          token(ch.armed ? "gravacao-texto" : "texto-apoio"));
-            hits_.push_back({arm, MixAct::arm, ch.id, 0.0});
-        } else {
-            g.setColour(token("superficie-2"));
-            g.fillRoundedRectangle(arm, 2.0f);
-            draw::drawSvg(g, {arm.getCentreX() - 5.0f, arm.getCentreY() - 5.0f, 10.0f, 10.0f}, 10.0f, 10.0f,
-                          "fill=\"currentColor\"", "<circle cx=\"5\" cy=\"5\" r=\"4.5\"/>", token("texto-desabilitado"));
+            hits_.push_back({keyArea(2), MixAct::arm, ch.id, 0.0});
         }
     }
 
     // pico, nível e valor do fader
-    const juce::Rectangle<float> peak{colX, innerT, colW_, 20.0f};
+    const juce::Rectangle<float> peak{colX, innerT, kColW, 20.0f};
     drawPeak(g, peak, ch.peakDb);
     hits_.push_back({peak, MixAct::peak, ch.id, 0.0});
-    drawLevel(g, {colX, innerT + 22.0f, colW_, 16.0f}, ch.levelDb);
-    drawVisor(g, {colX, innerB - 24.0f, colW_, 24.0f}, draw::dbLabel(ch.gainDb, true));
+    drawLevel(g, {colX, innerT + 22.0f, kColW, 16.0f}, ch.levelDb);
+    drawVisor(g, {colX, innerB - 24.0f, kColW, 24.0f}, draw::dbLabel(ch.gainDb, true));
 
     // fader e medidor entre o nível e o visor (padding de 8 px em cima e embaixo, como no design)
     const float faderTop = innerT + 40.0f + 8.0f;
     const float faderBottom = innerB - 26.0f - 8.0f;
-    const float scaleW = tall_ ? 34.0f : 0.0f;
-    const juce::Rectangle<float> faderArea{colX + scaleW, faderTop, colW_ - 22.0f - scaleW, faderBottom - faderTop};
-    if (tall_) {
-        drawScale(g, {colX, faderTop, 28.0f, faderBottom - faderTop}, kScaleTall);
-    }
+    const juce::Rectangle<float> faderArea{colX, faderTop, kColW - 22.0f, faderBottom - faderTop};
     drawFader(g, faderArea, ch.gainDb, kThumbW, true);
     hits_.push_back({faderArea.expanded(6.0f, 0.0f), MixAct::fader, ch.id, ch.gainDb});
-    drawMeterPair(g, {colX + colW_ - 16.0f, faderTop, 16.0f, faderBottom - faderTop}, 7.0f, ch.levelDb, ch.peakDb);
+    drawMeterPair(g, {colX + kColW - 16.0f, faderTop, 16.0f, faderBottom - faderTop}, 7.0f, ch.levelDb, ch.peakDb);
     g.restoreState();
 }
 
