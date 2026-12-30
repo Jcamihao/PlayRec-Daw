@@ -1,5 +1,6 @@
 #include "ui/app/Snapshot.h"
 
+#include "core/Automation.h"
 #include "core/Beats.h"
 #include "core/Colour.h"
 #include "core/Id.h"
@@ -74,6 +75,8 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
     // ícones (FolhaMusica): aba Ícone no seletor e os ícones nas faixas do projeto
     shots.push_back({"espaco", 1920, 1080, Preview::iconTrack, "icone-faixa"});
+    // automação (design FolhaFaixa): linha de volume na faixa Baixo, com pontos
+    shots.push_back({"espaco", 1920, 1080, Preview::autoLane, "auto-faixa"});
     shots.push_back({"espaco", 1920, 1080, Preview::none, "icones-linhas"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
@@ -461,6 +464,15 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
                 }
             }
             backend.tracks().setIcon(track.id, icon);
+            if (preview == Preview::autoLane && track.name == "Baixo") {
+                const AutomationTarget volume{AutomationTarget::Kind::volume};
+                backend.automation().select(track.id, volume);
+                const double beats[] = {0.0, 8.0, 16.0, 24.0, 40.0, 48.0, 64.0};
+                const double levels[] = {0.5, 0.8, 0.35, 0.6, 0.9, 0.3, 0.55};
+                for (std::size_t index = 0; index < 7; ++index) {
+                    backend.automation().add(track.id, volume, AutomationPoint{Beats{beats[index]}, levels[index]});
+                }
+            }
         }
     }
 }

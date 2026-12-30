@@ -2,6 +2,7 @@
 
 #include "ui/stems/StemsBar.h"
 
+#include "core/Automation.h"
 #include "core/Id.h"
 #include "core/MonitorMode.h"
 #include "core/Status.h"
@@ -65,6 +66,9 @@ public:
         bool armed = false;
         MonitorMode monitor = MonitorMode::off;  // monitor de entrada
         std::optional<std::string> icon;         // ícone da faixa ou do grupo (id do catálogo)
+        std::optional<AutomationTarget> autoTarget;  // alvo mostrado na linha de automação; nullopt = sem linha
+        juce::String autoName;                       // nome do alvo ("Volume", "Pan", ...)
+        std::vector<AutomationPoint> autoPoints;     // pontos do alvo, em ordem de tempo
         bool noInput = false;                    // sem canal de entrada aberto na placa (monitor apagado)
         bool hasInput = false;
         juce::String input;
@@ -86,7 +90,7 @@ public:
         bool selected = false;
     };
 
-    enum class Overlay { none, colourTrack, iconTrack, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
+    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
     enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack };
 
@@ -116,6 +120,12 @@ public:
     std::optional<Id> selectedClip() const { return selectedClip_; }
     void selectRow(Id row, const juce::ModifierKeys& mods);
     void clearSelection();
+    // Automação: escolhe o alvo da linha; cria, move e apaga pontos (desfazer no backend).
+    void selectAutoTarget(Id track, std::optional<AutomationTarget> target);
+    int addAutoPoint(Id track, const AutomationTarget& target, double beats, double value);
+    int moveAutoPoint(Id track, const AutomationTarget& target, int index, double beats, double value, bool continuing);
+    void selectAutoPoint(Id track, int index);
+    int selectedAutoPoint(Id track) const { return autoPointTrack_ && *autoPointTrack_ == track ? autoPointIndex_ : -1; }
     void visibilityChanged() override;
 
     // arquivos de áudio arrastados do Explorer
@@ -260,6 +270,8 @@ private:
     float linha_ = draw::kLinha;
     std::optional<Id> selectedRow_;
     std::optional<Id> selectedClip_;
+    std::optional<Id> autoPointTrack_;  // ponto selecionado (Delete apaga)
+    int autoPointIndex_ = -1;
     std::set<Id> clipMarks_;       // clipes marcados com Ctrl+clique
     std::optional<Id> clickClip_;  // último clique em clipe
     double clickBars_ = 0.0;

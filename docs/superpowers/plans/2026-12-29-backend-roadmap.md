@@ -26,7 +26,7 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 | 20 | Download de áudio do YouTube | ideia do Stem-Machine; só conteúdo com permissão | pendente |
 
 | 21 | Canal de entrada por faixa (hoje todas gravam a mesma entrada) | antes da fase 2 das telas | pendente |
-| 22 | Automação de volume, pan e parâmetros de plugin, desenhada na timeline | decidido pelo dono em 2026-12-29; cabeçalho da faixa escolhe o alvo; a linha só aparece com um alvo selecionado | pendente |
+| 22 | Automação de volume, pan e parâmetros de plugin, desenhada na timeline | decidido pelo dono em 2026-12-29; cabeçalho da faixa escolhe o alvo; a linha só aparece com um alvo selecionado | parcial na branch `feat/telas-design-2` (2026-12-30): linha de automação na faixa, com alvo pelo botão Automação, criar, arrastar e apagar pontos (Delete); desfazer no backend. NÃO verificado: arrasto com mouse no app aberto, fader e pan seguindo a reprodução, e a linha no modo estreito |
 | 23 | Gabinete IR: efeito que carrega um `.wav` de resposta ao impulso, com volume, corte de graves, corte de agudos e mistura | `juce::dsp::Convolution`; o mesmo motor serve a um reverb por convolução; incluir só IRs com licença de distribuição; depois da fase 3 | pendente |
 | 24 | Overdrive e distortion próprios, com oversampling e filtro de tom | `juce::dsp::WaveShaper` e `Oversampling`; depois da fase 3 | pendente |
 | 25 | Amplificador com Neural Amp Modeler | NeuralAmpModelerCore (licença MIT); usar com a fase 23; depende do monitor por faixa | pendente |

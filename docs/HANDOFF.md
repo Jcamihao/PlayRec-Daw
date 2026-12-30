@@ -5,8 +5,8 @@
 ## Branch atual: feat/telas-design-2 (2026-12-30)
 
 - Worktree: `/home/caminhao/coding/myDAW-d2`. Clone de build no Windows: `C:\Users\johnm\dev\myDAW-d2` (sincronizar copiando os arquivos alterados; origin do clone é o caminho do worktree). Build: `C:\Users\johnm\dev\daw-test\build-d2.bat`. Snapshot: `d2-snap.bat <nome>`; referência do mockup: `d2-shot.bat` com o servidor `tools/mockserve/server.py` (porta 8731).
-- Feito: item A, W e H (commit 8c462b5); item B, ícone por faixa e grupo (roadmap 29, commit no log desta branch). Item C (linha de automação, fase 2 do plano) ainda não começou.
-- O item B não foi testado no app aberto com o mouse nem com o comando no console (o console não foi rodado para não abrir dispositivo). Ver as notas "NÃO verificado" em `docs/superpowers/plans/2026-12-30-telas-v2.md` (itens 1c e 1d).
+- Feito: item A, W e H (commit 8c462b5); item B, ícone por faixa e grupo (roadmap 29, commit cb1bb92); item C, linha de automação (fase 2 do plano, item 1e do plano), commit no log desta branch.
+- Não verificado no app aberto com mouse (ícones, linha de automação) nem o comando `track icon` no console (o console não foi rodado para não abrir dispositivo). Ver as notas "NÃO verificado" em `docs/superpowers/plans/2026-12-30-telas-v2.md` (itens 1c, 1d e 1e).
 - Armadilha: edição no worktree WSL não aparece no build Windows até copiar para o clone.
 
 ## Telas v2 (histórico: worktree myDAW-telas, branch feat/telas-novas)

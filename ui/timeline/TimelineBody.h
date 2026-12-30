@@ -24,8 +24,11 @@ public:
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 
 private:
+    void paintAutomation(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width);
+    void startAutoDrag(Id track, int index);
+    int dragAutoIndex_ = -1;
     enum class Act {
-    icon,
+    icon, autoLane, autoPoint, autoTarget,
         mute, solo, arm, fader, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
         emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle
     };
@@ -34,6 +37,7 @@ private:
         Act act;
         Id row = 0;
         Id clip = 0;
+        int index = -1;  // ponto da automação (Act::autoPoint)
     };
 
     struct Drop {

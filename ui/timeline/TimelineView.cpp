@@ -174,6 +174,22 @@ void TimelineView::refresh()
             row.armed = track.armed;
             row.monitor = track.monitor;
             row.icon = track.icon;
+            if (track.kind != TrackKind::group) {
+                if (const auto sel = backend_.automation().selected(track.id); sel.ok() && sel.value()) {
+                    row.autoTarget = sel.value();
+                    row.autoName = juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o");
+                    if (const auto targets = backend_.automation().targets(track.id); targets.ok()) {
+                        for (const auto& info : targets.value()) {
+                            if (info.target == *sel.value()) {
+                                row.autoName = juce::String::fromUTF8(info.name.c_str());
+                            }
+                        }
+                    }
+                    if (const auto pts = backend_.automation().points(track.id, *sel.value()); pts.ok()) {
+                        row.autoPoints = pts.value();
+                    }
+                }
+            }
             row.noInput = noInput;
             row.hasInput = track.input.has_value();
             if (track.input) {
@@ -544,6 +560,7 @@ void TimelineView::selectRow(Id row, const juce::ModifierKeys& mods)
 
 void TimelineView::clearSelection()
 {
+    autoPointTrack_.reset();
     selectedRow_.reset();
     selectedClip_.reset();
     marked_.clear();
@@ -1201,6 +1218,16 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
         }
         return true;
     }
+    if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && autoPointTrack_ && autoPointIndex_ >= 0) {
+        const int index = indexOfRow(*autoPointTrack_);
+        if (index >= 0 && rows_[static_cast<std::size_t>(index)].autoTarget) {
+            report(backend_.automation().remove(*autoPointTrack_, *rows_[static_cast<std::size_t>(index)].autoTarget, autoPointIndex_));
+            autoPointTrack_.reset();
+            autoPointIndex_ = -1;
+            refresh();
+            return true;
+        }
+    }
     if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) {
         if (selectedClip_) {
             removeClip(*selectedClip_);
@@ -1543,6 +1570,42 @@ void TimelineView::closeOverlay(juce::Component* which)
     }
 }
 
+void TimelineView::selectAutoTarget(Id track, std::optional<AutomationTarget> target)
+{
+    autoPointTrack_.reset();
+    autoPointIndex_ = -1;
+    report(backend_.automation().select(track, target));
+    refresh();
+}
+
+int TimelineView::addAutoPoint(Id track, const AutomationTarget& target, double beats, double value)
+{
+    const auto added = backend_.automation().add(track, target, AutomationPoint{Beats{beats}, value});
+    if (!added.ok()) {
+        report(added.error());
+        return -1;
+    }
+    refresh();
+    return added.value();
+}
+
+int TimelineView::moveAutoPoint(Id track, const AutomationTarget& target, int index, double beats, double value, bool continuing)
+{
+    const auto moved = backend_.automation().move(track, target, index, AutomationPoint{Beats{beats}, value}, continuing);
+    if (!moved.ok()) {
+        report(moved.error());
+        return index;
+    }
+    refresh();
+    return moved.value();
+}
+
+void TimelineView::selectAutoPoint(Id track, int index)
+{
+    autoPointTrack_ = track;
+    autoPointIndex_ = index;
+}
+
 void TimelineView::showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at)
 {
     overlays_.push_back(std::move(component));
@@ -1678,6 +1741,17 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         }
         items.push_back({juce::String::fromUTF8("Ã­" "cone"), ">", true, true, [this, track] { openOverlay(Overlay::iconTrack, track); }});
         items.push_back({"Remover faixa", "Del", true, false, [this, track] { removeTrack(track); }});
+    } else if (kind == Overlay::autoMenu) {
+        const auto track = target;
+        x = static_cast<int>(headerX() + headerW_) - 107;  // sob o botão Automação da faixa
+        dy = 26;
+        items.push_back({"Nenhuma", "", true, false, [this, track] { selectAutoTarget(track, std::nullopt); }});
+        if (const auto targets = backend_.automation().targets(track); targets.ok()) {
+            for (const auto& info : targets.value()) {
+                const auto chosen = info.target;
+                items.push_back({juce::String::fromUTF8(info.name.c_str()), "", true, false, [this, track, chosen] { selectAutoTarget(track, chosen); }});
+            }
+        }
     } else if (kind == Overlay::inputMenu) {
         const auto& row = rows_[static_cast<std::size_t>(index)];
         const auto track = target;

@@ -25,6 +25,8 @@ const char* kChevronRight = "<path d=\"M5.5 3 10.5 8 5.5 13\"/>";
 const char* kFolder = "<path d=\"M1.5 2h5l1.5 2h6.5v7h-13z\"/>";
 const char* kAudioIcon = "<path d=\"M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0\"/>";
 const char* kSmallChevron = "<path d=\"M2 3.5 5 6.5 8 3.5\"/>";
+constexpr float kAutoPad = 6.0f;  // respiro da linha de automação dentro da faixa
+
 std::string iconArt(const std::optional<std::string>& icon)
 {
     return icon ? std::string{daw::ui::trackIconBody(*icon)} : std::string{};
@@ -165,6 +167,48 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
         hits_.push_back({area, button.act, 0, 0});
         x += area.getWidth() + 8.0f;
     }
+}
+
+// Linha de automação (design FolhaFaixa, "Com parâmetro escolhido"): clipes escurecidos, linha reta entre os
+// pontos e o rótulo do alvo no canto. Valor 0 em baixo, 1 em cima. A área inteira aceita clique (cria ponto).
+void TimelineBody::paintAutomation(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width)
+{
+    const float span = height - 2.0f * kAutoPad;
+    const auto yOf = [top, span](double value) { return top + kAutoPad + span * static_cast<float>(1.0 - std::clamp(value, 0.0, 1.0)); };
+    const float left = barX(0.0);
+    for (const auto& clip : row.clips) {
+        const float x0 = barX(clip.startBars);
+        const float x1 = barX(clip.startBars + clip.lengthBars);
+        g.setColour(juce::Colours::black.withAlpha(0.45f));
+        g.fillRect(x0, top, x1 - x0, height - 1.0f);
+    }
+    hits_.push_back({{left, top, width - left, height}, Act::autoLane, row.id, 0, -1});
+
+    const auto& points = row.autoPoints;
+    if (!points.empty()) {
+        juce::Path line;
+        line.startNewSubPath(left, yOf(points.front().value));
+        for (const auto& point : points) {
+            line.lineTo(barX(point.at.value / kBeatsPerBar), yOf(point.value));
+        }
+        line.lineTo(width, yOf(points.back().value));
+        g.setColour(token("texto"));
+        g.strokePath(line, juce::PathStrokeType{1.6f});
+    }
+    const int selected = view_.selectedAutoPoint(row.id);
+    for (int index = 0; index < static_cast<int>(points.size()); ++index) {
+        const auto& point = points[static_cast<std::size_t>(index)];
+        const float x = barX(point.at.value / kBeatsPerBar);
+        const float y = yOf(point.value);
+        if (index == selected) {
+            g.setColour(token("selecao"));
+            g.fillEllipse(x - 5.0f, y - 5.0f, 10.0f, 10.0f);
+        }
+        g.setColour(token("texto"));
+        g.fillEllipse(x - 3.5f, y - 3.5f, 7.0f, 7.0f);
+        hits_.push_back({{x - 6.0f, y - 6.0f, 12.0f, 12.0f}, Act::autoPoint, row.id, 0, index});
+    }
+    drawText(g, row.autoName, {left + 6.0f, top + 3.0f, 160.0f, 16.0f}, fonts::text(11.0f, 600), token("texto"), juce::Justification::centredLeft);
 }
 
 void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width)
@@ -415,7 +459,9 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
             caption(top + 82.0f, "Automa\xc3\xa7\xc3\xa3o");
             field({x0 + 66.0f, top + 82.0f, right - x0 - 66.0f, 22.0f}, "Mixer", text);
             caption(top + 108.0f, "Par\xc3\xa2metro");
-            field({x0 + 66.0f, top + 108.0f, right - x0 - 66.0f, 22.0f}, juce::String::fromUTF8("Sem automa\xc3\xa7\xc3\xa3o"), apoio);
+            const juce::Rectangle<float> parameter{x0 + 66.0f, top + 108.0f, right - x0 - 66.0f, 22.0f};
+            field(parameter, row.autoTarget ? row.autoName : juce::String::fromUTF8("Sem automa\xc3\xa7\xc3\xa3o"), row.autoTarget ? text : apoio);
+            hits_.push_back({parameter, Act::autoTarget, row.id, 0, -1});
         } else if (height >= 78.0f) {
             const float half = (right - x0 - 4.0f) * 0.5f;
             field({x0, top + 56.0f, half, 22.0f}, "Mixer", text);
@@ -464,6 +510,9 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     }
     for (const auto& clip : row.clips) {
         paintClip(g, clip, row.id, top, height, clip.id == dragClip_ ? static_cast<float>(dragOffsetBars_) : 0.0f, compact);
+    }
+    if (row.autoTarget && row.type == TimelineView::RowType::track && height >= 40.0f) {
+        paintAutomation(g, row, top, height, width);
     }
     g.restoreState();
 
@@ -653,8 +702,9 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     } else if (lines == 3) {
         const juce::Rectangle<float> autoButton{numX0, y3, colX - 9.0f - numX0, 20.0f};
         drawSvg(g, {autoButton.getX() + 4.0f, y3 + 4.0f, 14.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.7f), kAutoIconPath, apoio);
-        drawText(g, juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o"), autoButton.withTrimmedLeft(22.0f), fonts::text(12.0f, 500), apoio,
-                 juce::Justification::centredLeft);
+        drawText(g, row.autoTarget ? row.autoName : juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o"), autoButton.withTrimmedLeft(22.0f), fonts::text(12.0f, 500),
+                 row.autoTarget ? text : apoio, juce::Justification::centredLeft);
+        hits_.push_back({autoButton, Act::autoTarget, row.id, 0, -1});
         const juce::Rectangle<float> pill{colX, y3, 49.0f, 20.0f};
         g.setColour(token("visor"));
         g.fillRoundedRectangle(pill, 10.0f);
@@ -901,6 +951,29 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::menu: view_.openMenu(id); break;
         case Act::colour: view_.openOverlay(TimelineView::Overlay::colourTrack, id); break;
         case Act::icon: view_.openOverlay(TimelineView::Overlay::iconTrack, id); break;
+        case Act::autoTarget: view_.openOverlay(TimelineView::Overlay::autoMenu, id); break;
+        case Act::autoPoint:
+            view_.selectAutoPoint(id, found.index);
+            startAutoDrag(id, found.index);
+            break;
+        case Act::autoLane: {
+            // clique na área: cria o ponto onde clicou e já o arrasta
+            const int index = view_.indexOfRow(id);
+            const auto* lane = rowOf(id);
+            if (index < 0 || lane == nullptr || !lane->autoTarget) {
+                break;
+            }
+            const auto target = *lane->autoTarget;
+            const float top = view_.rowTop(static_cast<std::size_t>(index));
+            const float span = view_.rows()[static_cast<std::size_t>(index)].shown - 2.0f * kAutoPad;
+            const double beats = std::max(0.0, view_.barsAtX(e.position.x) * kBeatsPerBar);
+            const double value = std::clamp(1.0 - (static_cast<double>(e.position.y) - top - kAutoPad) / span, 0.0, 1.0);
+            if (const int added = view_.addAutoPoint(id, target, beats, value); added >= 0) {
+                view_.selectAutoPoint(id, added);
+                startAutoDrag(id, added);
+            }
+            break;
+        }
         case Act::name:
             view_.selectRow(id, e.mods);
             if (e.mods.isPopupMenu()) {
@@ -914,6 +987,15 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::resize: begin(Act::resize, row->full); break;
         default: break;
     }
+}
+
+void TimelineBody::startAutoDrag(Id track, int index)
+{
+    dragging_ = true;
+    dragAct_ = Act::autoPoint;
+    dragRow_ = track;
+    dragAutoIndex_ = index;
+    dragMoved_ = false;
 }
 
 void TimelineBody::mouseDrag(const juce::MouseEvent& e)
@@ -944,6 +1026,20 @@ void TimelineBody::mouseDrag(const juce::MouseEvent& e)
             dragPos_ = e.position;
             repaint();
         }
+    } else if (dragAct_ == Act::autoPoint) {
+        const int index = view_.indexOfRow(dragRow_);
+        const auto* lane = rowOf(dragRow_);
+        if (index < 0 || dragAutoIndex_ < 0 || lane == nullptr || !lane->autoTarget) {
+            return;
+        }
+        const auto target = *lane->autoTarget;
+        const float top = view_.rowTop(static_cast<std::size_t>(index));
+        const float span = view_.rows()[static_cast<std::size_t>(index)].shown - 2.0f * kAutoPad;
+        const double beats = std::max(0.0, view_.barsAtX(e.position.x) * kBeatsPerBar);
+        const double value = std::clamp(1.0 - (static_cast<double>(e.position.y) - top - kAutoPad) / span, 0.0, 1.0);
+        dragAutoIndex_ = view_.moveAutoPoint(dragRow_, target, dragAutoIndex_, beats, value, dragMoved_);
+        view_.selectAutoPoint(dragRow_, dragAutoIndex_);
+        dragMoved_ = true;
     } else if (dragAct_ == Act::clip) {
         const double deltaBars = (static_cast<double>(e.position.x) - dragStart_.x) * view_.barsPerPixel();
         const double target = std::max(0.0, std::round(dragClipStart_ + deltaBars));
