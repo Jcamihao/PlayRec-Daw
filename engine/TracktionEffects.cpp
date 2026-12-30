@@ -44,6 +44,21 @@ std::string keyOf(const juce::String& paramID)
     return toUtf8(paramID.toLowerCase().replaceCharacter(' ', '-'));
 }
 
+// Mistura do reverb: o motor não tem o parâmetro, ele grava wet-level e dry-level.
+double reverbMixOfPlugin(tracktion::Plugin& plugin)
+{
+    double wet = 0.0, dry = 0.5;
+    for (auto* param : plugin.getAutomatableParameters()) {
+        const auto key = keyOf(param->paramID);
+        if (key == "wet-level") {
+            wet = param->getCurrentValue();
+        } else if (key == "dry-level") {
+            dry = param->getCurrentValue();
+        }
+    }
+    return daw::reverbMixOf(wet, dry);
+}
+
 // Unidade de cada parâmetro. Reverb e o mix do delay não têm unidade: valor de 0 a 1.
 std::string unitOf(EffectKind kind, const std::string& key)
 {
@@ -91,6 +106,9 @@ std::string nameOf(EffectKind kind, const std::string& key, const juce::String& 
 {
     if (kind == EffectKind::delay && key == "length") {
         return "Tempo do atraso";
+    }
+    if (kind == EffectKind::reverb && key == "mix") {
+        return "Mistura";
     }
     return toUtf8(paramName);
 }
@@ -241,6 +259,9 @@ Result<std::vector<EffectParamInfo>> TracktionEffects::params(Id id) const
             params.push_back({"length", nameOf(kind, "length", {}), unitOf(kind, "length"), minDelayMs, maxDelayMs,
                               static_cast<double>(delay->lengthMs.get())});
         }
+        if (dynamic_cast<tracktion::ReverbPlugin*>(ref.plugin) != nullptr) {
+            params.push_back({"mix", nameOf(kind, "mix", {}), unitOf(kind, "mix"), 0.0, 1.0, reverbMixOfPlugin(*ref.plugin)});
+        }
         if (const auto* band = dynamic_cast<const BandEqPlugin*>(ref.plugin)) {
             band->listSettings(params);
         }
@@ -263,6 +284,29 @@ Status TracktionEffects::setParam(Id id, const std::string& key, double value, b
             }
             change(edit);
             delay->lengthMs = static_cast<int>(std::lround(value));
+            return success();
+        }
+        if (dynamic_cast<tracktion::ReverbPlugin*>(&plugin) != nullptr && key == "mix") {
+            if (!(value >= 0.0 && value <= 1.0)) {
+                return Error{"mistura fora do intervalo (0 a 1)"};
+            }
+            tracktion::AutomatableParameter* wet = nullptr;
+            tracktion::AutomatableParameter* dry = nullptr;
+            for (auto* param : plugin.getAutomatableParameters()) {
+                const auto paramKey = keyOf(param->paramID);
+                if (paramKey == "wet-level") {
+                    wet = param;
+                } else if (paramKey == "dry-level") {
+                    dry = param;
+                }
+            }
+            if (wet == nullptr || dry == nullptr) {
+                return Error{"reverb sem níveis de mistura"};
+            }
+            const auto [wetLevel, dryLevel] = daw::reverbLevelsOf(value);
+            change(edit);  // um passo de desfazer para as duas escritas
+            wet->setParameter(static_cast<float>(wetLevel), juce::sendNotification);
+            dry->setParameter(static_cast<float>(dryLevel), juce::sendNotification);
             return success();
         }
         for (auto* param : plugin.getAutomatableParameters()) {

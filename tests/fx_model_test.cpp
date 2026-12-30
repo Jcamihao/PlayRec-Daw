@@ -1,3 +1,4 @@
+#include "core/Effect.h"
 #include "ui/fx/FxModel.h"
 
 #include <cmath>
@@ -58,6 +59,16 @@ int main()
     check(near(daw::gainReductionDb(-12.0, -14.7, 4.0), 6.7), "redução desconta o ganho");
     check(daw::gainReductionDb(-12.0, -8.0, 4.0) == 0.0, "redução nunca negativa");
     check(daw::gainReductionDb(-100.0, -100.0, 4.0) == 0.0, "silêncio sem redução");
+
+    for (double m : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+        const auto [wet, dry] = daw::reverbLevelsOf(m);
+        check(wet >= 0.0 && wet <= 1.0 && dry >= 0.0 && dry <= 1.0, "níveis do reverb dentro de 0 e 1");
+        check(near(daw::reverbMixOf(wet, dry), m), "mistura do reverb ida e volta");
+    }
+    {
+        const auto [wet, dry] = daw::reverbLevelsOf(0.5);
+        check(near(wet, 1.0 / 3.0) && near(dry, 0.5), "mistura 0,5 é o padrão do motor");
+    }
 
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";

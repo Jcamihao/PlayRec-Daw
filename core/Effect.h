@@ -2,8 +2,10 @@
 
 #include "core/Id.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace daw {
 // Efeitos internos do motor (não são VST3).
@@ -68,6 +70,18 @@ inline std::string effectKindName(EffectKind kind)
         case EffectKind::drive: return "drive";
     }
     return "?";
+}
+
+// Mistura do reverb (0 a 1) nos dois níveis que o motor grava: {wet, dry}. Em 0,5 dá 1/3 e 0,5 (padrão).
+inline std::pair<double, double> reverbLevelsOf(double mix)
+{
+    return {std::min(1.0, 2.0 * mix) / 3.0, std::min(1.0, 2.0 * (1.0 - mix)) * 0.5};
+}
+
+// Inverso de reverbLevelsOf: a mistura de 0 a 1 a partir de wet e dry.
+inline double reverbMixOf(double wet, double dry)
+{
+    return dry >= 0.4999 ? wet * 1.5 : 1.0 - dry;
 }
 
 // Estado do IR de um gabinete: caminho salvo no projeto, se foi carregado e, se não, o motivo.

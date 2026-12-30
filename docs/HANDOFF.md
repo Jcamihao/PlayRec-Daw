@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S03 reverb `mix` feita (2026-12-30)
+
+- Feito: parâmetro `mix` (Mistura, 0 a 1, sem unidade) só no reverb. `core/Effect.h`: `reverbLevelsOf` (mistura para wet e dry) e `reverbMixOf` (volta). `engine/TracktionEffects.cpp`: `params` lista `mix`; `setParam` grava wet-level e dry-level num só passo de desfazer. `wet-level` e `dry-level` continuam na lista.
+- Verificado: `tests/*.cpp` verdes (`fx_model_test` com ida e volta em 0, 0,25, 0,5, 0,75, 1; 0,5 dá 1/3 e 0,5); build Windows EXIT=0; `efeitos-snap.bat` EXIT=0 (148 PNG, nenhum reverb ainda: `fx-reverb-*` sai na S04).
+- Diferenças do design: nenhuma (fatia só de motor, sem tela).
+- Não verificado: o som (ganho wet/dry no áudio real, proibido: dispositivo de áudio); se `IAutomation` ignora `mix` na prática (só lido no código); o valor 0,5 do motor antes da mudança é igual ao padrão novo (checado no teste, não no DAW).
+- Próximo: S04 (reverb: tela).
+
 ## feat/telas-efeitos: S02 eq3 feita (2026-12-30)
 
 - Feito: `Spec` do EQ 3 em `fxSpecs()` (`ui/fx/FxModel.h`): 3 ganhos bipolares (±12 dB) e 2 frequências em log (grave 50 Hz a 1 kHz, agudo 1 kHz a 18 kHz), 5 botões numa linha, peça com os 5 botões, sem desenho. Padrão 0 dB e 250 Hz / 2,5 kHz; preset 3 / -2,5 / 4 dB e 200 Hz / 3,2 kHz.
