@@ -1,11 +1,23 @@
 #include "ui/app/Snapshot.h"
 
+#include "core/Beats.h"
+#include "core/Colour.h"
+#include "core/Id.h"
+#include "core/Bpm.h"
+#include "core/GainDb.h"
+#include "core/Pan.h"
+#include "core/TrackKind.h"
 #include "engine/Backend.h"
 #include "ui/shell/FitView.h"
 #include "ui/theme/ThemeStore.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <memory>
+#include <string>
 #include <vector>
 
 namespace daw::ui {
@@ -33,7 +45,7 @@ std::vector<Shot> shotList()
     for (const auto& theme : themes) {
         for (const auto& [width, height] : sizes) {
             shots.push_back({theme, width, height, Preview::none,
-                             "tema-" + theme + "-" + juce::String{width} + "x" + juce::String{height}});
+                             "timeline-" + theme + "-" + juce::String{width} + "x" + juce::String{height}});
         }
     }
     const std::vector<std::pair<Preview, juce::String>> dialogs{
@@ -43,6 +55,14 @@ std::vector<Shot> shotList()
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
     }
+    // Faixas com grupo, cor e vazio (1920x1080, tema espaço). Vazio por último: tira todas as faixas.
+    shots.push_back({"espaco", 1920, 1080, Preview::groupOpen, "grupo-aberto"});
+    shots.push_back({"espaco", 1920, 1080, Preview::groupCollapsed, "grupo-recolhido"});
+    shots.push_back({"espaco", 1920, 1080, Preview::groupMenu, "grupo-menu"});
+    shots.push_back({"espaco", 1920, 1080, Preview::colourTrack, "cor-faixa"});
+    shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
+    shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
+    shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
@@ -53,9 +73,151 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-padrao"});
     }
     shots.push_back({"espaco", 960, 540, Preview::devices, "tela-960x540-audio-midi"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timelineEmpty, "vazio"});
     return shots;
 }
+
+// Escreve um WAV mudo: o clipe importado tem a duração do compasso (96 BPM, 4/4), e a forma de onda é a do design.
+bool writeSilence(const juce::File& file, double seconds)
+{
+    constexpr double kRate = 8000.0;
+    const int samples = static_cast<int>(std::lround(seconds * kRate));
+    auto* stream = new juce::FileOutputStream(file);
+    if (!stream->openedOk()) {
+        delete stream;
+        return false;
+    }
+    stream->setPosition(0);
+    stream->truncate();
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatWriter> writer{format.createWriterFor(stream, kRate, 1, 16, {}, 0)};
+    if (writer == nullptr) {
+        return false;
+    }
+    juce::AudioBuffer<float> silence{1, samples};
+    silence.clear();
+    return writer->writeFromAudioSampleBuffer(silence, 0, samples);
+}
+
+// Projeto de exemplo das telas (o mesmo do mockup Main, com 4 faixas). Só roda em projeto novo.
+void populateSampleProject(Backend& backend, const juce::File& media)
+{
+    struct ClipSpec {
+        double bar;    // compasso inicial, a partir de 1
+        double bars;   // duração em compassos
+        const char* name;
+    };
+    struct TrackSpec {
+        const char* name;
+        bool midi;
+        double db;
+        double pan;
+        std::vector<ClipSpec> clips;
+    };
+    // Projeto novo traz uma faixa padrão ("Track 1"): sai antes de montar o exemplo.
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            backend.tracks().remove(track.id);
+        }
+    }
+    if (const auto tempo = daw::Bpm::from(96.0)) {
+        backend.transport().setTempo(*tempo);
+    }
+    backend.transport().setLoop(daw::Beats{32.0}, daw::Beats{64.0});
+    backend.transport().setLoopEnabled(true);
+    media.createDirectory();
+    const std::vector<TrackSpec> specs{
+        {"Bateria", false, -3.0, 0.0, {{1, 4, "bateria_intro"}, {5, 8, "bateria_verso"}, {13, 8, "bateria_verso"}, {21, 8, "bateria_refrão"}}},
+        {"Baixo", true, -5.5, 0.0, {{5, 8, ""}, {13, 8, ""}, {21, 8, ""}}},
+        {"Teclado", true, -8.0, -0.2, {{1, 8, ""}, {9, 8, ""}, {21, 8, ""}}},
+        {"Guitarra", false, -9.5, 0.35, {{5, 8, "guitarra_take2"}, {21, 10, "guitarra_refrão"}}},
+    };
+    for (const auto& spec : specs) {
+        const auto added = backend.tracks().add(spec.midi ? daw::TrackKind::midi : daw::TrackKind::audio, spec.name);
+        if (!added.ok()) {
+            std::cerr << "snapshot: faixa " << spec.name << ": " << added.error().message << std::endl;
+            continue;
+        }
+        const auto id = added.value();
+        if (const auto gain = daw::GainDb::from(spec.db)) {
+            backend.mixer().setGain(id, *gain);
+        }
+        if (const auto pan = daw::Pan::from(spec.pan)) {
+            backend.mixer().setPan(id, *pan);
+        }
+        for (const auto& clip : spec.clips) {
+            const daw::Beats at{(clip.bar - 1.0) * 4.0};
+            const daw::Beats length{clip.bars * 4.0};
+            if (spec.midi) {
+                backend.clips().addMidi(id, at, length);
+                continue;
+            }
+            const auto file = media.getChildFile(juce::String::fromUTF8(clip.name) + ".wav");
+            if (!writeSilence(file, clip.bars * 2.5) || !backend.clips().importAudio(id, toPath(file), at).ok()) {
+                std::cerr << "snapshot: clipe " << clip.name << " não importado" << std::endl;
+            }
+        }
+    }
+}
 }  // namespace
+
+// Grupo "Harmonia" (Teclado e Guitarra) só nas cenas de grupo; vazio tira todas as faixas.
+void prepareScene(Backend& backend, Preview preview)
+{
+    std::optional<Id> group;
+    std::optional<Id> teclado;
+    std::optional<Id> guitarra;
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            if (track.kind == TrackKind::group) {
+                group = track.id;
+            } else if (track.name == "Teclado") {
+                teclado = track.id;
+            } else if (track.name == "Guitarra") {
+                guitarra = track.id;
+            }
+        }
+    }
+    if (preview == Preview::timelineEmpty) {
+        if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+            for (const auto& track : tracks.value()) {
+                backend.tracks().remove(track.id);
+            }
+        }
+        return;
+    }
+    const bool needGroup = preview == Preview::groupOpen || preview == Preview::groupCollapsed || preview == Preview::groupMenu;
+    if (needGroup && !group && teclado && guitarra) {
+        backend.groups().add("Harmonia", {*teclado, *guitarra});
+    } else if (!needGroup && group) {
+        backend.groups().remove(*group);
+    }
+
+    // cores do design (CorFaixa, CorClipe): paleta do tema nas faixas; nas outras cenas, cor do tema
+    const bool colours = preview == Preview::colourTrack || preview == Preview::colourClip;
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            if (track.kind == TrackKind::group) {
+                continue;
+            }
+            std::optional<juce::String> name;
+            if (track.name == "Bateria") {
+                name = "paleta-10";
+            } else if (track.name == "Baixo") {
+                name = "paleta-19";
+            } else if (track.name == "Teclado") {
+                name = "paleta-12";
+            }
+            std::optional<Colour> value;
+            if (colours && track.name == "Guitarra") {
+                value = Colour::from("#00C2A8");
+            } else if (colours && name) {
+                value = Colour::from(std::string{"#"} + token(*name).toDisplayString(false).toStdString());
+            }
+            backend.tracks().setColour(track.id, value);
+        }
+    }
+}
 
 int runSnapshot(const juce::File& outputDir)
 {
@@ -65,6 +227,7 @@ int runSnapshot(const juce::File& outputDir)
     }
     Backend backend;
     const auto project = outputDir.getChildFile(juce::String::fromUTF8("Estrada à noite.tracktionedit"));
+    const bool fresh = !project.existsAsFile();
     const auto opened = project.existsAsFile() ? backend.project().open(toPath(project))
                                               : backend.project().create(toPath(project));
     if (!opened.ok()) {
@@ -72,9 +235,13 @@ int runSnapshot(const juce::File& outputDir)
         return 1;
     }
 
+    if (fresh) {
+        populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+    }
     int written = 0;
     for (const auto& shot : shotList()) {
         ThemeStore::instance().select(shot.theme, false);
+        prepareScene(backend, shot.preview);
         FitView fit(backend);
         fit.setBounds(0, 0, shot.width, shot.height);
         fit.setVisible(true);
@@ -93,6 +260,10 @@ int runSnapshot(const juce::File& outputDir)
                 ++written;
             }
         }
+    }
+    // a cena "vazio" tira as faixas: devolve o exemplo para o próximo snapshot
+    if (const auto tracks = backend.tracks().list(); tracks.ok() && tracks.value().empty()) {
+        populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
     }
     std::cout << "snapshot: " << written << " imagens em " << outputDir.getFullPathName() << std::endl;
     ThemeStore::instance().select("espaco", false);

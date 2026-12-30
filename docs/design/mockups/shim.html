@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}</style>
+</head>
+<body>
+<script>
+/* Mini-runtime do formato *.dc.html (PlayRec design): roda o `class Component extends DCLogic`
+   de cada arquivo e resolve o template (sc-for/sc-if/{{expr}}/dc-import/helmet). */
+const cache = {};
+async function loadBoard(name) {
+  if (cache[name]) return cache[name];
+  const raw = await (await fetch('/' + name + '.dc.html')).text();
+  const props = /data-props='([^']*)'/.exec(raw);
+  const script = /<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/.exec(raw);
+  let body = raw.replace(/<head>[\s\S]*?<\/head>/, '');
+  const helmet = /<helmet>([\s\S]*?)<\/helmet>/.exec(body);
+  body = body.replace(/<x-dc>/g, '').replace(/<\/x-dc>/g, '').replace(/<helmet>[\s\S]*?<\/helmet>/g, '');
+  const m = /<body[^>]*>([\s\S]*?)(<\/body>|$)/.exec(body);
+  body = m ? m[1] : body;
+  const out = {
+    template: body,
+    helmetHtml: helmet ? helmet[1].replace(/<script[\s\S]*?<\/script>/g, '') : '',
+    props: props ? JSON.parse(props[1]) : {},
+    make: null,
+  };
+  if (script) {
+    const f = new Function('DCLogic', script[1] + '\nreturn typeof Component !== "undefined" ? Component : null;');
+    out.make = f(DCLogic);
+  }
+  cache[name] = out;
+  return out;
+}
+
+class DCLogic {
+  constructor(props) { this.props = props; this.state = {}; }
+  setState(s) { Object.assign(this.state, s); }
+  renderVals() { return {}; }
+}
+
+function evalIn(expr, scopes) {
+  const s = {};
+  for (const sc of scopes) Object.assign(s, sc);
+  try {
+    const f = new Function('_s', 'with(_s){ return (' + expr + ') }');
+    return f(s);
+  } catch (e) { return undefined; }
+}
+function str(v) {
+  if (v === undefined || v === null || typeof v === 'function') return '';
+  if (v === true) return 'true';
+  if (v === false) return 'false';
+  return String(v);
+}
+
+function renderTemplate(tpl, scopes) {
+  let text = tpl;
+  // sc-for: casa o </sc-for> de cada abertura por profundidade (listas aninhadas)
+  text = expandFor(text, scopes);
+  // sc-if (permite aninhamento por recorrência)
+  text = renderIf(text, scopes);
+  // dc-import
+  // dc-import fica para resolveImports (async); não apagar aqui
+  // {{expr}}
+  text = text.replace(/\{\{([^{}]*)\}\}/g, (_, e) => str(evalIn(e, scopes)));
+  // handlers React-ish
+  text = text.replace(/\son[A-Z]\w+="[^"]*"/g, '');
+  return text;
+}
+
+function expandFor(text, scopes) {
+  let out = '', pos = 0;
+  for (;;) {
+    const start = text.indexOf('<sc-for', pos);
+    if (start < 0) break;
+    const openEnd = text.indexOf('>', start);
+    const attrs = text.slice(start + 7, openEnd);
+    let depth = 1, i = openEnd + 1, close = -1;
+    while (depth > 0) {
+      const o = text.indexOf('<sc-for', i), c = text.indexOf('</sc-for>', i);
+      if (c < 0) break;
+      if (o >= 0 && o < c) { depth++; i = o + 7; }
+      else { depth--; i = c + 9; if (depth === 0) close = c; }
+    }
+    if (close < 0) { out += text.slice(pos, openEnd + 1); pos = openEnd + 1; continue; }
+    out += text.slice(pos, start);
+    const inner = text.slice(openEnd + 1, close);
+    const list = /list="\{\{([^}]*)\}\}"/.exec(attrs);
+    const as = /as="([^"]*)"/.exec(attrs);
+    if (list && as) {
+      const items = evalIn(list[1], scopes) || [];
+      for (const it of items) {
+        scopes.push({ [as[1]]: it });
+        out += renderTemplate(inner, scopes);
+        scopes.pop();
+      }
+    }
+    pos = close + 9;
+  }
+  return out + text.slice(pos);
+}
+
+function renderIf(text, scopes) {
+  const re = /<sc-if\b([^>]*)>((?:(?!<\/?sc-if\b)[\s\S])*)<\/sc-if>/; // corpo sem sc-if aninhado
+  let guard = 0;
+  let m;
+  while ((m = re.exec(text)) && guard++ < 100) {
+    const attrs = m[1];
+    const v = /value="\{\{([^}]*)\}\}"/.exec(attrs);
+    let ok = false;
+    if (v) { const r = evalIn(v[1], scopes); ok = r !== false && r !== undefined && r !== null && r !== '' && r !== 0; }
+    text = text.slice(0, m.index) + (ok ? m[2] : '') + text.slice(m.index + m[0].length);
+  }
+  // sobram sc-if com corpo aninhado: desempacota de dentro para fora
+  const open = /<sc-if\b([^>]*)>/;
+  guard = 0;
+  while (open.test(text) && text.includes('</sc-if>') && guard++ < 100) {
+    // casa o ÚLTIMO sc-if (mais interno) com o próximo </sc-if>
+    const start = text.lastIndexOf('<sc-if');
+    if (start === -1) break;
+    const end = text.indexOf('</sc-if>', start);
+    if (end === -1) break;
+    const attrs = /<sc-if\b([^>]*)>/.exec(text.slice(start))[1];
+    const v = /value="\{\{([^}]*)\}\}"/.exec(attrs);
+    let ok = false;
+    if (v) { const r = evalIn(v[1], scopes); ok = r !== false && r !== undefined && r !== null && r !== '' && r !== 0; }
+    text = text.slice(0, start) + text.slice(start + (/<sc-if\b[^>]*>/.exec(text.slice(start))[0].length), end) + text.slice(end + 8);
+  }
+  return text;
+}
+
+async function resolveImports(text, scopes) {
+  // resolve dc-import de dentro para fora (aninhados não ocorrem, mas garantimos)
+  const re = /<dc-import\b([^>]*)>(?:\s*<\/dc-import>)?/;
+  let guard = 0;
+  while (re.test(text) && guard++ < 50) {
+    const m = re.exec(text);
+    const attrs = m[1];
+    const name = /name="([^"]*)"/.exec(attrs)[1];
+    const child = await loadBoard(name);
+    const props = {};
+    for (const [k, def] of Object.entries(child.props)) props[k] = def && def.default !== undefined ? def.default : '';
+    for (const a of attrs.matchAll(/(\w+)="([^"]*)"/g)) {
+      if (a[1] === 'name' || a[1].startsWith('hint')) continue;
+      const em = /^\{\{([^{}]*)\}\}$/.exec(a[2]);
+      props[a[1]] = em ? evalIn(em[1], scopes) : a[2];
+    }
+    let childHtml = '';
+    let childHead = child.helmetHtml;
+    if (child.make) {
+      const inst = new child.make(props);
+      const vals = inst.renderVals() || {};
+      const sc = [{ props, state: inst.state }, vals];
+      childHtml = renderTemplate(child.template, sc);
+      childHtml = await resolveImports(childHtml, sc);
+    } else {
+      childHtml = renderTemplate(child.template, scopes);
+      childHtml = await resolveImports(childHtml, scopes);
+    }
+    text = text.slice(0, m.index) + childHtml + text.slice(m.index + m[0].length);
+  }
+  return text;
+}
+
+async function boot() {
+  // parâmetros: ?board:Faixas~estado:normal (cmd.exe corta argumentos em '=' e ';', então sem eles)
+  const q = {};
+  for (const part of decodeURIComponent(location.search.replace(/^\?/, '')).split('~')) {
+    const c = part.indexOf(':');
+    if (c > 0) q[part.slice(0, c)] = part.slice(c + 1);
+  }
+  const board = q.board || 'Main';
+  const propsOver = {};
+  for (const k of Object.keys(q)) if (k !== 'board') propsOver[k] = q[k];
+
+  const root = await loadBoard(board);
+  const props = {};
+  for (const [k, def] of Object.entries(root.props)) props[k] = def && def.default !== undefined ? def.default : '';
+  Object.assign(props, propsOver);
+
+  const tk = document.createElement('link'); tk.rel = 'stylesheet'; tk.href = '/tokens.css'; document.head.appendChild(tk);
+  const head = document.createElement('div');
+  head.innerHTML = root.helmetHtml;
+  while (head.firstElementChild) document.head.appendChild(head.firstElementChild);
+
+  let scopes = [{}], html = root.template;
+  if (root.make) {
+    const inst = new root.make(props);
+    const vals = inst.renderVals() || {};
+    scopes = [{ props, state: inst.state }, vals];
+  }
+  html = renderTemplate(html, scopes);
+  html = await resolveImports(html, scopes);
+  html = renderTemplate(html, scopes); // segunda passada p/ {{}} que apareceram dos imports
+  document.body.innerHTML = html;
+  document.documentElement.style.height = '100%';
+  document.body.style.height = '100%';
+  // garante que o root .tema-* existe no body também (tokens no body p/ position:fixed)
+  const rc = document.querySelector('.tema-espaco,.tema-realeza,.tema-marinho,.tema-royal');
+  if (rc) rc.querySelectorAll('*').forEach(() => {});
+}
+boot().catch((e) => { document.body.innerHTML = '<pre style="color:red">' + e.stack + '</pre>'; console.error(e); });
+</script>
+</body></html>

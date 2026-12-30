@@ -248,18 +248,36 @@ class Component extends DCLogic {
     const PROPRIA = { projeto: { 'bateria_refrão': 'p24', 'Teclado B': 'p11', 'guitarra_refrão': 'p17' }, extremos: { 'bateria_refrão': '#0A0A0A', 'Baixo refrão': '#FFFFFF' } }[cores] ?? {};
     const TAKES = cores === 'projeto' ? { 4: 'p20', 1: '#C6FF00' } : {};
     if (this.props.estado === 'clipou') { FAIXAS[0].lv = 88; FAIXAS[0].db = 2.5; FAIXAS[0].clipou = true; }
+    // o que a pessoa mudou nesta tela: faixas criadas e removidas, grupo, picos zerados
+    const vivo = this.props.vivo ?? (this.vivoLocal ? this.vivoLocal() : {});
+    // faixas 8 a 20 do projeto grande: nome, MIDI, volume, altura do nível, pan
+    const EXTRAS = [['Percussão', 0, -10, 41, 0], ['Guitarra 2', 0, -11, 38, -30], ['Cordas', 1, -13, 35, 20], ['Metais', 1, -9, 47, 0], ['Lead', 1, -7.5, 88, 15, 'clip'], ['Arpejo', 1, -12, 36, -15], ['Voz 2', 0, -8, 44, 0], ['Voz dobra', 0, -14, 30, -30], ['Violão', 0, -9, 46, 20], ['Palmas', 0, -11.5, 34, 0], ['Sub', 1, -6, 50, 15], ['Ruído', 0, -20, 22, -15], ['Órgão', 1, -13.5, 33, 0]];
+    // NÍVEL E PICO: única fonte do app. lv é a altura do canal esquerdo na escala do medidor; o direito fica 5 abaixo.
+    const emDb = (h) => (h <= 0 ? -Infinity : 40 * Math.log10(h / 100) + 6), numDb = (d) => (d === -Infinity ? '−∞' : (Number(d.toFixed(1)) > 0 ? '+' : '') + d.toFixed(1).replace('.', ',').replace('-', '−'));
+    const NIVEL_MESTRE = this.props.estado === 'clipou' ? 80 : 66;
+    const medida = (chave, lv, o = {}) => {
+      const mudo = !!o.calado, L = mudo || parado ? 0 : lv, zerou = !!(vivo.zerados && (vivo.zerados.todos || vivo.zerados[chave]));
+      const P = mudo || lv <= 0 ? 0 : zerou ? L : lv >= 70.8 ? Math.min(99, lv + 6) : Math.min(70, lv + 5), clip = P > 70.8, topo = clip ? 'Clip' : 'Pico', pico = numDb(emDb(P));
+      return { L: L + '%', R: Math.max(0, L - 5) + '%', pL: Math.min(97, P) + '%', pR: Math.max(0, Math.min(97, P - 4)) + '%', nivel: numDb(emDb(L)), pico, clip, pkNome: topo, pkRot: topo + ' ' + pico + ' dB. Clique zera este canal, duplo clique zera todos',
+        pkBg: clip ? v('gravacao') : v('visor'), pkFg: clip ? v('gravacao-texto') : v('visor-texto'), pkBd: clip ? v('gravacao-texto') : v('borda'), luz: clip ? v('medidor-pico') : v('medidor-fundo'), pcor: P > 0 ? v('texto') : 'transparent',
+        zera: () => vivo.zera && vivo.zera(chave), zeraTodos: () => vivo.zera && vivo.zera('todos') };
+    };
+    const mestre = medida('mestre', estado === 'vazio' ? 0 : this.props.modo === 'solo' ? 55 : NIVEL_MESTRE);
     if (this.props.poucas) FAIXAS.length = 4;
-    if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; if (t.lv === 0) t.lv = 38; });
+    if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; });
+    for (let k = 0; k < (vivo.novas ?? 0); k++) FAIXAS.push({ n: 8 + k, name: 'Áudio ' + (8 + k), c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true });
+    if (vivo.fora && !this.guardaRemovidas) for (let i = FAIXAS.length - 1; i >= 0; i--) if (vivo.fora[FAIXAS[i].n]) FAIXAS.splice(i, 1);
     // grupos: '' | aberto | recolhido | menu | selecao | arrasto | arrastofora
-    const gp = this.props.grupos ?? '', temGrupo = gp !== '' && gp !== 'selecao', recolhido = gp === 'recolhido';
+    const gp = vivo.grupo ?? this.props.grupos ?? '', temGrupo = gp !== '' && gp !== 'selecao', recolhido = gp === 'recolhido';
     let LINHAS = FAIXAS;
     if (temGrupo) {
-      const filhos = FAIXAS.slice(2, 5).map((t, i) => ({ ...t, filho: true, ult: i === 2 }));
+      const doGrupo = (t) => t.n >= 3 && t.n <= 5, irmaos = FAIXAS.filter(doGrupo), filhos = irmaos.map((t, i) => ({ ...t, filho: true, ult: i === irmaos.length - 1 }));
       const G = { g: true, n: '', name: 'Harmonia', c: CORES.Harmonia ?? 8, db: -2, pan: 0, lv: 56, plugs: [], clips: [], filhos };
-      LINHAS = [...FAIXAS.slice(0, 2), G, ...(recolhido ? [] : filhos), ...FAIXAS.slice(5)];
+      LINHAS = [...FAIXAS.filter((t) => t.n < 3), G, ...(recolhido ? [] : filhos), ...FAIXAS.filter((t) => t.n > 5)];
     }
     const ang = (deg) => { const q = (deg - 90) * Math.PI / 180; return (17 + 14 * Math.cos(q)).toFixed(2) + ' ' + (17 + 14 * Math.sin(q)).toFixed(2); };
     const giro = (p) => { const q = (p * 1.35 - 90) * Math.PI / 180; return { panArc: p === 0 ? 'M17 3v0' : 'M17 3A14 14 0 0 ' + (p > 0 ? 1 : 0) + ' ' + ang(p * 1.35), panHand: 'M17 17L' + (17 + 9 * Math.cos(q)).toFixed(2) + ' ' + (17 + 9 * Math.sin(q)).toFixed(2) }; };
+    LINHAS.forEach((t) => { t.m = medida(t.g ? 'g' : t.n, t.lv, { calado: t.mute || t.tl }); });
     const botoes = (t) => {
       const semArm = semEntrada && !t.midi, arm = t.arm && !semArm;
       return {

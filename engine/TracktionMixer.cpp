@@ -23,21 +23,21 @@ Status withVolumePlugin(const EngineContext& context, Id id, Operation&& operati
 }
 }  // namespace
 
-Status TracktionMixer::setGain(Id track, GainDb gain)
+Status TracktionMixer::setGain(Id track, GainDb gain, bool continuing)
 {
     return withVolumePlugin(context_, track,
-                            [this, gain](tracktion::Edit& edit, tracktion::VolumeAndPanPlugin& plugin) {
-        context_.beginChange(edit);
+                            [this, gain, continuing](tracktion::Edit& edit, tracktion::VolumeAndPanPlugin& plugin) {
+        continuing ? context_.markChanged() : context_.beginChange(edit);
         writeVolume(plugin, toSliderPosition(gain));
         return success();
     });
 }
 
-Status TracktionMixer::setPan(Id track, Pan pan)
+Status TracktionMixer::setPan(Id track, Pan pan, bool continuing)
 {
     return withVolumePlugin(context_, track,
-                            [this, pan](tracktion::Edit& edit, tracktion::VolumeAndPanPlugin& plugin) {
-        context_.beginChange(edit);
+                            [this, pan, continuing](tracktion::Edit& edit, tracktion::VolumeAndPanPlugin& plugin) {
+        continuing ? context_.markChanged() : context_.beginChange(edit);
         writePan(plugin, static_cast<float>(pan.value()));
         return success();
     });

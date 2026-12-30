@@ -21,6 +21,10 @@ public:
     void select(const juce::String& id, bool persist);
     void loadSaved();  // aplica o tema gravado (ou o padrão Espaço)
 
+    // Animações da interface (estilo.json animacao.ligada). Gravado nas preferências; padrão ligado.
+    bool animationsEnabled() const;
+    void setAnimationsEnabled(bool enabled);
+
 private:
     ThemeStore();
 

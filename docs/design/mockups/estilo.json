@@ -1,4 +1,44 @@
 {
+  "animacao": {
+    "ligada": true,
+    "seguirWindows": true,
+    "duracoesMs": {
+      "navegador": 200,
+      "altura": 180,
+      "criar": 200,
+      "remover": 160,
+      "grupo": 200,
+      "conteudo": 150
+    },
+    "curvaDe": {
+      "navegador": "padrao",
+      "altura": "padrao",
+      "criar": "padrao",
+      "remover": "saida",
+      "grupo": "padrao",
+      "conteudo": "linear"
+    },
+    "curvas": {
+      "padrao": [
+        0.3,
+        0,
+        0.1,
+        1
+      ],
+      "saida": [
+        0.4,
+        0,
+        0.6,
+        1
+      ],
+      "linear": [
+        0,
+        0,
+        1,
+        1
+      ]
+    }
+  },
   "fontes": {
     "texto": "IBM Plex Sans",
     "numero": "IBM Plex Sans",

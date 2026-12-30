@@ -645,6 +645,25 @@
   --largura-titulo: 120%;
   --espaco-titulo: -0.02em;
   --escala-titulo: 0.9;
+  --anim-escala: 1;
+  --anim-navegador: calc(200ms * var(--anim-escala));
+  --anim-altura: calc(180ms * var(--anim-escala));
+  --anim-criar: calc(200ms * var(--anim-escala));
+  --anim-remover: calc(160ms * var(--anim-escala));
+  --anim-grupo: calc(200ms * var(--anim-escala));
+  --anim-conteudo: calc(150ms * var(--anim-escala));
+  --curva-padrao: cubic-bezier(0.3, 0, 0.1, 1);
+  --curva-saida: cubic-bezier(0.4, 0, 0.6, 1);
 }
 /* barra de transporte: abaixo de 1600 px de janela, somem os rótulos longos */
 @media (max-width:1599px){.larga{display:none!important}}
+/* animações: escala 0 desliga tudo; 5 é só para enxergar no protótipo */
+@media (prefers-reduced-motion:reduce){:root,[class*=tema-]{--anim-escala:0}}
+.com-anim{--anim-escala:1}
+.sem-anim{--anim-escala:0}
+.anim-lenta{--anim-escala:5}
+@keyframes entra{from{height:0;opacity:0}}
+@keyframes surge{from{opacity:0}}
+@keyframes corre{from{left:25%}to{left:50%}}
+.faixa-nova{animation:entra var(--anim-criar) var(--curva-padrao)}
+.corre{animation:corre 20s linear infinite}
