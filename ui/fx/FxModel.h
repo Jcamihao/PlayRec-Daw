@@ -44,6 +44,7 @@ struct Spec {
     bool figureButtons = false;     // janela: botões Figura / ms no tempo (controle "length")
     bool typeButtons = false;       // janela: botões Overdrive / Distortion (controle "type", não é giratório)
     bool bandButtons = false;       // EQ 8: curva com pontos, banda escolhida à esquerda e fileira de bandas
+    bool bandFaders = false;        // EQ gráfico: um fader de ganho por banda (FxBands), em vez de botões
 };
 
 // Linhas e colunas dos botões na janela.
@@ -210,6 +211,37 @@ inline std::array<BandAjuste, kEqBands> eq8Preset()
     return out;
 }
 
+// EQ gráfico 10: 10 bandas nas frequências ISO do motor (BandEqPlugin). Só o ganho muda; frequência e Q ficam fixos.
+inline std::vector<Control> geq10Controls()
+{
+    static const char* const gainKey[10] = {"b1-gain", "b2-gain", "b3-gain", "b4-gain", "b5-gain",
+                                            "b6-gain", "b7-gain", "b8-gain", "b9-gain", "b10-gain"};
+    static const char* const longName[10] = {"31,5 Hz", "63 Hz", "125 Hz", "250 Hz", "500 Hz",
+                                             "1 kHz",   "2 kHz", "4 kHz", "8 kHz",   "16 kHz"};
+    static const char* const shortName[10] = {"31,5", "63", "125", "250", "500", "1 k", "2 k", "4 k", "8 k", "16 k"};
+    std::vector<Control> out;
+    for (std::size_t i = 0; i < 10; ++i) {
+        out.push_back({gainKey[i], longName[i], Unit::db, -12.0, 12.0, 0.0, 0.0, false, true, Map::identity, shortName[i]});
+    }
+    return out;
+}
+
+// Fader de ganho: a trilha inteira vale 24 dB (de +12 a -12). dy = pixels arrastados para baixo; fine = Shift.
+inline double faderGain(double start, double dy, double trackHeight, bool fine)
+{
+    if (trackHeight <= 0.0) {
+        return start;
+    }
+    const double m = fine ? 0.15 : 1.0;
+    return std::clamp(start - dy / trackHeight * 24.0 * m, -12.0, 12.0);
+}
+
+// Seta sobre um fader: 0,5 dB por passo (dir = +1 sobe, -1 desce).
+inline double faderStep(double gain, int dir)
+{
+    return std::clamp(gain + 0.5 * dir, -12.0, 12.0);
+}
+
 // Curva de resposta dos EQs: 150 frequências em log de 20 Hz a 20 kHz; eixo de dB de +16 (em cima) a -16 (embaixo).
 inline constexpr std::size_t kEqPoints = 150;
 
@@ -339,6 +371,7 @@ inline const std::vector<Spec>& fxSpecs()
          false,
          0},
         {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::eqResponse, eq8Controls(), {}, false, 8, false, false, true},
+        {EffectKind::geq10, "EQ gráfico 10", "Plano", Graph::eqResponse, geq10Controls(), {}, false, 10, false, false, false, true},
     };
     return specs;
 }

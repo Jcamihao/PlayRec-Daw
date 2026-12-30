@@ -123,6 +123,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/app/Snapshot.cpp
     ui/chain/AddMenu.cpp
     ui/chain/ChainView.cpp
+    ui/fx/FxBands.cpp
     ui/fx/FxEq.cpp
     ui/fx/FxGraphs.cpp
     ui/fx/FxKnob.cpp

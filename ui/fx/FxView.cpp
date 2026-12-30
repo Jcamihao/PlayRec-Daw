@@ -12,6 +12,9 @@
 namespace daw::ui {
 namespace {
 constexpr int kWindowWidth = 720;
+constexpr int kFaderCellW = 36;   // peça do EQ gráfico: uma coluna por banda
+constexpr int kFaderH = 150;      // janela do EQ gráfico: faders embaixo da curva
+constexpr int kGeqWindowH = 472;  // curva (204), faders e dica
 constexpr int kEq8CardW = 681;         // 72 da banda escolhida + 600 de curva
 constexpr float kEq8WindowH = 361.0f;  // cabeçalho, curva, fileira de bandas e dica
 constexpr int kKnobRowH = 180;   // linha de botões na janela
@@ -110,6 +113,15 @@ FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
         addAndMakeVisible(*knob);
         knobs_.push_back(std::move(knob));
     }
+    if (spec.bandFaders) {
+        faders_ = std::make_unique<FxBands>(spec.controls.size());
+        faders_->onSet = [this](int band, double shown, bool continuing) {
+            knobs_[static_cast<std::size_t>(band)]->setValue(shown);  // o botão escondido segue o fader
+            set(band, shown, continuing);
+        };
+        faders_->onGestureEnd = [this] { changed(); };
+        addAndMakeVisible(*faders_);
+    }
     setSize(preferredWidth(), preferredHeight());
     refresh();
     startTimerHz(30);
@@ -122,6 +134,9 @@ int FxView::preferredWidth() const
     }
     if (spec_.bandButtons) {
         return kEq8CardW;
+    }
+    if (spec_.bandFaders) {
+        return 3 + kCardGraphW + 3 + shownCount(spec_) * kFaderCellW + 3;
     }
     const int cells = shownCount(spec_) + (spec_.meter ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
@@ -137,6 +152,9 @@ int FxView::preferredHeight() const
     }
     if (spec_.bandButtons) {
         return static_cast<int>(kEq8WindowH);
+    }
+    if (spec_.bandFaders) {
+        return kGeqWindowH;
     }
     return figureTop(spec_) - kKnobGap + kWindowFoot + (spec_.figureButtons ? kFigureH : 0);
 }
@@ -177,7 +195,12 @@ bool FxView::refresh()
             driveType_ = static_cast<int>(info.value + 0.5);
         }
     }
-    if (eqBands() > 0) {
+    if (faders_) {
+        for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+            faders_->setValue(static_cast<int>(i), knobs_[i]->value());
+        }
+    }
+    if (spec_.graph == fx::Graph::eqResponse) {
         readEq();
     }
     if (spec_.graph == fx::Graph::file) {
@@ -220,6 +243,9 @@ void FxView::timerCallback()
     for (auto& knob : knobs_) {
         knob->setOn(on_);
     }
+    if (faders_) {
+        faders_->setOn(on_);
+    }
     if (const auto meter = backend_.effects().meter(effect_); meter.ok()) {
         // blocos parados = transporte parado: os medidores caem
         const bool live = meter.value().blocks != meter_.blocks;
@@ -248,7 +274,7 @@ void FxView::set(int index, double shown, bool continuing)
             }
         }
     }
-    if (eqBands() > 0) {
+    if (spec_.graph == fx::Graph::eqResponse) {
         readEq();  // a curva e os pontos acompanham o botão
     }
     repaint();
@@ -272,7 +298,7 @@ void FxView::apply(bool preset)
             backend_.effects().setParam(effect_, fx::bandKey(b, "on"), 1, true);
         }
     }
-    if (eqBands() > 0) {
+    if (spec_.graph == fx::Graph::eqResponse) {
         readEq();
     }
     changed();
@@ -319,6 +345,9 @@ void FxView::toggle()
         on_ = !on_;
         for (auto& knob : knobs_) {
             knob->setOn(on_);
+        }
+        if (faders_) {
+            faders_->setOn(on_);
         }
         repaint();
         changed();
@@ -479,7 +508,9 @@ void FxView::paint(juce::Graphics& g)
             paintFigures(g);
         }
         draw::drawText(g,
-                       eqBands() > 0
+                       spec_.bandFaders
+                           ? utf8("Arraste a banda para cima ou para baixo. Shift: fino. Duplo clique: 0 dB. Setas: 0,5 dB.")
+                           : eqBands() > 0
                            ? utf8("Arraste o ponto. Shift: fino. Roda: Q. Duplo clique: ganho em 0 dB. Bot\xc3\xa3o direito: op\xc3\xa7\xc3\xb5" "es da banda.")
                            : utf8("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: volta ao padr\xc3\xa3o."),
                        {11.0f, bounds.getBottom() - 24.0f, bounds.getWidth() - 22.0f, 20.0f}, fonts::text(11.0f, 400),
@@ -805,6 +836,17 @@ void FxView::filesDropped(const juce::StringArray& files, int, int)
 
 void FxView::resized()
 {
+    if (spec_.bandFaders) {
+        for (auto& knob : knobs_) {
+            knob->setVisible(false);  // os botões são só o dado: o fader é quem aparece
+        }
+        if (window_) {
+            faders_->setBounds(9, kGraphTop, kWindowWidth - 18, kFaderH);
+        } else {
+            faders_->setBounds(3 + kCardGraphW + 3, 30, shownCount(spec_) * kFaderCellW, 195);
+        }
+        return;
+    }
     if (spec_.bandButtons) {
         layoutEq8();
         return;

@@ -2,6 +2,7 @@
 
 #include "core/Id.h"
 #include "core/Status.h"
+#include "ui/fx/FxBands.h"
 #include "ui/fx/FxGraphs.h"
 #include "ui/fx/FxKnob.h"
 #include "ui/fx/FxModel.h"
@@ -127,5 +128,6 @@ private:
     std::string irError_;
     std::unique_ptr<juce::FileChooser> chooser_;
     std::vector<double> response_;  // dB de cada frequência de fx::eqFreqs() (EQ), lido do motor
+    std::unique_ptr<FxBands> faders_;  // EQ gráfico: um fader por banda (Spec::bandFaders)
 };
 }  // namespace daw::ui

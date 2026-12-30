@@ -173,6 +173,25 @@ int main()
               specOf(daw::EffectKind::eq8)->graph == Graph::eqResponse,
           "EQ 3, 5 e 8 têm curva de resposta");
 
+    {
+        const Spec* geq = specOf(daw::EffectKind::geq10);
+        check(geq != nullptr && geq->bandFaders && geq->graph == Graph::eqResponse && geq->controls.size() == 10 && windowRows(*geq) == 1,
+              "EQ gráfico 10: 10 faders em uma linha, com curva");
+        check(geq != nullptr && geq->controls[0].key == std::string("b1-gain") && geq->controls[9].key == std::string("b10-gain") &&
+                  geq->controls[5].shortLabel == std::string("1 k") && geq->controls[9].shortLabel == std::string("16 k"),
+              "EQ gráfico 10: chaves bN-gain e nomes das bandas");
+        check(geq != nullptr && geq->controls[0].unit == Unit::db && near(geq->controls[0].min, -12.0) &&
+                  near(geq->controls[0].max, 12.0) && near(geq->controls[0].def, 0.0) && near(geq->controls[0].preset, 0.0),
+              "EQ gráfico 10: -12 a 12 dB, padrão 0");
+        check(near(faderGain(0.0, 24.0, 240.0, false), -2.4) && near(faderGain(0.0, 24.0, 240.0, true), -0.36),
+              "fader: a trilha vale 24 dB; Shift é fino");
+        check(near(faderGain(10.0, -120.0, 240.0, false), 12.0) && near(faderGain(-10.0, 120.0, 240.0, false), -12.0) &&
+                  near(faderGain(3.0, 5.0, 0.0, false), 3.0),
+              "fader limitado a ±12 dB; sem altura não muda");
+        check(near(faderStep(0.0, 1), 0.5) && near(faderStep(-0.25, -1), -0.75) && near(faderStep(12.0, 1), 12.0),
+              "setas: passo de 0,5 dB, limitado");
+    }
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }

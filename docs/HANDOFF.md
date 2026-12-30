@@ -2,6 +2,15 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S10 EQ gráfico 10 (faders) feita (2026-12-30)
+
+- Feito: `EQ gráfico 10` (`EffectKind::geq10`) como Spec em `ui/fx/FxModel.h`: 10 controles `bN-gain` (-12 a +12 dB, padrão 0, bipolar), `Graph::eqResponse` (curva reaproveitada da S08), `Spec::bandFaders` (campo novo). `geq10Controls()`, `faderGain()` (trilha inteira = 24 dB, Shift = fino) e `faderStep()` (setas, 0,5 dB) são funções puras. Componente novo `ui/fx/FxBands.{h,cpp}`: uma coluna por banda, com o número da banda em bolinha, trilha, linha de 0 dB, maçaneta e valor em cima/embaixo. Arrastar (um passo de desfazer por gesto, `continuing`), duplo clique zera, setas sobem e descem 0,5 dB. `FxView` cria o `FxBands` quando `bandFaders`: escondo os `FxKnob` (continuam sendo o dado), o fader escreve pelo mesmo `set()` e `refresh()` lê os knobs. Janela: curva e faders embaixo (702 px de largura, 472 px de altura). Peça: 3 + 236 de curva + 360 de faders.
+- Mudança de plumbing: `refresh()`, `set()` e `apply()` leem a curva por `spec_.graph == eqResponse` (antes `eqBands() > 0`); para EQ 3, 5 e 8 é o mesmo conjunto.
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test` com checks do EQ gráfico 10 e do fader); build Windows EXIT=0 sem warning C (`build-s10.log`); `efeitos-snap.bat` EXIT=0; `fx-geq10-janela.png` e `fx-geq10-cadeia.png` olhados: 10 faders, números, valores 0,0, curva plana, dica no rodapé. Referência do mockup renderizada (`ref/eqg10.png`, `shim.html?board:EqGrafico~est:b10`) e comparada.
+- Diferenças do design: sem botão Liga de cada banda (o motor tem `bN-on`, mas a fatia não pediu; fica para depois); sem frequência no fader (o desenho também não mostra; o eixo da curva é o único lugar com frequência, e aqui só tem 100 Hz, 1 kHz e 10 kHz); trilha no centro da coluna (o desenho põe a barra à direita); preset "Plano" é invenção (o desenho não deu nome para o padrão do gráfico; preset = padrão = 0 dB). Os botões 8/10/15/31, A/B, Copiar para B, Zerar tudo e o menu são da S13 e S22 ou fora; não existem aqui.
+- Não verificado: arrasto, duplo clique e setas no app (sem mouse nem teclado simulado); comparação pixel a pixel com o mockup (a referência é o layout de 10 bandas do shim, com barras e curva em posições um pouco diferentes); janela em 1280x720 e 1024x600 não olhadas em detalhe.
+- Próximo: S11 (EQ gráfico 15 e 31 com `faderRows`: 31 bandas na peça em duas linhas, na janela em uma).
+
 ## feat/telas-efeitos: S08 curva de resposta dos EQs 3, 5 e 8 feita (2026-12-30)
 
 - Feito: `Graph::eqResponse` (FxModel.h) nos Specs do EQ 3, EQ 5 e EQ 8. `fx::eqFreqs()` (150 frequências de 20 Hz a 20 kHz, em log), `fx::eqFreqToX` e `fx::eqDbToY` (eixo de +16 a -16 dB, limitado). `FxView::refresh` lê `backend_.effects().response(id, 48000, eqFreqs())` e guarda em `response_`. `fxgraph::eqResponseCurve` (FxGraphs) desenha grade (12, 6, -6, -12 dB; 100 Hz, 1 kHz, 10 kHz), linha 0 dB tracejada e a curva; na janela (702x204, acima dos botões) e na peça (236x195).
