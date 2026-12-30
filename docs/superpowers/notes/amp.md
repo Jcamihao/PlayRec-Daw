@@ -72,6 +72,10 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - Ordem dos grupos: alfabética (regra da A1); o desenho usa outra ordem nos dados de exemplo.
 - O snapshot usa uma pasta de modelos própria (`midia/Modelos`), nunca a do usuário.
 
+## A3: remover o modelo
+
+- `setIr(id, "")` no amp limpa o modelo num passo de desfazer (console: `fx ir <id> ""`). Botão "Remover" na janela. Desfazer e console não executados (exigem o app com áudio).
+
 ## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.

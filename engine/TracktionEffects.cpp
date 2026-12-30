@@ -433,12 +433,10 @@ Status TracktionEffects::setIr(Id id, const std::string& path)
         const auto file = juce::File::isAbsolutePath(text) ? juce::File(text)
                                                             : juce::File::getCurrentWorkingDirectory().getChildFile(text);
         if (path.empty()) {  // remover: o som passa limpo; o undo devolve o arquivo
-            if (cabinet == nullptr) {
-                return Error{"o amp ainda não remove o modelo"};
-            }
-            if (cabinet->irPath().isNotEmpty()) {
+            const bool has = amp != nullptr ? !amp->modelInfo().path.empty() : cabinet->irPath().isNotEmpty();
+            if (has) {
                 context_.beginChange(edit);
-                cabinet->setIrPath({});
+                amp != nullptr ? amp->setModelPath({}) : cabinet->setIrPath({});
             }
             return success();
         }

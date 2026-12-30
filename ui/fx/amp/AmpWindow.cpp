@@ -33,7 +33,7 @@ constexpr int kKnobTop = 345, kKnobW = 103, kKnobH = 106;
 
 // Botões dentro da caixa do modelo, da direita para a esquerda.
 struct BoxButtons {
-    juce::Rectangle<float> previous, next, action;  // action: "Carregar .nam", "Carregar" ou "Procurar"
+    juce::Rectangle<float> previous, next, action, remove;  // action: "Carregar .nam", "Carregar" ou "Procurar"
 };
 
 BoxButtons boxButtons(fx::IrState state)
@@ -41,12 +41,16 @@ BoxButtons boxButtons(fx::IrState state)
     BoxButtons b;
     const float y = kBox.getY() + 11.0f;
     float right = kBox.getRight() - 9.0f;
+    if (state != fx::IrState::empty) {
+        b.remove = {right - 88.0f, y, 88.0f, 26.0f};
+        right -= 88.0f + 11.0f;
+    }
     if (state != fx::IrState::loaded) {
         const float width = state == fx::IrState::empty ? 110.0f : 84.0f;
         b.action = {right - width, y, width, 26.0f};
         right -= width + 11.0f;
     }
-    if (state != fx::IrState::empty) {
+    if (state == fx::IrState::loaded) {
         b.next = {right - 26.0f, y, 26.0f, 26.0f};
         b.previous = {b.next.getX() - 11.0f - 26.0f, y, 26.0f, 26.0f};
     }
@@ -302,7 +306,7 @@ void AmpWindow::paintModel(juce::Graphics& g) const
         return;
     }
     const juce::File file{utf8(irPath_)};
-    const float width = buttons.previous.getX() - x - 11.0f;
+    const float width = (loaded ? buttons.previous : buttons.action).getX() - x - 11.0f;
     draw::drawText(g, file.getFileName(), {x, kBox.getY() + 7.0f, width, 17.0f}, fonts::text(14.0f, 600), token("texto"),
                    juce::Justification::centredLeft);
     const juce::String detail = loaded ? utf8(irDetail_)
@@ -310,7 +314,17 @@ void AmpWindow::paintModel(juce::Graphics& g) const
                                           : utf8("O arquivo n\xc3\xa3o \xc3\xa9 um modelo NAM que o app consiga ler.");
     draw::drawText(g, detail, {x, kBox.getY() + 26.0f, width, 15.0f}, fonts::text(12.0f, 400), token("texto-apoio"),
                    juce::Justification::centredLeft);
+    button(buttons.remove, {});
+    g.setColour(token("texto"));
+    const float cx = buttons.remove.getX() + 17.0f, cy = buttons.remove.getCentreY();
+    g.drawLine(cx - 3.5f, cy - 3.5f, cx + 3.5f, cy + 3.5f, 1.6f);
+    g.drawLine(cx + 3.5f, cy - 3.5f, cx - 3.5f, cy + 3.5f, 1.6f);
+    draw::drawText(g, "Remover", buttons.remove.withTrimmedLeft(27.0f), fonts::text(12.0f, 600), token("texto"),
+                   juce::Justification::centredLeft);
     for (const bool forward : {false, true}) {
+        if (!loaded) {
+            break;
+        }
         const auto r = forward ? buttons.next : buttons.previous;
         button(r, {});
         juce::Path chevron;
@@ -452,6 +466,8 @@ void AmpWindow::mouseDown(const juce::MouseEvent& e)
         showMenu();
     } else if (kLoad.contains(p) || buttons.action.contains(p)) {
         chooseFile();
+    } else if (buttons.remove.contains(p)) {
+        removeFile();
     } else if (kFolder.contains(p)) {
         const auto folder = ampLibrary();
         folder.createDirectory();
