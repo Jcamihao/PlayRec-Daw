@@ -527,7 +527,7 @@ void FxView::paint(juce::Graphics& g)
         }
         else if (spec_.graph == fx::Graph::reverbTail) {
             fxgraph::reverbTail(g, {9.0f, 67.0f, 494.0f, 204.0f}, valueOf("room-size") / 100.0, valueOf("damping") / 100.0,
-                                valueOf("mix") / 100.0, 0.0, on_, false);
+                                valueOf("mix") / 100.0, valueOf("pre-delay") / 1000.0, on_, false);
             fxgraph::reverbWidth(g, {511.0f, 67.0f, 200.0f, 204.0f}, valueOf("width") / 100.0, on_);
         }
         else if (spec_.graph == fx::Graph::drive) {
@@ -587,7 +587,7 @@ void FxView::paint(juce::Graphics& g)
     }
     if (spec_.graph == fx::Graph::reverbTail) {
         fxgraph::reverbTail(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("room-size") / 100.0,
-                            valueOf("damping") / 100.0, valueOf("mix") / 100.0, 0.0, on_, true);
+                            valueOf("damping") / 100.0, valueOf("mix") / 100.0, valueOf("pre-delay") / 1000.0, on_, true);
     }
     if (spec_.graph == fx::Graph::drive) {
         fxgraph::driveWave(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, driveType_, valueOf("drive"), on_, true);

@@ -100,7 +100,7 @@ std::string unitOf(EffectKind kind, const std::string& key)
             }
             return key == "length" ? "ms" : "";
         case EffectKind::reverb:
-            return "";
+            return key == "pre-delay" ? "ms" : "";
     }
     return "";
 }

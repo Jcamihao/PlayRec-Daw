@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: D1 pré-atraso do reverb (2026-12-30)
+
+- Feito: `pre-delay` (0 a 200 ms, automatizável) no `DawReverbPlugin`; atrasa só o som refletido, o direto é somado depois com a mesma rampa do `juce::Reverb`. A troca de atraso funde os dois toques em 512 amostras (`core/PreDelay.h`), sem estalo.
+- Compatibilidade: sem a propriedade no projeto o valor é 0, então projetos antigos soam igual; a tela cria o efeito com 20 ms (preset "Sala grande": 45 ms). `fx add` no console cria com 0.
+- Thread de áudio: sem alocação, lock ou I/O; o anel é alocado no `initialise`; `tests/pre_delay_test.cpp` conta 0 alocações.
+- Verificado: testes verdes; build Windows EXIT=0; snapshots do reverb.
+- Não verificado: som (inclusive se o nível do seco ficou idêntico ao anterior), automação, export.
+
 ## feat/telas-efeitos: S04b desenhos do reverb (2026-12-30)
 
 - Feito: "Cauda no tempo" e "Largura" na janela, cauda e célula "Cauda" na peça (`ui/fx/FxGraphs`).

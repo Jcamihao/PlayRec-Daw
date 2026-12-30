@@ -192,7 +192,7 @@ Tipos:
 - `eq`: EQ de 4 bandas do motor (chaves low-*, mid-*-1, mid-*-2, high-*; Hz, dB e Q).
 - `eq3`, `eq5` e `eq8`: bandas `b1` a `b3` (`b5` ou `b8`).
 - `geq10`, `geq15`, `geq31`: gráfico de 10 oitavas ISO; 15 de dois em dois terços ISO de 31,5 Hz a 20 kHz; 31 terços de oitava de 20 Hz a 20 kHz.
-- `comp`, `reverb`, `delay`: parâmetros em `fx params`. Delay: tempo (`length`) de 1 a 2000 ms, sem automação. Reverb: `mix` (0 a 1) grava `wet-level` e `dry-level` juntos.
+- `comp`, `reverb`, `delay`: parâmetros em `fx params`. Delay: tempo (`length`) de 1 a 2000 ms, sem automação. Reverb: `mix` (0 a 1) grava `wet-level` e `dry-level` juntos; `pre-delay` (0 a 200 ms) atrasa só o som refletido.
 - `ir` (gabinete IR): `volume` (-24 a +12 dB), `low-cut` (20 a 1000 Hz), `high-cut` (2000 a 20000 Hz), `mix` (0 a 1). Cortes de 12 dB/oitava, só na saída do IR; no extremo (20 Hz e 20000 Hz) ficam desligados. O IR é um .wav mono ou estéreo de até 20 s, salvo no projeto. Sem IR, ou com IR ausente ou inválido, o som passa limpo e `fx ir` mostra o motivo. Sem IR de terceiros no repositório.
 - `drive` (overdrive ou distortion): `drive` (0 a 40 dB), `tone` (500 a 16000 Hz, passa-baixa depois da distorção), `level` (-30 a +6 dB) automatizáveis; `type` (0 overdrive, 1 distortion) com undo, sem automação. Oversampling 4x; a latência vai para o motor (compensação).
 
