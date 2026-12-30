@@ -108,6 +108,11 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `undo` | Desfaz |
 | `redo` | Refaz |
 | `devices` | Lista dispositivos de áudio e entradas MIDI |
+| `drivers` | Tipos de driver de áudio disponíveis (`*` marca o em uso) |
+| `driver <wasapi\|wasapi-ll\|asio>` | Troca o tipo de driver e abre a placa padrão dele; a escolha fica salva |
+| `buffer [amostras]` | Mostra o buffer atual e os tamanhos aceitos pela placa; com número, define |
+| `rate [hz]` | Mostra a taxa atual e as aceitas pela placa; com número, define |
+| `latency` | Driver, placa, buffer, taxa e a latência que o driver informa (amostras e ms) |
 | `out <nome>` | Escolhe a saída de áudio |
 | `in <nome>` | Escolhe a entrada de áudio |
 | `midiin <nome>` | Ativa uma entrada MIDI |
@@ -142,6 +147,24 @@ As posições são em tempos e acompanham mudanças de andamento. Os pontos são
 - Takes e trechos persistem em `save`/`open`. `track rm` leva os takes (`undo` restaura). `clip mv` e `clip split` mantêm a ligação ao take.
 - `take ls`, `take use`, `take rename` e `take rm` recusam durante a gravação.
 - Takes MIDI guardam cópia das notas. A gravação MIDI não foi testada (o ambiente de teste não tem dispositivo MIDI).
+
+## Áudio: driver, buffer e latência
+
+- `wasapi`: WASAPI em modo compartilhado. `wasapi-ll`: WASAPI de baixa latência (modo compartilhado com período mínimo, quando a placa suporta). `asio`: só aparece se o app foi compilado com ASIO (ver abaixo).
+- Latência: `latency` mostra o que o driver informa, em amostras e em ms (amostras ÷ taxa). Não é medida de ponta a ponta: não inclui o conversor da placa nem o tempo do sistema.
+- Buffer e taxa só aceitam valores que a placa diz suportar (`buffer` e `rate` sem número listam). Trocar driver, buffer ou taxa é recusado durante gravação.
+- A escolha (driver, placa, buffer e taxa) é salva no ajuste de áudio do motor a cada troca e volta na próxima abertura.
+- Os comandos não tocam som: só trocam a placa aberta. Teste de ouvido com fone e volume baixo.
+
+### ASIO (opcional, desligado por padrão)
+
+O SDK ASIO da Steinberg não está no repositório: a licença exige aceite (cadastro e termo do SDK), e o dono ainda não decidiu aceitar. Para compilar com ASIO, baixar o SDK pela fonte oficial da Steinberg, aceitar a licença por conta própria, e apontar a pasta para fora do repositório:
+
+```
+cmake -B build -DDAW_ASIO=ON -DDAW_ASIO_SDK_DIR=C:\caminho\ASIOSDK
+```
+
+Sem a opção, o CMake compila sem ASIO e `driver asio` responde que o driver não está disponível. Se o caminho não tiver `iasiodrv.h`, o CMake para com erro.
 
 ## Estrutura
 

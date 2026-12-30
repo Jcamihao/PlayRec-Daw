@@ -4,6 +4,31 @@
 
 ## Ponto de retomada imediato
 
+Baixa latência, item 28 do roadmap (branch `feat/baixa-latencia`, criada a partir de `feat/monitor`). Estado: código pronto e build Windows verde (`C:\Users\johnm\dev\myDAW-asio\build-asio`, exit 0). Teste do core verde no Windows (MSVC /W4 /WX) e no WSL.
+
+O que foi feito:
+- Core puro: `core/AudioSetup.h` (tipo de driver `wasapi`, `wasapi-ll`, `asio`; latência em ms; validação de buffer e taxa) e porta `core/ports/IAudioSetup.h`.
+- Engine: `engine/TracktionAudioSetup.h/.cpp`. Tipos JUCE usados: "Windows Audio" (wasapi), "Windows Audio (Low Latency Mode)" (wasapi-ll), "ASIO". O modo exclusivo do WASAPI não é exposto (não foi pedido).
+- Console: `drivers`, `driver`, `buffer [n]`, `rate [hz]`, `latency` (`app/commands/audio.cpp`). README atualizado.
+- Preferência: a troca chama `saveSettings()` do Tracktion, que grava o XML do dispositivo (tipo, placa, taxa, buffer). Na abertura, `loadSettings()` restaura. Isso é PRESUMIDO pelo código do motor, não rodado.
+- CMake: `DAW_ASIO` (OFF por padrão) e `DAW_ASIO_SDK_DIR`. Ligado, define `JUCE_ASIO=1`, exige `iasiodrv.h` na pasta do SDK e para com erro se não achar.
+- Testes: `tests/audio_setup_test.cpp` (standalone, sem JUCE). Verificado no Windows e no WSL.
+
+Licença do ASIO SDK (pesquisa, 2026-12-30; NÃO aceita, NÃO versionada): a Steinberg distribui o SDK sob "ASIO SDK Licensing Agreement", e o download exige aceitar o acordo. Desde outubro de 2025 há também a opção GPLv3 (dual license). Escolha de licença é decisão do dono. O repositório não contém o SDK, e nenhum header do SDK foi copiado de outro lugar (o JUCE do submódulo não traz os headers; as cópias achadas em outras pastas do PC não foram usadas). Sem patch em `third_party`.
+
+NÃO verificado:
+- Rodar o console no Windows (`drivers`, `buffer`, `latency`). A execução foi bloqueada pelo classificador de permissão, então não há saída real dos comandos. Só o build e o teste do core rodaram.
+- Trocar driver, buffer ou taxa com placa real (abriria dispositivo; proibido nesta tarefa).
+- Latência medida. O dono mediu cerca de 10 ms com WASAPI pelo ASIO4ALL; o item só mostra o que o driver informa.
+- Persistência da preferência (reabrir o app com outro driver).
+- ASIO: não compilado (sem SDK). `driver asio` responde "driver indisponível".
+
+Como o dono testa (com fone, volume baixo):
+1. `drivers`: deve listar `wasapi` e `wasapi-ll` (e `asio` só se compilado).
+2. `driver wasapi-ll`, depois `latency`: ver buffer, taxa e latência em ms. Comparar com os 10 ms do WASAPI comum.
+3. `buffer` lista os tamanhos aceitos; `buffer 128` (se aceito) e `latency` de novo.
+4. Fechar, reabrir e conferir se o driver escolhido voltou.
+
 Monitor de entrada por faixa (branch `feat/monitor`, base `feat/telas-session` + `feat/automacao` mergeada com `--no-ff`). Estado: core (`MonitorMode`, `ITracks::setMonitor`, `track monitor`, campo `dawMonitor`) e gate puro (`core/MonitorGate.h`).
 
 Caminho A escolhido pelo dono: plugin interno próprio, sem alterar third_party.
@@ -83,7 +108,8 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/monitor` (tipo feat, base `develop`). Contém `feat/telas-session` e `feat/automacao` (merge --no-ff) e agora o monitor por faixa (plugin interno). Enviada ao remoto (origin/feat/monitor), SEM merge em develop.
+- Branch atual: `feat/baixa-latencia` (tipo feat, criada a partir de `feat/monitor`, ainda sem merge em `develop`). Commits de código e de docs, push feito só da própria branch.
+- Branch anterior: `feat/monitor` (tipo feat, base `develop`). Contém `feat/telas-session` e `feat/automacao` (merge --no-ff) e agora o monitor por faixa (plugin interno). Enviada ao remoto (origin/feat/monitor), SEM merge em develop.
 - `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
 
 ## 3. Stack
