@@ -41,6 +41,7 @@ public:
     void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
     // largura do navegador aberto (240..460); persist grava nas preferências (só ao soltar a borda)
     void setNavigatorWidth(int width, bool persist);
+    void setTimelineHeaderWidth(int width);  // só para o snapshot: não grava
     void togglePanel();                  // painel inferior (mixer) aberto ou recolhido
     void setMixerFull(bool full);        // mixer em tela cheia (aba Mixer)
 

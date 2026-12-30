@@ -200,6 +200,11 @@ void MainView::setNavigatorWidth(int width, bool persist)
     resized();
 }
 
+void MainView::setTimelineHeaderWidth(int width)
+{
+    central_.timeline().setHeaderWidth(static_cast<float>(width), false);
+}
+
 void MainView::timerCallback()
 {
     retired_.clear();
