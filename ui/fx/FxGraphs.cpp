@@ -472,6 +472,49 @@ void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double 
     }
 }
 
+void gateLevel(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool open, bool on,
+               bool dragging)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const auto plot = area.withTrimmedTop(32.0f).withTrimmedBottom(24.0f);
+    const auto y = [&](double db) { return plot.getY() + static_cast<float>(-std::clamp(db, -80.0, 0.0) / 80.0) * plot.getHeight(); };
+    const auto x = [&](std::size_t i) {
+        return plot.getX() + plot.getWidth() * static_cast<float>(i) / static_cast<float>(History::size - 1);
+    };
+    g.setColour(token("grade-forte"));
+    for (const int db : {-20, -40, -60}) {
+        g.fillRect(plot.getX(), y(db), plot.getWidth(), 1.0f);
+    }
+    juce::Path in, out;
+    in.startNewSubPath(x(0), plot.getBottom());
+    for (std::size_t i = 0; i < History::size; ++i) {
+        in.lineTo(x(i), y(history.in[i]));
+        const juce::Point<float> p{x(i), std::min(y(history.out[i]), plot.getBottom() - 1.0f)};
+        i == 0 ? out.startNewSubPath(p) : out.lineTo(p);
+    }
+    in.lineTo(x(History::size - 1), plot.getBottom());
+    g.setColour(token("controle"));
+    g.fillPath(in);
+    if (on) {
+        g.setColour(token("lampada"));
+        g.strokePath(out, juce::PathStrokeType{2.0f});
+    }
+    const float limit = y(thresholdDb);
+    if (dragging) {
+        g.setColour(token("selecao"));
+        g.fillRect(plot.getX(), limit - 1.0f, plot.getWidth(), 2.0f);
+    } else if (thresholdDb > NoiseGate::kOffDb) {
+        dashed(g, {plot.getX(), limit, plot.getRight(), limit});
+    }
+    const auto top = area.withHeight(28.0f).reduced(9.0f, 0.0f);
+    label(g, utf8("N\xc3\xadvel"), top, "texto-apoio", juce::Justification::centredLeft);
+    label(g, !on ? "Desligado" : open ? "Aberto" : "Fechado", top, on && open ? "visor-texto" : "texto-apoio",
+          juce::Justification::centredRight, 700);
+    label(g, utf8("Fundo: entrada. Linha: sa\xc3\xad" "da"), area.withTrimmedTop(area.getHeight() - 22.0f).reduced(9.0f, 0.0f),
+          "texto-apoio", juce::Justification::centredLeft);
+}
+
 void ampResponse(juce::Graphics& g, juce::Rectangle<float> area, double bass, double mid, double treble, bool on)
 {
     g.setColour(token("visor"));

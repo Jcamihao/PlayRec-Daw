@@ -60,6 +60,7 @@ int main()
     check(parse(Unit::cutHz, "6,8 k") == 6800.0, "digitar kHz num corte");
     check(specOf(daw::EffectKind::cabinet) != nullptr && specOf(daw::EffectKind::cabinet)->controls.size() == 4, "gabinete tem 4 controles");
     check(specOf(daw::EffectKind::amp) != nullptr && specOf(daw::EffectKind::amp)->controls.size() == 6, "amp tem 6 controles");
+    check(specOf(daw::EffectKind::gate) != nullptr && specOf(daw::EffectKind::gate)->controls.size() == 4, "gate tem 4 controles");
     check(format(Unit::tone, 5.0) == "5,0", "tom do amp com uma casa");
     check(format(Unit::gate, -80.0) == "Desligado" && format(Unit::gate, -50.0) == "\xe2\x88\x92" "50,0 dB", "noise gate no mínimo desliga");
 

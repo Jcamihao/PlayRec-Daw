@@ -4,20 +4,29 @@
 #include <cmath>
 
 namespace daw {
-// Gate de ruído mono: fecha quando o sinal fica abaixo do limiar. Limiar em -79,5 dB ou menos = desligado.
-// Ataque 1 ms, segura 50 ms e soltura 150 ms (os padrões do Gate no design).
+// Gate de ruído: fecha quando o sinal fica abaixo do limiar. Limiar em -79,5 dB ou menos = desligado.
+// Ataque, segura e soltura começam em 1, 50 e 150 ms (os padrões do Gate no design).
 class NoiseGate {
 public:
     static constexpr double kOffDb = -79.5;
 
     void prepare(double sampleRate)
     {
-        attack_ = coefficient(0.001, sampleRate);
-        release_ = coefficient(0.150, sampleRate);
+        rate_ = sampleRate;
         decay_ = coefficient(0.010, sampleRate);
-        holdSamples_ = static_cast<int>(0.050 * sampleRate);
+        setTimes(1.0, 50.0, 150.0);
         reset();
     }
+
+    // Não aloca: pode ser chamado a cada bloco, na thread de áudio.
+    void setTimes(double attackMs, double holdMs, double releaseMs)
+    {
+        attack_ = coefficient(attackMs / 1000.0, rate_);
+        release_ = coefficient(releaseMs / 1000.0, rate_);
+        holdSamples_ = static_cast<int>(holdMs / 1000.0 * rate_);
+    }
+
+    float gain() const { return gain_; }  // 1 aberto, 0 fechado
 
     void reset()
     {
@@ -28,13 +37,24 @@ public:
 
     void process(float* data, int n, double thresholdDb)
     {
+        float* channels[1] = {data};
+        process(channels, 1, n, thresholdDb);
+    }
+
+    // Canais ligados: o mais alto abre o gate e todos recebem o mesmo ganho.
+    void process(float* const* data, int channels, int n, double thresholdDb)
+    {
         if (thresholdDb <= kOffDb) {
             reset();
             return;
         }
         const float threshold = static_cast<float>(std::pow(10.0, thresholdDb / 20.0));
         for (int i = 0; i < n; ++i) {
-            envelope_ = std::max(std::abs(data[i]), envelope_ * (1.0f - decay_));
+            float level = 0.0f;
+            for (int c = 0; c < channels; ++c) {
+                level = std::max(level, std::abs(data[c][i]));
+            }
+            envelope_ = std::max(level, envelope_ * (1.0f - decay_));
             if (envelope_ >= threshold) {
                 hold_ = holdSamples_;
             } else if (hold_ > 0) {
@@ -42,7 +62,9 @@ public:
             }
             const float target = hold_ > 0 ? 1.0f : 0.0f;
             gain_ += (target - gain_) * (target > gain_ ? attack_ : release_);
-            data[i] *= gain_;
+            for (int c = 0; c < channels; ++c) {
+                data[c][i] *= gain_;
+            }
         }
     }
 
@@ -54,5 +76,6 @@ private:
 
     float attack_ = 1.0f, release_ = 1.0f, decay_ = 1.0f, envelope_ = 0.0f, gain_ = 1.0f;
     int holdSamples_ = 0, hold_ = 0;
+    double rate_ = 48000.0;
 };
 }  // namespace daw

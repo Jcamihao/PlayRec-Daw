@@ -71,6 +71,25 @@ int main()
     gate.process(off.data(), 100, -80.0);
     check(off.back() == 0.00001f, "no mínimo o gate fica desligado");
 
+    daw::NoiseGate times;
+    times.prepare(48000.0);
+    times.setTimes(0.1, 500.0, 10.0);
+    std::vector<float> burst(4800, 0.5f);
+    times.process(burst.data(), 4800, -40.0);
+    std::vector<float> tail(12000, 0.001f);  // 250 ms abaixo do limiar, dentro dos 500 ms de segura
+    times.process(tail.data(), 12000, -40.0);
+    check(times.gain() > 0.99f, "segura aberto pelo tempo pedido");
+    std::vector<float> later(24000, 0.001f);
+    times.process(later.data(), 24000, -40.0);
+    check(times.gain() < 0.001f, "depois solta no tempo pedido");
+
+    daw::NoiseGate linked;
+    linked.prepare(48000.0);
+    std::vector<float> left(4800, 0.5f), right(4800, 0.001f);
+    float* stereo[2] = {left.data(), right.data()};
+    linked.process(stereo, 2, 4800, -40.0);
+    check(right.back() == 0.001f, "canais ligados: o mais alto abre os dois");
+
     std::array<daw::Biquad, daw::maxSections> sections{};
     for (const auto& band : daw::ampTone(5.0, 5.0, 5.0)) {
         check(daw::designBand(band, 48000.0, sections) == 0, "em 5 o tom não processa");
@@ -80,6 +99,8 @@ int main()
 
     check(daw::parseEffectKind("amp") == daw::EffectKind::amp, "nome amp no console");
     check(daw::effectKindName(daw::EffectKind::amp) == "amp", "nome do efeito amp");
+    check(daw::parseEffectKind("gate") == daw::EffectKind::gate, "nome gate no console");
+    check(daw::effectKindName(daw::EffectKind::gate) == "gate", "nome do efeito gate");
 
     if (failures == 0) {
         std::cout << "amp_core_test ok\n";

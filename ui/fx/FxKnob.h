@@ -21,6 +21,7 @@ public:
     // Automação: losango no nome e risco de fora de low a high (posição 0 a 1).
     void setAutomation(bool automated, double low, double high);
     bool automated() const { return automated_; }
+    bool dragging() const { return dragging_; }
     double autoLow() const { return autoLow_; }
     double autoHigh() const { return autoHigh_; }
     const fx::Control& control() const { return control_; }

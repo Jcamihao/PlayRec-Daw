@@ -22,7 +22,7 @@ enum class Unit { db, ratio, ms, hz, percent, cutHz, q, tone, gate };  // tone: 
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
-enum class Graph { none, compressor, drive, file, amp, eqResponse, reverbTail };  // file: área do arquivo do gabinete IR; amp: modelo, resposta e entrada; eqResponse: curva dos EQs
+enum class Graph { none, compressor, drive, file, amp, eqResponse, reverbTail, gate };  // file: área do arquivo do gabinete IR; amp: modelo, resposta e entrada; eqResponse: curva dos EQs; gate: nível no tempo
 
 struct Control {
     const char* key;    // chave em IEffects::params
@@ -455,6 +455,12 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
+        {EffectKind::gate, "Gate", "Palhetada firme", Graph::gate,
+         {{"threshold", "Limiar", Unit::db, -80.0, 0.0, -50.0, -46.0},
+          {"attack", "Ataque", Unit::ms, 0.1, 50.0, 1.0, 0.5, true},
+          {"hold", "Segura aberto", Unit::ms, 0.0, 500.0, 50.0, 40.0, false, false, Map::identity, "Segura"},
+          {"release", "Soltura", Unit::ms, 10.0, 1000.0, 150.0, 90.0, true}},
+         {}},
         {EffectKind::amp, "Amp NAM", "Base crunch", Graph::amp,
          {{"input", "Entrada", Unit::db, -20.0, 20.0, 0.0, 4.5, false, true},
           {"bass", "Grave", Unit::tone, 0.0, 10.0, 5.0, 4.0},

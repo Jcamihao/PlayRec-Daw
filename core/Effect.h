@@ -9,7 +9,7 @@
 
 namespace daw {
 // Efeitos internos do motor (não são VST3).
-enum class EffectKind { eq, compressor, reverb, delay, eq3, eq5, eq8, geq10, geq15, geq31, cabinet, drive, amp };
+enum class EffectKind { eq, compressor, reverb, delay, eq3, eq5, eq8, geq10, geq15, geq31, cabinet, drive, amp, gate };
 
 // Nome do tipo no console ("fx add <faixa> eq|comp|reverb|delay").
 inline std::optional<EffectKind> parseEffectKind(const std::string& name)
@@ -53,6 +53,9 @@ inline std::optional<EffectKind> parseEffectKind(const std::string& name)
     if (name == "amp") {
         return EffectKind::amp;
     }
+    if (name == "gate") {
+        return EffectKind::gate;
+    }
     return std::nullopt;
 }
 
@@ -72,6 +75,7 @@ inline std::string effectKindName(EffectKind kind)
         case EffectKind::cabinet: return "ir";
         case EffectKind::drive: return "drive";
         case EffectKind::amp: return "amp";
+        case EffectKind::gate: return "gate";
     }
     return "?";
 }

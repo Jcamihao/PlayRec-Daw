@@ -32,7 +32,8 @@ juce::String categoryOf(EffectKind kind)
         case EffectKind::reverb: return juce::String::fromUTF8("Ambiente");
         case EffectKind::cabinet:
         case EffectKind::drive:
-        case EffectKind::amp: return juce::String::fromUTF8("Guitarra");
+        case EffectKind::amp:
+        case EffectKind::gate: return juce::String::fromUTF8("Guitarra");
     }
     return {};
 }

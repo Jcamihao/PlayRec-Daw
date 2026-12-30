@@ -7,6 +7,7 @@
 #include "engine/DawDelayPlugin.h"
 #include "engine/DawReverbPlugin.h"
 #include "engine/DrivePlugin.h"
+#include "engine/GatePlugin.h"
 #include "engine/NamAmpPlugin.h"
 #include "engine/Tracks.h"
 
@@ -41,6 +42,9 @@ inline std::optional<EffectKind> kindOfPlugin(const tracktion::Plugin& plugin)
     if (dynamic_cast<const NamAmpPlugin*>(&plugin) != nullptr) {
         return EffectKind::amp;
     }
+    if (dynamic_cast<const GatePlugin*>(&plugin) != nullptr) {
+        return EffectKind::gate;
+    }
     return std::nullopt;
 }
 
@@ -54,6 +58,7 @@ inline const char* typeOf(EffectKind kind)
         case EffectKind::cabinet: return CabinetPlugin::xmlTypeName;
         case EffectKind::drive: return DrivePlugin::xmlTypeName;
         case EffectKind::amp: return NamAmpPlugin::xmlTypeName;
+        case EffectKind::gate: return GatePlugin::xmlTypeName;
         default: break;
     }
     const auto* layout = bandLayoutOf(kind);

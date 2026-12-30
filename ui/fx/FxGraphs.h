@@ -43,6 +43,10 @@ struct History {
 };
 void levelHistory(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool on);
 
+// Gate, "Nível": fundo é a entrada no tempo, linha é a saída, tracejado é o limiar (cheio enquanto se arrasta).
+void gateLevel(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool open, bool on,
+               bool dragging);
+
 // Onda do overdrive (0) ou da distortion (1): tracejado é a entrada (seno), cheio é a saída. drive em dB.
 void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double driveDb, bool on, bool card);
 

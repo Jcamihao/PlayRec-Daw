@@ -478,6 +478,7 @@ void addSampleEffects(Backend& backend)
         addEffectWithDefaults(backend, first, kind);
     }
     addEffectWithDefaults(backend, tracks.value()[1].id, EffectKind::drive);
+    addEffectWithDefaults(backend, tracks.value()[1].id, EffectKind::amp);
     if (const auto effects = backend.effects().list(first); effects.ok() && effects.value().size() > 2) {
         backend.effects().setEnabled(effects.value()[2].id, false);
     }

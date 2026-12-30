@@ -219,7 +219,9 @@ FxView::Areas FxView::areas() const
         const float nameW = fonts::text(13.0f, 700).getStringWidthFloat(utf8(spec_.title));
         a.preset = {30.0f + nameW + 8.0f, 3.0f, 84.0f, 21.0f};  // preferredWidth garante o espaço até os ícones
         a.menu = {w - 26.0f, 3.0f, 22.0f, 21.0f};
-        a.openWindow = {w - 52.0f, 3.0f, 22.0f, 21.0f};
+        if (spec_.graph != fx::Graph::gate) {  // o Gate fica só na aba
+            a.openWindow = {w - 52.0f, 3.0f, 22.0f, 21.0f};
+        }
         if (bandRow()) {  // coluna da direita, embaixo da Saída
             const float x = eqArea().getRight() + 3.0f;
             a.sideA = {x, 96.0f, 34.0f, 24.0f};
@@ -296,6 +298,9 @@ void FxView::paint(juce::Graphics& g)
             fxgraph::levelHistory(g, {221.0f, 67.0f, 356.0f, 204.0f}, history_, threshold, on_);
             fxgraph::compressorMeters(g, {585.0f, 67.0f, 126.0f, 204.0f}, meter_, on_);
         }
+        else if (spec_.graph == fx::Graph::gate) {
+            paintGate(g, {9.0f, 67.0f, 702.0f, 204.0f});
+        }
         else if (spec_.graph == fx::Graph::reverbTail) {
             fxgraph::reverbTail(g, {9.0f, 67.0f, 494.0f, 204.0f}, valueOf("room-size") / 100.0, valueOf("damping") / 100.0,
                                 valueOf("mix") / 100.0, valueOf("pre-delay") / 1000.0, on_, false);
@@ -348,13 +353,18 @@ void FxView::paint(juce::Graphics& g)
     }
     g.setColour(token("texto"));
     const auto icon = a.openWindow.withSizeKeepingCentre(12.0f, 10.0f);
-    g.drawRect(icon, 1.3f);
-    g.fillRect(icon.withHeight(3.0f));
+    if (!a.openWindow.isEmpty()) {
+        g.drawRect(icon, 1.3f);
+        g.fillRect(icon.withHeight(3.0f));
+    }
     draw::drawText(g, ellipsis, a.menu, fonts::text(13.0f, 700), token("texto"), juce::Justification::centred);
 
     if (spec_.graph == fx::Graph::compressor) {
         fxgraph::compressorCurve(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("threshold"),
                                  valueOf("ratio"), on_, meter_.inDb, true);
+    }
+    if (spec_.graph == fx::Graph::gate) {
+        paintGate(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f});
     }
     if (spec_.graph == fx::Graph::reverbTail) {
         fxgraph::reverbTail(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("room-size") / 100.0,
@@ -391,6 +401,13 @@ void FxView::paint(juce::Graphics& g)
     }
     g.setColour(token("controle-ativo"));
     g.drawRect(bounds, 1.0f);
+}
+
+void FxView::paintGate(juce::Graphics& g, juce::Rectangle<float> area) const
+{
+    // parado (sem sinal) conta como fechado
+    const bool open = meter_.inDb > -100.0 && meter_.reductionDb > -3.0;
+    fxgraph::gateLevel(g, area, history_, valueOf("threshold"), open, on_, !knobs_.empty() && knobs_.front()->dragging());
 }
 
 void FxView::setType(int type)

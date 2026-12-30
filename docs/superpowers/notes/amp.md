@@ -85,6 +85,13 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 
 - Cenas `fx-amp-ausente-{cadeia,janela}` e `fx-amp-invalido-{cadeia,janela}` (só com `DAW_SNAPSHOT_NAM`), comparadas com o mockup; ícone, borda, botões e textos ajustados.
 
+## A6: efeito Gate
+
+- `fx add <faixa> gate`; controles `threshold` (-80 a 0 dB, -50), `attack` (0,1 a 50 ms, 1), `hold` (0 a 500 ms, 50), `release` (10 a 1000 ms, 150). Canais ligados (o mais alto abre os dois).
+- Motor em `engine/GatePlugin.h`; `core/NoiseGate.h` recebe os tempos (testado em `tests/amp_core_test.cpp`). O gate do amp segue com os tempos fixos.
+- Na aba, sem botão de abrir janela (como no desenho). Pela linha do mixer a janela genérica ainda abre, com o mesmo desenho.
+- Desenho com sinal (entrada e saída no tempo) não foi visto: o snapshot não toca áudio.
+
 ## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.

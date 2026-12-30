@@ -69,6 +69,9 @@ std::string unitOf(EffectKind kind, const std::string& key)
         }
         return (key == "low-cut" || key == "high-cut") ? "Hz" : "";
     }
+    if (kind == EffectKind::gate) {
+        return key == "threshold" ? "dB" : "ms";
+    }
     if (kind == EffectKind::amp) {
         return (key == "input" || key == "gate" || key == "output") ? "dB" : "";
     }
@@ -381,6 +384,9 @@ Result<EffectMeter> TracktionEffects::meter(Id id) const
         const auto ref = findEffect(edit, id);
         if (const auto* amp = dynamic_cast<const NamAmpPlugin*>(ref.plugin)) {
             return amp->meter();
+        }
+        if (const auto* gate = dynamic_cast<const GatePlugin*>(ref.plugin)) {
+            return gate->meter();
         }
         const auto* comp = dynamic_cast<const DawCompressorPlugin*>(ref.plugin);
         if (comp == nullptr) {

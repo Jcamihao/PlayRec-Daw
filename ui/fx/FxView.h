@@ -52,6 +52,7 @@ private:
     void resetExtra(bool preset) override;    // tipo, inclinação, Q e liga das bandas
     bool matches(bool preset) const override;
     int lengthIndex() const;
+    void paintGate(juce::Graphics& g, juce::Rectangle<float> area) const;
     double currentBpm();
     bool figureClick(juce::Point<float> p);  // botões Figura / ms (janela do delay)
     void paintFigures(juce::Graphics& g);
