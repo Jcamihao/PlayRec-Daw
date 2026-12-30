@@ -78,7 +78,21 @@ MainView::MainView(Backend& backend) : backend_(backend)
     };
     title_.onMaximise = [this] {
         if (auto* window = dynamic_cast<juce::ResizableWindow*>(getTopLevelComponent())) {
-            window->setFullScreen(!window->isFullScreen());
+            // Sem barra nativa, o setFullScreen do JUCE cobre o monitor inteiro e a barra de tarefas fica por cima:
+            // maximizar é ocupar a área útil do monitor onde a janela está.
+            const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(window->getScreenBounds());
+            if (display == nullptr) {
+                return;
+            }
+            const auto area = display->userArea;
+            if (window->getBounds() != area) {
+                restoreBounds_ = window->getBounds();
+                window->setBounds(area);
+            } else {
+                window->setBounds(restoreBounds_.isEmpty()
+                                      ? area.withSizeKeepingCentre(area.getWidth() * 4 / 5, area.getHeight() * 4 / 5)
+                                      : restoreBounds_);
+            }
         }
     };
     title_.onClose = [this] { requestQuit(); };

@@ -53,6 +53,7 @@ public:
     void mouseDown(const juce::MouseEvent& e) override;
 
 private:
+    juce::Rectangle<int> restoreBounds_;  // tamanho antes de maximizar
     void timerCallback() override;
     void changeListenerCallback(juce::ChangeBroadcaster*) override;
 
@@ -118,3 +119,4 @@ private:
     std::vector<double> taps_;
 };
 }  // namespace daw::ui
+
