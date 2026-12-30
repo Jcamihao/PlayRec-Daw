@@ -22,6 +22,7 @@ constexpr float kPillH = 26.0f;
 constexpr float kThreeColumnsFrom = 1500.0f;  // abaixo disso: uma coluna, com rolagem
 constexpr float kLine = 1.2f;             // line-height da folha
 constexpr float kDetailLine = 1.4f;       // line-height da linha de detalhe
+constexpr float kTitleScale = 0.9f;       // escala-titulo: h1 e títulos de seção (fonts::title já aplica a escala)
 
 enum class Kind { keys, wheel, state };
 enum class Dir { up, down, left, right };
@@ -158,13 +159,38 @@ float pillWidth(const char* key)
     return std::max(26.0f, textWidth(fonts::text(12.0f, 600), key) + 20.0f);  // padding 9 + borda 1, cada lado
 }
 
-float rowHeight(const Row& r)
+// Texto que quebra na largura da coluna de descrição (line-height da folha).
+juce::TextLayout wrapped(const char* s, float px, int weight, juce::Colour c, float width, float lineH)
 {
-    float desc = kLine * 14.0f;
-    if (r.detail[0] != '\0') {
-        desc += 4.0f + kDetailLine * 13.0f;
+    const auto font = fonts::text(px, weight);
+    juce::AttributedString as{str(s)};
+    as.setFont(font);
+    as.setColour(c);
+    as.setLineSpacing(std::max(0.0f, lineH - font.getHeight()));
+    juce::TextLayout layout;
+    layout.createLayout(as, width);
+    return layout;
+}
+
+float detailHeight(const char* detail, float dw)
+{
+    if (detail[0] == '\0') {
+        return 0.0f;
     }
-    return std::max(kRowMin, 13.0f + std::max(kPillH, desc));  // borda 1 + padding 6 em cima e embaixo
+    return wrapped(detail, 13.0f, 400, juce::Colours::white, dw, kDetailLine * 13.0f).getHeight();
+}
+
+// Altura da descrição (título + detalhe quebrado) numa coluna de largura dw.
+float descHeight(const char* detail, float dw)
+{
+    const float title = kLine * 14.0f;
+    return detail[0] == '\0' ? title : title + 4.0f + detailHeight(detail, dw);
+}
+
+float rowHeight(const Row& r, float w)
+{
+    const float dw = w - kKeysWidth - kRowGap;
+    return std::max(kRowMin, 13.0f + std::max(kPillH, descHeight(r.detail, dw)));  // borda 1 + padding 6 em cima e embaixo
 }
 
 void drawRow(juce::Graphics* g, const Row& r, float x, float y, float w, float h)
@@ -188,12 +214,11 @@ void drawRow(juce::Graphics* g, const Row& r, float x, float y, float w, float h
     }
     const float dx = x + kKeysWidth + kRowGap;
     const float dw = w - kKeysWidth - kRowGap;
-    const float descH = kLine * 14.0f + (r.detail[0] != '\0' ? 4.0f + kDetailLine * 13.0f : 0.0f);
+    const float descH = descHeight(r.detail, dw);
     const float dy = top + (contentH - descH) / 2.0f;
     text(g, r.title, fonts::text(14.0f, 600), token("texto"), {dx, dy, dw, kLine * 14.0f}, juce::Justification::centredLeft);
-    if (r.detail[0] != '\0') {
-        text(g, r.detail, fonts::text(13.0f, 400), token("texto-apoio"), {dx, dy + kLine * 14.0f + 4.0f, dw, kDetailLine * 13.0f},
-             juce::Justification::centredLeft);
+    if (r.detail[0] != '\0' && g != nullptr) {
+        wrapped(r.detail, 13.0f, 400, token("texto-apoio"), dw, kDetailLine * 13.0f).draw(*g, {dx, dy + kLine * 14.0f + 4.0f, dw, descH});
     }
 }
 
@@ -224,9 +249,9 @@ void drawWheel(juce::Graphics* g, const Wheel& wh, float x, float y, float w)
 // Linha da tabela W e H: duas teclas (24 px) e a etiqueta "Teclas", depois o texto.
 constexpr float kStateMinH = 56.0f;
 
-float stateHeight()
+float stateHeight(const State& s, float w)
 {
-    return std::max(kStateMinH, 1.0f + kLine * 14.0f + 4.0f + kDetailLine * 13.0f);
+    return std::max(kStateMinH, 1.0f + descHeight(s.detail, w - 168.0f));
 }
 
 void drawState(juce::Graphics* g, const State& s, float x, float y, float w, float h)
@@ -266,23 +291,24 @@ void drawState(juce::Graphics* g, const State& s, float x, float y, float w, flo
          juce::Justification::centred);
     const float dx = x + 150.0f + 18.0f;
     const float dw = w - 168.0f;
-    const float descH = kLine * 14.0f + 4.0f + kDetailLine * 13.0f;
+    const float descH = descHeight(s.detail, dw);
     const float dy = y + 1.0f + ((h - 1.0f) - descH) / 2.0f;
     text(g, s.title, fonts::text(14.0f, 600), token("texto"), {dx, dy, dw, kLine * 14.0f}, juce::Justification::centredLeft);
-    text(g, s.detail, fonts::text(13.0f, 400), token("texto-apoio"), {dx, dy + kLine * 14.0f + 4.0f, dw, kDetailLine * 13.0f},
-         juce::Justification::centredLeft);
+    if (g != nullptr) {
+        wrapped(s.detail, 13.0f, 400, token("texto-apoio"), dw, kDetailLine * 13.0f).draw(*g, {dx, dy + kLine * 14.0f + 4.0f, dw, descH});
+    }
 }
 
 // Conteúdo de uma seção, sem o padding: título, espaço e linhas. Com g nulo só mede.
 float sectionBody(juce::Graphics* g, const Section& s, float x, float y, float w)
 {
     float cy = y;
-    text(g, s.title, fonts::title(20.0f), token("texto"), {x, cy, w, kLine * 20.0f}, juce::Justification::centredLeft);
-    cy += kLine * 20.0f + kTitleGap;
+    text(g, s.title, fonts::title(20.0f), token("texto"), {x, cy, w, kTitleScale * kLine * 20.0f}, juce::Justification::centredLeft);
+    cy += kTitleScale * kLine * 20.0f + kTitleGap;
     switch (s.kind) {
         case Kind::keys:
             for (const auto& row : s.rows) {
-                const float h = rowHeight(row);
+                const float h = rowHeight(row, w);
                 drawRow(g, row, x, cy, w, h);
                 cy += h;
             }
@@ -295,7 +321,7 @@ float sectionBody(juce::Graphics* g, const Section& s, float x, float y, float w
             break;
         case Kind::state:
             for (const auto& st : s.states) {
-                const float h = stateHeight();
+                const float h = stateHeight(st, w);
                 drawState(g, st, x, cy, w, h);
                 cy += h;
             }
@@ -316,8 +342,8 @@ float drawSheet(juce::Graphics* g, float width)
     const bool wide = width >= kThreeColumnsFrom;
     float y = kPad;
 
-    text(g, "Atalhos", fonts::title(48.0f), token("texto"), {kPad, y, contentW, kLine * 48.0f}, juce::Justification::centredLeft);
-    y += kLine * 48.0f + 20.0f;
+    text(g, "Atalhos", fonts::title(48.0f), token("texto"), {kPad, y, contentW, kTitleScale * kLine * 48.0f}, juce::Justification::centredLeft);
+    y += kTitleScale * kLine * 48.0f + 20.0f;
     const std::array<const char*, 4> stripes{"faixa-1", "faixa-2", "gravacao", "faixa-5"};
     for (std::size_t i = 0; i < stripes.size(); ++i) {
         fillRect(g, {kPad, y, contentW, 6.0f}, token(stripes[i]));
