@@ -733,7 +733,7 @@ bool FxView::ampClick(juce::Point<float> p)
     }
     const auto files = siblingModels();
     const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
-    if (irState_ == fx::IrState::loaded && (a.previous.contains(p) || a.next.contains(p))) {
+    if (irState_ != fx::IrState::missing && (a.previous.contains(p) || a.next.contains(p))) {
         if (const int count = files.size(); count > 1) {
             const int step = a.next.contains(p) ? 1 : count - 1;
             setFile(files[(std::max(0, files.indexOf(current)) + step) % count]);
@@ -753,8 +753,10 @@ void FxView::paintAmp(juce::Graphics& g) const
     const bool empty = irState_ == fx::IrState::empty;
     const bool loaded = irState_ == fx::IrState::loaded;
     const bool bad = !empty && !loaded;
-    const auto button = [&g](juce::Rectangle<float> r, const juce::String& text) {
-        g.setColour(token("controle"));
+    const bool missing = irState_ == fx::IrState::missing;
+    const bool invalid = irState_ == fx::IrState::invalid;
+    const auto button = [&g](juce::Rectangle<float> r, const juce::String& text, bool strong = false) {
+        g.setColour(token(strong ? "controle-ativo" : "controle"));
         g.fillRoundedRectangle(r, 2.0f);
         draw::drawText(g, text, r, fonts::text(12.0f, 700), token("texto"), juce::Justification::centred);
     };
@@ -781,10 +783,12 @@ void FxView::paintAmp(juce::Graphics& g) const
         button(a.load, "Lista");
     } else {
         if (bad) {
-            g.setColour(token("aviso"));
+            g.setColour(token(missing ? "aviso" : "gravacao"));
             g.drawRoundedRectangle(a.box.reduced(0.5f), 2.0f, 1.5f);
+            paintFileIcon(g, {a.box.getX() + 9.0f, a.box.getY() + 8.0f});
+        } else {
+            icon(a.box.getX() + 10.0f, a.box.getY() + 10.0f);
         }
-        icon(a.box.getX() + 10.0f, a.box.getY() + 10.0f);
         draw::drawText(g, juce::File{juce::String::fromUTF8(irPath_.c_str())}.getFileName(),
                        a.name.withTrimmedLeft(31.0f).withTrimmedRight(28.0f), fonts::text(13.0f, 700), token("texto"),
                        juce::Justification::centredLeft);
@@ -796,15 +800,15 @@ void FxView::paintAmp(juce::Graphics& g) const
         g.setColour(token("texto"));
         g.strokePath(chevron, juce::PathStrokeType{1.5f});
         const juce::String detail = loaded ? juce::String::fromUTF8(irBrief_.c_str())
-                                           : utf8(irState_ == fx::IrState::missing ? "N\xc3\xa3o encontrado" : "Arquivo inv\xc3\xa1lido");
-        const float textRight = loaded ? a.previous.getX() : a.load.getX();
+                                           : utf8(missing ? "N\xc3\xa3o encontrado" : "N\xc3\xa3o abriu");
+        const float textRight = missing ? a.load.getX() : a.previous.getX();
         draw::drawText(g, detail, {a.box.getX() + 10.0f, a.load.getY(), textRight - a.box.getX() - 14.0f, a.load.getHeight()},
                        fonts::text(11.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
-        if (loaded) {
+        if (!missing) {
             button(a.previous, utf8("\xe2\x80\xb9"));
             button(a.next, utf8("\xe2\x80\xba"));
         }
-        button(a.load, loaded ? "Carregar" : "Procurar");
+        button(a.load, missing ? "Procurar" : "Carregar", bad);
     }
 
     if (loaded) {
@@ -814,8 +818,9 @@ void FxView::paintAmp(juce::Graphics& g) const
         g.fillRect(a.graph);
         const auto title = empty ? utf8("Sem modelo")
                                  : utf8(irState_ == fx::IrState::missing ? "Modelo n\xc3\xa3o encontrado" : "Modelo inv\xc3\xa1lido");
-        const auto body = utf8(empty ? "O som passa limpo. Carregue um .nam ou solte um aqui."
-                                     : "O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
+        const auto body = utf8(empty   ? "O som passa limpo. Carregue um .nam ou solte um aqui."
+                               : invalid ? "O app n\xc3\xa3o conseguiu ler este arquivo. O som passa limpo."
+                                         : "O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
         const auto text = a.graph.reduced(14.0f, 0.0f);
         g.setColour(token("texto"));
         g.setFont(fonts::text(14.0f, 700));

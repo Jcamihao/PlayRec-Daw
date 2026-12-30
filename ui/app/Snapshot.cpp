@@ -165,9 +165,11 @@ std::vector<Shot> shotList()
             shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-automacao-janela", -1, 0, 0, 0, false, i, 0, true});
             shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-automacao-cadeia", -1, 0, 0, 0, false, i, 0, true});
         }
-        if (fx::fxSpecs()[static_cast<std::size_t>(i)].graph == fx::Graph::file) {
+        const auto graph = fx::fxSpecs()[static_cast<std::size_t>(i)].graph;
+        if (graph == fx::Graph::file || graph == fx::Graph::amp) {
             const char* const states[] = {"-ok", "-ausente", "-invalido"};
-            for (int state = 1; state <= 3; ++state) {
+            // no amp o carregado é o próprio -cadeia/-janela (DAW_SNAPSHOT_NAM)
+            for (int state = graph == fx::Graph::amp ? 2 : 1; state <= 3; ++state) {
                 const juce::String suffix{states[state - 1]};
                 shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + suffix + "-cadeia", -1, 0, 0, 0, false, i, state});
                 shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + suffix + "-janela", -1, 0, 0, 0, false, i, state});
@@ -525,7 +527,7 @@ void writeImpulse(const juce::File& file)
     writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
 }
 
-// Leva o gabinete da primeira faixa ao estado pedido. Os estados de erro saem de um desfazer: troca A por B,
+// Leva o gabinete ou o amp da primeira faixa ao estado pedido (no amp, só com a pasta de modelos preenchida). Os estados de erro saem de um desfazer: troca A por B,
 // estraga A no disco e desfaz (o projeto volta a apontar para A).
 void setIrState(Backend& backend, int state, const juce::File& media)
 {
@@ -538,10 +540,15 @@ void setIrState(Backend& backend, int state, const juce::File& media)
         return;
     }
     const auto id = effects.value().front().id;
-    const auto a = media.getChildFile("gab_4x12_fechado.wav");
-    const auto b = media.getChildFile("gab_2x12_aberto.wav");
-    writeImpulse(a);
-    writeImpulse(b);
+    const bool amp = effects.value().front().kind == EffectKind::amp;
+    const auto a = media.getChildFile(amp ? "Modelos/Crunch/crunch_antigo.nam" : "gab_4x12_fechado.wav");
+    const auto b = media.getChildFile(amp ? "Modelos/Crunch/crunch_combo.nam" : "gab_2x12_aberto.wav");
+    if (!amp) {
+        writeImpulse(a);
+        writeImpulse(b);
+    } else if (!a.existsAsFile() || !b.existsAsFile()) {
+        return;  // sem DAW_SNAPSHOT_NAM não há modelo para estragar
+    }
     backend.effects().setIr(id, a.getFullPathName().toStdString());
     if (state == 1) {
         return;
@@ -550,7 +557,7 @@ void setIrState(Backend& backend, int state, const juce::File& media)
     if (state == 2) {
         a.deleteFile();
     } else {
-        a.replaceWithText("isto nao e um wav");
+        a.replaceWithText("isto nao e um arquivo valido");
     }
     backend.history().undo();
 }

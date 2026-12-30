@@ -33,7 +33,7 @@ constexpr int kKnobTop = 345, kKnobW = 103, kKnobH = 106;
 
 // Botões dentro da caixa do modelo, da direita para a esquerda.
 struct BoxButtons {
-    juce::Rectangle<float> previous, next, action, remove;  // action: "Carregar .nam", "Carregar" ou "Procurar"
+    juce::Rectangle<float> previous, next, action, remove;  // action: "Carregar .nam" ou "Procurar"
 };
 
 BoxButtons boxButtons(fx::IrState state)
@@ -45,12 +45,13 @@ BoxButtons boxButtons(fx::IrState state)
         b.remove = {right - 88.0f, y, 88.0f, 26.0f};
         right -= 88.0f + 11.0f;
     }
-    if (state != fx::IrState::loaded) {
-        const float width = state == fx::IrState::empty ? 110.0f : 84.0f;
+    const bool arrows = state == fx::IrState::loaded || state == fx::IrState::invalid;
+    if (!arrows) {
+        const float width = state == fx::IrState::empty ? 110.0f : 73.0f;
         b.action = {right - width, y, width, 26.0f};
         right -= width + 11.0f;
     }
-    if (state == fx::IrState::loaded) {
+    if (arrows) {
         b.next = {right - 26.0f, y, 26.0f, 26.0f};
         b.previous = {b.next.getX() - 11.0f - 26.0f, y, 26.0f, 26.0f};
     }
@@ -293,8 +294,8 @@ void AmpWindow::paintModel(juce::Graphics& g) const
                  juce::PathStrokeType{1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded},
                  juce::AffineTransform::translation(kBox.getX() + 13.0f, kBox.getCentreY() - 7.0f));
 
-    const auto button = [&g](juce::Rectangle<float> r, const juce::String& text) {
-        g.setColour(token("controle"));
+    const auto button = [&g](juce::Rectangle<float> r, const juce::String& text, bool strong = false) {
+        g.setColour(token(strong ? "controle-ativo" : "controle"));
         g.fillRoundedRectangle(r, 1.0f);
         draw::drawText(g, text, r, fonts::text(12.0f, 600), token("texto"), juce::Justification::centred);
     };
@@ -306,7 +307,7 @@ void AmpWindow::paintModel(juce::Graphics& g) const
         return;
     }
     const juce::File file{utf8(irPath_)};
-    const float width = (loaded ? buttons.previous : buttons.action).getX() - x - 11.0f;
+    const float width = (missing ? buttons.action : buttons.previous).getX() - x - 11.0f;
     draw::drawText(g, file.getFileName(), {x, kBox.getY() + 7.0f, width, 17.0f}, fonts::text(14.0f, 600), token("texto"),
                    juce::Justification::centredLeft);
     const juce::String detail = loaded ? utf8(irDetail_)
@@ -322,7 +323,7 @@ void AmpWindow::paintModel(juce::Graphics& g) const
     draw::drawText(g, "Remover", buttons.remove.withTrimmedLeft(27.0f), fonts::text(12.0f, 600), token("texto"),
                    juce::Justification::centredLeft);
     for (const bool forward : {false, true}) {
-        if (!loaded) {
+        if (missing) {
             break;
         }
         const auto r = forward ? buttons.next : buttons.previous;
@@ -335,8 +336,8 @@ void AmpWindow::paintModel(juce::Graphics& g) const
         g.setColour(token("texto"));
         g.strokePath(chevron, juce::PathStrokeType{1.7f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
     }
-    if (!loaded) {
-        button(buttons.action, missing ? "Procurar" : "Carregar");
+    if (missing) {
+        button(buttons.action, "Procurar", true);
     }
 }
 
@@ -423,7 +424,9 @@ void AmpWindow::paint(juce::Graphics& g)
         const auto title = utf8(empty ? "Sem modelo"
                                       : irState_ == fx::IrState::missing ? "Modelo n\xc3\xa3o encontrado" : "Modelo inv\xc3\xa1lido");
         const auto body = utf8(empty ? "O som passa limpo. Carregue um .nam ou escolha da lista."
-                                     : "O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
+                               : irState_ == fx::IrState::invalid
+                                   ? "O app n\xc3\xa3o conseguiu ler este arquivo. O som passa limpo."
+                                   : "O som passa limpo. Os ajustes est\xc3\xa3o guardados.");
         draw::drawText(g, title, kResponse.withTrimmedTop(84.0f).withHeight(20.0f), fonts::text(14.0f, 600), token("texto"),
                        juce::Justification::centred);
         g.setColour(token("texto-apoio"));

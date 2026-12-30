@@ -81,6 +81,10 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - O `.nam` não traz o nome do tamanho. "Standard" (canais 16 e 8) e "Lite" (12 e 6) saem da forma da WaveNet, pelos tamanhos fixos do treinador oficial (conhecimento sobre o treinador, não conferido no código dele). Qualquer outra forma não mostra nada.
 - Janela: "Só o amp. Rede Standard, 48 kHz."; peça: "Só o amp, Standard".
 
+## A5: estados ausente e inválido no snapshot
+
+- Cenas `fx-amp-ausente-{cadeia,janela}` e `fx-amp-invalido-{cadeia,janela}` (só com `DAW_SNAPSHOT_NAM`), comparadas com o mockup; ícone, borda, botões e textos ajustados.
+
 ## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.
