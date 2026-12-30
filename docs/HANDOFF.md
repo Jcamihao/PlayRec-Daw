@@ -42,6 +42,13 @@
 - Não verificado: clique, arrasto e digitação no EQ 8 no app aberto (sem mouse); comparação pixel a pixel (a referência é só o espectro da folha); `Ef8Minima` (1024x600) não renderizado; o som (proibido).
 - Próximo: S07b (eq8 tipo, inclinação e liga por banda).
 
+## feat/telas-efeitos: S20 ordem, lógica do arrasto feita (2026-12-30)
+
+- Feito: `ui/chain/ChainOrder.{h,cpp}` (sem JUCE): `chainorder::dropIndex` recebe as larguras das peças, o espaço entre elas, a origem, o índice da peça arrastada e o centro x do arrasto; devolve o índice de destino (quantas outras peças têm centro à esquerda). Igual à origem = nada muda; -1 = entrada inválida. Teste em `tests/chain_order_test.cpp`, incluído no CMake.
+- Verificado: teste standalone verde; os demais `tests/*.cpp` verdes; build Windows EXIT=0.
+- Não verificado: nada visual (esta fatia não muda tela). Ainda não ligado à cadeia: quem usa é a S21.
+- Próximo: S21 (ordem na cadeia, arrasto pelo cabeçalho da peça).
+
 ## feat/telas-efeitos: S18 gabinete IR, arquivo e estados feita (2026-12-30)
 
 - Feito: `Graph::file` (valor novo do enum) e `irStateOf` (vazio, carregado, ausente, inválido) em `ui/fx/FxModel.h`; o Gabinete IR usa `Graph::file`. `FxView` ganha a área do arquivo: na peça (236x195, no lugar do desenho) e na janela (702x204, acima dos botões). Botão de escolher por `juce::FileChooser` (só `*.wav`, começa na pasta do arquivo atual); arrastar `.wav` para a peça ou a janela (`FileDragAndDropTarget`); `setIr` com um passo de desfazer; erro do motor vai para a barra de status. `refresh()` lê `ir()` a cada 30 Hz.
