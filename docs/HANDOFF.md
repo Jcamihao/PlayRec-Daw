@@ -6,7 +6,7 @@
 
 Fases 1 e 2 das telas (casca e timeline) e a entrada por faixa com nível/pico estão na `develop`. Executável: `C:\Users\johnm\dev\myDAW\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`. Compilar com `C:\Users\johnm\build-feat.bat` (um app aberto trava o link).
 
-Próximo: fase 3 das telas, mixer. Decisão aberta do dono: rótulo "Sem ent." ou "Padrão" para faixa sem entrada escolhida (grava da entrada padrão).
+A fase 3 das telas (mixer) está na branch `feat/telas-mixer`, revisada e enviada ao remoto, ainda SEM merge: falta o dono conferir e aprovar (seção 9). O executável certo é o `PlayRecDAW.exe`; o `PlayRec DAW.exe` na mesma pasta é um artefato antigo.
 
 ## Requisitos do dono para as telas (2026-12-29)
 
@@ -29,10 +29,8 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/telas-mixer` (tipo feat, base `develop`). Enviada ao remoto (origin) com push, SEM merge. Pendente de decisão do dono antes de mergear.
+- Branch atual: `feat/telas-mixer` (tipo feat, base `develop`). Enviada ao remoto (origin), SEM merge. Aguarda o dono.
 - `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
-- O dono testou o app e aprovou: criar faixas, fader/pan com desfazer, renomear, agrupar, arrastar clipe, gravar e tocar.
-- Próximo: fase 3 das telas (mixer). Base: `develop`.
 
 ## 3. Stack
 
@@ -100,14 +98,24 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 ### Telas, fase 3: mixer (branch `feat/telas-mixer`, 2026-12-29)
 
-- Commits: f25615f (ganho do master lido e com undo de arrasto), 7b88f1d (LevelMeter e Tint movidos para ui/widgets), bcd21cf (mixer no painel inferior: aba, master, tela cheia).
-- Build Release Windows: verde. Syntax check WSL dos arquivos alterados: verde.
-- Snapshot: 58 PNGs em C:\Users\johnm\dev\daw-test\snap-mixer (painel-fechado, mixer-solo, mixer-tela-cheia, timeline-*).
-- Comparado com mockup (renderizado via shim, porta 8732 com servidor estático do próprio repo; a 8731 é de outro processo, não mexer): painel inferior de Main e tela cheia de MixerTela. Estrutura, geometria e cores batem. Diferenças só de dado (plugins, níveis).
-- Achado: projeto novo nasce com master em 0,6376 (-3 dB, gravado explicitamente pelo motor no XML). A tela mostra o valor real do motor. Se o dono quiser 0 dB de início, é ajuste no criar projeto (setMasterGain 0). Não mudei.
-- NÃO verificado: smoke de clique no botão Painel inferior no app. A tentativa de captura falhou (janela do app não foi achada) e capturou a área de trabalho do dono por engano. Nada foi gravado no repositório por isso. Refazer com janela localizada.
-- NÃO verificado: rodar o app com áudio real, e a comparação de temas marinho/realeza/royal e estados vazio/grupo.
-- Limite do shim: Google Fonts sem internet, tipografia diferente do mockup.
+Código em `ui/mixer/` (`BottomPanel`: abas e painel inferior; `MixerView`, `MixerStrips`, `MixerMaster`: mixer do painel, segundo `Mixer.dc.html`; `MixerTela.cpp`: tela cheia, segundo `Canais.dc.html`/`MixerTela`). Plano: `docs/superpowers/plans/2026-12-29-telas-mixer.md`.
+
+A tela cheia abre com um clique na aba "Mixer" já ativa (o design não mostra como abrir; é decisão aberta). Fecha com novo clique na aba, Timeline, Session, botão do painel inferior ou o chevron.
+
+Commits: f25615f, 7b88f1d, bcd21cf (implementação) e 0549251, 0285281 (revisão).
+
+A revisão corrigiu: tela cheia diferente do design e sem caminho para abrir; medidores da timeline zerados porque o mixer lia antes (`TracktionLevels` agora guarda a leitura por 40 ms); fader e pan com atraso de até 100 ms; Del, F2 e Ctrl+G agindo na timeline escondida; "1 faixas"; arco de pan em faixa muda; "-100" cortado na escala.
+
+Verificado em 2026-12-29:
+
+- Build Release Windows verde e console sem regressão (criar faixa, `level ls`, master, desfazer, refazer, salvar).
+- Snapshots em `C:\Users\johnm\dev\daw-test\snap-mixer-rev` (painel, tela cheia, grupo aberto e recolhido, solo, vazio, 4 temas, 1024x600 a 3840x2160), comparados com o mockup. Diferenças só de dados e de fonte (o shim não tem Google Fonts).
+- No app aberto, por mensagens dirigidas à janela do próprio processo e UI Automation: botão do painel, chevron, aba Mixer para tela cheia, voltar pela Timeline, mudo, solo, arrasto de pan, fader e master (cada arrasto volta com um único desfazer) e faixas removidas por desfazer com o mixer aberto, sem travamento.
+- `ui/mixer`, `ui/widgets`, `ui/shell` e `ui/transport` sem Tracktion e sem cor literal.
+
+**Não verificado:** medidores, nível e pico com áudio real (inclusive o clique no pico); mouse real; escala do Windows de 125% a 200%; remover faixa pelo menu com o mixer aberto.
+
+**Limites conhecidos:** inserts de plugin são cortados quando não cabem (sem rolagem); não há renomear nem selecionar faixa pelo mixer; o "+" de plugin está inativo; grupo não tem medidor. Projeto novo nasce com master em -3 dB (valor gravado pelo motor; não alterado).
 
 ### Telas, fase 2: timeline (branch `feat/telas-timeline`, 2026-12-29)
 
@@ -191,9 +199,9 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 
 ## 7. O que falta
 
-1. Dono conferir a timeline com mouse e teclado; depois, merge de `feat/telas-timeline` em `develop`.
+1. Dono conferir o mixer e responder as decisões da seção 9; depois, merge de `feat/telas-mixer` em `develop`.
 2. Testar o que falta do roteiro (ver "NÃO verificado"); pode ser junto com as telas.
-3. Telas fases 3 a 7 (mixer, session view, takes, piano roll/plugins, navegador) e testes automatizados.
+3. Telas fases 4 a 7 (session view, takes, piano roll/plugins, navegador) e testes automatizados.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
 
 ## 8. Desafios e riscos
@@ -208,8 +216,9 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 
 ## 9. Decisões abertas do dono
 
-- Entrada de faixa sem escolha: a tela mostra "Sem ent.", como no design, mas o motor grava da entrada padrão ao armar; o menu chama essa opção de "Padrão" (o design usa "Nenhuma"). Escolher entre mudar o rótulo para "Padrão" ou criar o estado "sem entrada" no motor.
-- Aprovar o merge da fase 2 em `develop`.
+- Mixer em tela cheia: abrir pelo clique na aba "Mixer" já ativa (como está) ou outro controle.
+- Volume inicial do master: manter -3 dB (padrão do motor) ou começar em 0 dB.
+- Aprovar o merge de `feat/telas-mixer` em `develop`.
 
 - Licença LGPL do SoundTouch: manter (ligado hoje, estático) ou tirar (clipes de áudio em slot deixam de seguir o andamento).
 - Quais features de `docs/referencias/features.md` entram em fases futuras.
