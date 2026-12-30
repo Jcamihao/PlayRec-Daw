@@ -308,7 +308,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     // altura pelo conteúdo (design FolhaTamanhos): até 55 px, uma linha; 56 a 75, duas; 76 ou mais, três
     const bool compact = row.mode == 0 || (!group && row.mode == 1 && height < 56.0f);  // recolhida: tudo numa linha
     const bool expanded = row.mode == 2;  // expandida: entrada e automação em linhas próprias
-    const bool modern = !group && row.mode == 1 && !compact;  // faixa normal: cabeçalho do design Faixas
+    const bool modern = !group && !compact;  // faixa normal e expandida: cabeçalho do design Faixas
     const float shift = row.child ? kSpine : 0.0f;
     const auto text = token("texto");
     const auto apoio = token("texto-apoio");
@@ -376,10 +376,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     }
     if (!compact) {
         if (row.icon) {
-            // expandida: ícone de 40 px no meio do bloco; demais alturas, 14 px
-            const juce::Rectangle<float> glyph = expanded
-                ? juce::Rectangle<float>{shift + kColourW * 0.5f - 20.0f, stackY + upper + 6.0f, 40.0f, 40.0f}
-                : juce::Rectangle<float>{shift + (kColourW - 14.0f) * 0.5f, stackY + upper + 5.0f, 14.0f, 14.0f};
+            const juce::Rectangle<float> glyph{shift + (kColourW - 14.0f) * 0.5f, stackY + upper + 5.0f, 14.0f, 14.0f};
             drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
             hits_.push_back({glyph, Act::icon, row.id, 0});
         } else {
@@ -543,17 +540,6 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         // automação sem backend: só a aparência dos campos, sem ação
         const float x0 = 38.0f + shift;
         if (expanded) {
-            if (!group) {
-                const float canal = row.kind == TrackKind::midi ? 70.0f : 0.0f;
-                drawText(g, "Entrada", {x0, top + 56.0f, 62.0f, 22.0f}, fonts::text(11.0f, 400), apoio,
-                         juce::Justification::centredLeft);
-                const juce::Rectangle<float> entry{x0 + 66.0f, top + 56.0f, right - x0 - 66.0f - canal, 22.0f};
-                field(entry, row.hasInput ? row.input : juce::String::fromUTF8("Padrão"), row.hasInput ? text : apoio);
-                hits_.push_back({entry, Act::input, row.id, 0});
-                if (canal > 0.0f) {
-                    field({right - 66.0f, top + 56.0f, 66.0f, 22.0f}, "Todos", text);  // sem porta de canal MIDI
-                }
-            }
             const auto caption = [&](float y, const char* label) {
                 drawText(g, juce::String::fromUTF8(label), {x0, y, 62.0f, 22.0f}, fonts::text(11.0f, 400), apoio,
                          juce::Justification::centredLeft);
@@ -657,8 +643,14 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     drawText(g, row.name, {shift + 26.0f, top + 9.0f, blockW - 31.0f, 20.0f}, fonts::text(13.0f, 700), ink,
              juce::Justification::centredLeft);
     // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
-    const float rowB = lines == 3 ? top + 75.0f : top + height - 26.0f;
-    if (row.icon) {
+    const bool expanded = row.mode == 2;
+    const float rowB = expanded ? top + height - 27.0f : lines == 3 ? top + 75.0f : top + height - 26.0f;
+    if (row.icon && expanded) {
+        // expandida: ícone de 40 px no meio do bloco (design FolhaIcoFaixa)
+        const juce::Rectangle<float> glyph{shift + 9.0f, std::floor((top + 29.0f + rowB - 40.0f) * 0.5f), 40.0f, 40.0f};
+        drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
+        hits_.push_back({glyph, Act::icon, row.id, 0});
+    } else if (row.icon) {
         // compacta e normal: ícone de 20 px embaixo do nome (design FolhaIcoFaixa)
         const juce::Rectangle<float> glyph{shift + 9.0f, rowB - 1.0f, 20.0f, 20.0f};
         drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);

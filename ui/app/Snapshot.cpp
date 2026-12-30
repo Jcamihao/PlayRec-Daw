@@ -468,7 +468,7 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
             backend.tracks().setColour(track.id, value);
             // ícones: só nas cenas de ícone e na base (faixas com nome de instrumento do catálogo)
             std::optional<std::string> icon;
-            if (preview == Preview::iconTrack || preview == Preview::none) {
+            if (preview == Preview::iconTrack || preview == Preview::none || preview == Preview::heights) {
                 if (track.name == "Bateria") {
                     icon = "bateria";
                 } else if (track.name == "Baixo") {
