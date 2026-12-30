@@ -158,13 +158,13 @@ As posições são em tempos e acompanham mudanças de andamento. Os pontos são
 
 ### ASIO (opcional, desligado por padrão)
 
-O SDK ASIO da Steinberg não está no repositório: a licença exige aceite (cadastro e termo do SDK), e o dono ainda não decidiu aceitar. Para compilar com ASIO, baixar o SDK pela fonte oficial da Steinberg, aceitar a licença por conta própria, e apontar a pasta para fora do repositório:
+O repositório não contém os headers ASIO. O JUCE 8.0.13 os distribui sob GPLv3 em `modules/juce_audio_devices/native/asio/`; copiar essa pasta (com o `LICENSE.txt`) para `common/` dentro de uma pasta fora do repositório e apontar o CMake para ela. O JUCE do projeto continua em 8.0.6.
 
 ```
-cmake -B build -DDAW_ASIO=ON -DDAW_ASIO_SDK_DIR=C:\caminho\ASIOSDK
+cmake -B build -DDAW_ASIO=ON -DDAW_ASIO_SDK_DIR=C:\caminho\asio-sdk
 ```
 
-Sem a opção, o CMake compila sem ASIO e `driver asio` responde que o driver não está disponível. Se o caminho não tiver `iasiodrv.h`, o CMake para com erro.
+Um binário com ASIO só pode ser distribuído nos termos da GPLv3 (ou do acordo proprietário da Steinberg). Sem a opção, o CMake compila sem ASIO e `driver asio` responde que o driver não está disponível.
 
 ## Estrutura
 

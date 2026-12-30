@@ -4,7 +4,9 @@
 
 ## Ponto de retomada imediato
 
-BLOQUEADO (2026-12-30): ASIO sem SDK separado com JUCE 8.0.13 não compila com o Tracktion 3.2 atual. Nada de ASIO foi commitado; o submódulo `third_party/JUCE` continua em 8.0.6 (commit `19edd53`), e o CMake continua com `DAW_ASIO` OFF e `DAW_ASIO_SDK_DIR`.
+RESOLVIDO (2026-12-30): o ASIO compila com o JUCE 8.0.6 do projeto usando só os headers ASIO que o JUCE 8.0.13 distribui (GPLv3), copiados para `C:\Users\johnm\dev\asio-sdk\common`, fora do repositório. Script: `C:\Users\johnm\dev\daw-test\build-asio-on.bat` (saída em `myDAW-asio\build-asio-on`, exit 0, console e app). Não rodado: falta o dono testar com ASIO4ALL. A cópia do JUCE 8.0.13 que sobrou em `asio-sdk\JUCE-8.0.13-nao-usado` pode ser apagada. O registro abaixo é o histórico da tentativa anterior.
+
+Histórico: ASIO sem SDK separado com JUCE 8.0.13 não compila com o Tracktion 3.2 atual. Nada de ASIO foi commitado; o submódulo `third_party/JUCE` continua em 8.0.6 (commit `19edd53`), e o CMake continua com `DAW_ASIO` OFF e `DAW_ASIO_SDK_DIR`.
 
 Verificado: a tag `8.0.13` existe no remoto (commit `7c9d378`) e traz os headers ASIO no próprio JUCE (`modules/juce_audio_devices/native/asio/asio.h` e `iasiodrv.h`, fonte bundled, GPLv3, conforme `CHANGE_LIST.md` e `BREAKING_CHANGES.md`). Com `JUCE_ASIO=1` e sem SDK externo, o JUCE usa esses headers.
 
