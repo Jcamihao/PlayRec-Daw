@@ -69,6 +69,10 @@ int main(int argc, char** argv)
             if (std::string(name) == "lstm.nam") {
                 check(model->detail().find("Rede") == std::string::npos, label + ": sem tamanho fora da WaveNet");
             }
+            const auto curve = model->response({100.0, 1000.0, 8000.0});
+            check(curve.size() == 3 && std::isfinite(curve[0]) && std::isfinite(curve[1]) && std::isfinite(curve[2]) &&
+                      std::abs(curve[1]) < 40.0,
+                  label + ": curva do modelo");
             std::vector<float> block(daw::AmpModel::kMaxBlock);
             double energy = 0.0;
             bool finite = true;

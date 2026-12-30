@@ -419,7 +419,7 @@ void AmpWindow::paint(juce::Graphics& g)
     paintModel(g);
 
     if (irState_ == fx::IrState::loaded) {
-        fxgraph::ampResponse(g, kResponse, valueOf("bass"), valueOf("mid"), valueOf("treble"), on_);
+        fxgraph::ampResponse(g, kResponse, response_, valueOf("bass"), valueOf("mid"), valueOf("treble"), on_);
     } else {
         g.setColour(token("visor"));
         g.fillRect(kResponse);
@@ -456,6 +456,10 @@ void AmpWindow::paint(juce::Graphics& g)
                    automated ? utf8("Bot\xc3\xa3o com losango segue a automa\xc3\xa7\xc3\xa3o. O risco de fora mostra at\xc3\xa9 onde ela vai.")
                              : utf8("Clique num modelo para ouvir. Arraste os bot\xc3\xb5" "es para cima ou para baixo."),
                    {11.0f, 453.0f, 620.0f, 26.0f}, fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
+    if (irState_ == fx::IrState::loaded) {
+        draw::drawText(g, utf8("Fundo: s\xc3\xb3 o modelo. Linha: com os bot\xc3\xb5" "es."), {640.0f, 453.0f, 250.0f, 26.0f},
+                       fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredRight);
+    }
     g.setColour(token("controle-ativo"));
     g.drawRect(bounds, 1.0f);
 }

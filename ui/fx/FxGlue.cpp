@@ -110,7 +110,11 @@ bool FxGlue::refresh()
             irState_ = fx::irStateOf(irPath_, ir.value().loaded, exists);
             irInfoText_.clear();
             response_.clear();
-            if (irState_ == fx::IrState::loaded) {
+            if (irState_ == fx::IrState::loaded && spec_.graph == fx::Graph::amp) {
+                if (const auto curve = backend_.effects().response(effect_, 48000.0, fx::eqFreqs()); curve.ok()) {
+                    response_ = curve.value();
+                }
+            } else if (irState_ == fx::IrState::loaded) {
                 const double rate = ir.value().sampleRate, seconds = ir.value().seconds;
                 irInfoText_ = fx::trimZeros(fx::decimal(rate / 1000.0, 1)) + " kHz, " + fx::format(fx::Unit::ms, seconds * 1000.0);
                 if (const auto curve = backend_.effects().response(effect_, rate, fx::eqFreqs()); curve.ok()) {

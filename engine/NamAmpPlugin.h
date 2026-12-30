@@ -31,6 +31,11 @@ public:
     // Carrega o modelo do caminho salvo se o caminho ou a taxa mudaram. Thread de mensagens.
     void syncModel();
     IrInfo modelInfo() const;
+    // Curva do modelo carregado; vazio sem modelo. Thread de mensagens.
+    std::vector<double> modelResponse(const std::vector<double>& freqs) const
+    {
+        return model_ != nullptr ? model_->response(freqs) : std::vector<double>{};
+    }
     EffectMeter meter() const;
 
     juce::String getName() const override { return "Amp NAM"; }

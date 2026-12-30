@@ -31,6 +31,7 @@ public:
     virtual Result<EffectMeter> meter(Id effect) const = 0;
     // Ganho em dB de um EQ de bandas (bandas ligadas) em cada frequência de freqs (Hz), na taxa sampleRate.
     // No gabinete IR: o ganho do arquivo carregado, sem cortes, volume nem mistura (sampleRate não é usado).
+    // No amp: a curva do próprio modelo, sem os botões, com o meio em 0 dB (sampleRate não é usado).
     virtual Result<std::vector<double>> response(Id effect, double sampleRate, const std::vector<double>& freqs) const = 0;
 };
 }  // namespace daw

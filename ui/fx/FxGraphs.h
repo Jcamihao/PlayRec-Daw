@@ -54,8 +54,10 @@ void ampGate(juce::Graphics& g, juce::Rectangle<float> area, const History& hist
 // Onda do overdrive (0) ou da distortion (1): tracejado é a entrada (seno), cheio é a saída. drive em dB.
 void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double driveDb, bool on, bool card);
 
-// Amp: curva do grave, médio e agudo (botões de 0 a 10) e o medidor de entrada, com o risco do limiar do gate.
-void ampResponse(juce::Graphics& g, juce::Rectangle<float> area, double bass, double mid, double treble, bool on);
+// Amp: a curva do modelo (fundo; dB em frequências logarítmicas de 20 Hz a 20 kHz) e com o grave, médio e agudo
+// (linha; botões de 0 a 10). Embaixo, o medidor de entrada com o risco do limiar do gate.
+void ampResponse(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& model, double bass, double mid,
+                 double treble, bool on);
 void ampInput(juce::Graphics& g, juce::Rectangle<float> area, double inputDb, double gateDb);
 
 // Entra, Reduz, Sai (janela).

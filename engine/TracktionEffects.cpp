@@ -404,6 +404,14 @@ Result<std::vector<double>> TracktionEffects::response(Id id, double sampleRate,
         if (ref.plugin == nullptr) {
             return Error{"efeito não encontrado"};
         }
+        if (auto* amp = dynamic_cast<NamAmpPlugin*>(ref.plugin)) {
+            amp->syncModel();
+            auto db = amp->modelResponse(freqs);
+            if (db.empty()) {
+                return Error{"o amp não tem modelo carregado"};
+            }
+            return db;
+        }
         if (auto* cabinet = dynamic_cast<CabinetPlugin*>(ref.plugin)) {
             cabinet->syncIr();  // o caminho pode ter mudado por undo
             auto db = cabinet->irResponseDb(freqs);

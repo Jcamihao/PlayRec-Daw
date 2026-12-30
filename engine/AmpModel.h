@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace nam {
 class DSP;
@@ -25,6 +26,9 @@ public:
     void process(float* data, int n);
     void reset();
 
+    // Curva do próprio modelo (varredura feita na carga), em dB em cada frequência, com a média de 100 Hz a 5 kHz em 0.
+    std::vector<double> response(const std::vector<double>& freqs) const;
+
     double modelRate() const { return modelRate_; }
     double hostRate() const { return hostRate_; }
     double latencySeconds() const { return bridge_.latencySeconds(); }
@@ -35,10 +39,12 @@ public:
 
 private:
     AmpModel();
+    void measure();
 
     std::unique_ptr<nam::DSP> dsp_;
     RateBridge bridge_;
     std::vector<float> output_;
+    std::vector<double> transfer_;  // potência da resposta por raia da FFT da varredura
     std::string detail_;
     std::string brief_;
     double modelRate_ = 48000.0;

@@ -829,7 +829,7 @@ void FxView::paintAmp(juce::Graphics& g) const
     }
 
     if (loaded) {
-        fxgraph::ampResponse(g, a.graph, valueOf("bass"), valueOf("mid"), valueOf("treble"), on_);
+        fxgraph::ampResponse(g, a.graph, response_, valueOf("bass"), valueOf("mid"), valueOf("treble"), on_);
     } else {
         g.setColour(token("visor"));
         g.fillRect(a.graph);

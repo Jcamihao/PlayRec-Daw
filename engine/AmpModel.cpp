@@ -1,5 +1,7 @@
 #include "engine/AmpModel.h"
 
+#include "core/IrSpectrum.h"
+#include "core/SweepResponse.h"
 #include "NAM/get_dsp.h"
 
 #include <algorithm>
@@ -79,12 +81,46 @@ std::unique_ptr<AmpModel> AmpModel::load(const std::filesystem::path& file, doub
         model->bridge_.init(hostRate, model->modelRate_, kMaxBlock);
         model->output_.assign(static_cast<std::size_t>(model->bridge_.maxInnerBlock()), 0.0f);
         model->dsp_->Reset(model->modelRate_, model->bridge_.maxInnerBlock());
+        model->measure();
         describe(data, model->modelRate_, model->detail_, model->brief_);
         return model;
     } catch (const std::exception& e) {
         error = "modelo NAM inválido: " + utf8Of(file) + " (" + e.what() + ")";
         return nullptr;
     }
+}
+
+// Só na carga, fora da thread de áudio: passa a varredura pela rede na taxa dela e a zera de volta.
+void AmpModel::measure()
+{
+    const auto sweep = makeSweep(modelRate_);
+    auto in = sweep;
+    in.resize(kSweepFft, 0.0f);
+    std::vector<float> out(kSweepFft, 0.0f);
+    const int block = bridge_.maxInnerBlock();
+    for (std::size_t done = 0; done < kSweepFft; done += static_cast<std::size_t>(block)) {
+        const int n = static_cast<int>(std::min(static_cast<std::size_t>(block), kSweepFft - done));
+        float* input[1] = {in.data() + done};
+        float* output[1] = {out.data() + done};
+        dsp_->process(input, output, n);
+    }
+    transfer_ = transferPower(sweep, out);
+    dsp_->Reset(modelRate_, block);
+}
+
+std::vector<double> AmpModel::response(const std::vector<double>& freqs) const
+{
+    const double binHz = modelRate_ / static_cast<double>(kSweepFft);
+    static const std::vector<double> middle{100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 5000.0};
+    double mean = 0.0;
+    for (const double db : irBandDb(transfer_, binHz, middle)) {
+        mean += db / static_cast<double>(middle.size());
+    }
+    auto out = irBandDb(transfer_, binHz, freqs);
+    for (double& db : out) {
+        db -= mean;
+    }
+    return out;
 }
 
 void AmpModel::process(float* data, int n)

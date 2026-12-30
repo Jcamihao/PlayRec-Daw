@@ -538,41 +538,60 @@ void ampGate(juce::Graphics& g, juce::Rectangle<float> area, const History& hist
           foot.withTrimmedLeft(118.0f), "texto-apoio", juce::Justification::centredLeft);
 }
 
-void ampResponse(juce::Graphics& g, juce::Rectangle<float> area, double bass, double mid, double treble, bool on)
+void ampResponse(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& model, double bass, double mid,
+                 double treble, bool on)
 {
     g.setColour(token("visor"));
     g.fillRect(area);
-    label(g, "Resposta", {area.getX() + 9.0f, area.getY() + 4.0f, 120.0f, 18.0f}, "texto-apoio",
+    label(g, "Resposta", {area.getX() + 9.0f, area.getY() + 7.0f, 120.0f, 18.0f}, "texto-apoio",
           juce::Justification::centredLeft);
-    const auto plot = area.withTrimmedTop(26.0f);
+    const bool large = area.getHeight() > 140.0f;  // a janela tem os nomes das frequências embaixo
+    const auto plot = area.withTrimmedTop(32.0f).withTrimmedBottom(large ? 24.0f : 0.0f);
     const auto x = [&](double hz) {
         return plot.getX() + static_cast<float>(std::log(hz / 20.0) / std::log(1000.0)) * plot.getWidth();
     };
-    const auto y = [&](double db) { return plot.getCentreY() - static_cast<float>(db / 18.0) * plot.getHeight() * 0.5f; };
+    const auto y = [&](double db) {
+        return plot.getCentreY() - static_cast<float>(std::clamp(db, -18.0, 18.0) / 18.0) * plot.getHeight() * 0.5f;
+    };
     g.setColour(token("grade-forte"));
     for (const double hz : {100.0, 1000.0, 10000.0}) {
         g.fillRect(x(hz), plot.getY(), 1.0f, plot.getHeight());
     }
     g.fillRect(plot.getX(), y(6.0), plot.getWidth(), 1.0f);
     g.fillRect(plot.getX(), y(-6.0), plot.getWidth(), 1.0f);
-    const auto tone = ampTone(bass, mid, treble);
-    const std::vector<BandSettings> bands{tone.begin(), tone.end()};
-    juce::Path line;
-    for (int i = 0; i <= 120; ++i) {
-        const double hz = 20.0 * std::pow(1000.0, i / 120.0);
-        const juce::Point<float> p{x(hz), y(std::clamp(responseDb(bands, 48000.0, hz), -18.0, 18.0))};
-        if (i == 0) {
-            line.startNewSubPath(p);
-        } else {
-            line.lineTo(p);
+    if (large) {
+        const auto foot = area.withTrimmedTop(area.getHeight() - 22.0f);
+        const std::pair<double, const char*> names[] = {{100.0, "100 Hz"}, {1000.0, "1 kHz"}, {10000.0, "10 kHz"}};
+        for (const auto& [hz, name] : names) {
+            label(g, name, {x(hz) - 40.0f, foot.getY(), 80.0f, foot.getHeight()}, "texto-apoio", juce::Justification::centred);
         }
     }
-    juce::Path fill = line;
-    fill.lineTo(plot.getRight(), plot.getBottom());
-    fill.lineTo(plot.getX(), plot.getBottom());
-    fill.closeSubPath();
-    g.setColour(token("controle").withAlpha(0.6f));
-    g.fillPath(fill);
+    const auto tone = ampTone(bass, mid, treble);
+    const std::vector<BandSettings> bands{tone.begin(), tone.end()};
+    juce::Path line, base;
+    const int points = static_cast<int>(model.size());
+    for (int i = 0; i < points; ++i) {
+        const double at = static_cast<double>(i) / static_cast<double>(points - 1);
+        const double hz = 20.0 * std::pow(1000.0, at);
+        const double db = model[static_cast<std::size_t>(i)];
+        const float px = plot.getX() + static_cast<float>(at) * plot.getWidth();
+        const juce::Point<float> raw{px, y(db)}, toned{px, y(db + responseDb(bands, 48000.0, hz))};
+        if (i == 0) {
+            base.startNewSubPath(raw);
+            line.startNewSubPath(toned);
+        } else {
+            base.lineTo(raw);
+            line.lineTo(toned);
+        }
+    }
+    if (points < 2) {
+        return;
+    }
+    base.lineTo(plot.getRight(), plot.getBottom());
+    base.lineTo(plot.getX(), plot.getBottom());
+    base.closeSubPath();
+    g.setColour(token("controle"));
+    g.fillPath(base);
     g.setColour(token(on ? "lampada" : "texto-desabilitado"));
     g.strokePath(line, juce::PathStrokeType{2.0f});
 }

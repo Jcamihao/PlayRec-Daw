@@ -98,6 +98,12 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - O botão desliga o gate no mínimo e religa no limiar de antes (ou -50 dB).
 - Cenas `fx-{amp,gate}-sinal-{cadeia,janela}` usam um sinal de exemplo (`FxGlue::demoSignal`): o snapshot não toca áudio.
 
+## A8: curva do próprio modelo
+
+- Na carga do modelo (nunca na thread de áudio), uma varredura logarítmica de 32768 amostras a -18 dB passa pela rede (`core/SweepResponse.h`); a curva sai por `IEffects::response`, sem porta nova.
+- Média de 100 Hz a 5 kHz em 0 dB: mostra o formato, não o ganho do modelo.
+- Limite: o amp não é linear, então a curva vale para esse nível de teste; harmônicos entram um pouco na conta.
+
 ## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.
