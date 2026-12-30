@@ -11,12 +11,14 @@
 #include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/stems/StemsDialog.h"
 #include "ui/timeline/TimelineBody.h"
 #include "ui/timeline/TimelineDraw.h"
 #include "ui/timeline/TimelinePopups.h"
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <tuple>
 
@@ -129,6 +131,8 @@ TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::mak
     headerW_ = headerPref_;
     edge_ = std::make_unique<HeaderEdge>(*this);
     addAndMakeVisible(*edge_);  // por cima da viewport: é ela que recebe o arrasto
+    stemsBar_ = std::make_unique<ui::StemsBar>(backend_);
+    addAndMakeVisible(*stemsBar_);
 }
 
 TimelineView::~TimelineView()
@@ -690,6 +694,11 @@ void TimelineView::resized()
     const int height = static_cast<int>(std::ceil(bodyHeight()));
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
     edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerW_) - 3, 0, 6, getHeight()});
+    if (stemsBar_ != nullptr) {
+        stemsBar_->setBounds(juce::Rectangle<int>{getWidth() - ui::StemsBar::kWidth - 16,
+                                                  getHeight() - ui::StemsBar::kHeight - 16, ui::StemsBar::kWidth,
+                                                  ui::StemsBar::kHeight});
+    }
 }
 
 void TimelineView::setHeaderWidth(float width, bool persist)
@@ -850,27 +859,66 @@ void TimelineView::chooseFile()
                               if (!file.existsAsFile()) {
                                   return;
                               }
-                              // faixa de destino: a selecionada se for de áudio, senão a primeira de áudio; sem nenhuma, cria uma
-                              Id track = 0;
-                              bool found = false;
+                              // faixa de destino: a selecionada se for de áudio, senão a primeira de áudio
+                              std::optional<Id> track;
                               for (const auto& row : rows_) {
                                   if (row.type == RowType::track && row.kind == TrackKind::audio &&
-                                      (!found || (selectedRow_ && *selectedRow_ == row.id))) {
+                                      (!track || (selectedRow_ && *selectedRow_ == row.id))) {
                                       track = row.id;
-                                      found = true;
                                   }
                               }
-                              if (!found) {
-                                  if (const auto added = backend_.tracks().add(TrackKind::audio, "\xc3\x81udio 1"); added.ok()) {
-                                      track = added.value();
-                                  }
-                              }
-                              if (const auto clip = backend_.clips().importAudio(track, file.getFullPathName().toStdString(), Beats{0.0});
-                                  !clip.ok()) {
-                                  report(Error{clip.error().message});
-                              }
-                              refresh();
+                              importFile(file, track, 0.0);
                           });
+}
+
+void TimelineView::importFile(const juce::File& file, std::optional<Id> track, double bars)
+{
+    if (!track) {
+        const auto added = backend_.tracks().add(TrackKind::audio, file.getFileNameWithoutExtension().toStdString());
+        if (!added.ok()) {
+            report(Error{added.error().message});
+            return;
+        }
+        track = added.value();
+    }
+    // o caminho é UTF-8: passar std::string direto ao filesystem quebra nomes com acento no Windows
+    const auto utf8 = file.getFullPathName().toStdString();
+    const std::filesystem::path path{std::u8string{utf8.begin(), utf8.end()}};
+    if (const auto clip = backend_.clips().importAudio(*track, path, Beats{bars * kBeatsPerBar}); !clip.ok()) {
+        report(Error{clip.error().message});
+    }
+    refresh();
+}
+
+bool TimelineView::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    return std::any_of(files.begin(), files.end(), [](const juce::String& name) {
+        return juce::File{name}.hasFileExtension("wav;aif;aiff;flac;mp3;ogg");
+    });
+}
+
+void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
+{
+    // posição do mouse: tempo (início do compasso apontado) e faixa sob o cursor
+    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;
+    const double pointed = areaWidth > 0.0f ? (static_cast<float>(x) - headerW_) / areaWidth * draw::kBars : 0.0;
+    const double bars = std::max(0.0, std::floor(pointed));
+    const float inBody = static_cast<float>(y) - draw::kBarH + static_cast<float>(viewport_.getViewPositionY());
+    std::optional<Id> target;
+    float top = 0.0f;
+    for (const auto& row : rows_) {
+        if (inBody >= top && inBody < top + row.shown && row.type == RowType::track && row.kind == TrackKind::audio) {
+            target = row.id;
+        }
+        top += row.shown;
+    }
+    for (const auto& name : files) {
+        const juce::File dropped{name};
+        if (dropped.hasFileExtension("wav;aif;aiff;flac;mp3;ogg")) {
+            importFile(dropped, target, bars);
+            target.reset();  // os demais vão cada um para uma faixa nova
+        }
+    }
 }
 
 void TimelineView::toggleGroupCollapsed(Id group)
@@ -1186,6 +1234,13 @@ void TimelineView::openOverlay(Overlay kind, Id target)
                              report(backend_.clips().setColour(clip, std::nullopt));
                              refresh();
                          }});
+        const bool isAudio = std::any_of(rows_.begin(), rows_.end(), [clip](const RowPaint& row) {
+            return row.type == RowType::track && row.kind == TrackKind::audio
+                   && std::any_of(row.clips.begin(), row.clips.end(), [clip](const ClipPaint& c) { return c.id == clip; });
+        });
+        if (isAudio) {
+            items.push_back({"Separar Stems", "", true, false, [this, clip] { openStemsDialog(clip); }});
+        }
         items.push_back({"Apagar clipe", "Del", true, false, [this, clip] { removeClip(clip); }});
         auto menu = std::make_unique<MenuPanel>(std::move(items));
         auto* raw = menu.get();
@@ -1214,6 +1269,23 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         });
     };
     showOverlay(std::move(menu), {x, rowY + dy});
+}
+
+void TimelineView::openStemsDialog(Id clip)
+{
+    auto dialog = std::make_unique<ui::StemsDialog>(backend_, clip);
+    auto* raw = dialog.get();
+    dialog->setSize(320, dialog->getHeight());
+    juce::Component::SafePointer<juce::Component> safe{raw};
+    juce::Component::SafePointer<TimelineView> self{this};
+    dialog->onDone = [self, safe] {
+        juce::MessageManager::callAsync([self, safe] {
+            if (self != nullptr && safe != nullptr) {
+                self->closeOverlay(safe.getComponent());
+            }
+        });
+    };
+    showOverlay(std::move(dialog), {80, 60});
 }
 
 juce::String TimelineView::clipName(Id clip) const

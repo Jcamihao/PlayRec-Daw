@@ -50,6 +50,9 @@ public:
     // Troca o Edit atual; nullptr fecha o projeto.
     void replaceEdit(std::unique_ptr<tracktion::Edit> edit);
 
+    // Sobe a cada troca ou fechamento do projeto: trabalho em segundo plano confere se o Edit é o mesmo.
+    unsigned long long generation() const { return generation_; }
+
     // Toda operação que altera o projeto chama um dos dois.
     void beginChange(tracktion::Edit& edit);  // nova transação de undo + markChanged
     void markChanged() { changed_ = true; }
@@ -81,6 +84,7 @@ private:
     juce::File file_;  // arquivo do projeto aberto (vazio sem projeto)
     juce::File draft_;
     juce::File retired_;
+    unsigned long long generation_ = 0;
     bool changed_ = false;  // o flag do Tracktion é zerado por timer logo após carregar
     unsigned long long changeSerial_ = 0;  // sobe a cada beginChange: withEdit só sincroniza o monitor se houve mudança
     std::vector<IChangeListener*> listeners_;

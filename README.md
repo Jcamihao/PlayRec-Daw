@@ -97,6 +97,22 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `note set <clipe> <nota> <altura> <início> <duração> <velocidade>` | Altera a nota |
 | `note rm <clipe> <nota>` | Apaga a nota |
 | `note ls <clipe>` | Lista as notas |
+| `note quantise <clipe> <grade em batidas> [força 0..1]` | Puxa o início das notas para a grade (1 = semínima, 0.25 = semicolcheia; força 1 cola de vez) |
+| `note transpose <clipe> <semitons>` | Soma semitons; recusa tudo se alguma nota sair de 0..127 |
+| `note scale <clipe> <raiz 0..11> <escala>` | Puxa as notas para a escala mais perto (empate vai para baixo). Escalas: major, minor, harmonic-minor, dorian, mixolydian, pentatonic, minor-pentatonic. A trava visual é da tela |
+| `note humanise <clipe> <variação de tempo> <variação de velocidade> [semente]` | Sorteia desvio de início e de velocidade; mesma semente, mesmo resultado |
+| `step add <faixa> <início> <passos 2..64> [tamanho do passo, padrão 0.25]` | Cria clipe de passos (StepClip) na faixa MIDI; duração = passos x tamanho do passo |
+| `step row <clipe> <linha> <altura>` | Altura da linha (cada linha é um canal do StepClip, 8 por padrão) |
+| `step set <clipe> <linha> <passo> <on|off> [velocidade]` | Liga ou desliga um passo |
+| `step ls <clipe>` | Mostra a grade (# ligado, . desligado) |
+| `sampler add <faixa MIDI>` | Cria um sampler como instrumento da faixa (depois do monitor, antes dos efeitos) |
+| `sampler zone <sampler> <arquivo> <nota baixa> <nota raiz> <nota alta>` | Adiciona zona (arquivo de áudio tocado naquela faixa de notas). Drum rack: baixa = raiz = alta, uma zona por pad. Até 64 zonas |
+| `sampler rm <sampler> <zona>` | Apaga a zona |
+| `sampler ls <sampler>` | Lista as zonas |
+| `stems sep <clipe> [model=roformer_hybrid ou htdemucs_6s] [keep=vocals,drums,...] [mute=on ou off] [gpu=on ou off]` | Separa o clipe de áudio em stems (roda em segundo plano). Cria grupo com uma faixa por stem |
+| `stems status` | Andamento e resultado da separação |
+| `stems cancel` | Cancela a separação em andamento |
+| `stems config [python=<caminho>] [script=<caminho de tools/stems/separar_stems.py>]` | Python e script usados pelo separador |
 | `plugin scan` | Procura plugins VST3 e lista os identificadores |
 | `plugin load <faixa> <identificador>` | Carrega o plugin na faixa e mostra o id |
 | `plugin rm <id>` | Remove o plugin |
@@ -183,7 +199,16 @@ Limites conhecidos:
 - A curva de resposta (`fx resp`) é a do ajuste atual, não considera a suavização.
 - Reverb: usa o algoritmo e os parâmetros do `ReverbPlugin` do motor, em uma classe própria (`engine/DawReverbPlugin.h`, tipo `dawReverb`). O original parava de processar quando um bloco saía quieto, mesmo com eco ainda nos atrasos, e sons de poucos milissegundos perdiam a cauda. A cópia processa sempre.
 
-Testes: `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
+Separação de stems: clique direito no clipe de áudio na timeline, "Separar Stems" (ou o comando `stems sep`). Precisa do Python com as bibliotecas do separador (Windows, Prompt de Comando):
+
+```bat
+python -m pip install --upgrade pip
+python -m pip install torch torchaudio demucs==4.1.0 numpy einops beartype rotary-embedding-torch packaging
+```
+
+GPU, downloads na primeira separação e licença dos pesos: docs/HANDOFF.md, seção Stems. Testes sem torch nem pesos: `python tests/stems/teste_separar_stems.py` e `python tests/console/teste_stems.py <daw_console> <pasta>`; MIDI: `python tests/console/teste_midi.py <daw_console> <pasta>`.
+
+Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
 
 ## Takes e comp
 
@@ -195,6 +220,7 @@ Testes: `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo
 - Durante a gravação, `seek`, `tempo`, `loop`, `track rm`, `in`, `out` e `midiin` recusam. Com loop ligado, `rec` exige o transporte parado.
 - Takes e trechos persistem em `save`/`open`. `track rm` leva os takes (`undo` restaura). `clip mv` e `clip split` mantêm a ligação ao take.
 - `take ls`, `take use`, `take rename` e `take rm` recusam durante a gravação.
+- Ferramentas MIDI (`note quantise|transpose|humanise`): uma operação = um desfazer; testes em `tests/midi_tools_test.cpp`.
 - Takes MIDI guardam cópia das notas. A gravação MIDI não foi testada (o ambiente de teste não tem dispositivo MIDI).
 
 ## Áudio: driver, buffer e latência
