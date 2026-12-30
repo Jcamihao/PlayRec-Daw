@@ -35,7 +35,7 @@ class Component extends DCLogic {
   renderVals() {
     const BARS = 32, v = (n) => 'var(--' + n + ')';
     const rnd = (seed) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
-    const wave = (kind, bars, seed) => {
+    const wave = (kind, bars, seed, de = 0, len = bars, em = 0) => {
       const r = rnd(seed * 977 + 13), n = Math.round(bars * 28), up = [], dn = [];
       for (let i = 0; i <= n; i++) {
         const beat = (i / 7) % 1, bar = i / 28, odd = Math.floor(i / 7) % 2;
@@ -44,13 +44,13 @@ class Component extends DCLogic {
         else if (kind === 'voice') a = Math.max(0.02, Math.sin(bar * Math.PI * 1.02) ** 2 * (0.35 + r() * 0.6) * (bar % 4 > 3.3 ? 0.08 : 1));
         else a = (0.3 + 0.4 * Math.exp(-((i / 14) % 1) * 1.6)) * (0.65 + r() * 0.5);
         a = Math.min(0.97, a) * 47;
-        up.push(i + ' ' + (50 - a).toFixed(1)); dn.unshift(i + ' ' + (50 + a).toFixed(1));
+        const j = Math.round(i - de * 28 + em * 28); if (i >= Math.round(de * 28) && i <= Math.round((de + len) * 28)) { up.push(j + ' ' + (50 - a).toFixed(1)); dn.unshift(j + ' ' + (50 + a).toFixed(1)); }
       }
-      return { box: '0 0 ' + n + ' 100', d: 'M' + up.join('L') + 'L' + dn.join('L') + 'Z' };
+      return { box: '0 0 ' + Math.round(len * 28) + ' 100', d: 'M' + up.join('L') + 'L' + dn.join('L') + 'Z' };
     };
-    const midi = (kind, bars) => {
+    const midi = (kind, bars, de = 0, len = bars, em = 0) => {
       let d = '';
-      const note = (x, y, w) => { d += 'M' + x + ' ' + y + 'h' + w + 'v5h-' + w + 'z'; };
+      const note = (x0, y, w) => { if (x0 < de * 16 || x0 >= (de + len) * 16) return; const x = x0 - de * 16 + em * 16; d += 'M' + x + ' ' + y + 'h' + w + 'v5h-' + w + 'z'; };
       const roots = [70, 52, 34, 60];
       for (let b = 0; b < bars; b++) {
         const root = roots[b % 4], x = b * 16;
@@ -58,7 +58,14 @@ class Component extends DCLogic {
         else if (kind === 'keys') [0, 6, 10].forEach((s) => [0, 14, 26].forEach((o) => note(x + s, root + 12 - o, s === 0 ? 5 : 3)));
         else [0, 14, 26, 40].forEach((o) => note(x, root + 18 - o, 15.4));
       }
-      return { box: '0 0 ' + bars * 16 + ' 100', d };
+      return { box: '0 0 ' + len * 16 + ' 100', d };
+    };
+    // desenho de um clipe a partir das partes: clipe cortado lê do meio da onda, clipe consolidado tem várias partes e linha reta no vão
+    const partesDe = (t, c, i) => (c[5] && c[5].p) ?? [{ a: 0, l: c[1], k: c[2], s: t.n * 10 + i, o: 0, t: c[1] }];
+    const desenha = (t, c, i) => {
+      const u = t.midi ? 16 : 28, ps = partesDe(t, c, i); let d = '', x = 0; const reta = (a, b) => (t.midi || b - a < 0.01 ? '' : 'M' + a * u + ' 49H' + b * u + 'V51H' + a * u + 'Z');
+      ps.forEach((q) => { d += reta(x, q.a) + (t.midi ? midi(q.k, q.t, q.o, q.l, q.a) : wave(q.k, q.t, q.s, q.o, q.l, q.a)).d; x = q.a + q.l; });
+      return { box: '0 0 ' + c[1] * u + ' 100', d: d + reta(x, c[1]) };
     };
     const pos = (db) => (db <= -100 ? 0 : Math.pow(10, (db - 6) / 40) * 100).toFixed(1) + '%';
     const range = (a, b, s) => { const o = []; for (let i = a; i <= b; i += s) o.push(i); return o; };
@@ -71,7 +78,7 @@ class Component extends DCLogic {
       { n: 3, name: 'Teclado', midi: true, c: 3, db: -8, pan: -20, lv: 44, plugs: ['Piano elétrico', 'Chorus'], mon: 'on', clips: [[1, 8, 'keys', 'Teclado A'], [9, 8, 'keys', 'Teclado A', 'sel'], [21, 8, 'keys', 'Teclado B']] },
       { n: 4, name: 'Guitarra', c: 4, db: -9.5, pan: 35, lv: 40, plugs: ['Amplificador'], clips: [[5, 8, 'gtr', 'guitarra_take2', 'prep'], [21, 10, 'gtr', 'guitarra_refrão']] },
       { n: 5, name: 'Pad', midi: true, c: 5, db: -14, pan: 0, lv: 33, plugs: ['Sintetizador'], clips: [[1, 12, 'pad', 'Pad'], [17, 12, 'pad', 'Pad']] },
-      { n: 6, name: 'Voz', c: 6, db: -4, pan: 0, lv: 58, plugs: ['EQ 5', 'Compressor', 'Delay'], clips: [[9, 4.5, 'voice', 'Gravando', 'rec']], arm: true, mon: 'auto' },
+      { n: 6, name: 'Voz', c: 6, db: -4, pan: 0, lv: 58, plugs: ['EQ gráfico', 'Compressor', 'Delay'], clips: [[9, 4.5, 'voice', 'Gravando', 'rec']], arm: true, mon: 'auto' },
       { n: 7, name: 'Coro', c: 7, db: -12, pan: -45, lv: 0, plugs: [], clips: [[21, 8, 'voice', 'coro_refrão']], mute: true }
     ];
     if (['recolhido', 'expandido', 'selecao', 'ouvir', 'minima'].includes(this.props.takes ?? '')) { if (FAIXAS[5]) FAIXAS[5].arm = false; }
@@ -110,20 +117,24 @@ class Component extends DCLogic {
     const mestre = medida('mestre', estado === 'vazio' ? 0 : this.props.modo === 'solo' ? 55 : NIVEL_MESTRE);
     if (this.props.poucas) FAIXAS.length = 4; if (this.props.doismix) FAIXAS.length = 2;
     if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; });
-    (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push({ n: 8 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (8 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true }));
+    const N0 = FAIXAS.length + 1, gravaOn = vivo.grava !== false;
+    (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push(tipo.copia ? { ...tipo.copia, n: N0 + k, nova: true } : { n: N0 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (N0 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true }));
+    if (vivo.edc) FAIXAS.forEach((t) => { if (vivo.edc[t.n]) t.clips = vivo.edc[t.n]; });
     const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };
     FAIXAS.forEach((t) => Object.assign(t, ordena(t.n, t.plugs.concat((vivo.extra ?? {})[t.n] ?? []))));
     // arraste de um efeito: o que está na mão apaga um pouco e um risco mostra onde ele entra
     const mexe = (onde, n, ids, i, tot, min, base, nome) => { const A0 = vivo.arr ?? (this.props.arrfx === 'x' ? { onde: 'cadeia', n: 1, de: 2, gap: 0 } : null), a = A0 && A0.onde === onde && A0.n === n ? A0 : null, muda = a && a.gap !== a.de && a.gap !== a.de + 1, fixo = i < min;
       return { fixo, movel: !fixo, alfa: a && a.de === i ? 0.35 : 1, riscoA: !!muda && a.gap === i, riscoD: !!muda && i === tot - 1 && a.gap === tot, mao: fixo ? 'default' : a ? 'grabbing' : 'grab', pega: fixo || !vivo.pegaFx ? undefined : (e) => vivo.pegaFx(e, { onde, n, ids, de: i, min, base, nome }), tecla: fixo || !vivo.pegaFx ? undefined : (e) => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (e.altKey && d) { e.preventDefault(); vivo.moveFx(n, ids, i + base, Math.max(min + base, Math.min(ids.length - 1, i + base + d))); } } }; };
     if (vivo.fora && !this.guardaRemovidas) for (let i = FAIXAS.length - 1; i >= 0; i--) if (vivo.fora[FAIXAS[i].n]) FAIXAS.splice(i, 1);
+    if (vivo.regF) vivo.regF(FAIXAS);
+    const GID = vivo.gIds ?? [3, 4, 5], GNOME = vivo.gNome ?? 'Harmonia';
     // grupos: '' | aberto | recolhido | menu | selecao | arrasto | arrastofora
     const gp = vivo.grupo ?? this.props.grupos ?? '', temGrupo = gp !== '' && gp !== 'selecao', recolhido = gp === 'recolhido';
     let LINHAS = FAIXAS;
     if (temGrupo) {
-      const doGrupo = (t) => t.n >= 3 && t.n <= 5, irmaos = FAIXAS.filter(doGrupo), filhos = irmaos.map((t, i) => ({ ...t, filho: true, ult: i === irmaos.length - 1 }));
-      const G = { g: true, n: '', name: 'Harmonia', c: CORES.Harmonia ?? 8, db: -2, pan: 0, lv: 56, plugs: [], clips: [], filhos };
-      LINHAS = [...FAIXAS.filter((t) => t.n < 3), G, ...(recolhido ? [] : filhos), ...FAIXAS.filter((t) => t.n > 5)];
+      const doGrupo = (t) => GID.includes(t.n), irmaos = FAIXAS.filter(doGrupo), filhos = irmaos.map((t, i) => ({ ...t, filho: true, ult: i === irmaos.length - 1 }));
+      const G = { g: true, n: '', name: GNOME, c: CORES.Harmonia ?? 8, db: -2, pan: 0, lv: 56, plugs: [], clips: [], filhos };
+      LINHAS = FAIXAS.flatMap((t) => (t.n === GID[0] ? [G, ...(recolhido ? [] : filhos)] : doGrupo(t) ? [] : [t]));
     }
     const ang = (deg) => { const q = (deg - 90) * Math.PI / 180; return (17 + 14 * Math.cos(q)).toFixed(2) + ' ' + (17 + 14 * Math.sin(q)).toFixed(2); };
     const giro = (p) => { const q = (p * 1.35 - 90) * Math.PI / 180; return { panArc: p === 0 ? 'M17 3v0' : 'M17 3A14 14 0 0 ' + (p > 0 ? 1 : 0) + ' ' + ang(p * 1.35), panHand: 'M17 17L' + (17 + 9 * Math.cos(q)).toFixed(2) + ' ' + (17 + 9 * Math.sin(q)).toFixed(2) }; };
@@ -141,12 +152,12 @@ class Component extends DCLogic {
     // ALVO: faixa e clipe que o rodapé, o editor e a cadeia mostram
     // (o protótipo adiciona o próximo efeito da lista a cada clique no +)
     const ALVO = { ...(vivo.clipe ?? { n: Number(this.props.faixa ?? 3), i: Number(this.props.clipe ?? -1) }) }, ALVO_T = FAIXAS.find((x) => x.n === ALVO.n) ?? FAIXAS[0]; ALVO.n = ALVO_T.n;
-    if (ALVO.i < 0) ALVO.i = Math.max(0, ALVO_T.clips.findIndex((c) => c[4] === 'sel')); const ALVO_C = ALVO_T.clips[ALVO.i];
+    if (ALVO.i >= ALVO_T.clips.length) ALVO.i = ALVO_T.clips.length - 1; if (ALVO.i < 0) ALVO.i = Math.max(0, ALVO_T.clips.findIndex((c) => c[4] === 'sel')); const ALVO_C = ALVO_T.clips[ALVO.i];
     LINHAS.forEach((t) => { t.escolheF = t.g ? undefined : () => vivo.poeFaixa && vivo.poeFaixa(t.n, false); t.mo = monitor(t); t.m = medida(t.g ? 'g' : t.n, t.lv, { calado: t.mute || t.tl }); });
     const botoes = (t) => {
       const semArm = semEntrada && !t.midi, arm = t.arm && !semArm;
       return {
-        mBg: t.mute ? v('mute') : v('controle'), mFg: t.mute ? v('mute-texto') : v('texto'), ativo: !t.mute, sOn: false, nBg: t.mute ? v('controle') : v('ligado'), nFg: t.mute ? v('texto-apoio') : v('ligado-texto'), somRot: (t.g ? 'Grupo ' : 'Faixa ' + t.n + ' ') + (t.mute ? 'muda: clique liga o som' : 'com som: clique deixa muda'), fr: pc(reta(t.db ?? 0)), sBg: v('controle'), sFg: v('texto'),
+        qtG: t.filhos ? String(t.filhos.length) : '0', mBg: t.mute ? v('mute') : v('controle'), mFg: t.mute ? v('mute-texto') : v('texto'), ativo: !t.mute, sOn: false, nBg: t.mute ? v('controle') : v('ligado'), nFg: t.mute ? v('texto-apoio') : v('ligado-texto'), somRot: (t.g ? 'Grupo ' : 'Faixa ' + t.n + ' ') + (t.mute ? 'muda: clique liga o som' : 'com som: clique deixa muda'), fr: pc(reta(t.db ?? 0)), sBg: v('controle'), sFg: v('texto'),
         mOn: !!t.mute, rOn: !!arm, rBg: arm ? v('gravacao') : semArm ? v('superficie-2') : v('controle'), rFg: arm ? v('gravacao-texto') : semArm ? v('texto-desabilitado') : v('texto-apoio'), semArm,
         kind: t.tl ? 'Timeline muda' : t.midi ? 'MIDI' : 'Áudio', kindCor: t.tl ? v('aviso') : v('texto-apoio'), color: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').bg, corInk: t.mute ? v('texto-inverso') : tinta(t.c, 'faixa').ink, luz: t.clipou ? v('medidor-pico') : 'transparent', med: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').med, fio: t.mute ? v('faixa-muda') : tinta(t.c, 'faixa').fio, eGrupo: !!t.g, eFaixa: !t.g, icon: t.g ? 'M1.5 2h5l1.5 2h6.5v7h-13z' : t.midi ? 'M2 2h5M8 6h6M3 10h6' : 'M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0'
       };
@@ -154,8 +165,8 @@ class Component extends DCLogic {
 
 
     const t = FAIXAS.find((x) => x.n === Number(this.props.nfaixa ?? 1)) ?? FAIXAS[0], cc = tinta(t.c, 'faixa'), L = [...t.plugs, ...(ausente && t.n === 3 ? ['Reverb de mola'] : [])], OFF0 = String(this.props.desl ?? '').split(',');
-    return { n: t.n, nome: t.name, cor: cc.bg, tinta: cc.ink, fio: cc.fio, quantos: L.length + (L.length === 1 ? ' efeito' : ' efeitos'), insere: () => vivo.somaFx && vivo.somaFx(t.n), cadeia: () => vivo.poeFaixa && vivo.poeFaixa(t.n, true),
-      itens: L.map((nome, i) => { const falta = nome === 'Reverb de mola', k = t.n + '|' + (t.ids[i] ?? i), off = (vivo.off ?? {})[k], on = off === undefined ? !OFF0.includes(String(i + 1)) : !off; const mx = mexe('menu', t.n, t.ids, i, L.length, falta ? 99 : t.midi ? 1 : 0, 0, nome); return { ...mx, garra: mx.fixo ? 'transparent' : v('texto-apoio'), dicaM: mx.fixo ? 'O instrumento fica sempre em primeiro' : 'Arraste para mudar a ordem. Alt + seta também move', nome, falta, ok: !falta, on, bg: falta ? v('aviso-fundo') : 'transparent', tx: falta ? v('aviso') : on ? v('texto') : v('texto-apoio'), luz: on ? v('lampada') : 'transparent', luzB: on ? v('lampada') : v('texto-apoio'), ligaRot: (on ? 'Desligar ' : 'Ligar ') + nome, dica: falta ? 'Não está instalado. Os ajustes estão guardados no projeto.' : 'Abrir a janela de ' + nome, troca: () => vivo.poeOff && vivo.poeOff(k, on), abre: falta || !vivo.abreJan ? undefined : () => vivo.abreJan(t.n, nome, k) }; }) };
+    return { n: t.n, nome: t.name, cor: cc.bg, tinta: cc.ink, fio: cc.fio, quantos: L.length + (L.length === 1 ? ' efeito' : ' efeitos'), insere: (e) => (vivo.abreAdd ? vivo.abreAdd(e, t.n) : vivo.somaFx && vivo.somaFx(t.n)), cadeia: () => vivo.poeFaixa && vivo.poeFaixa(t.n, true),
+      itens: L.map((nome, i) => { const falta = nome === 'Reverb de mola', k = t.n + '|' + (t.ids[i] ?? i), off = (vivo.off ?? {})[k], on = off === undefined ? !OFF0.includes(String(i + 1)) : !off; const mx = mexe('menu', t.n, t.ids, i, L.length, falta ? 99 : t.midi ? 1 : 0, 0, nome); return { ...mx, garra: mx.fixo ? 'transparent' : v('texto-apoio'), dicaM: mx.fixo ? 'O instrumento fica sempre em primeiro' : 'Arraste para mudar a ordem. Alt + seta também move', nome, falta, ok: !falta, on, bg: falta ? v('aviso-fundo') : 'transparent', tx: falta ? v('aviso') : on ? v('texto') : v('texto-apoio'), luz: on ? v('lampada') : 'transparent', luzB: on ? v('lampada') : v('texto-apoio'), ligaRot: (on ? 'Desligar ' : 'Ligar ') + nome, dica: falta ? 'Não está instalado. Os ajustes estão guardados no projeto.' : (['EQ 3', 'Compressor', 'Reverb', 'Delay'].includes(nome) ? 'Abrir ' + nome + ' na aba de plugins' : 'Abrir a janela de ' + nome), troca: () => vivo.poeOff && vivo.poeOff(k, on), abre: falta || !vivo.abreJan ? undefined : () => vivo.abreJan(t.n, nome, k) }; }) };
   }
 }
 </script>
