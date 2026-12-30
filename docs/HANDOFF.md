@@ -4,6 +4,23 @@
 
 ## Ponto de retomada imediato
 
+Monitor de entrada por faixa (branch `feat/monitor`, base `feat/telas-session` + `feat/automacao` mergeada com `--no-ff`). Estado: core (`MonitorMode`, `ITracks::setMonitor`, `track monitor`, campo `dawMonitor`) e gate puro (`core/MonitorGate.h`, teste em `tests/monitor_gate_test.cpp`, passa com g++ no WSL). SEM áudio.
+
+BLOQUEIO do áudio por faixa (verificado nos headers, sem alterar third_party):
+- A entrada ao vivo vira um nó fixo montado em `EditNodeBuilder::createLiveInputsNode` e somada ao clipe DENTRO do nó da faixa.
+- O modo de monitor é do dispositivo (`InputDevice::setMonitorMode`), não da faixa. Duas faixas na mesma entrada não podem ter modos diferentes.
+- `isLivePlayEnabled` só é consultado ao montar o grafo ("static node-type in the graph", `InputDevice.cpp`). Gate por clipe em tempo real pede reconstruir o grafo a cada borda de clipe, ou mudar third_party.
+- Decisão pendente do dono: (a) aceitar patch controlado em third_party (recomendado: menor risco); (b) reconstruir grafo nas bordas (glitch, custo alto); (c) auto só pelo estado armado (muda a regra dele). Não escolher sozinho.
+- Ao mesclar `feat/automacao`, `engine/RecordingInputs.cpp` ainda desliga o monitor do dispositivo a cada `connectArmedInputs`; isso não muda com o gate pronto.
+
+Verificado nesta sessão:
+- Merge `feat/automacao` em `feat/monitor` (--no-ff, sem conflito).
+- Gate: `tests/monitor_gate_test.cpp` (g++ -std=c++20 -Wall -Wextra -Werror) passa: off/auto/on, sobre clipe, fora, bordas, parado e loop.
+- Build Windows: fontes do merge copiados para `C:\Users\johnm\dev\myDAW-session` (md5 conferido arquivo a arquivo) e `build-session.bat` terminou com exit 0; `daw_console.exe` e `PlayRecDAW.exe` regerados.
+- Export: o nó de entrada ao vivo só é montado fora de render (`EditNodeBuilder.cpp`: `if (! params.forRendering)`). Isso é leitura do código, não teste.
+
+NÃO verificado: ouvido do dono; monitor real com entrada e saída (não ligado de propósito, risco de microfonia); buffer sintético pelo nó (o nó não existe).
+
 **Branch `feat/automacao` (2026-12-30), SEM merge.** Feito: porta `IAutomation` (core), adaptador `TracktionAutomation` (engine, curvas do Tracktion) e comandos `auto ls|sel|pts|add|mv|rm` (console, README). Verificado no Windows (clone `myDAW-session`, build `build-session` verde) com áudio gerado em `daw-test\auto`: export com rampa de volume 1.0 -> 0.0 confere por amostra (RMS por meio segundo), ponto extra muda o trecho, undo volta à rampa, remover todos os pontos volta ao fader (0.2503 RMS, 0 dB), salvar e reabrir mantém os pontos. Não feito: UI da linha de automação na timeline (seletor no cabeçalho, pontos, indicador), fader e pan seguindo a automação na tela, `--snapshot` com as cenas Auto*. Limites: parâmetro de plugin ao apagar a última curva fica no último valor (não há fader guardado); o Tracktion grava o valor automatizado no fader enquanto a curva toca (por isso o valor do fader é guardado na faixa, `dawAutoBase*`); reprodução normal (não só export) não foi conferida por áudio.
 
 **Branch `feat/layout` (2026-12-30), SEM merge, aguarda o dono.** Commits: mixer de largura fixa (`3afe268`), navegador redimensionável 240 a 460 (`2160caa`), cabeçalho da timeline 310 a 480 (`140a6a8`), correção do navegador em 240 px (`10fa85e`) e cenas de snapshot (`a30d6af`). Tela cheia do mixer: canais de 120 px, até 560 px do topo; painel inferior: altura original de 278 px; canal e master com 140 px de largura fixos (slot de plugin, pan, M S R, pico, nível, fader com escala sem sobreposição e visor). Tela cheia: canais e master de 120 px fixos, até 560 px do topo, rolagem horizontal. Session: colunas de 140 px fixas. Clipes de áudio com a duração da cena (o nome do WAV de silêncio agora inclui os segundos). Verificado por snapshot (`snap-layout`) em 1, 7 e 20 faixas, 1024x600 a 3840x2160. Não verificado: nome longo com reticências no mixer; arrasto real da borda (sem clique por coordenada, proibido); preferências gravadas ao soltar a borda (código, não rodado).
@@ -33,7 +50,7 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/telas-session` (tipo feat, base `develop`, a partir de `feat/telas-mixer`). Enviada ao remoto (origin) após a fase 4, SEM merge. Aguarda o dono.
+- Branch atual: `feat/monitor` (tipo feat, base `develop`). Contém `feat/telas-session` e `feat/automacao` (merge --no-ff). Ainda SEM push desta sessão até o fim do item; ver commits.
 - `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
 
 ## 3. Stack
