@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/theme/ThemeStore.h"
+#include "ui/widgets/LevelMeter.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -61,12 +62,6 @@ inline juce::String dbLabel(double db, bool plusSign = false)
         return kMinus + text;
     }
     return (plusSign && rounded > 0.0 ? juce::String{"+"} : juce::String{}) + text;
-}
-
-// Altura (em %) do fader e do medidor para um nível: 0 dB fica em 70,8%, como no design.
-inline double heightOfDb(double db)
-{
-    return db <= -100.0 ? 0.0 : std::pow(10.0, (db - 6.0) / 40.0) * 100.0;
 }
 
 inline std::string hexOf(juce::Colour colour)

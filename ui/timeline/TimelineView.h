@@ -4,6 +4,7 @@
 #include "core/Status.h"
 #include "core/TrackKind.h"
 #include "ui/timeline/TimelineShapes.h"
+#include "ui/widgets/Tint.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -27,11 +28,7 @@ class TimelineBody;
 class TimelineView : public juce::Component, private juce::Timer {
 public:
     // Cor de faixa ou clipe: token do tema (paleta padrão) ou cor escolhida pelo usuário.
-    struct Tint {
-        juce::Colour bg;
-        juce::Colour ink;
-        juce::Colour fio;
-    };
+    using Tint = daw::ui::Tint;
 
     struct ClipPaint {
         Id id = 0;
@@ -103,6 +100,7 @@ public:
     float loopFromBars() const { return loopFrom_; }
     float loopToBars() const { return loopTo_; }
     float linha() const { return linha_; }
+    bool groupShut(Id group) const { return collapsedGroups_.count(group) > 0; }  // mixer usa o mesmo estado
     float bodyHeight() const;
     std::optional<Id> selectedRow() const { return selectedRow_; }
     std::optional<Id> selectedClip() const { return selectedClip_; }

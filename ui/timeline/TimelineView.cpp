@@ -29,20 +29,6 @@ constexpr double kGrupoMs = 200.0;   // grupo (faixas dentro do grupo)
 constexpr double kCriarMs = 200.0;   // criar faixa
 constexpr double kRemoverMs = 160.0; // remover faixa (curva de saída)
 
-TimelineView::Tint tintOfToken(const juce::String& prefix, int number)
-{
-    const auto name = prefix + "-" + juce::String(number);
-    return TimelineView::Tint{token(name), token(name + "-texto"), token(name)};
-}
-
-// Cor escolhida pelo usuário: texto escuro ou claro pela luminância; contorno quando a cor é quase preta.
-TimelineView::Tint tintOfHex(const std::string& hex)
-{
-    const auto colour = hexColour(hex);
-    const auto luminance = relativeLuminance(colour);
-    return TimelineView::Tint{colour, luminance > 0.179 ? token("cor-texto-escuro") : token("cor-texto-claro"),
-                              luminance < 0.12 ? token("cor-contorno") : colour};
-}
 
 ShapeKind shapeKindFor(const juce::String& trackName, bool midi)
 {
@@ -966,7 +952,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto track = target;
         items.push_back({"Renomear", "F2", true, false, [this, track] { beginRename(track); }});
         items.push_back({row.mode == 0 ? "Altura normal" : "Recolher", "", true, false, [this, track] { toggleTrackCollapsed(track); }});
-        items.push_back({"Entrada: " + (row.hasInput ? row.input : juce::String::fromUTF8("Sem entrada")), "", true, true,
+        items.push_back({"Entrada: " + (row.hasInput ? row.input : juce::String::fromUTF8("Padrão")), "", true, true,
                          [this, track] { openOverlay(Overlay::inputMenu, track); }});
         if (row.child) {
             items.push_back({"Tirar do grupo", "", true, false, [this, track] { ungroupTrack(track); }});
