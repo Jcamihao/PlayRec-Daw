@@ -10,7 +10,7 @@
 #include <vector>
 
 // Leitor do formato SFZ (só o texto): o subconjunto que o Sampler toca. Opcode desconhecido é ignorado.
-// Não há #include nem #define.
+// Não há #include nem #define, e o envelope vem dos botões do Sampler (ampeg_* é ignorado).
 namespace daw::sfz {
 struct Region {
     std::string sample;  // caminho relativo ao .sfz (já com default_path), com "/"
@@ -22,7 +22,6 @@ struct Region {
     long offset = 0;
     std::optional<long> loopStart, loopEnd;  // loop_end inclui o último quadro, como no formato
     std::string loopMode;                    // "", no_loop, one_shot, loop_continuous, loop_sustain
-    std::optional<double> attack, decay, sustain, release;  // segundos e %
 };
 
 struct Document {
@@ -126,10 +125,6 @@ inline std::optional<Region> region(const Opcodes& codes, const std::string& def
     if (const auto mode = codes.find("loop_mode"); mode != codes.end()) {
         r.loopMode = mode->second;
     }
-    r.attack = optionalNumber(codes, "ampeg_attack", 0.0, 100.0);
-    r.decay = optionalNumber(codes, "ampeg_decay", 0.0, 100.0);
-    r.sustain = optionalNumber(codes, "ampeg_sustain", 0.0, 100.0);
-    r.release = optionalNumber(codes, "ampeg_release", 0.0, 100.0);
     return r;
 }
 }  // namespace detail

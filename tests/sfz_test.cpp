@@ -28,7 +28,6 @@ int main()
     assert(first.sample == "Amostras/Piano C4 fraco.wav");
     assert(first.lowKey == 60 && first.highKey == 60 && first.rootKey == 60);
     assert(first.highVelocity == 63 && first.volume == -3.0 && first.tune == 1.5);
-    assert(first.release && *first.release == 0.4 && !first.attack);
     assert(document.regions[1].lowKey == 62 && document.regions[1].highKey == 64 && document.regions[1].volume == 2.0);
     const auto& loud = document.regions[2];
     assert(loud.lowVelocity == 64 && loud.highVelocity == 127 && loud.loopMode == "loop_continuous");
