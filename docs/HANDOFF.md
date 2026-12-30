@@ -24,6 +24,10 @@ NÃO verificado: som real, ASIO4ALL, monitor ao vivo, troca de driver/buffer/tax
 
 Relato do dono sobre ASIO (no build `myDAW-asio`, antes da integração): `latency` mostrou ASIO4ALL v2, 44100 Hz, 3,9 ms com buffer 128, mas não saiu áudio e houve um estouro distorcido. O dono disse que já sabe a causa e vai testar depois. Não investigado.
 
+## Backend por fases (roadmap 2026-12-29), branch empilhada `feat/midi-sampler`
+
+- Fase 5 (2026-12-30): ferramentas MIDI `note quantise|transpose|humanise`. Core `core/MidiTools.h` (teste standalone `tests/midi_tools_test.cpp`, verde no WSL). Engine `TracktionNotes` (uma transação de undo por operação). Syntax-check do engine e do console OK com os headers do Tracktion. Não verificado: execução no console Windows e efeito no som.
+
 ## Requisitos do dono para as telas (2026-12-29)
 
 - Telas idênticas ao design (`docs/design/mockups/`).

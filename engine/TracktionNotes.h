@@ -13,6 +13,9 @@ public:
     Status update(Id clip, const Note& note) override;
     Status remove(Id clip, Id note) override;
     Result<std::vector<Note>> list(Id clip) const override;
+    Status quantise(Id clip, Beats grid, double strength) override;
+    Status transpose(Id clip, int semitones) override;
+    Status humanise(Id clip, Beats timing, int velocity, std::uint64_t seed) override;
 
 private:
     EngineContext& context_;

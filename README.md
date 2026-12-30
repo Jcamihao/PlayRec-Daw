@@ -97,6 +97,9 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `note set <clipe> <nota> <altura> <início> <duração> <velocidade>` | Altera a nota |
 | `note rm <clipe> <nota>` | Apaga a nota |
 | `note ls <clipe>` | Lista as notas |
+| `note quantise <clipe> <grade em batidas> [força 0..1]` | Puxa o início das notas para a grade (1 = semínima, 0.25 = semicolcheia; força 1 cola de vez) |
+| `note transpose <clipe> <semitons>` | Soma semitons; recusa tudo se alguma nota sair de 0..127 |
+| `note humanise <clipe> <variação de tempo> <variação de velocidade> [semente]` | Sorteia desvio de início e de velocidade; mesma semente, mesmo resultado |
 | `plugin scan` | Procura plugins VST3 e lista os identificadores |
 | `plugin load <faixa> <identificador>` | Carrega o plugin na faixa e mostra o id |
 | `plugin rm <id>` | Remove o plugin |
@@ -183,7 +186,7 @@ Limites conhecidos:
 - A curva de resposta (`fx resp`) é a do ajuste atual, não considera a suavização.
 - Reverb: usa o algoritmo e os parâmetros do `ReverbPlugin` do motor, em uma classe própria (`engine/DawReverbPlugin.h`, tipo `dawReverb`). O original parava de processar quando um bloco saía quieto, mesmo com eco ainda nos atrasos, e sons de poucos milissegundos perdiam a cauda. A cópia processa sempre.
 
-Testes: `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
+Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
 
 ## Takes e comp
 
@@ -195,6 +198,7 @@ Testes: `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo
 - Durante a gravação, `seek`, `tempo`, `loop`, `track rm`, `in`, `out` e `midiin` recusam. Com loop ligado, `rec` exige o transporte parado.
 - Takes e trechos persistem em `save`/`open`. `track rm` leva os takes (`undo` restaura). `clip mv` e `clip split` mantêm a ligação ao take.
 - `take ls`, `take use`, `take rename` e `take rm` recusam durante a gravação.
+- Ferramentas MIDI (`note quantise|transpose|humanise`): uma operação = um desfazer; testes em `tests/midi_tools_test.cpp`.
 - Takes MIDI guardam cópia das notas. A gravação MIDI não foi testada (o ambiente de teste não tem dispositivo MIDI).
 
 ## Áudio: driver, buffer e latência

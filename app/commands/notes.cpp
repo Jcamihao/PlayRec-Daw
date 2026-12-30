@@ -10,6 +10,9 @@ const std::string addUsage = "note add <clipe> <altura 0..127> <início> <duraç
 const std::string setUsage = "note set <clipe> <nota> <altura> <início> <duração> <velocidade>";
 const std::string removeUsage = "note rm <clipe> <nota>";
 const std::string listUsage = "note ls <clipe>";
+const std::string quantiseUsage = "note quantise <clipe> <grade em batidas> [força 0..1]";
+const std::string transposeUsage = "note transpose <clipe> <semitons>";
+const std::string humaniseUsage = "note humanise <clipe> <variação de tempo em batidas> <variação de velocidade 0..127> [semente]";
 constexpr int defaultVelocity = 100;
 
 // Lê "<altura> <início> <duração> [velocidade]" a partir de args[first].
@@ -59,6 +62,41 @@ Status removeNote(INotes& notes, const Arguments& args)
     return clip && note ? notes.remove(*clip, *note) : usageError(removeUsage);
 }
 
+Status quantiseNotes(INotes& notes, const Arguments& args)
+{
+    const bool validCount = args.size() == 2 || args.size() == 3;
+    const auto clip = validCount ? parseId(args[0]) : std::nullopt;
+    const auto grid = validCount ? parseNumber(args[1]) : std::nullopt;
+    const auto strength = args.size() == 3 ? parseNumber(args[2]) : std::optional<double>{1.0};
+    if (!clip || !grid || !strength) {
+        return usageError(quantiseUsage);
+    }
+    return notes.quantise(*clip, Beats{*grid}, *strength);
+}
+
+Status transposeNotes(INotes& notes, const Arguments& args)
+{
+    const auto clip = args.size() == 2 ? parseId(args[0]) : std::nullopt;
+    const auto semitones = args.size() == 2 ? parseInteger(args[1]) : std::nullopt;
+    if (!clip || !semitones) {
+        return usageError(transposeUsage);
+    }
+    return notes.transpose(*clip, *semitones);
+}
+
+Status humaniseNotes(INotes& notes, const Arguments& args)
+{
+    const bool validCount = args.size() == 3 || args.size() == 4;
+    const auto clip = validCount ? parseId(args[0]) : std::nullopt;
+    const auto timing = validCount ? parseNumber(args[1]) : std::nullopt;
+    const auto velocity = validCount ? parseInteger(args[2]) : std::nullopt;
+    const auto seed = args.size() == 4 ? parseId(args[3]) : std::optional<Id>{1};
+    if (!clip || !timing || !velocity || !seed) {
+        return usageError(humaniseUsage);
+    }
+    return notes.humanise(*clip, Beats{*timing}, *velocity, *seed);
+}
+
 Status printNotes(INotes& notes, const Arguments& args)
 {
     const auto clip = args.size() == 1 ? parseId(args[0]) : std::nullopt;
@@ -79,8 +117,10 @@ Status printNotes(INotes& notes, const Arguments& args)
 
 void registerNoteCommands(CommandRegistry& registry, INotes& notes)
 {
-    const auto help = addUsage + " | " + setUsage + " | " + removeUsage + " | " + listUsage;
+    const auto help = addUsage + " | " + setUsage + " | " + removeUsage + " | " + listUsage + " | " + quantiseUsage
+        + " | " + transposeUsage + " | " + humaniseUsage;
     addSubcommands<INotes>(registry, "note", help, notes,
-                           {{"add", addNote}, {"set", setNote}, {"rm", removeNote}, {"ls", printNotes}});
+                           {{"add", addNote}, {"set", setNote}, {"rm", removeNote}, {"ls", printNotes},
+                            {"quantise", quantiseNotes}, {"transpose", transposeNotes}, {"humanise", humaniseNotes}});
 }
 }  // namespace daw

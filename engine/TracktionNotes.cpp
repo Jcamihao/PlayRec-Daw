@@ -3,6 +3,8 @@
 #include "engine/Clips.h"
 #include "engine/NoteIds.h"
 
+#include "core/MidiTools.h"
+
 #include <algorithm>
 
 namespace daw {
@@ -56,6 +58,69 @@ auto withMidiClip(const EngineContext& context, Id id, Operation&& operation)
             return Error{"clipe MIDI não encontrado"};
         }
         return operation(edit, *clip);
+    });
+}
+
+// Nota do core a partir da nota do motor (mesma conversão usada por list()).
+Note toCoreNote(const tracktion::MidiClip& clip, const tracktion::MidiNote& note)
+{
+    const auto pitch = Pitch::from(note.getNoteNumber());
+    // Velocidade 0 só aparece em arquivo editado à mão.
+    const auto velocity = Velocity::from(juce::jlimit(1, 127, note.getVelocity()));
+    return Note{noteIdOf(note), *pitch, Beats{std::max(0.0, startInClip(clip, note))},
+                Beats{note.getLengthBeats().inBeats()}, *velocity};
+}
+
+// Aplica transform às notas visíveis do clipe, na mesma ordem. Tudo ou nada: se alguma nota
+// resultante for inválida, nada muda. Uma transação de undo para o conjunto.
+template <class Transform>
+Status transformNotes(EngineContext& context, Id clipId, Transform transform)
+{
+    return withMidiClip(context, clipId, [&context, &transform](tracktion::Edit& edit, tracktion::MidiClip& clip) -> Status {
+        std::vector<tracktion::MidiNote*> targets;
+        Notes before;
+        for (auto* note : clip.getSequence().getNotes()) {
+            if (isVisible(edit, clip, *note)) {
+                targets.push_back(note);
+                before.push_back(toCoreNote(clip, *note));
+            }
+        }
+        const auto after = transform(before);
+        if (!after.ok()) {
+            return after.error();
+        }
+        const Notes& next = after.value();
+        bool changed = false;
+        for (std::size_t i = 0; i < targets.size(); ++i) {
+            const auto valid = validate(edit, clip, next[i]);
+            if (!valid.ok()) {
+                return valid;
+            }
+            changed = changed || next[i].pitch.value() != before[i].pitch.value()
+                || next[i].start.value != before[i].start.value || next[i].length.value != before[i].length.value
+                || next[i].velocity.value() != before[i].velocity.value();
+        }
+        if (!changed) {
+            return success();
+        }
+        context.beginChange(edit);
+        auto* undoManager = &edit.getUndoManager();
+        for (std::size_t i = 0; i < targets.size(); ++i) {
+            auto* note = targets[i];
+            const Note& from = before[i];
+            const Note& to = next[i];
+            if (to.pitch.value() != from.pitch.value()) {
+                note->setNoteNumber(to.pitch.value(), undoManager);
+            }
+            if (to.start.value != from.start.value || to.length.value != from.length.value) {
+                note->setStartAndLength(contentStart(clip, to.start),
+                                        tracktion::BeatDuration::fromBeats(to.length.value), undoManager);
+            }
+            if (to.velocity.value() != from.velocity.value()) {
+                note->setVelocity(to.velocity.value(), undoManager);
+            }
+        }
+        return success();
     });
 }
 
@@ -134,13 +199,27 @@ Result<std::vector<Note>> TracktionNotes::list(Id clipId) const
             if (!isVisible(edit, clip, *note)) {
                 continue;
             }
-            const auto pitch = Pitch::from(note->getNoteNumber());
-            // Velocidade 0 só aparece em arquivo editado à mão.
-            const auto velocity = Velocity::from(juce::jlimit(1, 127, note->getVelocity()));
-            notes.push_back(Note{noteIdOf(*note), *pitch, Beats{std::max(0.0, startInClip(clip, *note))},
-                                 Beats{note->getLengthBeats().inBeats()}, *velocity});
+            notes.push_back(toCoreNote(clip, *note));
         }
         return notes;
+    });
+}
+Status TracktionNotes::quantise(Id clipId, Beats grid, double strength)
+{
+    return transformNotes(context_, clipId, [grid, strength](const Notes& notes) {
+        return daw::quantise(notes, grid, strength);
+    });
+}
+
+Status TracktionNotes::transpose(Id clipId, int semitones)
+{
+    return transformNotes(context_, clipId, [semitones](const Notes& notes) { return daw::transpose(notes, semitones); });
+}
+
+Status TracktionNotes::humanise(Id clipId, Beats timing, int velocity, std::uint64_t seed)
+{
+    return transformNotes(context_, clipId, [timing, velocity, seed](const Notes& notes) {
+        return daw::humanise(notes, timing, velocity, seed);
     });
 }
 }  // namespace daw
