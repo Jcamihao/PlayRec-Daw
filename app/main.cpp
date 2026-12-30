@@ -25,6 +25,7 @@ int main(int argc, char* argv[])
     daw::registerTransportCommands(registry, backend.transport());
     daw::registerHistoryCommands(registry, backend.history());
     daw::registerDeviceCommands(registry, backend.devices());
+    daw::registerAudioCommands(registry, backend.audioSetup());
     daw::registerTrackCommands(registry, backend.tracks());
     daw::registerGroupCommands(registry, backend.groups());
     daw::registerColourCommands(registry, backend.tracks(), backend.clips());

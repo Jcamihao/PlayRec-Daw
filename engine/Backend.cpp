@@ -2,6 +2,7 @@
 
 #include "engine/EngineContext.h"
 #include "engine/TracktionEffects.h"
+#include "engine/TracktionAudioSetup.h"
 #include "engine/TracktionAutomation.h"
 #include "engine/TracktionClipboard.h"
 #include "engine/TracktionClips.h"
@@ -27,6 +28,7 @@ struct Backend::Impl {
     TracktionTransport transport{context};
     TracktionHistory history{context};
     TracktionDevices devices{context};
+    TracktionAudioSetup audioSetup{context};
     TracktionTracks tracks{context};
     TracktionGroups groups{context};
     TracktionMixer mixer{context};
@@ -64,4 +66,5 @@ IExporter& Backend::exporter() { return impl_->exporter; }
 ITakes& Backend::takes() { return impl_->takes; }
 IAutomation& Backend::automation() { return impl_->automation; }
 IEffects& Backend::effects() { return impl_->effects; }
+IAudioSetup& Backend::audioSetup() { return impl_->audioSetup; }
 }  // namespace daw

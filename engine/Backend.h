@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/ports/IAudioSetup.h"
 #include "core/ports/IAutomation.h"
 #include "core/ports/IClipboard.h"
 #include "core/ports/IClips.h"
@@ -45,6 +46,7 @@ public:
     ITakes& takes();
     IAutomation& automation();
     IEffects& effects();
+    IAudioSetup& audioSetup();
 
 private:
     struct Impl;
