@@ -83,6 +83,16 @@ std::optional<tracktion::MonotonicBeat> launchPosition(tracktion::Edit& edit)
     return tracktion::MonotonicBeat{sync->monotonicBeat.v + tracktion::BeatDuration::fromBeats(wait)};
 }
 
+Quantisation fromTracktion(tracktion::LaunchQType type)
+{
+    switch (type) {
+        case tracktion::LaunchQType::quarter: return Quantisation::beat;
+        case tracktion::LaunchQType::bar: return Quantisation::bar;
+        default: break;
+    }
+    return Quantisation::none;
+}
+
 // Enfileira o clipe e para os outros da faixa; clip nulo só para a faixa.
 void queueOnTrack(tracktion::AudioTrack& track, tracktion::Clip* clip,
                   std::optional<tracktion::MonotonicBeat> at)
@@ -243,6 +253,55 @@ Status TracktionSession::setQuantisation(Quantisation quantisation)
             type = wanted;
         }
         return success();
+    });
+}
+Result<int> TracktionSession::sceneCount() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<int> { return edit.getSceneList().getNumScenes(); });
+}
+
+Result<Quantisation> TracktionSession::quantisation() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<Quantisation> {
+        return fromTracktion(edit.getLaunchQuantisation().type.get());
+    });
+}
+
+Result<std::vector<SlotLaunch>> TracktionSession::launches() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<std::vector<SlotLaunch>> {
+        std::vector<SlotLaunch> launches;
+        for (auto* track : tracktion::getAudioTracks(edit)) {
+            const Id id = track->itemID.getRawID();
+            forEachSlotClip(*track, [&launches, id](tracktion::Clip& clip, int scene) {
+                const auto handle = clip.getLaunchHandle();
+                if (handle == nullptr) {
+                    return;
+                }
+                using Queue = tracktion::LaunchHandle::QueueState;
+                const auto queued = handle->getQueuedStatus();
+                if (queued && *queued == Queue::playQueued) {
+                    launches.push_back({id, scene, LaunchState::queued});
+                } else if (handle->getPlayingStatus() == tracktion::LaunchHandle::PlayState::playing) {
+                    const bool stopping = queued && *queued == Queue::stopQueued;
+                    launches.push_back({id, scene, stopping ? LaunchState::stopping : LaunchState::playing});
+                }
+            });
+        }
+        return launches;
+    });
+}
+
+Result<std::vector<Id>> TracktionSession::tracksInSession() const
+{
+    return context_.withEdit([](tracktion::Edit& edit) -> Result<std::vector<Id>> {
+        std::vector<Id> ids;
+        for (auto* track : tracktion::getAudioTracks(edit)) {
+            if (track->playSlotClips.get()) {
+                ids.push_back(track->itemID.getRawID());
+            }
+        }
+        return ids;
     });
 }
 }  // namespace daw
