@@ -100,8 +100,8 @@ void TimelineView::placeNotice()
     const auto* top = getTopLevelComponent();
     const int centre = getLocalPoint(top, juce::Point<int>{top->getWidth() / 2, 0}).x;
     const int x = std::clamp(centre - Notice::kWidth / 2, 8, std::max(8, getWidth() - Notice::kWidth - 8));
-    const int y = getHeight() - static_cast<int>(draw::kMasterH + draw::kTimeH) - Notice::kHeight - 8;
-    notice_->setBounds(x, std::max(0, y), Notice::kWidth, Notice::kHeight);
+    const int y = getHeight() - static_cast<int>(draw::kMasterH + draw::kTimeH) - notice_->getHeight() - 8;
+    notice_->setBounds(x, std::max(0, y), Notice::kWidth, notice_->getHeight());
 }
 
 void TimelineView::openContextMenu(edit::MenuCase kind, Id target, juce::Point<int> at)
@@ -490,22 +490,79 @@ void TimelineView::applyEditScene(Scene scene)
     const juce::Point<int> at{juce::roundToInt(xOfBars(middle)), getHeight() / 3};
     selectClip(first);
     setMark(track, middle);
-    if (scene == Scene::editClip) {
-        openContextMenu(edit::MenuCase::clip, first, at);
-    } else if (scene == Scene::editClips) {
-        toggleClipMark(second);
-        openContextMenu(edit::MenuCase::clips, first, at);
-    } else if (scene == Scene::editPasted) {
-        // snapshot: selos fixos, sem expirar (mockups EdClipeColado e EdFaixaColada)
-        selectClip(second);
-        markPasted({second}, {other->id}, 1.0e12);
-    } else if (scene == Scene::editEmpty) {
-        clearSelection();
-        setMark(track, gap);
-        openContextMenu(edit::MenuCase::empty, track, {juce::roundToInt(xOfBars(gap)), getHeight() / 3});
-    } else {
-        toggleClipMark(foreign);
-        joinSelection();
+    switch (scene) {
+        case Scene::editClip:
+            openContextMenu(edit::MenuCase::clip, first, at);
+            break;
+        case Scene::editMark:  // 1024x600: menu do clipe no ponto do mockup EdMinimaMarca
+            openContextMenu(edit::MenuCase::clip, first, {208, 130});
+            break;
+        case Scene::editClips:
+            toggleClipMark(second);
+            openContextMenu(edit::MenuCase::clips, first, at);
+            break;
+        case Scene::editClipsMin:  // 1024x600: ponto do mockup EdMinima
+            toggleClipMark(second);
+            if (audio->clips.size() > 2) {
+                toggleClipMark(audio->clips[2].id);  // o mockup tem três clipes marcados
+            }
+            openContextMenu(edit::MenuCase::clips, first, {420, 150});
+            break;
+        case Scene::editClipsTheme:  // temas Marinho, Realeza e Royal: ponto do mockup EdMarinho
+            toggleClipMark(second);
+            if (audio->clips.size() > 2) {
+                toggleClipMark(audio->clips[2].id);
+            }
+            openContextMenu(edit::MenuCase::clips, first, {1300, 450});
+            break;
+        case Scene::editTracks: {  // 1024x600: três faixas marcadas, menu no ponto do mockup EdMinimaFaixas
+            clearSelection();
+            std::optional<Id> target;
+            int marked = 0;
+            for (const auto& row : rows_) {
+                if (row.type == RowType::track && marked < 3) {
+                    marked_.insert(row.id);
+                    target = target ? target : std::optional<Id>{row.id};
+                    ++marked;
+                }
+            }
+            refresh();
+            if (target) {
+                openContextMenu(edit::MenuCase::tracks, *target, {490, 330});
+            }
+            break;
+        }
+        case Scene::editEmpty:
+            clearSelection();
+            setMark(track, gap);
+            openContextMenu(edit::MenuCase::empty, track, {juce::roundToInt(xOfBars(gap)), getHeight() / 3});
+            break;
+        case Scene::editPasted:
+            // snapshot: selos fixos, sem expirar (mockups EdClipeColado e EdFaixaColada)
+            selectClip(second);
+            markPasted({second}, {other->id}, 1.0e12);
+            break;
+        case Scene::editRecording:  // mockups EdAvisoGravando e EdMinimaAviso: aviso forçado, sem gravar
+            clearSelection();
+            showNotice(edit::Notice::recording);
+            break;
+        case Scene::editCutNotice:  // mockup EdAvisoRecortar: faixa escolhida e Ctrl+X
+            clearSelection();
+            selectedRow_ = track;
+            refresh();
+            cutSelection();
+            break;
+        case Scene::editCut:  // mockup EdCortado: Ctrl+E na marca
+            splitAtMark();
+            break;
+        case Scene::editJoined:  // mockup EdConsolidaDepois: Ctrl+J nos dois clipes
+            toggleClipMark(second);
+            joinSelection();
+            break;
+        default:
+            toggleClipMark(foreign);
+            joinSelection();
+            break;
     }
 }
 

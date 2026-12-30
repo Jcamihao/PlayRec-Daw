@@ -13,6 +13,7 @@ public:
     static constexpr int kHeight = 56;
 
     Notice(juce::String title, juce::String body, juce::String action = {}, juce::String shortcut = {});
+    int bodyLines() const { return bodyLines_; }  // o motivo quebra em mais de uma linha: o aviso cresce
 
     void paint(juce::Graphics& g) override;
     void mouseMove(const juce::MouseEvent& e) override;
@@ -25,10 +26,13 @@ private:
     void timerCallback() override;
     juce::Rectangle<float> actionBounds() const;
     juce::Rectangle<float> closeBounds() const;
+    float bodyRight() const;  // onde o motivo termina (antes do botão ou do x)
+    int wrappedLines() const;
 
     juce::String title_;
     juce::String body_;
     juce::String action_;
     juce::String shortcut_;
+    int bodyLines_ = 1;
 };
 }  // namespace daw::ui

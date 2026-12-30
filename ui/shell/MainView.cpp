@@ -822,6 +822,14 @@ void MainView::applyPreview(Preview preview)
         case Preview::editEmpty: central_.timeline().applyScene(TimelineView::Scene::editEmpty); break;
         case Preview::editNotice: central_.timeline().applyScene(TimelineView::Scene::editNotice); break;
         case Preview::editPasted: central_.timeline().applyScene(TimelineView::Scene::editPasted); break;
+        case Preview::editRecording: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editRecording); break;
+        case Preview::editCutNotice: central_.timeline().applyScene(TimelineView::Scene::editCutNotice); break;
+        case Preview::editCut: central_.timeline().applyScene(TimelineView::Scene::editCut); break;
+        case Preview::editJoined: central_.timeline().applyScene(TimelineView::Scene::editJoined); break;
+        case Preview::editClipsMin: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editClipsMin); break;
+        case Preview::editClipsTheme: central_.timeline().applyScene(TimelineView::Scene::editClipsTheme); break;
+        case Preview::editTracksMin: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editTracks); break;
+        case Preview::editMarkMin: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editMark); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;

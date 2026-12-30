@@ -98,7 +98,7 @@ public:
 
     enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, inputMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, editClip, editClips, editEmpty, editNotice, editPasted };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, editClip, editClips, editEmpty, editNotice, editPasted, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracks, editMark };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;

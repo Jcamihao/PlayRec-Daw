@@ -1885,6 +1885,14 @@ void TimelineView::applyScene(Scene scene)
         case Scene::editEmpty:
         case Scene::editNotice:
         case Scene::editPasted:
+        case Scene::editRecording:
+        case Scene::editCutNotice:
+        case Scene::editCut:
+        case Scene::editJoined:
+        case Scene::editClipsMin:
+        case Scene::editClipsTheme:
+        case Scene::editTracks:
+        case Scene::editMark:
             applyEditScene(scene);
             break;
         default:

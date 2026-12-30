@@ -6,6 +6,8 @@
 namespace daw::ui {
 namespace {
 constexpr int kLifeMs = 6000;
+constexpr float kBodyLine = 17.0f;  // altura de cada linha do motivo (design FolhaEdicao)
+constexpr float kBodyLeft = 16.0f + 18.0f + 12.0f;
 
 void draw(juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, const juce::Font& font, juce::Colour colour)
 {
@@ -18,7 +20,9 @@ void draw(juce::Graphics& g, const juce::String& text, juce::Rectangle<float> ar
 Notice::Notice(juce::String title, juce::String body, juce::String action, juce::String shortcut)
     : title_(std::move(title)), body_(std::move(body)), action_(std::move(action)), shortcut_(std::move(shortcut))
 {
-    setSize(kWidth, kHeight);
+    setSize(kWidth, kHeight);  // largura antes de medir: o corpo termina antes do botão ou do x
+    bodyLines_ = wrappedLines();
+    setSize(kWidth, kHeight + static_cast<int>((bodyLines_ - 1) * kBodyLine));
     setTitle(title_ + ". " + body_);
     startTimer(kLifeMs);
 }
@@ -26,6 +30,22 @@ Notice::Notice(juce::String title, juce::String body, juce::String action, juce:
 juce::Rectangle<float> Notice::closeBounds() const
 {
     return {static_cast<float>(getWidth()) - 9.0f - 28.0f, (static_cast<float>(getHeight()) - 28.0f) * 0.5f, 28.0f, 28.0f};
+}
+
+float Notice::bodyRight() const
+{
+    return (action_.isEmpty() ? closeBounds().getX() : actionBounds().getX()) - 12.0f;
+}
+
+int Notice::wrappedLines() const
+{
+    const auto font = fonts::text(13.0f, 400);
+    juce::AttributedString text{body_};
+    text.setFont(font);
+    text.setLineSpacing(std::max(0.0f, kBodyLine - font.getHeight()));
+    juce::TextLayout layout;
+    layout.createLayout(text, bodyRight() - kBodyLeft);
+    return std::max(1, layout.getNumLines());
 }
 
 juce::Rectangle<float> Notice::actionBounds() const
@@ -60,10 +80,21 @@ void Notice::paint(juce::Graphics& g)
     g.strokePath(warning, juce::PathStrokeType{1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded},
                  juce::AffineTransform::scale(18.0f / 14.0f).translated(16.0f, box.getCentreY() - 9.0f));
 
-    const float left = 16.0f + 18.0f + 12.0f;
-    const float right = (action_.isEmpty() ? closeBounds().getX() : actionBounds().getX()) - 12.0f;
-    draw(g, title_, {left, box.getCentreY() - 19.0f, right - left, 18.0f}, fonts::text(14.0f, 600), token("texto"));
-    draw(g, body_, {left, box.getCentreY() + 2.0f, right - left, 17.0f}, fonts::text(13.0f, 400), token("texto"));
+    const float left = kBodyLeft;
+    const float right = bodyRight();
+    draw(g, title_, {left, 9.0f, right - left, 18.0f}, fonts::text(14.0f, 600), token("texto"));
+    if (bodyLines_ > 1) {
+        const auto font = fonts::text(13.0f, 400);
+        juce::AttributedString text{body_};
+        text.setFont(font);
+        text.setColour(token("texto"));
+        text.setLineSpacing(std::max(0.0f, kBodyLine - font.getHeight()));
+        juce::TextLayout layout;
+        layout.createLayout(text, right - left);
+        layout.draw(g, {left, 30.0f, right - left, kBodyLine * static_cast<float>(bodyLines_)});
+    } else {
+        draw(g, body_, {left, 30.0f, right - left, 17.0f}, fonts::text(13.0f, 400), token("texto"));
+    }
 
     if (action_.isNotEmpty()) {
         const auto button = actionBounds();

@@ -96,6 +96,18 @@ std::vector<Shot> shotList()
         shots.push_back({theme, 1920, 1080, Preview::shortcuts, juce::String{"atalhos-"} + theme});
     }
     shots.push_back({"espaco", 1024, 600, Preview::shortcuts, "atalhos-1024x600"});
+    // edição: mockups EdAvisoGravando, EdAvisoRecortar, EdCortado, EdConsolidaDepois, EdMinima*, EdMarinho/Realeza/Royal
+    shots.push_back({"espaco", 1920, 1080, Preview::editRecording, "ed-gravando"});
+    shots.push_back({"espaco", 1920, 1080, Preview::editCutNotice, "ed-recortar"});
+    shots.push_back({"espaco", 1920, 1080, Preview::editCut, "ed-cortado"});
+    shots.push_back({"espaco", 1920, 1080, Preview::editJoined, "ed-consolidada"});
+    for (const auto& theme : {juce::String{"marinho"}, juce::String{"realeza"}, juce::String{"royal"}}) {
+        shots.push_back({theme, 1920, 1080, Preview::editClipsTheme, juce::String{"ed-tema-"} + theme});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::editRecording, "ed-gravando-1024x600", -1, 0, 0, 250});
+    shots.push_back({"espaco", 1024, 600, Preview::editClipsMin, "ed-clipes-1024x600", -1, 0, 0, 250});
+    shots.push_back({"espaco", 1024, 600, Preview::editTracksMin, "ed-faixas-1024x600", -1, 0, 0, 250});
+    shots.push_back({"espaco", 1024, 600, Preview::editMarkMin, "ed-marca-1024x600", -1, 0, 0, 250});
     // W e H (design AjusteW, AjusteH, AjusteMuitas): altura por quantidade de faixas (3 = três linhas, 8 = duas, 16 = uma)
     shots.push_back({"espaco", 1920, 1080, Preview::autoW, "ajuste-w"});
     shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-3", -1, 3});
