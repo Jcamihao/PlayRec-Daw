@@ -40,6 +40,8 @@ private:
     void closeAddMenu();
     void addEffect(EffectKind kind);
     void shift(Id effect, int delta);
+    void pieceDrag(Id effect, int phase, juce::Point<int> at);  // arrasto da peça pelo cabeçalho
+    void showRisk(int to);                                       // risco vertical onde a peça cai
 
     Backend& backend_;
     TimelineView& timeline_;
@@ -55,6 +57,12 @@ private:
     int trackNumber_ = 0;
     juce::String trackName_;
     juce::Colour trackColour_;
+    bool pieceDrag_ = false;  // há peça sendo arrastada
+    int pieceFrom_ = -1;      // índice da peça arrastada antes do arrasto
+    int pieceTo_ = -1;        // índice de destino previsto
+    int pieceGrab_ = 0;       // distância do ponto pego até a borda esquerda da peça
+    Id pieceId_ = 0;
+    std::unique_ptr<juce::Component> risk_;
 };
 
 // Nome, número e cor de uma faixa (etiqueta da janela de efeito).

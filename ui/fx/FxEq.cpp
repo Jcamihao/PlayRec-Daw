@@ -284,8 +284,15 @@ bool FxView::eqMouseDown(const juce::MouseEvent& e)
     return true;
 }
 
-void FxView::mouseUp(const juce::MouseEvent&)
+void FxView::mouseUp(const juce::MouseEvent& e)
 {
+    if (pieceGrab_) {  // fim do arrasto da peça pelo cabeçalho (card)
+        pieceGrab_ = false;
+        if (onPieceDrag) {
+            onPieceDrag(2, getPosition() + e.getPosition());
+        }
+        return;
+    }
     if (eqDragging_ != EqDrag::none) {
         eqDragging_ = EqDrag::none;
         if (eqMoved_) {

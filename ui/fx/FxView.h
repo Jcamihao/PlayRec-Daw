@@ -45,6 +45,8 @@ public:
     std::function<void()> onOpen;     // peça: abrir a janela
     std::function<void()> onClose;    // janela: fechar
     std::function<void(int)> onShift; // peça: mover na cadeia (-1 ou +1)
+    // peça: arrasto pelo cabeçalho (0 início, 1 arrasto, 2 soltar, 3 cancelar). Posição na área da cadeia.
+    std::function<void(int phase, juce::Point<int> at)> onPieceDrag;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -123,6 +125,7 @@ private:
     juce::Colour trackFill_, trackInk_;
     juce::ComponentDragger dragger_;
     bool dragging_ = false;
+    bool pieceGrab_ = false;  // arrasto da peça pelo cabeçalho (card), entregue a onPieceDrag
     fx::IrState irState_ = fx::IrState::empty;
     std::string irPath_;
     std::string irError_;

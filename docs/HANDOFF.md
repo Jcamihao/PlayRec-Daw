@@ -42,6 +42,14 @@
 - Não verificado: clique, arrasto e digitação no EQ 8 no app aberto (sem mouse); comparação pixel a pixel (a referência é só o espectro da folha); `Ef8Minima` (1024x600) não renderizado; o som (proibido).
 - Próximo: S07b (eq8 tipo, inclinação e liga por banda).
 
+## feat/telas-efeitos: S21 ordem na cadeia feita (2026-12-30)
+
+- Feito: arrasto da peça pelo cabeçalho na cadeia (card). Peça arrastada a 35% de opacidade, risco vertical no destino (`Risk` em ChainView). Destino pela lógica da S20 (`chainorder::dropIndex`). Soltar chama `backend_.effects().move` uma vez (um passo de desfazer); soltar no mesmo lugar não muda nada. Esc cancela (FxView::keyPressed). Janela não arrasta pela cadeia (continua movendo a janela). Peça com o motor não suportado (stub) não arrasta.
+- Mudança de código: `FxView::onPieceDrag` (fase 0 início, 1 arrasto, 2 soltar, 3 cancelar); `FxView::mouseUp` está em `ui/fx/FxEq.cpp` (já existia lá) e ganhou o caso do arrasto.
+- Verificado: testes standalone verdes; build Windows EXIT=0; `efeitos-snap.bat` EXIT=0 e `fx-eq5-cadeia.png` olhado (peça sem regressão visível).
+- Não verificado: o arrasto em si (precisa de mouse; não rodei). Risco e opacidade só pelo código, não pela tela. Peças não se afastam para abrir espaço no destino (só o risco mostra); o mockup pede o mesmo.
+- Próximo: S22 [DIFÍCIL] (ordem e efeitos na janela e no mixer; Sonnet).
+
 ## feat/telas-efeitos: S20 ordem, lógica do arrasto feita (2026-12-30)
 
 - Feito: `ui/chain/ChainOrder.{h,cpp}` (sem JUCE): `chainorder::dropIndex` recebe as larguras das peças, o espaço entre elas, a origem, o índice da peça arrastada e o centro x do arrasto; devolve o índice de destino (quantas outras peças têm centro à esquerda). Igual à origem = nada muda; -1 = entrada inválida. Teste em `tests/chain_order_test.cpp`, incluído no CMake.

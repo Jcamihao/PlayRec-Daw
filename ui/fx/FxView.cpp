@@ -913,11 +913,20 @@ void FxView::mouseDown(const juce::MouseEvent& e)
     } else if (window_ && a.header.contains(p)) {
         dragging_ = true;
         dragger_.startDraggingComponent(this, e);
+    } else if (!window_ && a.header.contains(p) && onPieceDrag) {
+        pieceGrab_ = true;
+        onPieceDrag(0, getPosition() + e.getPosition());
     }
 }
 
 void FxView::mouseDrag(const juce::MouseEvent& e)
 {
+    if (pieceGrab_) {
+        if (onPieceDrag) {
+            onPieceDrag(1, getPosition() + e.getPosition());
+        }
+        return;
+    }
     if (eqDragging_ != EqDrag::none) {
         if (!eqMoved_ && e.getDistanceFromDragStart() < 2) {
             return;
@@ -976,6 +985,13 @@ void FxView::mouseDoubleClick(const juce::MouseEvent& e)
 
 bool FxView::keyPressed(const juce::KeyPress& key)
 {
+    if (pieceGrab_ && key == juce::KeyPress::escapeKey) {  // Esc cancela o arrasto da peça
+        pieceGrab_ = false;
+        if (onPieceDrag) {
+            onPieceDrag(3, {});
+        }
+        return true;
+    }
     if (window_ && key == juce::KeyPress::escapeKey && onClose) {
         onClose();
         return true;
