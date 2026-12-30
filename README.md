@@ -116,6 +116,21 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 
 Com alterações não salvas, `new`, `open`, `close` e `quit` recusam. Fim da entrada (EOF; Ctrl+Z+Enter no Windows) sai mesmo assim, com aviso em stderr. Durante a gravação, `save`, `undo` e `redo` recusam e o projeto conta como não salvo. `export` recusa enquanto um áudio está sendo preparado; repita o comando.
 
+## Automação
+
+Cada faixa ou grupo pode ter uma linha de automação de um alvo: volume, pan ou parâmetro de um plugin externo. A linha toca na reprodução e no export. Os valores são de 0 a 1 (fração do intervalo do parâmetro).
+
+| Comando | Efeito |
+|---|---|
+| `auto ls <id>` | Lista os alvos da faixa (número, nome); `*` marca o selecionado |
+| `auto sel <id> off\|<número>` | Escolhe o alvo da linha (`off` esconde a linha) |
+| `auto pts <id>` | Lista os pontos do alvo selecionado (índice, compasso, valor) |
+| `auto add <id> <compasso> <0..1>` | Cria um ponto; devolve o índice |
+| `auto mv <id> <ponto> <compasso> <0..1>` | Move um ponto; devolve o novo índice (a ordem muda com o tempo) |
+| `auto rm <id> <ponto>` | Apaga um ponto |
+
+Os pontos são ligados por trechos retos. Cada alteração é um passo de desfazer. O alvo fica salvo no projeto.
+
 ## Takes e comp
 
 - Toda gravação na timeline vira um take, nomeado "take N" (N cresce por faixa e nunca é reutilizado).
