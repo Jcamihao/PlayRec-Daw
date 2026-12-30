@@ -7,6 +7,7 @@ class IDevices;
 class IGroups;
 class IExporter;
 class IHistory;
+class IAudioSetup;
 class IAutomation;
 class IMixer;
 class INotes;
@@ -22,6 +23,7 @@ void registerProjectCommands(CommandRegistry& registry, IProject& project);
 void registerTransportCommands(CommandRegistry& registry, ITransport& transport);
 void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
 void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
+void registerAudioCommands(CommandRegistry& registry, IAudioSetup& audio);  // drivers, driver, buffer, rate, latency
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
 void registerAutomationCommands(CommandRegistry& registry, IAutomation& automation);  // "auto ls|sel|pts|add|mv|rm"

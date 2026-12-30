@@ -11,6 +11,21 @@ add_compile_definitions(JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=
 # Clipes de áudio em slot seguem o andamento do projeto: precisam de time stretch (SoundTouch, LGPL).
 add_compile_definitions(TRACKTION_ENABLE_TIMESTRETCH_SOUNDTOUCH=1)
 
+# ASIO: o SDK da Steinberg não vem no repositório (a licença exige aceite). Desligado por padrão.
+# Ligar: cmake -DDAW_ASIO=ON -DDAW_ASIO_SDK_DIR=<pasta do SDK, fora do repo>
+option(DAW_ASIO "Inclui o driver ASIO (exige o ASIO SDK em DAW_ASIO_SDK_DIR)" OFF)
+set(DAW_ASIO_SDK_DIR "" CACHE PATH "Pasta do ASIO SDK da Steinberg (fora do repositório)")
+if(DAW_ASIO)
+    file(GLOB_RECURSE DAW_ASIO_IASIODRV "${DAW_ASIO_SDK_DIR}/*iasiodrv.h")
+    if(NOT DAW_ASIO_IASIODRV)
+        message(FATAL_ERROR "DAW_ASIO=ON: iasiodrv.h não achado em DAW_ASIO_SDK_DIR='${DAW_ASIO_SDK_DIR}'")
+    endif()
+    list(GET DAW_ASIO_IASIODRV 0 DAW_ASIO_IASIODRV)
+    get_filename_component(DAW_ASIO_INCLUDE "${DAW_ASIO_IASIODRV}" DIRECTORY)
+    add_compile_definitions(JUCE_ASIO=1)
+    include_directories("${DAW_ASIO_INCLUDE}" "${DAW_ASIO_SDK_DIR}/common" "${DAW_ASIO_SDK_DIR}/host")
+endif()
+
 add_subdirectory(third_party/JUCE)
 add_subdirectory(third_party/tracktion_engine/modules)
 
@@ -28,6 +43,7 @@ add_library(daw_engine STATIC
     engine/PluginScan.cpp
     engine/PluginWindow.cpp
     engine/RecordingInputs.cpp
+    engine/TracktionAudioSetup.cpp
     engine/TracktionAutomation.cpp
     engine/TracktionClips.cpp
     engine/TracktionDevices.cpp
@@ -51,6 +67,7 @@ add_executable(daw_console
     app/main.cpp
     app/CommandRegistry.cpp
     app/ConsoleInput.cpp
+    app/commands/audio.cpp
     app/commands/automation.cpp
     app/commands/clips.cpp
     app/commands/colours.cpp
