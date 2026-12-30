@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-Fases 1 e 2 das telas (casca e timeline) e a entrada por faixa com nível/pico estão na `develop`. Executável: `C:\Users\johnm\dev\myDAW\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`. Compilar com `C:\Users\johnm\build-feat.bat` (um app aberto trava o link).
+Fases 1 e 2 das telas (casca e timeline) e a entrada por faixa com nível/pico estão na `develop`. A fase 4 (session) está na `feat/telas-session`, enviada ao remoto, SEM merge. Executável: `C:\Users\johnm\dev\myDAW\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`. Compilar com `C:\Users\johnm\build-feat.bat` (um app aberto trava o link).
 
 A fase 3 das telas (mixer) está na branch `feat/telas-mixer`, revisada e enviada ao remoto, ainda SEM merge: falta o dono conferir e aprovar (seção 9). O executável certo é o `PlayRecDAW.exe`; o `PlayRec DAW.exe` na mesma pasta é um artefato antigo.
 
@@ -29,7 +29,7 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/telas-mixer` (tipo feat, base `develop`). Enviada ao remoto (origin), SEM merge. Aguarda o dono.
+- Branch atual: `feat/telas-session` (tipo feat, base `develop`, a partir de `feat/telas-mixer`). Enviada ao remoto (origin) após a fase 4, SEM merge. Aguarda o dono.
 - `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
 
 ## 3. Stack
@@ -95,6 +95,20 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 - Cores de faixa/clipe e grupos (submix, um nível) estão na `develop` desde 2026-12-29: comandos `group` e `color` no README. Não verificado: audição real, gravação MIDI, janela de plugin em grupo.
 
 ## 6. Onde parou
+
+### Telas, fase 4: session (branch `feat/telas-session`, 2026-12-30)
+
+Código em `ui/session/` (`SessionModel`: leitura do backend; `SessionGrid`: grade de slots, cenas, faixas e canais; `SessionView`: barra superior, rolagem e estado vazio). Integração em `ui/shell/CentralView` e `MainView`. Leituras novas no port `ISession` (cenas, quantização, lançamentos, faixas na session), implementadas em `engine/TracktionSession`. A timeline deixou de mostrar clipes de slot. Plano: `docs/superpowers/plans/2026-12-30-telas-session.md`.
+
+Verificado em 2026-12-30:
+
+- Build Release Windows verde no clone próprio `C:\Users\johnm\dev\myDAW-session` (pasta de build `build-session`). O clone do dono em `C:\Users\johnm\dev\myDAW` não foi tocado.
+- `--snapshot` gerou `C:\Users\johnm\dev\daw-test\snap-session\run1` (inclui `session-*`, 4 temas, 1024x600 a 3840x2160).
+- Mockups renderizados pelo shim (Chrome headless) em `snap-session\mock-session-*.png`.
+
+Diferenças conhecidas do mockup: dados de exemplo diferentes da grade completa do Grade.dc.html; rótulo do canal mostra "Timeline" onde o mockup mostra "Session, cena 1" (estado de seleção não implementado); "Timeline muda", gravando, preparando, "Entra no N" e progresso de loop sem backend; piano roll desabilitado; arrastar do navegador para slot não implementado.
+
+Não verificado: comparação pixel a pixel completa; interação real no app; áudio real nos slots.
 
 ### Telas, fase 3: mixer (branch `feat/telas-mixer`, 2026-12-29)
 
