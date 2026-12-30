@@ -29,6 +29,10 @@ public:
     // Relê o projeto. false = o efeito não existe mais (removido ou desfeito).
     bool refresh();
 
+    static juce::File ampLibrary();                  // pasta de modelos do amp
+    static juce::Array<juce::File> libraryModels();  // os .nam dela, na ordem da lista
+    static juce::File libraryOverride;               // só o snapshot usa: outra pasta no lugar
+
     std::function<void(const daw::Status&)> onStatus;
     std::function<void()> onChanged;  // fim de um gesto que escreveu no projeto
     std::function<void()> onOpen;     // peça: abrir a janela

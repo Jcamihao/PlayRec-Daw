@@ -21,6 +21,10 @@ int main()
 {
     using namespace daw::ui::nam;
 
+    check(gearMeta("").empty(), "sem gear_type não há coluna");
+    check(gearMeta("amp") == "S\xc3\xb3 amp", "só o amp");
+    check(gearMeta("amp_cab") == "Amp e gab.", "amp com gabinete");
+
     const auto jcm = makeItem(kRoot, kRoot + "\\Marshall\\JCM 800.nam");
     check(jcm && jcm->group == "Marshall" && jcm->name == "JCM 800", "subpasta vira grupo e nome sem .nam");
     const auto solo = makeItem(kRoot, kRoot + "\\Solo.nam");

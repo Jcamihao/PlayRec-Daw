@@ -109,6 +109,15 @@ inline std::vector<ModelItem> search(const std::vector<ModelItem>& items, const 
     return out;
 }
 
+// Coluna da lista a partir de metadata.gear_type do .nam: o treino gravou o gabinete junto ou só o amp. Sem o dado, nada.
+inline std::string gearMeta(const std::string& gearType)
+{
+    if (gearType.empty()) {
+        return {};
+    }
+    return gearType.find("cab") != std::string::npos ? "Amp e gab." : "S\xc3\xb3 amp";
+}
+
 // Posição do caminho na lista, ou -1.
 inline int indexOf(const std::vector<ModelItem>& items, const std::string& path)
 {

@@ -96,7 +96,6 @@ bool FxGlue::refresh()
             driveType_ = static_cast<int>(info.value + 0.5);
         }
     }
-    readExtra();
     if (spec_.graph == fx::Graph::file || spec_.graph == fx::Graph::amp) {
         if (const auto ir = backend_.effects().ir(effect_); ir.ok()) {
             irPath_ = ir.value().path;
@@ -116,6 +115,7 @@ bool FxGlue::refresh()
             }
         }
     }
+    readExtra();
     showKnobState();
     repaint();
     return true;
@@ -286,31 +286,43 @@ void FxGlue::showMenu()
     });
 }
 
-// Os .nam da mesma pasta do modelo atual, em ordem de nome.
+juce::File FxGlue::libraryOverride;
+
 // Pasta de modelos do amp: Documentos/PlayRec DAW/Modelos.
-static juce::File ampLibrary()
+juce::File FxGlue::ampLibrary()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(nam::kLibraryFolder);
+    return libraryOverride != juce::File{}
+               ? libraryOverride
+               : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(nam::kLibraryFolder);
+}
+
+// Todos os .nam da biblioteca, na ordem da lista (raiz, depois grupos).
+juce::Array<juce::File> FxGlue::libraryModels()
+{
+    const juce::File library = ampLibrary();
+    const auto root = library.getFullPathName().toStdString();
+    std::vector<nam::ModelItem> items;
+    for (const auto& file : library.findChildFiles(juce::File::findFiles, true, "*.nam")) {
+        if (const auto item = nam::makeItem(root, file.getFullPathName().toStdString())) {
+            items.push_back(*item);
+        }
+    }
+    juce::Array<juce::File> files;
+    for (const auto& item : nam::ordered(items)) {
+        files.add(juce::File{juce::String::fromUTF8(item.path.c_str())});
+    }
+    return files;
 }
 
 // Lista das setas e do menu: a biblioteca inteira (sem modelo, ou modelo dentro dela); fora dela, os .nam da pasta do modelo.
 juce::Array<juce::File> FxGlue::siblingModels() const
 {
-    juce::Array<juce::File> files;
     const juce::File current{juce::String::fromUTF8(irPath_.c_str())};
-    const juce::File library = ampLibrary();
-    if (irPath_.empty() || current.isAChildOf(library)) {
-        const auto root = library.getFullPathName().toStdString();
-        std::vector<nam::ModelItem> items;
-        for (const auto& file : library.findChildFiles(juce::File::findFiles, true, "*.nam")) {
-            if (const auto item = nam::makeItem(root, file.getFullPathName().toStdString())) {
-                items.push_back(*item);
-            }
-        }
-        for (const auto& item : nam::ordered(items)) {
-            files.add(juce::File{juce::String::fromUTF8(item.path.c_str())});
-        }
-    } else if (current.getParentDirectory().isDirectory()) {
+    if (irPath_.empty() || current.isAChildOf(ampLibrary())) {
+        return libraryModels();
+    }
+    juce::Array<juce::File> files;
+    if (current.getParentDirectory().isDirectory()) {
         files = current.getParentDirectory().findChildFiles(juce::File::findFiles, false, "*.nam");
         files.sort();
     }

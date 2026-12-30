@@ -65,7 +65,14 @@ O que falta está fatiado em `.superpowers/sdd/amp-nam/contrato.md`.
 - Menu com grupos e setas com biblioteca cheia: não exercitados na tela.
 - Ordem de grupos e busca com acento: ASCII apenas (sem ICU).
 
-## A2: janela do amp: BLOQUEADA (não feita)
+## A2: janela do amp (feita depois da extração da cola)
+
+- `ui/fx/FxGlue.{h,cpp}`: cola tela e Backend, base de `FxView` e de `AmpWindow`. Extração sem mudança de comportamento: os 448 PNGs de snapshot saíram iguais byte a byte.
+- `ui/fx/amp/AmpWindow.{h,cpp}` (900x480). A coluna "Só amp"/"Amp e gab." sai de `metadata.gear_type` do arquivo.
+- Ordem dos grupos: alfabética (regra da A1); o desenho usa outra ordem nos dados de exemplo.
+- O snapshot usa uma pasta de modelos própria (`midia/Modelos`), nunca a do usuário.
+
+## A2: tentativa anterior bloqueada (histórico)
 
 - Motivo: `AmpWindow` reaproveitando knobs precisa da cola de `FxView` (`set`, `refresh`, `changed`, `valueOf`, mapeamento de valor). Tudo privado em `FxView`.
 - Sem extrair essa cola, a alternativa é duplicar ~200 linhas de backend na janela nova, ou criar um `FxView` dentro da janela (conflito de layout: 720 px fixos e cabeçalho próprio).

@@ -108,7 +108,7 @@ private:
     Banner errorBanner_{Banner::Kind::alert};
     MenuList projectMenu_;
     ThemePicker themePicker_;
-    std::unique_ptr<FxView> effectWindow_;
+    std::unique_ptr<FxGlue> effectWindow_;
     std::unique_ptr<juce::Component> overlay_;  // menu ou lista de efeitos aberta
     Scrim scrim_;
     std::unique_ptr<juce::Component> modal_;

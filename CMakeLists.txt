@@ -141,6 +141,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/chain/ChainView.cpp
     ui/fx/FxEq.cpp
     ui/fx/FxGlue.cpp
+    ui/fx/amp/AmpWindow.cpp
     ui/fx/FxGraphs.cpp
     ui/fx/FxKnob.cpp
     ui/fx/FxView.cpp

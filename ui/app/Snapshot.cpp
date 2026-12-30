@@ -422,7 +422,21 @@ void populateSampleProject(Backend& backend, const juce::File& media)
 
 // Grupo "Harmonia" (Teclado e Guitarra) só nas cenas de grupo; vazio tira todas as faixas.
 // A primeira faixa fica só com o efeito da cena, nos padrões do design.
-void setOnlyEffect(Backend& backend, const fx::Spec& spec)
+// Pasta de modelos do desenho (AmpNam.dc.html), com cópias do mesmo .nam; a tela do amp passa a listar dela.
+juce::File fillModelLibrary(const juce::File& model, const juce::File& media)
+{
+    const auto root = media.getChildFile("Modelos");
+    for (const char* name : {"Alto ganho/peso_moderno", "Alto ganho/solo_saturado", "Baixo/baixo_valvula", "Baixo/captura_velha",
+                             "Crunch/crunch_antigo", "Crunch/crunch_combo", "Limpo/limpo_cristal", "Limpo/limpo_quente"}) {
+        const auto file = root.getChildFile(juce::String{name} + ".nam");
+        file.getParentDirectory().createDirectory();
+        model.copyFileTo(file);
+    }
+    FxView::libraryOverride = root;
+    return root.getChildFile("Crunch/crunch_antigo.nam");
+}
+
+void setOnlyEffect(Backend& backend, const fx::Spec& spec, const juce::File& media)
 {
     const auto tracks = backend.tracks().list();
     if (!tracks.ok() || tracks.value().empty()) {
@@ -442,9 +456,10 @@ void setOnlyEffect(Backend& backend, const fx::Spec& spec)
             applyBandSettings(backend, added.value(), false, true);
         }
         // Só para conferir a tela do amp com modelo: caminho de um .nam na variável de ambiente.
+        FxView::libraryOverride = media.getChildFile("Modelos");
         const auto model = juce::SystemStats::getEnvironmentVariable("DAW_SNAPSHOT_NAM", {});
         if (spec.kind == EffectKind::amp && model.isNotEmpty()) {
-            backend.effects().setIr(added.value(), model.toStdString());
+            backend.effects().setIr(added.value(), fillModelLibrary(juce::File{model}, media).getFullPathName().toStdString());
         }
     }
 }
@@ -678,7 +693,8 @@ int runSnapshot(const juce::File& outputDir)
             addSampleEffects(backend);
         }
         if (shot.fx >= 0) {
-            setOnlyEffect(backend, fx::fxSpecs()[static_cast<std::size_t>(shot.fx)]);
+            setOnlyEffect(backend, fx::fxSpecs()[static_cast<std::size_t>(shot.fx)],
+                          outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         if (shot.automate) {
             addSampleAutomation(backend);

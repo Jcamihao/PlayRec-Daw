@@ -314,9 +314,6 @@ void FxView::paint(juce::Graphics& g)
             }
             paintEqNodes(g);
         }
-        else if (spec_.graph == fx::Graph::amp) {
-            paintAmp(g);
-        }
         if (spec_.typeButtons) {
             paintTypes(g);
         }

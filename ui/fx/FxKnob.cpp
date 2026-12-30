@@ -69,13 +69,14 @@ juce::Rectangle<float> FxKnob::valueArea() const
 void FxKnob::paint(juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
-    const float strip = large_ ? 22.0f : (compact() ? 17.0f : 20.0f);
+    const bool medium = !large_ && getHeight() >= 106;  // janela do amp
+    const float strip = large_ || medium ? 22.0f : (compact() ? 17.0f : 20.0f);
     g.setColour(token("superficie-2"));
     g.fillRect(area);
     g.setColour(token(dragging_ ? "texto" : "controle"));
     g.fillRect(area.withHeight(strip));
     const auto name = juce::String::fromUTF8(!large_ && control_.shortLabel ? control_.shortLabel : control_.label);
-    const auto font = fonts::text(11.0f, 600);
+    const auto font = fonts::text(medium ? 12.0f : 11.0f, 600);
     auto title = area.withHeight(strip).reduced(3.0f, 0.0f);
     if (automated_) {  // losango antes do nome, os dois centrados juntos
         const float width = std::min(title.getWidth(), font.getStringWidthFloat(name) + 12.0f);
@@ -92,10 +93,10 @@ void FxKnob::paint(juce::Graphics& g)
 
     // compacto: o arco ocupa o que sobra entre o nome e o número
     const float room = (area.getHeight() - strip - 16.0f) * 0.5f;
-    const float radius = large_ ? 43.0f : (compact() ? std::min(17.0f, room - 2.0f) : 17.0f);
+    const float radius = large_ ? 43.0f : medium ? 24.0f : (compact() ? std::min(17.0f, room - 2.0f) : 17.0f);
     const float cx = area.getCentreX();
-    const float cy = large_ ? strip + 64.0f : (compact() ? strip + room + 2.0f : strip + 31.0f);
-    const float stroke = large_ ? 10.0f : 4.0f;
+    const float cy = large_ ? strip + 64.0f : medium ? strip + 35.0f : (compact() ? strip + room + 2.0f : strip + 31.0f);
+    const float stroke = large_ ? 10.0f : medium ? 5.0f : 4.0f;
     const auto arc = [&](float from, float to, juce::Colour colour) {
         juce::Path path;
         path.addCentredArc(cx, cy, radius, radius, 0.0f, from, to, true);
@@ -133,7 +134,8 @@ void FxKnob::paint(juce::Graphics& g)
     }
     if (editor_ == nullptr) {
         draw::drawText(g, dead_ ? utf8("\xe2\x80\x93") : utf8(fx::format(control_.unit, value_, control_.bipolar)), box,
-                       fonts::text(13.0f, 600), token(on_ ? "visor-texto" : "texto-apoio"),
+                       getHeight() >= 106 && !large_ ? fonts::number(18.0f) : fonts::text(13.0f, 600),
+                       token(on_ ? "visor-texto" : "texto-apoio"),
                        juce::Justification::centred);
     }
     if (hasKeyboardFocus(false)) {

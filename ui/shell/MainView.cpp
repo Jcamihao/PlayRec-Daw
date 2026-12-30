@@ -1,5 +1,7 @@
 #include "ui/shell/MainView.h"
 
+#include "ui/fx/amp/AmpWindow.h"
+
 #include "ui/chain/ChainView.h"
 #include "ui/session/SessionView.h"
 #include "ui/timeline/TimelineView.h"
@@ -271,7 +273,11 @@ void MainView::openEffect(Id effect)
                 continue;
             }
             closeEffect();
-            effectWindow_ = std::make_unique<FxView>(backend_, effect, *spec, true);
+            if (spec->graph == fx::Graph::amp) {
+                effectWindow_ = std::make_unique<AmpWindow>(backend_, effect, *spec);
+            } else {
+                effectWindow_ = std::make_unique<FxView>(backend_, effect, *spec, true);
+            }
             const auto tag = trackTagOf(backend_, track.id);
             effectWindow_->setTrack((tag.number > 0 ? juce::String{tag.number} + " " : juce::String{}) + tag.name, tag.fill,
                                     tag.ink);
