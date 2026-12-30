@@ -248,6 +248,9 @@ void ChainView::addEffect(EffectKind kind)
         for (const auto& control : spec->controls) {
             backend_.effects().setParam(added.value(), control.key, fx::toEngine(control.map, control.def), true);
         }
+        if (spec->bandButtons) {
+            applyBandSettings(backend_, added.value(), false, true);
+        }
     }
     rebuild();
     if (onChanged) {

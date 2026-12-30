@@ -2,7 +2,15 @@
 
 Última atualização: 2026-12-30
 
-## feat/telas-efeitos: S07 EQ 8 controles feita (2026-12-30)
+## feat/telas-efeitos: S07b EQ 8 tipo, inclinação e liga por banda feita (2026-12-30)
+
+- Feito: chaves `bN-type`, `bN-slope`, `bN-on` do motor (`BandEqPlugin`, já existiam) na janela do EQ 8, para a banda escolhida: linha 0 = 8 bandas (escolhe a banda), linha 1 = 6 tipos, linha 2 = 3 inclinações (apagadas fora de Corta-baixas e Corta-altas) e a liga. Em `ui/fx/FxModel.h`: `BandAjuste`, `eq8Padrao()`, `eq8Preset()`, `bandKey()`, `eq8IsCut()`, `eq8TypeName()`; flag `Spec::bandButtons`. `applyBandSettings()` (FxView.h) é usado no add da cadeia (`ChainView::addEffect`), no snapshot (`ui/app/Snapshot.cpp`) e em Padrão / preset (`FxView::apply`), num passo de desfazer. Cada clique é um passo de desfazer.
+- Padrão do desenho: tipos 3,1,0,0,0,0,2,4 e bandas 1 e 8 desligadas. Preset "Limpeza geral": tipos 3,1,0,5,0,0,2,4, todas ligadas. Inclinação 12 em tudo (contrato não fixou; padrão do motor).
+- Diferenças do design: os botões de tipo usam os nomes do desenho ("Corta-baixas", "Corta-altas"), não os do motor; o desenho tem "Zera" e "Volta" por banda, fora desta fatia. Console `fx add eq8` não aplica o padrão do desenho (só a tela aplica).
+- Janela do EQ 8 ficou com ~750 px de altura (3 linhas de botões + 3 linhas de banda + rodapé): não cabe em 720 px de altura.
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test` com teste do padrão, preset, chaves e inclinação só nos cortes); build Windows EXIT=0 sem warning C; `efeitos-snap.bat` EXIT=0; `fx-eq8-janela.png` olhado: "Padrão" sem "(alterado)", banda 1 Corta-baixas 12 dB/oitava desligada, banda 8 desligada, tipos e rótulos batem com o desenho.
+- Não verificado: clique real no app (sem mouse); comparação pixel a pixel com o mockup renderizado (conferido só contra a especificação do `Efeito.dc.html`); `fx-eq8-janela-1280x720.png` cortado pela altura; som (proibido).
+- Próximo: S08 (curva de resposta dos EQs).
 
 - Feito: `Unit::q` (fator Q, 2 casas, sem ":1") em `ui/fx/FxModel.h`; `eq8Controls()` (24 controles na ordem da janela: 8 ganhos, 8 frequências, 8 Qs; faixas do contrato; padrão e preset "Limpeza geral" de cada banda); Spec do EQ 8 sem desenho, 8 colunas na janela, peça com `cardOrder` {5, 13, 21} (banda 6). Molde: `cardOrder` pode ser subconjunto (a peça esconde os outros, `shownCount` para largura e célula de redução); botões grandes só com até 5 colunas (`FxView`, construtor).
 - Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test`: 24 controles em 3 linhas, banda 6 na peça, "0,71" e "12,00" para Q); build Windows EXIT=0 (`build-s07.log`); `efeitos-snap.bat` EXIT=0; `fx-eq8-janela.png` olhado: 24 botões em 3 linhas de 8, valores e unidades certos (30 Hz... 18 kHz, Q 0,71); `fx-eq8-cadeia.png`: peça com Ganho 6, Freq. 6 e Q 6.

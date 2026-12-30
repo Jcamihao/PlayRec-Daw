@@ -129,6 +129,28 @@ int main()
     check(eq8 != nullptr && eq8->controls[13].key == std::string("b6-freq") && eq8->controls[13].preset == 3400.0,
           "banda 6 tem frequência com preset 3,4 kHz");
 
+    check(eq8 != nullptr && eq8->bandButtons, "EQ 8 tem botões de banda");
+    check(bandKey(0, "type") == "b1-type" && bandKey(7, "on") == "b8-on" && bandKey(2, "slope") == "b3-slope", "chaves de banda do motor");
+    check(eq8IsCut(3) && eq8IsCut(4) && !eq8IsCut(0) && !eq8IsCut(1) && !eq8IsCut(2) && !eq8IsCut(5), "só corta-baixas e corta-altas têm inclinação");
+    check(std::string(eq8TypeName(3)) == "Corta-baixas" && std::string(eq8TypeName(5)) == "Notch", "nomes dos tipos");
+    {
+        const int padraoTypes[8] = {3, 1, 0, 0, 0, 0, 2, 4};
+        const bool padraoOn[8] = {false, true, true, true, true, true, true, false};
+        const auto padrao = eq8Padrao();
+        bool ok = true;
+        for (int i = 0; i < 8; ++i) {
+            ok = ok && padrao[i].type == padraoTypes[i] && padrao[i].on == padraoOn[i] && padrao[i].slope == 12;
+        }
+        check(ok, "padrão do desenho: tipos e ligadas por banda");
+        const int presetTypes[8] = {3, 1, 0, 5, 0, 0, 2, 4};
+        const auto preset = eq8Preset();
+        ok = true;
+        for (int i = 0; i < 8; ++i) {
+            ok = ok && preset[i].type == presetTypes[i] && preset[i].on && preset[i].slope == 12;
+        }
+        check(ok, "preset Limpeza geral: tipos e todas ligadas");
+    }
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }

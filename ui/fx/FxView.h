@@ -8,6 +8,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -18,6 +19,9 @@ class Backend;
 }
 
 namespace daw::ui {
+// EQ 8: tipo, inclinação e ligada de cada banda para o padrão ou o preset (passo de desfazer se continuing).
+void applyBandSettings(Backend& backend, Id effect, bool preset, bool continuing);
+
 // Um efeito nativo na tela: peça compacta da cadeia (card) ou janela flutuante. Tudo vem de fx::Spec.
 class FxView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer {
 public:
@@ -69,6 +73,9 @@ private:
     bool typeClick(juce::Point<float> p);  // botões Overdrive / Distortion (janela)
     void paintTypes(juce::Graphics& g);
     void setType(int type);
+    bool bandClick(juce::Point<float> p);  // botões da banda escolhida (EQ 8, janela)
+    void paintBands(juce::Graphics& g);
+    void setBand(int band, const char* suffix, int value);
     juce::Rectangle<float> fileArea() const;  // área do arquivo do gabinete (peça ou janela)
     void paintFile(juce::Graphics& g) const;
     void chooseFile();
@@ -81,6 +88,8 @@ private:
     bool on_ = true;
     bool preset_ = false;  // último preset escolhido
     int driveType_ = 0;    // 0 overdrive, 1 distortion (controle "type" do motor)
+    int bandSel_ = 0;      // banda escolhida nos botões (EQ 8), 0 = banda 1
+    std::array<fx::BandAjuste, fx::kEqBands> bands_{};  // tipo, inclinação e ligada de cada banda, lidos do motor
     EffectMeter meter_;
     fxgraph::History history_;
     std::vector<std::unique_ptr<FxKnob>> knobs_;

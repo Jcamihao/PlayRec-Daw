@@ -38,6 +38,22 @@ int figureTop(const fx::Spec& spec)
     return (spec.graph == fx::Graph::none ? kWindowTop : kGraphTop) + fx::windowRows(spec) * (kKnobRowH + kKnobGap);
 }
 
+// Botões da banda escolhida (EQ 8, janela), na mesma faixa dos botões Figura / ms.
+// Linha 0: 8 bandas; linha 1: 6 tipos; linha 2: 3 inclinações e a liga.
+constexpr float kBandRow = 24.0f;
+constexpr float kBandRowStep = 30.0f;
+constexpr int kBandTypeOrder[6] = {3, 1, 0, 5, 2, 4};  // Corta-baixas, Shelf grave, Sino, Notch, Shelf agudo, Corta-altas
+constexpr int kBandSlopes[3] = {12, 24, 48};
+
+juce::Rectangle<float> bandCell(int top, int row, int col)
+{
+    const int cols = row == 0 ? fx::kEqBands : (row == 1 ? 6 : 4);
+    const float gap = 4.0f;
+    const float cell = (static_cast<float>(kWindowWidth) - 18.0f - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
+    return {9.0f + static_cast<float>(col) * (cell + gap), static_cast<float>(top) + static_cast<float>(row) * kBandRowStep, cell,
+            kBandRow};
+}
+
 // Botões Overdrive / Distortion: uma linha de 24 px acima do desenho (janela do overdrive).
 constexpr float kTypeRow = 24.0f;
 const char* const kTypeNames[2] = {"Overdrive", "Distortion"};
@@ -74,6 +90,18 @@ int shownCount(const fx::Spec& spec)
 }
 }  // namespace
 
+// Aplica o padrão ou o preset de tipo, inclinação e ligada das 8 bandas do EQ 8.
+void applyBandSettings(Backend& backend, Id effect, bool preset, bool continuing)
+{
+    const auto ajuste = preset ? fx::eq8Preset() : fx::eq8Padrao();
+    for (int b = 0; b < fx::kEqBands; ++b) {
+        const auto& a = ajuste[static_cast<std::size_t>(b)];
+        backend.effects().setParam(effect, fx::bandKey(b, "type"), a.type, continuing);
+        backend.effects().setParam(effect, fx::bandKey(b, "slope"), a.slope, continuing);
+        backend.effects().setParam(effect, fx::bandKey(b, "on"), a.on ? 1 : 0, continuing);
+    }
+}
+
 FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
     : backend_(backend), effect_(effect), spec_(spec), window_(window)
 {
@@ -108,7 +136,7 @@ int FxView::preferredHeight() const
     if (!window_) {
         return kCardHeight;
     }
-    return figureTop(spec_) - kKnobGap + kWindowFoot + (spec_.figureButtons ? kFigureH : 0);
+    return figureTop(spec_) - kKnobGap + kWindowFoot + ((spec_.figureButtons || spec_.bandButtons) ? kFigureH : 0);
 }
 
 void FxView::setTrack(const juce::String& label, juce::Colour fill, juce::Colour ink)
@@ -145,6 +173,16 @@ bool FxView::refresh()
     for (const auto& info : params.value()) {
         if (info.key == "type") {
             driveType_ = static_cast<int>(info.value + 0.5);
+        }
+        for (int b = 0; b < fx::kEqBands; ++b) {
+            auto& band = bands_[static_cast<std::size_t>(b)];
+            if (info.key == fx::bandKey(b, "type")) {
+                band.type = static_cast<int>(info.value + 0.5);
+            } else if (info.key == fx::bandKey(b, "slope")) {
+                band.slope = static_cast<int>(info.value + 0.5);
+            } else if (info.key == fx::bandKey(b, "on")) {
+                band.on = info.value >= 0.5;
+            }
         }
     }
     if (spec_.graph == fx::Graph::file) {
@@ -227,6 +265,9 @@ void FxView::apply(bool preset)
         knobs_[i]->setValue(shown);
         set(static_cast<int>(i), shown, i > 0);
     }
+    if (spec_.bandButtons) {
+        applyBandSettings(backend_, effect_, preset, true);
+    }
     changed();
 }
 
@@ -237,6 +278,14 @@ bool FxView::matches(bool preset) const
         if (std::abs(fx::toNorm(control, knobs_[i]->value()) - fx::toNorm(control, preset ? control.preset : control.def)) >
             0.004) {
             return false;
+        }
+    }
+    if (spec_.bandButtons) {
+        const auto ajuste = preset ? fx::eq8Preset() : fx::eq8Padrao();
+        for (std::size_t b = 0; b < ajuste.size(); ++b) {
+            if (bands_[b].type != ajuste[b].type || bands_[b].slope != ajuste[b].slope || bands_[b].on != ajuste[b].on) {
+                return false;
+            }
         }
     }
     return true;
@@ -408,6 +457,9 @@ void FxView::paint(juce::Graphics& g)
         }
         if (spec_.figureButtons) {
             paintFigures(g);
+        }
+        if (spec_.bandButtons) {
+            paintBands(g);
         }
         draw::drawText(g,
                        utf8("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: volta ao padr\xc3\xa3o."),
@@ -614,6 +666,80 @@ bool FxView::figureClick(juce::Point<float> p)
     return false;
 }
 
+void FxView::paintBands(juce::Graphics& g)
+{
+    const int top = figureTop(spec_);
+    const auto button = [&g, this](juce::Rectangle<float> r, const juce::String& text, bool active, bool enabled) {
+        g.setColour(token(active ? (on_ ? "ligado" : "controle-ativo") : "controle"));
+        g.fillRoundedRectangle(r, 2.0f);
+        if (active) {
+            g.setColour(token(on_ ? "lampada" : "texto-apoio"));
+            g.fillRect(r.withTop(r.getBottom() - 2.0f));
+        }
+        const char* ink = !enabled ? "texto-apoio" : (active && on_ ? "ligado-texto" : "texto");
+        draw::drawText(g, text, r, fonts::text(12.0f, 600), token(ink), juce::Justification::centred);
+    };
+    const auto band = bands_[static_cast<std::size_t>(bandSel_)];
+    for (int i = 0; i < fx::kEqBands; ++i) {
+        const std::string name = "Banda " + std::to_string(i + 1);
+        button(bandCell(top, 0, i), utf8(name.c_str()), i == bandSel_, bands_[static_cast<std::size_t>(i)].on);
+    }
+    for (int j = 0; j < 6; ++j) {
+        button(bandCell(top, 1, j), utf8(fx::eq8TypeName(kBandTypeOrder[j])), band.type == kBandTypeOrder[j], true);
+    }
+    for (int j = 0; j < 3; ++j) {
+        const std::string name = std::to_string(kBandSlopes[j]) + " dB por oitava";
+        button(bandCell(top, 2, j), utf8(name.c_str()), band.slope == kBandSlopes[j], fx::eq8IsCut(band.type));
+    }
+    button(bandCell(top, 2, 3), utf8(band.on ? "Ligada" : "Desligada"), band.on, true);
+}
+
+bool FxView::bandClick(juce::Point<float> p)
+{
+    const int top = figureTop(spec_);
+    for (int i = 0; i < fx::kEqBands; ++i) {
+        if (bandCell(top, 0, i).contains(p)) {
+            bandSel_ = i;
+            repaint();
+            return true;
+        }
+    }
+    const auto band = bands_[static_cast<std::size_t>(bandSel_)];
+    for (int j = 0; j < 6; ++j) {
+        if (bandCell(top, 1, j).contains(p)) {
+            if (kBandTypeOrder[j] != band.type) {
+                setBand(bandSel_, "type", kBandTypeOrder[j]);
+            }
+            return true;
+        }
+    }
+    for (int j = 0; j < 3; ++j) {
+        if (bandCell(top, 2, j).contains(p)) {
+            // inclinação só vale nos cortes: fora deles o botão está apagado
+            if (fx::eq8IsCut(band.type) && kBandSlopes[j] != band.slope) {
+                setBand(bandSel_, "slope", kBandSlopes[j]);
+            }
+            return true;
+        }
+    }
+    if (bandCell(top, 2, 3).contains(p)) {
+        setBand(bandSel_, "on", band.on ? 0 : 1);
+        return true;
+    }
+    return false;
+}
+
+void FxView::setBand(int band, const char* suffix, int value)
+{
+    const auto status = backend_.effects().setParam(effect_, fx::bandKey(band, suffix), value, false);
+    if (status.ok()) {
+        refresh();
+        changed();
+    } else if (onStatus) {
+        onStatus(status);
+    }
+}
+
 juce::Rectangle<float> FxView::fileArea() const
 {
     if (window_) {
@@ -782,6 +908,8 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         // botão Figura / ms tratado
     } else if (window_ && spec_.typeButtons && typeClick(p)) {
         // botão Overdrive / Distortion tratado
+    } else if (window_ && spec_.bandButtons && bandClick(p)) {
+        // botão da banda escolhida tratado
     } else if (spec_.graph == fx::Graph::file && fileArea().contains(p)) {
         chooseFile();
     } else if (window_ && a.header.contains(p)) {

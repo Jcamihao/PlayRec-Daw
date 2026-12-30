@@ -3,6 +3,7 @@
 #include "core/Effect.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -42,6 +43,7 @@ struct Spec {
     int windowColumns = 0;          // botões por linha na janela; 0 = todos numa linha
     bool figureButtons = false;     // janela: botões Figura / ms no tempo (controle "length")
     bool typeButtons = false;       // janela: botões Overdrive / Distortion (controle "type", não é giratório)
+    bool bandButtons = false;       // janela: botões da banda escolhida (EQ 8): tipo, inclinação e ligada
 };
 
 // Linhas e colunas dos botões na janela.
@@ -156,6 +158,58 @@ inline std::vector<Control> eq8Controls()
     return out;
 }
 
+// EQ 8, por banda: tipo do filtro (0 sino, 1 shelf grave, 2 shelf agudo, 3 corta-graves, 4 corta-agudos, 5 notch),
+// inclinação (dB/oitava, só vale nos cortes) e ligada. Padrão = tipos e ligadas do desenho; preset "Limpeza geral".
+inline constexpr int kEqBands = 8;
+struct BandAjuste {
+    int type = 0;
+    int slope = 12;
+    bool on = true;
+};
+
+inline bool eq8IsCut(int type)
+{
+    return type == 3 || type == 4;
+}
+
+// Nome do tipo, como no desenho (3 = Corta-baixas, 4 = Corta-altas).
+inline const char* eq8TypeName(int type)
+{
+    static const char* const names[6] = {"Sino", "Shelf grave", "Shelf agudo", "Corta-baixas", "Corta-altas", "Notch"};
+    return names[std::clamp(type, 0, 5)];
+}
+
+// Chave da banda no motor: bandKey(0, "type") = "b1-type".
+inline std::string bandKey(int band, const char* suffix)
+{
+    return "b" + std::to_string(band + 1) + "-" + suffix;
+}
+
+// Padrão do desenho: tipos 3,1,0,0,0,0,2,4 e bandas 1 e 8 desligadas; inclinação 12 (padrão do motor).
+inline std::array<BandAjuste, kEqBands> eq8Padrao()
+{
+    static const int types[kEqBands] = {3, 1, 0, 0, 0, 0, 2, 4};
+    static const bool ons[kEqBands] = {false, true, true, true, true, true, true, false};
+    std::array<BandAjuste, kEqBands> out{};
+    for (int i = 0; i < kEqBands; ++i) {
+        out[i].type = types[i];
+        out[i].on = ons[i];
+    }
+    return out;
+}
+
+// Preset "Limpeza geral": tipos 3,1,0,5,0,0,2,4 e todas ligadas.
+inline std::array<BandAjuste, kEqBands> eq8Preset()
+{
+    static const int types[kEqBands] = {3, 1, 0, 5, 0, 0, 2, 4};
+    auto out = eq8Padrao();
+    for (int i = 0; i < kEqBands; ++i) {
+        out[i].type = types[i];
+        out[i].on = true;
+    }
+    return out;
+}
+
 inline const std::vector<Spec>& fxSpecs()
 {
     static const std::vector<Spec> specs{
@@ -223,7 +277,7 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
-        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::none, eq8Controls(), {5, 13, 21}, false, 8},
+        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::none, eq8Controls(), {5, 13, 21}, false, 8, false, false, true},
     };
     return specs;
 }

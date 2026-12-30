@@ -10,6 +10,7 @@
 #include "core/TrackKind.h"
 #include "engine/Backend.h"
 #include "ui/fx/FxModel.h"
+#include "ui/fx/FxView.h"
 #include "ui/session/SessionView.h"
 #include "ui/shell/FitView.h"
 #include "ui/theme/ThemeStore.h"
@@ -413,6 +414,9 @@ void setOnlyEffect(Backend& backend, const fx::Spec& spec)
     if (const auto added = backend.effects().add(first, spec.kind); added.ok()) {
         for (const auto& control : spec.controls) {
             backend.effects().setParam(added.value(), control.key, fx::toEngine(control.map, control.def), true);
+        }
+        if (spec.bandButtons) {
+            applyBandSettings(backend, added.value(), false, true);
         }
     }
 }
