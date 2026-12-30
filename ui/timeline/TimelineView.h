@@ -11,6 +11,8 @@
 #include "ui/timeline/TimelineZoom.h"
 #include "ui/widgets/Tint.h"
 
+#include "core/InstrumentChoice.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
@@ -91,6 +93,7 @@ public:
         float targetH = 0.0f;            // altura de destino (0 = escondida)
         float shown = 0.0f;              // altura atual, animada
         bool selected = false;
+        int load = 0;  // instrumento: 0 nada, 1 carregando, 2 não abriu
     };
 
     enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
@@ -158,6 +161,10 @@ public:
     void toggleAutoHeight();
 
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
+    // instrumento da faixa: estado de carga, menu (ponto desta tela) e abrir a cadeia
+    std::function<const InstrumentLoad*(Id track)> instrumentLoad;
+    std::function<void(Id track, juce::Point<int> at)> onInstrumentMenu;
+    std::function<void(Id track)> onShowChain;
 
     void setMute(Id track, bool muted);
     void setMonitor(Id track, MonitorMode mode);

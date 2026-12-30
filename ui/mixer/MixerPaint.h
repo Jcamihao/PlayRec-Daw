@@ -31,7 +31,7 @@ inline constexpr float kTallMasterW = 120.0f;
 inline constexpr float kTallMaxH = 560.0f;
 inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal (tela cheia)
 
-enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi, effect, effectList, effectAdd };
+enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi, effect, effectList, effectAdd, instrument };
 
 struct MixHit {
     juce::Rectangle<float> area;

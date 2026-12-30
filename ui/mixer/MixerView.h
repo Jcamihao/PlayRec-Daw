@@ -28,6 +28,12 @@ public:
                            std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onAdd,
                            std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onList);
 
+    // primeiro espaço das faixas MIDI: menu de instrumento
+    void setInstrumentHandler(std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onInstrument)
+    {
+        strips_.onInstrument = std::move(onInstrument);
+    }
+
     void paint(juce::Graphics& g) override;
     void resized() override;
 

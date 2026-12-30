@@ -112,6 +112,15 @@ MainView::MainView(Backend& backend) : backend_(backend)
     panel_.onInstrumentMenu = [this](Id track, juce::Component& source, juce::Point<int> at) {
         showInstrumentMenu(track, getLocalPoint(&source, at));
     };
+    central_.timeline().instrumentLoad = [this](Id track) { return instrumentController_.loadOn(track); };
+    central_.timeline().onInstrumentMenu = [this](Id track, juce::Point<int> at) {
+        showInstrumentMenu(track, getLocalPoint(&central_.timeline(), at));
+    };
+    central_.timeline().onShowChain = [this](Id) {
+        closeEffect();
+        panel_.showPlugins(true);
+        resized();
+    };
     instrumentController_.onChanged = [this] {
         refresh();
         central_.timeline().refresh();
@@ -948,6 +957,7 @@ void MainView::applyInstrumentPreview(Preview preview)
         const auto previous = current.source == InstrumentSource::none ? std::string{} : current.name;
         instrumentController_.setPreviewLoad(track, {{InstrumentSource::vst, "cena", "Cordas"}, previous,
                                                      InstrumentController::now() - age, failed});
+        refresh();
         panel_.refreshChain();
         central_.timeline().refresh();
     };
@@ -956,6 +966,11 @@ void MainView::applyInstrumentPreview(Preview preview)
         case Preview::instrumentSearch: showInstrumentMenu(track, menuAt, "sam"); break;
         case Preview::instrumentNotFound: showInstrumentMenu(track, menuAt, "harpa"); break;
         case Preview::instrumentLoading: load(false, 0.0); break;
+        case Preview::instrumentMixerLoading:
+        case Preview::instrumentMixerFailed:
+            panel_.showPlugins(false);
+            load(preview == Preview::instrumentMixerFailed, 0.0);
+            break;
         case Preview::instrumentSlow: load(false, 11.0); break;
         case Preview::instrumentFailed: load(true, 0.0); break;
         case Preview::noticePlaced:
@@ -1027,6 +1042,8 @@ void MainView::applyPreview(Preview preview)
             }
             break;
         case Preview::instrumentPick:
+        case Preview::instrumentMixerLoading:
+        case Preview::instrumentMixerFailed:
         case Preview::instrumentSearch:
         case Preview::instrumentNotFound:
         case Preview::instrumentLoading:

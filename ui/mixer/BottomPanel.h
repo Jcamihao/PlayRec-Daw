@@ -29,7 +29,11 @@ public:
     void setTabLit(bool lit) { tabLit_ = lit; repaint(); }
     void setTall(bool tall);
     void showPlugins(bool plugins);  // aba Plugins (cadeia de efeitos) no lugar do mixer
-    void setInstrumentController(InstrumentController* controller) { chain_.setInstrumentController(controller); }
+    void setInstrumentController(InstrumentController* controller)
+    {
+        controller_ = controller;
+        chain_.setInstrumentController(controller);
+    }
     void refreshChain() { chain_.refresh(); }
     int preferredHeight() const { return open_ ? kTabsHeight + kMixerHeight : kTabsHeight; }
 
@@ -51,6 +55,8 @@ public:
     void mouseDown(const juce::MouseEvent& e) override;
 
 private:
+    void fillInstruments(MixerModel& model) const;  // primeiro espaço das faixas MIDI
+    InstrumentController* controller_ = nullptr;
     Backend& backend_;
     TimelineView& timeline_;
     MixerView mixer_;

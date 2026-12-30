@@ -2,6 +2,8 @@
 
 #include "ui/mixer/MixerPaint.h"
 
+#include <functional>
+
 namespace daw::ui::mixer {
 // Canais do mixer (faixas e grupos) lado a lado; o Viewport da MixerView rola quando não cabem.
 class MixerStrips : public MixerSurface {
@@ -11,6 +13,9 @@ public:
     void setChannels(std::vector<ChannelModel> channels);
     void setGeometry(float stripW, bool tall);
     void paint(juce::Graphics& g) override;
+
+public:
+    std::function<void(Id, juce::Component&, juce::Rectangle<int>)> onInstrument;
 
 protected:
     void onClick(const MixHit& hit) override;

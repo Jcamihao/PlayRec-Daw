@@ -647,7 +647,25 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
              juce::Justification::centredLeft);
     // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
     const float rowB = lines == 3 ? top + 75.0f : top + height - 26.0f;
-    if (row.icon) {
+    // instrumento abrindo ou que não abriu: linha sob o nome; na faixa baixa, só o ícone, no lugar do tipo
+    const bool loadLine = row.load != 0 && height >= 88.0f;
+    if (row.load != 0) {
+        const juce::Rectangle<float> glyph{shift + 10.0f, loadLine ? top + 33.0f : rowB + 3.0f, 12.0f, 12.0f};
+        if (row.load == 2) {
+            drawSvg(g, glyph, 14.0f, 14.0f, kStroke + strokeWidth(1.6f), "<path d=\"M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v.1\"/>", ink);
+        } else {
+            drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(2.6f), "<path d=\"M12 3.5a8.5 8.5 0 1 1-8.5 8.5\"/>", ink);
+        }
+        if (loadLine) {
+            drawText(g, juce::String::fromUTF8(row.load == 2 ? "N\xc3\xa3o abriu" : "Carregando"),
+                     {shift + 26.0f, top + 31.0f, blockW - 31.0f, 16.0f}, fonts::text(11.0f, 600), ink,
+                     juce::Justification::centredLeft);
+        }
+        hits_.push_back({loadLine ? juce::Rectangle<float>{shift + 6.0f, top + 31.0f, blockW - 12.0f, 16.0f}
+                                  : glyph.expanded(3.0f), Act::loading, row.id, 0});
+    }
+    if (row.load != 0 && !loadLine) {
+    } else if (row.icon) {
         const juce::Rectangle<float> glyph{shift + 9.0f, rowB + 1.0f, 16.0f, 16.0f};
         drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
         hits_.push_back({glyph, Act::icon, row.id, 0});
@@ -1075,6 +1093,12 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::groupChevron: view_.toggleGroupCollapsed(id); break;
         case Act::input: view_.openOverlay(TimelineView::Overlay::inputMenu, id); break;
         case Act::menu: view_.openMenu(id); break;
+        case Act::loading:
+            view_.selectRow(id, {});
+            if (view_.onShowChain) {
+                view_.onShowChain(id);
+            }
+            break;
         case Act::colour: view_.openOverlay(TimelineView::Overlay::colourTrack, id); break;
         case Act::icon: view_.openOverlay(TimelineView::Overlay::iconTrack, id); break;
         case Act::autoTarget: view_.openOverlay(TimelineView::Overlay::autoMenu, id); break;

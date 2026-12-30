@@ -31,7 +31,7 @@ class Backend;
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
 enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu,
-    instrumentPick, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed,
+    instrumentPick, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed,
     noticePlaced, noticeRemoved, noticeFailed, noticeAudio };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.

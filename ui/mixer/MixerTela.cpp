@@ -221,10 +221,16 @@ void MixerStrips::paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area,
     g.reduceClipRegion(juce::Rectangle<float>{left, y, width, slotsH}.getSmallestIntegerContainer());
     // um espaço por efeito, depois os plugins e o "+"; o que não cabe vira "+N", que abre a lista
     constexpr float kRowStep = kSlotH + 3.0f;
-    const int fits = std::max(1, static_cast<int>((slotsH + 3.0f) / kRowStep));
+    float slotY = y;
+    if (ch.instrument.isNotEmpty()) {
+        const juce::Rectangle<float> row{left, slotY, width, kSlotH};
+        drawSlot(g, row, ch.instrument, 6.0f);
+        hits_.push_back({row, MixAct::instrument, ch.id});
+        slotY += kRowStep;
+    }
+    const int fits = std::max(1, static_cast<int>((slotsH + 3.0f - (slotY - y)) / kRowStep));
     const int total = static_cast<int>(ch.effects.size() + ch.plugins.size());
     const int shown = total < fits ? total : fits - 1;
-    float slotY = y;
     for (int i = 0; i < shown; ++i) {
         const juce::Rectangle<float> row{left, slotY, width, kSlotH};
         if (i < static_cast<int>(ch.effects.size())) {

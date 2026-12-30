@@ -202,6 +202,8 @@ std::vector<Shot> shotList()
                             {Preview::instrumentLoading, "car-primeiro", 10},
                             {Preview::instrumentSlow, "car-demora", 4},
                             {Preview::instrumentFailed, "car-falha", 10},
+                            {Preview::instrumentMixerLoading, "car-mixer", 4},
+                            {Preview::instrumentMixerFailed, "car-mixer-falha", 10},
                             {Preview::noticePlaced, "ins-trocado", 4},
                             {Preview::noticeRemoved, "ins-tirado", 10},
                             {Preview::noticeFailed, "car-falhou", 4},
