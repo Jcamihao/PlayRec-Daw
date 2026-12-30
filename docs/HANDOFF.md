@@ -2,6 +2,37 @@
 
 Última atualização: 2026-12-30
 
+## Telas v2 (worktree myDAW-telas, branch feat/telas-novas)
+
+Projeto: o app "PlayRec DAW" (C++20, JUCE 8 + Tracktion). As telas seguem o design em `docs/design/mockups/`; o plano está em `docs/superpowers/plans/2026-12-30-telas-v2.md` (fases 1 a 7).
+
+### Branch de trabalho
+- Branch: `feat/telas-novas` (tipo feat), base `develop`, enviada ao remoto (`origin` = GitHub, `git push -u` feito na fase 1).
+- Worktree: `/home/caminhao/coding/myDAW-telas`. Clone de build no Windows: `C:\Users\johnm\dev\myDAW-telas` (third_party copiado de myDAW-integracao; origin do clone é o caminho local do worktree, só para sincronizar).
+- Sincronizar o clone: `git -C C:/.../myDAW-telas fetch /home/caminhao/coding/myDAW-telas feat/telas-novas` e `merge --ff-only FETCH_HEAD`. Ou copiar os arquivos alterados.
+
+### Status das fases (2026-12-30)
+- Fase 1 (cabeçalho da timeline): FEITA, commit `1e95516`. Faixa 105; cabeçalho 250/355/480 com três layouts (estreito < 300, padrão, largo >= 420); bloco de cor com o nome; número = botão de mudo; S; R; monitor Off/Auto/On (cíclico no estreito, apagado sem entrada na placa); dB com barra; pan fora do estreito; medidor; botão Automação sem valor.
+- Fases 2 a 7: NÃO iniciadas. A porta de automação já existe (`core/ports/IAutomation.h`: alvos, pontos, add, move, remove, select), mas a linha de automação na tela ainda é só placeholder (`paintRow`, bloco `expanded`).
+
+### Como verificar uma fase
+1. Build no Windows: `C:\Users\johnm\dev\daw-test\build-telas.bat` (DAW_ASIO=ON). Rodar com `cmd.exe /c` a partir do WSL; exit code real. Fase 1: exit 0.
+2. Captura do app fora da tela: `C:\Users\johnm\dev\daw-test\telas-snap.bat <pasta>` (roda `PlayRecDAW.exe --snapshot`). Saídas em `C:\Users\johnm\dev\daw-test\telas\<pasta>`. Inclui `cabecalho-250` e `cabecalho-480`.
+3. Mockup: servidor `tools/mockserve/server.py` (porta 8731) + `C:\Users\johnm\dev\daw-test\telas-shot.bat <nome> <w> <h> <url>` com `http://localhost:8731/shim.html?board:Faixas~cab:250`. Saídas em `daw-test\telas`. O board `Faixas` é a referência do cabeçalho; `Cab*` não mostra cabeçalho (é o Main com outra medida).
+4. Comparação feita só visual (zoom com PIL). Não há diff automático.
+
+### Dúvidas e diferenças que sobraram (fase 1)
+- Valor da curva de automação no pill da linha 3: o design mostra valor; a UI ainda não lê a curva. Pill fica vazio.
+- "Auto calado" e "sinal presente" no ícone do monitor: sem backend. Não desenhado.
+- Altura 64 em janela baixa (design): limiar não achado no mockup. Não feito.
+- Cabeçalho recolhido (44 px): gatilho não achado no design. Não feito.
+- Caixa de pico: o design não mostra no cabeçalho 355; o clique no topo do medidor zera o pico.
+- O botão M saiu do cabeçalho (mudo agora é o número, como no design). Atalhos existentes não foram mexidos.
+- Não verificado: som, dispositivo real, teclas, mouse, comportamento do snapshot sobre dispositivo de áudio (o caminho `--snapshot` cria o Backend; não confirmei se abre placa).
+
+### Próximo passo
+Fase 2 (linha de automação) com a porta `IAutomation`, depois fases 3 a 7 na ordem do plano. Fase 6 (editor de clipe) é grande e pede plano próprio.
+
 ## Ponto de retomada imediato
 
 **A integração está na `develop` (2026-12-30), mergeada de `feat/integracao` depois de o dono testar sem ASIO e aprovar. Sem merge em `master`.** Reúne, com `merge --no-ff` sobre `origin/develop` e nesta ordem: `feat/monitor` (0efb480), `feat/telas-v2` (621f12d), `feat/efeitos` (41cc3ee) e `feat/baixa-latencia` (7527293). Essas quatro já contêm `feat/automacao`, `feat/layout`, `feat/telas-mixer` e `feat/telas-session`.
