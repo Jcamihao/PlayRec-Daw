@@ -4,7 +4,7 @@
 
 ## Ponto de retomada imediato
 
-**Branch `feat/integracao` (2026-12-30), enviada ao remoto, SEM merge em `develop`.** Reúne, com `merge --no-ff` sobre `origin/develop` e nesta ordem: `feat/monitor` (0efb480), `feat/telas-v2` (621f12d), `feat/efeitos` (41cc3ee) e `feat/baixa-latencia` (7527293). Essas quatro já contêm `feat/automacao`, `feat/layout`, `feat/telas-mixer` e `feat/telas-session`.
+**A integração está na `develop` (2026-12-30), mergeada de `feat/integracao` depois de o dono testar sem ASIO e aprovar. Sem merge em `master`.** Reúne, com `merge --no-ff` sobre `origin/develop` e nesta ordem: `feat/monitor` (0efb480), `feat/telas-v2` (621f12d), `feat/efeitos` (41cc3ee) e `feat/baixa-latencia` (7527293). Essas quatro já contêm `feat/automacao`, `feat/layout`, `feat/telas-mixer` e `feat/telas-session`.
 
 Executáveis com ASIO (build de 2026-12-30, exit 0, sem patch):
 
@@ -45,9 +45,9 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch atual: `feat/integracao` (tipo feat, base `develop`), worktree `/home/caminhao/coding/myDAW-integracao`. Enviada ao remoto, SEM merge em `develop`: falta o dono testar.
-- Branches contidas nela e ainda sem merge próprio: `feat/monitor`, `feat/telas-v2`, `feat/efeitos`, `feat/baixa-latencia` (e, por elas, `feat/automacao`, `feat/layout`, `feat/telas-mixer`, `feat/telas-session`). Outros worktrees: `myDAW` (`feat/monitor`), `myDAW-ui`, `myDAW-fx`, `myDAW-asio`.
-- `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
+- `feat/integracao` foi mergeada na `develop` em 2026-12-30 (`merge --no-ff`) e apagada. Base para trabalho novo: `develop`.
+- Há trabalho em paralelo, em outros worktrees, em `feat/stems`, `feat/cab-overdrive` e `feat/midi-sampler`, todos com a integração no histórico.
+- `feat/monitor`, `feat/telas-v2`, `feat/efeitos` e `feat/baixa-latencia` já estão contidas na `develop`, mas continuam abertas nos worktrees `myDAW`, `myDAW-ui`, `myDAW-fx` e `myDAW-asio`.
 
 ## 3. Stack
 
@@ -285,8 +285,8 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 
 ## 7. O que falta
 
-1. Dono testar `feat/integracao` (ASIO4ALL, monitor, efeitos, app aberto).
-2. Aprovado o teste, merge de `feat/integracao` em `develop` e apagar as branches contidas.
+1. Dono testar com ASIO4ALL (o teste sem ASIO foi aprovado).
+2. Apagar as branches e os worktrees já contidos na `develop`.
 3. Telas novas, fases 1 a 7 do plano `2026-12-30-telas-v2.md`.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
 
@@ -303,7 +303,6 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 
 - Mixer em tela cheia: abrir pelo clique na aba "Mixer" já ativa (como está) ou outro controle.
 - Volume inicial do master: manter -3 dB (padrão do motor) ou começar em 0 dB.
-- Aprovar o merge de `feat/integracao` em `develop`.
 - Frequências do `geq15`: confirmar a escolha (dois terços ISO de 31,5 Hz a 20 kHz).
 
 - Licença LGPL do SoundTouch: manter (ligado hoje, estático) ou tirar (clipes de áudio em slot deixam de seguir o andamento).
