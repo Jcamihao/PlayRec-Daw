@@ -218,9 +218,9 @@ O estado geral está em "Ponto de retomada imediato". Abaixo, os detalhes por á
 ### Zoom e rolagem da timeline (branch `feat/zoom-timeline`, 2026-12-30)
 
 - Conta em `ui/timeline/TimelineZoom.h` (sem JUCE). Vista de 1 a 512 compassos visíveis; começa em 32. Rolagem vai até o fim do último clipe mais 8 compassos, nunca menos que 32.
-- Atalhos: Ctrl+= / Ctrl+- (e do numérico), Ctrl+roda (zoom com o compasso sob o mouse parado), Shift+roda (rolagem; para cima avança). Sem barra de rolagem nova. Cabeçalhos não mudam; desenho recortado fora da coluna de cabeçalhos.
+- Atalhos: Ctrl+= / Ctrl+- (e do numérico), Ctrl+roda (zoom com o compasso sob o mouse parado), Shift+roda (rolagem; para baixo avança). Sem barra de rolagem nova. Cabeçalhos não mudam; desenho recortado fora da coluna de cabeçalhos.
 - Régua, grade, laço, clipes, agulha, clique, Ctrl+E, arrasto de clipe e arquivo solto do Explorer usam a mesma conversão tempo-pixel (`TimelineView::xOfBars`, `barsAtX`, `barsPerPixel`).
-- Shift+roda: vale o maior eixo (deltaX ou deltaY), com a inversão de `isReversed` do JUCE. A direção segue o pedido do dono (para cima avança); não foi testada na máquina.
+- Shift+roda: vale o maior eixo (deltaX ou deltaY), com a inversão de `isReversed` do JUCE. A direção segue o pedido do dono (para baixo avança, corrigido pelo dono em 2026-12-30); não foi testada na máquina.
 - Verificado: `g++ -std=c++20 -Wall -Wextra -Werror` com `tests/timeline_zoom_test.cpp` (OK); `build-midi.bat` no clone `myDAW-midi` com os 6 arquivos copiados, exit 0, sem warning nos arquivos da timeline.
 - NÃO verificado: nenhuma tecla, roda ou arrasto no app (não foi aberto, de propósito). Shift+roda no Windows, `isReversed`, régua com rótulos em zoom alto/baixo, drop de arquivo com zoom, arrasto de clipe com zoom.
 - Limites: Ctrl+roda sobre a barra vertical da timeline rola na vertical; cada evento da roda é um passo (touchpad acelera); o nome do clipe não acompanha a parte visível quando o início está fora da tela; sem rolagem automática no arrasto.

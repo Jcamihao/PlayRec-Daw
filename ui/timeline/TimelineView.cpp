@@ -795,7 +795,7 @@ bool TimelineView::wheelZoomOrScroll(const juce::MouseEvent& e, const juce::Mous
         const double anchor = area > 0.0f ? std::clamp(static_cast<double>(e.position.x - headerW_) / area, 0.0, 1.0) : 0.5;
         zoomView(up ? 1.0 / TimelineZoom::kWheelStep : TimelineZoom::kWheelStep, anchor);
     } else {
-        scrollView(up ? zoom_.scrollStep() : -zoom_.scrollStep());
+        scrollView(up ? -zoom_.scrollStep() : zoom_.scrollStep());  // pedido do dono: para baixo vai ao fim
     }
     return true;
 }
