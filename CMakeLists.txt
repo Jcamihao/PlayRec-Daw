@@ -23,6 +23,7 @@ add_library(daw_engine STATIC
     engine/EngineContext.cpp
     engine/EventLoop.cpp
     engine/MixerParameters.cpp
+    engine/MonitorPlugin.cpp
     engine/NoteIds.cpp
     engine/PluginScan.cpp
     engine/PluginWindow.cpp
@@ -35,6 +36,7 @@ add_library(daw_engine STATIC
     engine/TracktionHistory.cpp
     engine/TracktionLevels.cpp
     engine/TracktionMixer.cpp
+    engine/TracktionMonitor.cpp
     engine/TracktionNotes.cpp
     engine/TracktionPlugins.cpp
     engine/TracktionProject.cpp

@@ -3,6 +3,7 @@
 #include "engine/Colours.h"
 #include "engine/RecordingInputs.h"
 #include "engine/Tracks.h"
+#include "engine/TracktionMonitor.h"
 
 #include <algorithm>
 
@@ -65,6 +66,8 @@ Result<Id> TracktionTracks::add(TrackKind kind, const std::string& name)
         }
         if (kind == TrackKind::midi) {
             track->state.setProperty(kindProperty, midiKind, &edit.getUndoManager());
+        } else {
+            ensureMonitorPlugin(edit, *track);
         }
         return Id{track->itemID.getRawID()};
     });
