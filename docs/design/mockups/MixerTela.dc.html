@@ -23,40 +23,76 @@ h1,h2,h3,p{margin:0}
 .compacta .larga{display:none!important}
 </style>
 </helmet>
-<div class="{{classe}}" ref="{{raiz}}" onMouseEnter="{{entra}}" onMouseLeave="{{sai}}" style="position: relative; width: 100%; height: 100vh; min-width: 1280px; min-height: 720px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--fundo); color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; overflow: hidden">
-<div style="position: relative; flex: none; height: 64px"><dc-import name="Transporte" vista="mixer" estado="{{estado}}" nav="{{navAberto}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div>
-<div style="flex: 1 1 0; min-height: 0; display: flex"><div style="flex: none; width: {{navL}}; position: relative; transition: width var(--anim-navegador) var(--curva-padrao)"><dc-import name="Navegador" cheia="{{navCheia}}" p="{{navP}}" modo="{{nav}}" item="{{navItem}}" fechado="{{navFechado}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div><main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column"><div style="position: relative; flex: none; height: 38px"><dc-import name="Abas" ativa="Mixer" alto="{{ true }}" hint-size="100%,100%"></dc-import></div><div style="position: relative; flex: 1 1 0; min-height: 0"><dc-import name="Canais" estado="{{estado}}" modo="{{modo}}" grupos="{{grupos}}" cores="{{cores}}" vivo="{{vivo}}" hint-size="100%,100%"></dc-import></div></main></div></div>
+<div data-rev="5" class="{{classe}}" ref="{{raiz}}" onMouseEnter="{{entra}}" onMouseLeave="{{sai}}" style="position: relative; width: 100%; height: 100vh; min-width: 1280px; min-height: 720px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--fundo); color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; overflow: hidden">
+<div style="position: relative; flex: none; height: 56px"><dc-import name="Transporte" vista="mixer" estado="{{estado}}" nav="{{navAberto}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div>
+<div style="flex: 1 1 0; min-height: 0; display: flex"><div style="flex: none; width: {{navL}}; position: relative; transition: {{navTrans}}"><dc-import name="Navegador" puxando="{{puxaNav}}" alarga="{{alargaNav}}" padrao="{{navPadrao}}" cheia="{{navCheia}}" p="{{navP}}" modo="{{nav}}" item="{{navItem}}" fechado="{{navFechado}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div><main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column"><div style="position: relative; flex: 1 1 0; min-height: 0"><dc-import name="Canais" estado="{{estado}}" modo="{{modo}}" grupos="{{grupos}}" cores="{{cores}}" poucas="{{poucas}}" vivo="{{vivo}}" hint-size="100%,100%"></dc-import></div></main></div><div style="position: relative; flex: none; height: 28px"><dc-import name="Rodape" aba="mixer" alto="{{ true }}" vista="mixer" estado="{{estado}}" cores="{{cores}}" vivo="{{vivo}}" hint-size="100%,100%"></dc-import></div></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"tema": {"editor": "enum", "options": ["espaco", "realeza", "marinho", "royal"], "default": "espaco"}, "nav": {"editor": "enum", "options": ["aberto", "recolhido", "estreito", "largura", "samples", "todos", "vst", "vstfab", "plugins"], "default": "aberto"}, "estado": {"editor": "enum", "options": ["normal", "vazio"], "default": "normal"}, "modo": {"editor": "enum", "options": ["", "solo"], "default": ""}, "cores": {"editor": "enum", "options": ["", "projeto", "extremos"], "default": ""}, "grupos": {"editor": "enum", "options": ["", "aberto", "recolhido"], "default": ""}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
   // Ctrl+B recolhe e abre o navegador. Com várias telas no canvas, vale a que está sob o mouse.
   estaFechado() { return (this.state && this.state.fechado) ?? this.props.nav === 'recolhido'; }
+  // painel de baixo: uma aba por vez, a mesma na Timeline e na Session
+  naSes() { return ((this.state ?? {}).vista ?? this.props.vistai ?? 'timeline') === 'session'; }
+  abaDe() { return (this.state ?? {}).aba ?? (this.props.aba || 'mixer'); }
+  abreAba(k) { this.setState({ aba: k, painelF: false, cheio: false }); }
+  irAba(k) { if (this.abaDe() === k && !this.painelFe()) this.setState({ painelF: true }); else this.setState({ aba: k, painelF: false, cheio: false }); }
+  painelFe() { return (this.state && this.state.painelF) ?? this.props.painel === 'fechado'; }
+  cabFe() { return (this.state && this.state.cabF) ?? this.props.faixas === 'fechado'; }
   alternar() { this.setState({ fechado: !this.estaFechado() }); }
+  // borda do navegador: 240 a 460 px, duplo clique volta a 320. Abaixo de 240 ela para; recolher é só no Ctrl+B
+  alargaNav(e, w0) {
+    e.preventDefault(); const t = e.currentTarget, esc = t.getBoundingClientRect().width / t.offsetWidth, x0 = e.clientX;
+    const move = (ev) => ev.buttons === 0 ? solta() : this.setState({ puxaNav: true, navW: Math.round(Math.min(460, Math.max(240, w0 + (ev.clientX - x0) / esc))) });
+    const solta = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', solta); this.setState({ puxaNav: false }); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', solta);
+  }
+  // borda de cima do painel: 320 a 640 px. Cada 23 px a mais abrem uma linha de efeito; depois da última, cresce o fader
+  alargaPainel(e, h0) {
+    e.preventDefault(); const t = e.currentTarget, m = t.closest('main'), esc = m.getBoundingClientRect().height / m.offsetHeight, y0 = e.clientY, max = Math.max(320, Math.min(640, m.offsetHeight - 200));
+    const move = (ev) => ev.buttons === 0 ? solta() : this.setState({ puxaP: true, altP: Math.round(Math.min(max, Math.max(320, h0 - (ev.clientY - y0) / esc))) });
+    const solta = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', solta); this.setState({ puxaP: false }); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', solta);
+  }
+  // Tab troca Session e Timeline; só nas telas que têm as duas
+  poeVista(x) { this.setState({ vista: x, cheio: false }); }
   // o que muda ao vivo e vale para todas as peças da tela
   liga(o) { this.setState((s) => ({ vivo: { ...((s ?? {}).vivo ?? {}), ...o } })); }
   clAnim() { const s = this.state ?? {}; return (this.props.demo ? ' com-anim' : '') + (s.semAnim ? ' sem-anim' : '') + (s.lenta ? ' anim-lenta' : ''); }
   feitos() {
-    const x = (this.state && this.state.vivo) ?? {}, s = this.state ?? {}, ms = s.semAnim ? 0 : 160 * (s.lenta ? 5 : 1);
-    return { ...x,
+    const x = (this.state && this.state.vivo) ?? {}, MAISFX = (q) => Array.from({ length: q }, (_, i) => ['Delay', 'EQ', 'Chorus', 'Compressor', 'Saturador', 'Limitador'][i % 6]), s = this.state ?? {}, ms = s.semAnim ? 0 : 160 * (s.lenta ? 5 : 1);
+    const pf = this.props.faixa; return { ...x, clipe: x.clipe ?? ((pf ?? '') !== '' ? { n: Number(pf), i: Number(this.props.clipe || -1) } : undefined),
       zera: (k) => this.liga({ zerados: k === 'todos' ? { todos: true } : { ...(x.zerados ?? {}), [k]: true } }),
-      grupoTroca: (g) => this.liga({ grupo: g }), cria: () => this.liga({ novas: (x.novas ?? 0) + 1 }),
+      // janela com todos os efeitos: nasce em cima da linha clicada, para o medidor continuar à vista
+      fxDe: (s.fx === undefined ? (this.props.menufx ? { n: Number(this.props.menufx) } : null) : s.fx)?.n, poeOff: (k, off) => this.liga({ off: { ...(x.off ?? {}), [k]: off } }), abreJan: () => this.setState({ jan: true, fx: null }),
+      abreFx: (e, n, q) => { const b = e.currentTarget, r = b.closest('main').parentElement.parentElement, R = r.getBoundingClientRect(), B = b.getBoundingClientRect(), z = R.width / r.offsetWidth; this.setState({ fx: s.fx && s.fx.n === n ? null : { n, q, x: Math.min((B.left - R.left) / z, r.offsetWidth - 240), y: (R.bottom - B.top) / z + 4, max: r.offsetHeight - (R.bottom - B.top) / z - 12 } }); },
+      extra: x.extra ?? (this.props.extras ? { 1: MAISFX(Number(this.props.extras)) } : undefined),
+      somaFx: (n) => { const ex = this.feitos().extra ?? {}, l = ex[n] ?? []; this.liga({ extra: { ...ex, [n]: MAISFX(l.length + 1) } }); this.setState((z) => (z.fx && z.fx.n === n ? { fx: { ...z.fx, q: z.fx.q + 1 } } : {})); },
+      // Session: a grade e o mixer rolam juntos para o lado
+      rola: (e) => { const x = e.currentTarget.scrollLeft; e.currentTarget.closest('main').querySelectorAll('[data-rola]').forEach((q) => { if (Math.abs(q.scrollLeft - x) > 1) q.scrollLeft = x; }); },
+      poeClipe: (n, i) => { this.liga({ clipe: { n, i } }); this.abreAba('clipe'); }, poeFaixa: (n, abre) => { this.liga({ clipe: { n, i: -1 } }); this.setState({ fx: null }); if (abre) this.abreAba('plugins'); },
+      grupoTroca: (g) => this.liga({ grupo: g }), cria: (tipo) => this.liga({ novas: [...(x.novas ?? []), tipo ?? 'audio'] }),
+      poeMon: (n, e) => this.liga({ mon: { ...(x.mon ?? {}), [n]: e } }), poeCab: (w) => this.setState({ cab: w }),
       remove: (n) => { this.liga({ sai: { ...(x.sai ?? {}), [n]: true } }); setTimeout(() => this.setState((z) => ({ vivo: { ...z.vivo, fora: { ...((z.vivo ?? {}).fora ?? {}), [n]: true } } })), ms + 20); } };
   }
   mede(el) { if (!el || this.olho || typeof ResizeObserver === 'undefined') return; this.olho = new ResizeObserver(() => { const b = el.offsetHeight > 0 && el.offsetHeight < 900; if (b !== !!(this.state && this.state.baixa)) this.setState({ baixa: b }); }); this.olho.observe(el); }
   componentDidMount() {
     window.telasPlayRec = (window.telasPlayRec || 0) + 1;
     this.tecla = (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat || (e.key || '').toLowerCase() !== 'b') return;
-      if (!this.dentro && window.telasPlayRec > 1) return;
-      e.preventDefault(); this.alternar();
+      if (e.repeat || e.altKey || !this.dentro && window.telasPlayRec > 1) return;
+      const k = (e.key || '').toLowerCase(), ctrl = e.ctrlKey || e.metaKey, escreve = /^(input|textarea)$/i.test((e.target && e.target.tagName) || '');
+      if (k === 'escape' && this.state && this.state.fx) this.setState({ fx: null });
+      if (k === 'escape' && this.state && this.state.menuP) this.setState({ menuP: null });
+      if (ctrl && !e.shiftKey && k === 'b') { e.preventDefault(); this.alternar(); }
+      if (ctrl && k === 't') { e.preventDefault(); this.feitos().cria(e.shiftKey ? 'midi' : 'audio'); }
+      if (!ctrl && !e.shiftKey && k === 'tab' && this.temVistas && !escreve) { e.preventDefault(); this.poeVista(this.naSes() ? 'timeline' : 'session'); }
     };
     window.addEventListener('keydown', this.tecla);
   }
   componentWillUnmount() { window.telasPlayRec -= 1; if (this.olho) this.olho.disconnect(); window.removeEventListener('keydown', this.tecla); }
   renderVals() {
 
-    const p = this.props; const fechado = this.estaFechado(), nav = this.props.nav === 'recolhido' ? 'aberto' : this.props.nav ?? 'aberto', navCheia = nav === 'largura' ? 460 : nav === 'estreito' ? 240 : 320, navP = this.props.navq !== undefined ? Number(this.props.navq) : fechado ? 1 : 0, navPx = Math.round(navCheia + (44 - navCheia) * navP), baixa = nav === 'estreito' || !!(this.state && this.state.baixa);
-    return { vivo: this.feitos(), raiz: this.raizRef ?? (this.raizRef = (el) => this.mede(el)), nav, navCheia, navP, navItem: 'bumbo_seco', navFechado: fechado, navAberto: !fechado, navL: navPx + 'px', alterna: () => this.alternar(), entra: () => { this.dentro = true; }, sai: () => { this.dentro = false; }, classe: 'tema-' + (p.tema ?? 'espaco') + this.clAnim(), estado: p.estado ?? 'normal', modo: p.modo ?? '', grupos: p.grupos ?? '', cores: p.cores ?? '' };
+    const p = this.props; const fechado = this.estaFechado(), nav = this.props.nav === 'recolhido' ? 'aberto' : this.props.nav ?? 'aberto', navCheia = (this.state && this.state.navW) ?? (this.props.navw ? Number(this.props.navw) : nav === 'largura' ? 460 : nav === 'estreito' ? 240 : 320), puxaNav = !!(this.state && this.state.puxaNav) || (nav === 'largura' || !!this.props.navw) && !(this.state && this.state.navW), navP = this.props.navq !== undefined ? Number(this.props.navq) : fechado ? 1 : 0, navPx = Math.round(navCheia + (44 - navCheia) * navP), baixa = nav === 'estreito' || !!(this.state && this.state.baixa);
+    return { painelF: this.painelFe(), painelAb: this.painelFe() ? 'fechado' : 'aberto', painelVis: this.painelFe() ? 'hidden' : 'visible', painelT: this.state && this.state.puxaP ? 'none' : 'height var(--anim-painel) var(--curva-padrao), visibility var(--anim-painel) linear', recolhePainel: () => this.setState({ painelF: !this.painelFe() }), irAba: (k) => this.irAba(k), cabF: this.cabFe(), cabAb: this.cabFe() ? 'fechado' : 'aberto', recolheCab: () => this.setState({ cabF: !this.cabFe() }), puxaNav, navTrans: puxaNav && this.state && this.state.puxaNav ? 'none' : 'width var(--anim-navegador) var(--curva-padrao)', alargaNav: (e) => this.alargaNav(e, navCheia), navPadrao: () => this.setState({ navW: 320, puxaNav: false }), vivo: this.feitos(), raiz: this.raizRef ?? (this.raizRef = (el) => this.mede(el)), nav, navCheia, navP, navItem: 'bumbo_seco', navFechado: fechado, navAberto: !fechado, navL: navPx + 'px', alterna: () => this.alternar(), entra: () => { this.dentro = true; }, sai: () => { this.dentro = false; }, classe: 'tema-' + (p.tema ?? 'espaco') + this.clAnim(), estado: p.estado ?? 'normal', modo: p.modo ?? '', poucas: !!p.poucas, grupos: p.grupos ?? '', cores: p.cores ?? '' };
   }
 }
 </script>

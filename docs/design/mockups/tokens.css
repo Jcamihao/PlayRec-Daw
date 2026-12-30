@@ -645,8 +645,14 @@
   --largura-titulo: 120%;
   --espaco-titulo: -0.02em;
   --escala-titulo: 0.9;
+  --bt-vao: 14px;
+  --bt-num: 62px;
+  --bt-pos: 88px;
+  --bt-toque: 30px;
   --anim-escala: 1;
   --anim-navegador: calc(200ms * var(--anim-escala));
+  --anim-painel: calc(200ms * var(--anim-escala));
+  --anim-faixas: calc(200ms * var(--anim-escala));
   --anim-altura: calc(180ms * var(--anim-escala));
   --anim-criar: calc(200ms * var(--anim-escala));
   --anim-remover: calc(160ms * var(--anim-escala));
@@ -655,13 +661,18 @@
   --curva-padrao: cubic-bezier(0.3, 0, 0.1, 1);
   --curva-saida: cubic-bezier(0.4, 0, 0.6, 1);
 }
-/* barra de transporte: abaixo de 1600 px de janela, somem os rótulos longos */
-@media (max-width:1599px){.larga{display:none!important}}
+/* barra de transporte: abaixo de 1656 px de janela, somem os rótulos longos */
+@media (max-width:1655px){.larga{display:none!important}}
+@media (max-width:1459px){.barra-t{--bt-vao:7px;--bt-num:54px;--bt-pos:78px;--bt-toque:26px}.folgada{display:none!important}}
+.barra-t.compacta{--bt-vao:7px;--bt-num:54px;--bt-pos:78px;--bt-toque:26px}
+.compacta .folgada,.compacta .larga{display:none!important}
 /* animações: escala 0 desliga tudo; 5 é só para enxergar no protótipo */
 @media (prefers-reduced-motion:reduce){:root,[class*=tema-]{--anim-escala:0}}
 .com-anim{--anim-escala:1}
 .sem-anim{--anim-escala:0}
 .anim-lenta{--anim-escala:5}
+/* escala do fader curta: ficam só 6, 0, 6, 12, 24 e o fim */
+@container (max-height:150px){.reg-m{display:none}}
 @keyframes entra{from{height:0;opacity:0}}
 @keyframes surge{from{opacity:0}}
 @keyframes corre{from{left:25%}to{left:50%}}
