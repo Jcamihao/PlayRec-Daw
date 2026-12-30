@@ -25,15 +25,19 @@ int main(int argc, char* argv[])
     daw::registerTransportCommands(registry, backend.transport());
     daw::registerHistoryCommands(registry, backend.history());
     daw::registerDeviceCommands(registry, backend.devices());
+    daw::registerAudioCommands(registry, backend.audioSetup());
     daw::registerTrackCommands(registry, backend.tracks());
     daw::registerGroupCommands(registry, backend.groups());
     daw::registerColourCommands(registry, backend.tracks(), backend.clips());
     daw::registerMixerCommands(registry, backend.mixer());
     daw::registerLevelCommands(registry, backend.levels(), backend.tracks());
+    daw::registerAutomationCommands(registry, backend.automation());
     daw::registerClipCommands(registry, backend.clips());
+    daw::registerClipboardCommands(registry, backend.clipboard());
     daw::registerTakeCommands(registry, backend.takes());
     daw::registerNoteCommands(registry, backend.notes());
     daw::registerPluginCommands(registry, backend.plugins());
+    daw::registerEffectCommands(registry, backend.effects());
     daw::registerSessionCommands(registry, backend.session(), backend.transport());
     daw::registerExportCommands(registry, backend.exporter());
 

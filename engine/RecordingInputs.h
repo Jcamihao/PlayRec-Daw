@@ -9,6 +9,11 @@ namespace daw {
 // Durante a gravação não altera nada.
 Status connectArmedInputs(tracktion::Edit& edit);
 
+// Entrada de áudio que a faixa usa (a escolhida, ou a padrão sem escolha); nullptr se não há.
+tracktion::InputDeviceInstance* waveInputFor(tracktion::Engine& engine,
+                                             const juce::Array<tracktion::InputDeviceInstance*>& inputs,
+                                             const tracktion::Track& track);
+
 // Portas de entrada disponíveis: os nomes dos canais da entrada escolhida em `in`
 // (faixas de áudio) ou as entradas MIDI (faixas MIDI).
 std::vector<std::string> inputDeviceNames(tracktion::Engine& engine, bool midi);

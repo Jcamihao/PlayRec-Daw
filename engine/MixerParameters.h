@@ -9,6 +9,9 @@ namespace daw {
 void writeVolume(tracktion::VolumeAndPanPlugin& plugin, float sliderPosition);
 void writePan(tracktion::VolumeAndPanPlugin& plugin, float pan);
 
-// Undo/redo muda o estado sem atualizar os parâmetros: chamar depois.
-void refreshMixerParameters(tracktion::Edit& edit);
+// Desfaz ou refaz e leva o resultado aos parâmetros (o undo muda só o estado).
+void undoOrRedo(tracktion::Edit& edit, bool redo);
+
+// Recalcula já o cache de todas as curvas de automação, sem esperar o timer do Tracktion.
+void updateAutomationStreams(tracktion::Edit& edit);
 }  // namespace daw

@@ -1,4 +1,5 @@
 #include "ui/shell/MainView.h"
+#include "ui/session/SessionView.h"
 #include "ui/timeline/TimelineView.h"
 
 #include "core/Bpm.h"
@@ -7,10 +8,12 @@
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
+#include <algorithm>
 #include <filesystem>
 
 namespace daw::ui {
 namespace {
+constexpr int kCentreMin = 480;  // o navegador aberto nunca come mais que isto da largura da janela
 constexpr int kTitleHeight = 24;
 constexpr int kBarHeight = 40;
 constexpr int kCompactWidth = 1600;  // abaixo disto somem os rótulos longos (tokens.css)
@@ -81,6 +84,12 @@ MainView::MainView(Backend& backend) : backend_(backend)
     title_.onClose = [this] { requestQuit(); };
 
     central_.timeline().onStatus = [this](const daw::Status& status) { reportStatus(status); };
+    panel_.onStatus = [this](const daw::Status& status) { reportStatus(status); };
+    panel_.onToggle = [this] { togglePanel(); };
+    panel_.onDevices = [this] { openDevices(); };
+    panel_.onFull = [this] { setMixerFull(!mixerFull_); };
+    panel_.onChanged = [this] { refresh(); };
+    panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
     bar_.onAction = [this](TransportBar::Action action) { handleAction(action); };
     bar_.onTempo = [this](double value) {
         if (const auto bpm = Bpm::from(value)) {
@@ -102,6 +111,11 @@ MainView::MainView(Backend& backend) : backend_(backend)
     errorBanner_.onClose = [this] { errorBanner_.setVisible(false); };
 
     navigator_.onToggle = [this] { setNavigatorOpen(!navigatorOpen()); };
+    navWidth_ = std::clamp(ThemeStore::instance().layoutWidth("navegador-largura", Navigator::kWidth), Navigator::kMinWidth,
+                           Navigator::kMaxWidth);
+    navigator_.onResize = [this](int width) { setNavigatorWidth(width, false); };
+    navigator_.onResizeEnd = [this] { setNavigatorWidth(navWidth_, true); };
+    navigator_.onResetWidth = [this] { setNavigatorWidth(Navigator::kWidth, true); };
     projectMenu_.onPick = [this](int id) { onMenuPick(id); };
     themePicker_.onClose = [this] { closePopovers(); };
 
@@ -110,6 +124,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     addAndMakeVisible(statusBanner_);
     addAndMakeVisible(navigator_);
     addAndMakeVisible(central_);
+    addAndMakeVisible(panel_);
     addAndMakeVisible(errorBanner_);
     addAndMakeVisible(projectMenu_);
     addAndMakeVisible(themePicker_);
@@ -175,6 +190,21 @@ void MainView::setNavigatorOpen(bool open)
     resized();
 }
 
+void MainView::setNavigatorWidth(int width, bool persist)
+{
+    navWidth_ = std::clamp(width, Navigator::kMinWidth, Navigator::kMaxWidth);
+    if (persist) {
+        ThemeStore::instance().setLayoutWidth("navegador-largura", navWidth_);
+        ThemeStore::instance().saveSettings();
+    }
+    resized();
+}
+
+void MainView::setTimelineHeaderWidth(int width)
+{
+    central_.timeline().setHeaderWidth(static_cast<float>(width), false);
+}
+
 void MainView::timerCallback()
 {
     retired_.clear();
@@ -187,7 +217,10 @@ void MainView::refresh()
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
     title_.setMenuOpen(projectMenuOpen_);
     bar_.setNavigatorOpen(navigatorOpen());
+    bar_.setPanelOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
+    bar_.setMixerFull(mixerFull_);
     bar_.update(view_, timelineView_);
+    panel_.refresh(view_.hasInput);
     central_.setView(timelineView_ ? "Timeline" : "Session", view_.projectOpen);
 
     const bool showStatus = (forcedNoInput_ || !view_.hasInput) && !noInputDismissed_;
@@ -221,9 +254,27 @@ void MainView::resized()
         statusBanner_.setBounds(0, top, w, statusBanner_.preferredHeight());
         top += statusBanner_.preferredHeight();
     }
+    // a janela pode ser menor que a largura pedida: o navegador encolhe sem perder a preferência
+    const int cap = std::max(Navigator::kMinWidth, std::min(Navigator::kMaxWidth, w - kCentreMin));
+    navigator_.setWidth(std::clamp(navWidth_, Navigator::kMinWidth, cap));
     navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
     navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
-    central_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top);
+    // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
+    // Session: o painel começa só nas abas, sem aba acesa (mockup)
+    panel_.setTabLit(!sessionShown() || sessionPanelOpen_);
+    panel_.setOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
+    if (mixerFull_) {
+        central_.timeline().closeOverlay();
+        central_.setVisible(false);
+        panel_.setTall(true);
+        panel_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top);
+    } else {
+        central_.setVisible(true);
+        panel_.setTall(false);
+        const int panelHeight = panel_.preferredHeight();
+        central_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top - panelHeight);
+        panel_.setBounds(navigator_.getRight(), h - panelHeight, w - navigator_.getRight(), panelHeight);
+    }
     bar_.setNavigatorOpen(navigatorOpen());
     bar_.update(view_, timelineView_);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
@@ -239,9 +290,38 @@ void MainView::resized()
     }
 }
 
+bool MainView::sessionShown() const
+{
+    return !timelineView_ && !mixerFull_ && view_.projectOpen;
+}
+
+void MainView::openQuantiseMenu()
+{
+    const auto current = backend_.session().quantisation();
+    if (!current.ok()) {
+        return;
+    }
+    juce::PopupMenu menu;
+    menu.setLookAndFeel(&lookAndFeel_);
+    for (const auto value : {Quantisation::none, Quantisation::beat, Quantisation::bar}) {
+        menu.addItem(static_cast<int>(value) + 1, quantisationLabel(value), true, value == current.value());
+    }
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(bar_.quantiseButton()),
+                       [safe = juce::Component::SafePointer<MainView>{this}](int picked) {
+                           if (safe != nullptr && picked > 0) {
+                               safe->reportStatus(safe->backend_.session().setQuantisation(static_cast<Quantisation>(picked - 1)));
+                               safe->refresh();
+                           }
+                       });
+}
+
 bool MainView::keyPressed(const juce::KeyPress& key)
 {
     auto& timeline = central_.timeline();
+    // menu de slot aberto: Esc e Del são dele
+    if (modal_ == nullptr && sessionShown() && central_.session().handleKey(key)) {
+        return true;
+    }
     if (key == juce::KeyPress::escapeKey) {
         if (modal_ == nullptr && timeline.isVisible() && timeline.overlayOpen()) {
             return timeline.keyPressed(key);
@@ -253,8 +333,28 @@ bool MainView::keyPressed(const juce::KeyPress& key)
     if (modal_ != nullptr) {
         return false;
     }
-    // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui
-    if (timeline.isVisible() && timeline.keyPressed(key)) {
+    // Tab alterna Session e Timeline (não enquanto se digita num campo de nome)
+    if (key == juce::KeyPress::tabKey
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        handleAction(timelineView_ ? TransportBar::Action::session : TransportBar::Action::timeline);
+        return true;
+    }
+    // M abre e fecha o mixer em tela cheia (não enquanto se digita num campo de nome)
+    if (juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode())) == 'M'
+        && !key.getModifiers().isAnyModifierKeyDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        setMixerFull(!mixerFull_);
+        return true;
+    }
+    // R grava; R de novo para (não enquanto se digita num campo de nome)
+    if (juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode())) == 'R'
+        && !key.getModifiers().isAnyModifierKeyDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        handleAction(view_.state == TransportState::recording ? TransportBar::Action::stop : TransportBar::Action::record);
+        return true;
+    }
+    // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui (não com o mixer em tela cheia)
+    if (!mixerFull_ && timeline.isVisible() && timeline.keyPressed(key)) {
         return true;
     }
     const auto modifiers = key.getModifiers();
@@ -330,9 +430,32 @@ void MainView::handleAction(TransportBar::Action action)
         case TransportBar::Action::exportWav: chooseExportPath(); break;
         case TransportBar::Action::devices: openDevices(); break;
         case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
-        case TransportBar::Action::timeline: timelineView_ = true; break;
-        case TransportBar::Action::session: timelineView_ = false; break;
+        case TransportBar::Action::timeline: timelineView_ = true; setMixerFull(false); break;
+        case TransportBar::Action::session: timelineView_ = false; setMixerFull(false); break;
+        case TransportBar::Action::quantise: openQuantiseMenu(); break;
+        case TransportBar::Action::bottomPanel: togglePanel(); break;
     }
+    refresh();
+}
+
+// Na tela cheia, o botão do painel e a seta voltam para a tela com o painel aberto embaixo.
+void MainView::togglePanel()
+{
+    if (mixerFull_) {
+        setMixerFull(false);
+        return;
+    }
+    bool& open = sessionShown() ? sessionPanelOpen_ : panelOpen_;
+    open = !open;
+    resized();
+    refresh();
+}
+
+void MainView::setMixerFull(bool full)
+{
+    mixerFull_ = full;
+    panelOpen_ = panelOpen_ || full;
+    resized();
     refresh();
 }
 
@@ -433,6 +556,10 @@ void MainView::newProject()
 void MainView::addTrack(daw::TrackKind kind)
 {
     if (!view_.projectOpen) {
+        return;
+    }
+    if (sessionShown()) {
+        central_.session().addTrack(kind);
         return;
     }
     timelineView_ = true;
@@ -594,8 +721,23 @@ void MainView::closeModal()
 
 void MainView::applyPreview(Preview preview)
 {
+    switch (preview) {
+        case Preview::session:
+        case Preview::sessionMidi:
+        case Preview::sessionMenu:
+        case Preview::sessionColour:
+        case Preview::sessionMany:
+        case Preview::sessionEmpty: timelineView_ = false; break;
+        default: break;
+    }
     refresh();
     switch (preview) {
+        case Preview::session:
+        case Preview::sessionMany:
+        case Preview::sessionEmpty: break;
+        case Preview::sessionMidi: central_.session().applyPreview(SessionView::Preview::midi, 1, 6); break;
+        case Preview::sessionMenu: central_.session().applyPreview(SessionView::Preview::menu, 2, 2); break;
+        case Preview::sessionColour: central_.session().applyPreview(SessionView::Preview::colour, 2, 2); break;
         case Preview::none: break;
         case Preview::menu: openProjectMenu(); break;
         case Preview::unsaved: showUnsaved([] {}); break;
@@ -618,6 +760,19 @@ void MainView::applyPreview(Preview preview)
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
+        case Preview::panelClosed: panelOpen_ = false; break;
+        case Preview::mixerFull: setMixerFull(true); break;
+        case Preview::mixerSolo: break;      // o solo é posto pelo snapshot (prepareScene)
+        case Preview::mixerFullSolo:
+        case Preview::mixerFullEmpty: setMixerFull(true); break;
+        case Preview::mixerFullGroup:
+            central_.timeline().applyScene(TimelineView::Scene::groupOpen);
+            setMixerFull(true);
+            break;
+        case Preview::mixerFullGroupShut:
+            central_.timeline().applyScene(TimelineView::Scene::groupCollapsed);
+            setMixerFull(true);
+            break;
     }
     resized();
 }

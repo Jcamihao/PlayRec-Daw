@@ -29,20 +29,6 @@ constexpr double kGrupoMs = 200.0;   // grupo (faixas dentro do grupo)
 constexpr double kCriarMs = 200.0;   // criar faixa
 constexpr double kRemoverMs = 160.0; // remover faixa (curva de saída)
 
-TimelineView::Tint tintOfToken(const juce::String& prefix, int number)
-{
-    const auto name = prefix + "-" + juce::String(number);
-    return TimelineView::Tint{token(name), token(name + "-texto"), token(name)};
-}
-
-// Cor escolhida pelo usuário: texto escuro ou claro pela luminância; contorno quando a cor é quase preta.
-TimelineView::Tint tintOfHex(const std::string& hex)
-{
-    const auto colour = hexColour(hex);
-    const auto luminance = relativeLuminance(colour);
-    return TimelineView::Tint{colour, luminance > 0.179 ? token("cor-texto-escuro") : token("cor-texto-claro"),
-                              luminance < 0.12 ? token("cor-contorno") : colour};
-}
 
 ShapeKind shapeKindFor(const juce::String& trackName, bool midi)
 {
@@ -98,11 +84,51 @@ void TimelineView::setAnimationsEnabled(bool enabled)
     ThemeStore::instance().setAnimationsEnabled(enabled);
 }
 
+// Divisória entre os cabeçalhos e os clipes: arrastar muda a largura; duplo clique volta ao padrão.
+class TimelineView::HeaderEdge : public juce::Component {
+public:
+    explicit HeaderEdge(TimelineView& owner) : owner_(owner)
+    {
+        setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        startX_ = e.getScreenX();
+        startW_ = owner_.headerW_;
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        owner_.setHeaderWidth(startW_ + static_cast<float>(e.getScreenX() - startX_), false);
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        owner_.setHeaderWidth(owner_.headerPref_, true);
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent&) override
+    {
+        owner_.setHeaderWidth(draw::kHeaderDefaultW, true);
+    }
+
+private:
+    TimelineView& owner_;
+    int startX_ = 0;
+    float startW_ = 0.0f;
+};
+
 TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::make_unique<TimelineBody>(*this))
 {
     viewport_.setViewedComponent(body_.get(), false);
     viewport_.setScrollBarsShown(true, false);
     addAndMakeVisible(viewport_);
+    headerPref_ = std::clamp(static_cast<float>(ThemeStore::instance().layoutWidth("cabecalho-largura", 340)), draw::kHeaderMinW,
+                             draw::kHeaderMaxW);
+    headerW_ = headerPref_;
+    edge_ = std::make_unique<HeaderEdge>(*this);
+    addAndMakeVisible(*edge_);  // por cima da viewport: é ela que recebe o arrasto
 }
 
 TimelineView::~TimelineView()
@@ -169,7 +195,7 @@ void TimelineView::refresh()
                 if (clips.ok()) {
                     std::vector<ClipInfo> mine;
                     for (const auto& clip : clips.value()) {
-                        if (clip.track == track.id) {
+                        if (clip.track == track.id && !clip.scene) {  // clipes de slot ficam na Session
                             mine.push_back(clip);
                         }
                     }
@@ -183,7 +209,7 @@ void TimelineView::refresh()
                         paint.name = juce::String::fromUTF8(clip.name.c_str());
                         paint.tint = clip.colour ? tintOfHex(clip.colour->hex()) : tintOfToken("clipe", defaultIndex);
                         paint.muted = track.mute;
-                        paint.selected = selectedClip_ && *selectedClip_ == clip.id;
+                        paint.selected = (selectedClip_ && *selectedClip_ == clip.id) || clipMarks_.count(clip.id) > 0;
                         const auto kind = shapeKindFor(row.name, track.kind == TrackKind::midi);
                         const auto seed = row.number * 10 + index;
                         if (track.kind == TrackKind::midi) {
@@ -299,6 +325,7 @@ void TimelineView::refresh()
     if (selectedClip_ && !alive(*selectedClip_)) {
         selectedClip_.reset();
     }
+    std::erase_if(clipMarks_, [&alive](Id clip) { return !alive(clip); });
     for (auto it = marked_.begin(); it != marked_.end();) {
         it = alive(*it) ? std::next(it) : marked_.erase(it);
     }
@@ -447,6 +474,7 @@ void TimelineView::selectRow(Id row, const juce::ModifierKeys& mods)
         selectedRow_ = row;
     }
     selectedClip_.reset();
+    clipMarks_.clear();
     refresh();
 }
 
@@ -455,6 +483,8 @@ void TimelineView::clearSelection()
     selectedRow_.reset();
     selectedClip_.reset();
     marked_.clear();
+    clipMarks_.clear();
+    clickClip_.reset();
     refresh();
 }
 
@@ -462,6 +492,126 @@ void TimelineView::selectClip(std::optional<Id> clip)
 {
     selectedClip_ = clip;
     marked_.clear();
+    clipMarks_.clear();
+    refresh();
+}
+
+void TimelineView::toggleClipMark(Id clip)
+{
+    // o primeiro Ctrl+clique soma ao clipe que já estava selecionado
+    if (clipMarks_.empty() && selectedClip_ && *selectedClip_ != clip) {
+        clipMarks_.insert(*selectedClip_);
+    }
+    if (!clipMarks_.erase(clip)) {
+        clipMarks_.insert(clip);
+    }
+    selectedClip_ = clip;
+    refresh();
+}
+
+void TimelineView::noteClipClick(Id clip, double bars)
+{
+    clickClip_ = clip;
+    clickBars_ = std::max(0.0, bars);
+}
+
+std::optional<Id> TimelineView::selectedTrack() const
+{
+    const int index = selectedRow_ ? indexOfRow(*selectedRow_) : -1;
+    if (index < 0 || rows_[static_cast<std::size_t>(index)].type != RowType::track) {
+        return std::nullopt;
+    }
+    return selectedRow_;
+}
+
+std::vector<Id> TimelineView::clipSelection() const
+{
+    std::set<Id> ids = clipMarks_;
+    if (selectedClip_) {
+        ids.insert(*selectedClip_);
+    }
+    return {ids.begin(), ids.end()};
+}
+
+void TimelineView::copySelection()
+{
+    if (selectedClip_) {
+        report(backend_.clipboard().copyClip(*selectedClip_));
+    } else if (const auto track = selectedTrack()) {
+        report(backend_.clipboard().copyTrack(*track));
+    } else {
+        report(Error{"selecione um clipe de áudio ou uma faixa"});
+    }
+}
+
+void TimelineView::cutSelection()
+{
+    if (!selectedClip_) {
+        report(Error{"selecione um clipe de áudio para recortar"});
+        return;
+    }
+    const auto cut = backend_.clipboard().cutClip(*selectedClip_);
+    report(cut);
+    if (cut.ok()) {
+        selectedClip_.reset();
+        clipMarks_.clear();
+    }
+    refresh();
+}
+
+void TimelineView::pasteAtCursor()
+{
+    const auto kind = backend_.clipboard().kind();
+    if (!kind.ok()) {
+        report(kind.error());
+    } else if (kind.value() == ClipboardKind::track) {
+        report(backend_.clipboard().pasteTrack(selectedTrack()));  // faixa: abaixo da original
+    } else if (kind.value() == ClipboardKind::clip) {
+        const auto track = selectedTrack();
+        if (!track) {
+            report(Error{"selecione a faixa de destino"});
+        } else {
+            const double at = std::max(0.0, static_cast<double>(cursorBars_)) * kBeatsPerBar;
+            report(backend_.clipboard().pasteClip(*track, Beats{at}));  // clipe: na agulha, na faixa selecionada
+        }
+    } else {
+        report(Error{"área de transferência vazia"});
+    }
+    refresh();
+}
+
+void TimelineView::joinSelection()
+{
+    const auto ids = clipSelection();
+    if (ids.size() < 2) {
+        report(Error{"marque dois ou mais clipes da mesma faixa (Ctrl+clique)"});
+        return;
+    }
+    const auto joined = backend_.clips().consolidate(ids);
+    if (!joined.ok()) {
+        report(joined.error());
+        return;
+    }
+    clipMarks_.clear();
+    selectedClip_ = joined.value();
+    refresh();
+}
+
+void TimelineView::splitAtClick()
+{
+    if (!selectedClip_) {
+        report(Error{"selecione um clipe de áudio"});
+        return;
+    }
+    if (!clickClip_ || *clickClip_ != *selectedClip_) {
+        report(Error{"clique no clipe, no ponto do corte, e depois Ctrl+E"});
+        return;
+    }
+    const auto split = backend_.clips().split(*selectedClip_, Beats{clickBars_ * kBeatsPerBar});
+    if (!split.ok()) {
+        report(split.error());
+    }
+    clickClip_.reset();
     refresh();
 }
 
@@ -476,14 +626,14 @@ void TimelineView::visibilityChanged()
 void TimelineView::paint(juce::Graphics& g)
 {
     const float width = static_cast<float>(getWidth());
-    const float areaWidth = static_cast<float>(body_->getWidth()) - kHeaderW;  // sem a barra de rolagem
+    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;  // sem a barra de rolagem
     g.fillAll(token("fundo"));
 
     g.setColour(token("superficie"));
     g.fillRect(0.0f, 0.0f, width, kBarH);
     g.setColour(token("borda"));
     g.fillRect(0.0f, kBarH - 1.0f, width, 1.0f);
-    g.fillRect(kHeaderW - 1.0f, 0.0f, 1.0f, kBarH);
+    g.fillRect(headerW_ - 1.0f, 0.0f, 1.0f, kBarH);
 
     const auto buttonFont = fonts::text(12.0f, 500);
     float x = 8.0f;
@@ -500,22 +650,22 @@ void TimelineView::paint(juce::Graphics& g)
     }
 
     if (loopOn_) {
-        const float x0 = kHeaderW + loopFrom_ / kBars * areaWidth;
-        const float x1 = kHeaderW + loopTo_ / kBars * areaWidth;
+        const float x0 = headerW_ + loopFrom_ / kBars * areaWidth;
+        const float x1 = headerW_ + loopTo_ / kBars * areaWidth;
         g.setColour(token("destaque"));
         g.fillRoundedRectangle(juce::Rectangle<float>{x0, 0.0f, x1 - x0, 9.0f}, 2.0f);
     }
     g.setColour(token("texto-desabilitado"));
     for (int bar = 0; bar < 32; ++bar) {
-        g.fillRect(kHeaderW + static_cast<float>(bar) / kBars * areaWidth, kBarH - 6.0f, 1.0f, 6.0f);
+        g.fillRect(headerW_ + static_cast<float>(bar) / kBars * areaWidth, kBarH - 6.0f, 1.0f, 6.0f);
     }
     const auto rulerFont = fonts::text(15.0f, 500);
     for (int bar = 1; bar <= 31; bar += 2) {
-        const float left = kHeaderW + static_cast<float>(bar - 1) / kBars * areaWidth + 5.0f;
+        const float left = headerW_ + static_cast<float>(bar - 1) / kBars * areaWidth + 5.0f;
         drawText(g, juce::String(bar), {left, kBarH - 18.0f, 40.0f, 14.0f}, rulerFont, token("texto-apoio"),
                  juce::Justification::centredLeft);
     }
-    const float cursorX = kHeaderW + cursorBars_ / kBars * areaWidth;
+    const float cursorX = headerW_ + cursorBars_ / kBars * areaWidth;
     juce::Path cursor;
     cursor.startNewSubPath(3.0f, 0.0f);
     cursor.lineTo(11.0f, 0.0f);
@@ -532,10 +682,26 @@ void TimelineView::paint(juce::Graphics& g)
 
 void TimelineView::resized()
 {
+    // a largura pedida vale até a área de clipes ficar com 200 px
+    const float cap = std::max(draw::kHeaderMinW, std::min(draw::kHeaderMaxW, static_cast<float>(getWidth()) - 200.0f));
+    headerW_ = std::clamp(headerPref_, draw::kHeaderMinW, cap);
     const auto area = getLocalBounds().withTrimmedTop(static_cast<int>(kBarH));
     viewport_.setBounds(area);
     const int height = static_cast<int>(std::ceil(bodyHeight()));
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
+    edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerW_) - 3, 0, 6, getHeight()});
+}
+
+void TimelineView::setHeaderWidth(float width, bool persist)
+{
+    headerPref_ = std::clamp(width, draw::kHeaderMinW, draw::kHeaderMaxW);
+    if (persist) {
+        ThemeStore::instance().setLayoutWidth("cabecalho-largura", juce::roundToInt(headerPref_));
+        ThemeStore::instance().saveSettings();
+    }
+    resized();
+    body_->repaint();
+    repaint();
 }
 
 void TimelineView::mouseDown(const juce::MouseEvent& e)
@@ -557,8 +723,24 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
         beginRename(*selectedRow_);
         return true;
     }
+    // Área de transferência e corte: não agem com campo de texto focado (Ctrl+C e cia. são do campo)
+    if (key.getModifiers().isCtrlDown() && !key.getModifiers().isAltDown() && !key.getModifiers().isShiftDown()
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        switch (juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode()))) {
+            case 'C': copySelection(); return true;
+            case 'X': cutSelection(); return true;
+            case 'V': pasteAtCursor(); return true;
+            case 'J': joinSelection(); return true;
+            case 'E': splitAtClick(); return true;
+            default: break;
+        }
+    }
     if (key.getModifiers().isCtrlDown() && (key.getKeyCode() == 'g' || key.getKeyCode() == 'G')) {
-        key.getModifiers().isShiftDown() ? ungroupSelection() : groupSelection();
+        if (key.getModifiers().isShiftDown()) {
+            ungroupSelection();
+        } else if (selection().size() >= 2) {  // o atalho agrupa duas ou mais faixas
+            groupSelection();
+        }
         return true;
     }
     if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) {
@@ -966,7 +1148,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto track = target;
         items.push_back({"Renomear", "F2", true, false, [this, track] { beginRename(track); }});
         items.push_back({row.mode == 0 ? "Altura normal" : "Recolher", "", true, false, [this, track] { toggleTrackCollapsed(track); }});
-        items.push_back({"Entrada: " + (row.hasInput ? row.input : juce::String::fromUTF8("Sem entrada")), "", true, true,
+        items.push_back({"Entrada: " + (row.hasInput ? row.input : juce::String::fromUTF8("Padrão")), "", true, true,
                          [this, track] { openOverlay(Overlay::inputMenu, track); }});
         if (row.child) {
             items.push_back({"Tirar do grupo", "", true, false, [this, track] { ungroupTrack(track); }});
@@ -976,7 +1158,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto& row = rows_[static_cast<std::size_t>(index)];
         const auto track = target;
         const bool midi = row.kind == TrackKind::midi;
-        x = 176;
+        x = static_cast<int>(headerW_) - 107;  // sob a entrada da faixa (campo à direita do cabeçalho)
         dy = 26;
         items.push_back({juce::String::fromUTF8("Padr\xc3\xa3o"), "", true, false, [this, track] {
                              report(backend_.tracks().setInput(track, std::nullopt));
@@ -1063,8 +1245,8 @@ int TimelineView::clipMenuX(Id clip) const
     for (const auto& row : rows_) {
         for (const auto& paint : row.clips) {
             if (paint.id == clip) {
-                    const float areaWidth = static_cast<float>(body_->getWidth()) - kHeaderW;
-                return static_cast<int>(kHeaderW + (paint.startBars + paint.lengthBars) / kBars * areaWidth);
+                    const float areaWidth = static_cast<float>(body_->getWidth()) - headerW_;
+                return static_cast<int>(headerW_ + (paint.startBars + paint.lengthBars) / kBars * areaWidth);
             }
         }
     }

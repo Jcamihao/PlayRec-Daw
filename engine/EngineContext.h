@@ -20,6 +20,9 @@ inline Status checkNotRecording(tracktion::Edit& edit)
     return success();
 }
 
+// Atualiza o monitor de entrada das faixas (engine/TracktionMonitor.cpp).
+void syncMonitors(tracktion::Edit& edit);
+
 // Dono do motor e do Edit atual, compartilhado pelos adaptadores.
 class EngineContext : private juce::ChangeListener {
 public:
@@ -35,7 +38,13 @@ public:
         if (edit_ == nullptr) {
             return Error{"nenhum projeto aberto"};
         }
-        return operation(*edit_);
+        const auto serial = changeSerial_;
+        auto result = operation(*edit_);
+        // Toda mudança de projeto passa por beginChange; leituras (níveis, transporte) não custam nada aqui.
+        if (edit_ != nullptr && changeSerial_ != serial) {
+            syncMonitors(*edit_);
+        }
+        return result;
     }
 
     // Troca o Edit atual; nullptr fecha o projeto.
@@ -73,6 +82,7 @@ private:
     juce::File draft_;
     juce::File retired_;
     bool changed_ = false;  // o flag do Tracktion é zerado por timer logo após carregar
+    unsigned long long changeSerial_ = 0;  // sobe a cada beginChange: withEdit só sincroniza o monitor se houve mudança
     std::vector<IChangeListener*> listeners_;
     tracktion::Engine engine_;
     std::unique_ptr<tracktion::Edit> edit_;  // depois de engine_: destruído antes

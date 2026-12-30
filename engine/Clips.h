@@ -34,6 +34,13 @@ inline Result<tracktion::TimeDuration> audioLength(tracktion::Engine& engine, co
     return tracktion::TimeDuration::fromSeconds(audio.getLength());
 }
 
+// O Tracktion só calcula o próximo id na primeira alocação e conta os clipes presentes naquele momento.
+// Alocar antes de tirar clipes evita que um id de clipe removido seja reutilizado (o desfazer o traz de volta).
+inline void reserveItemIds(tracktion::Edit& edit)
+{
+    (void)edit.createNewItemID();
+}
+
 // nullptr se o id não existe (inclusive depois de um undo).
 inline tracktion::Clip* findClip(tracktion::Edit& edit, Id id)
 {

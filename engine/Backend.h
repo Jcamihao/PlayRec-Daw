@@ -1,7 +1,11 @@
 #pragma once
 
+#include "core/ports/IAudioSetup.h"
+#include "core/ports/IAutomation.h"
+#include "core/ports/IClipboard.h"
 #include "core/ports/IClips.h"
 #include "core/ports/IDevices.h"
+#include "core/ports/IEffects.h"
 #include "core/ports/IExporter.h"
 #include "core/ports/IGroups.h"
 #include "core/ports/IHistory.h"
@@ -33,12 +37,16 @@ public:
     IMixer& mixer();
     ILevels& levels();
     IClips& clips();
+    IClipboard& clipboard();
     IGroups& groups();
     INotes& notes();
     IPlugins& plugins();
     ISession& session();
     IExporter& exporter();
     ITakes& takes();
+    IAutomation& automation();
+    IEffects& effects();
+    IAudioSetup& audioSetup();
 
 private:
     struct Impl;

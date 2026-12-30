@@ -1,6 +1,9 @@
 #include "engine/EngineContext.h"
 
+#include "engine/BandEqPlugin.h"
+#include "engine/DawReverbPlugin.h"
 #include "engine/PluginWindow.h"
+#include "engine/TracktionMonitor.h"
 
 #include <algorithm>
 #include <utility>
@@ -48,6 +51,9 @@ public:
 EngineContext::EngineContext()
     : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
 {
+    registerMonitorType(engine_.getPluginManager());
+    registerBandEqTypes(engine_.getPluginManager());
+    engine_.getPluginManager().createBuiltInType<DawReverbPlugin>();
 }
 
 EngineContext::~EngineContext()
@@ -66,6 +72,8 @@ void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
         for (auto* track : tracktion::getAudioTracks(*edit_)) {
             track->getClipSlotList();
         }
+        // Antes de limpar o histórico: o monitor pode alocar o contexto, que cria estado com undo.
+        syncMonitors(*edit_);
         edit_->getUndoManager().clearUndoHistory();
         edit_->getUndoManager().addChangeListener(this);
     }
@@ -74,6 +82,7 @@ void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
 
 void EngineContext::beginChange(tracktion::Edit& edit)
 {
+    ++changeSerial_;
     edit.getUndoManager().beginNewTransaction();
     markChanged();
 }
@@ -134,12 +143,16 @@ void EngineContext::closeEdit()
     const bool hadChanges = hasUnsavedChanges();
     edit_->getUndoManager().removeChangeListener(this);
     edit_->getTransport().stop(false, true);
+    unbindMonitors(*edit_);
     edit_.reset();
     cleanDrafts(hadChanges);
 }
 
 void EngineContext::notifyListeners()
 {
+    if (edit_ != nullptr) {
+        syncMonitors(*edit_);
+    }
     for (auto* listener : listeners_) {
         listener->projectChanged();
     }

@@ -6,8 +6,18 @@
 #include "core/Result.h"
 #include "core/Status.h"
 #include <filesystem>
+#include <vector>
 
 namespace daw {
+// Estado de lançamento de um clipe de slot. Slot sem entrada na lista está parado.
+enum class LaunchState { queued, playing, stopping };
+
+struct SlotLaunch {
+    Id track;
+    int scene;
+    LaunchState state;
+};
+
 class ISession {
 public:
     virtual ~ISession() = default;
@@ -19,5 +29,11 @@ public:
     virtual Status stopTrack(Id track) = 0;
     virtual Status stopAll() = 0;
     virtual Status setQuantisation(Quantisation quantisation) = 0;
+
+    // Leituras para a tela. Sem projeto aberto devolvem erro.
+    virtual Result<int> sceneCount() const = 0;
+    virtual Result<Quantisation> quantisation() const = 0;
+    virtual Result<std::vector<SlotLaunch>> launches() const = 0;  // só os slots que estão tocando, na fila ou parando
+    virtual Result<std::vector<Id>> tracksInSession() const = 0;   // faixas cujo som vem dos slots
 };
 }  // namespace daw

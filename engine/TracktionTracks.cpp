@@ -3,6 +3,7 @@
 #include "engine/Colours.h"
 #include "engine/RecordingInputs.h"
 #include "engine/Tracks.h"
+#include "engine/TracktionMonitor.h"
 
 #include <algorithm>
 
@@ -35,7 +36,8 @@ TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
                      isArmed(track),
                      group,
                      colourOf(track.state),
-                     inputOf(track)};
+                     inputOf(track),
+                     monitorOf(track)};
 }
 
 // Ordem de árvore: cada faixa seguida dos membros, se for grupo.
@@ -59,11 +61,16 @@ Result<Id> TracktionTracks::add(TrackKind kind, const std::string& name)
         if (track == nullptr) {
             return Error{"não foi possível criar a faixa (limite atingido?)"};
         }
+        // O nó de slots é criado com undo na primeira vez que alguém o pede. Criá-lo aqui, dentro do add,
+        // evita que uma leitura (clip ls) faça isso depois e ponha um desfazer invisível por cima do último.
+        track->getClipSlotList();
         if (!name.empty()) {
             track->setName(toJuceString(name));
         }
         if (kind == TrackKind::midi) {
             track->state.setProperty(kindProperty, midiKind, &edit.getUndoManager());
+        } else {
+            ensureMonitorPlugin(edit, *track, &edit.getUndoManager());
         }
         return Id{track->itemID.getRawID()};
     });
@@ -167,6 +174,19 @@ Status TracktionTracks::setInput(Id id, std::optional<std::string> device)
         edit.restartPlayback();
         context_.notifyListeners();
         return connected;
+    });
+}
+
+Status TracktionTracks::setMonitor(Id id, MonitorMode mode)
+{
+    return withAnyTrack(context_, id, [this, mode](tracktion::Edit& edit, tracktion::Track& track) -> Status {
+        if (track.isFolderTrack()) {
+            return Error{"grupo não tem monitor; escolha em cada faixa"};
+        }
+        context_.beginChange(edit);
+        track.state.setProperty(monitorProperty, monitorName(mode), &edit.getUndoManager());
+        context_.notifyListeners();
+        return success();
     });
 }
 

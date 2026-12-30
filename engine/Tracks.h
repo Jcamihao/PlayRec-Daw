@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Id.h"
+#include "core/MonitorMode.h"
 #include "core/TrackKind.h"
 #include "engine/EngineContext.h"
 
@@ -13,6 +14,10 @@ namespace daw {
 inline const juce::Identifier kindProperty{"dawKind"};
 inline const juce::Identifier armedProperty{"dawArmed"};
 inline const juce::Identifier inputProperty{"dawInput"};
+inline const juce::Identifier monitorProperty{"dawMonitor"};
+// Valor do fader e do pan antes da automação (ver TracktionAutomation).
+inline const juce::Identifier autoBaseVolumeProperty{"dawAutoBaseVolume"};
+inline const juce::Identifier autoBasePanProperty{"dawAutoBasePan"};
 inline const juce::String midiKind{"midi"};
 
 inline TrackKind kindOf(const tracktion::Track& track)
@@ -26,6 +31,29 @@ inline TrackKind kindOf(const tracktion::Track& track)
 inline bool isArmed(const tracktion::Track& track)
 {
     return static_cast<bool>(track.state[armedProperty]);
+}
+
+// Monitor da faixa; ausente ou desconhecido = off (padrão, evita microfonia).
+inline MonitorMode monitorOf(const tracktion::Track& track)
+{
+    const auto text = track.state[monitorProperty].toString();
+    if (text == "on") {
+        return MonitorMode::on;
+    }
+    if (text == "auto") {
+        return MonitorMode::automatic;
+    }
+    return MonitorMode::off;
+}
+
+inline juce::String monitorName(MonitorMode mode)
+{
+    switch (mode) {
+        case MonitorMode::on: return "on";
+        case MonitorMode::automatic: return "auto";
+        case MonitorMode::off: break;
+    }
+    return "off";
 }
 
 // Entrada escolhida para a faixa; vazio = padrão.

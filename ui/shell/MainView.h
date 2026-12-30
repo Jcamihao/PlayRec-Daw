@@ -2,6 +2,7 @@
 
 #include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
+#include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
 #include "ui/shell/Navigator.h"
 #include "ui/shell/ThemePicker.h"
@@ -22,7 +23,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -34,9 +35,15 @@ public:
     void start();                        // liga o refresco e o teclado
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
     void applyPreview(Preview preview);  // só para o snapshot
+    SessionView& session() { return central_.session(); }  // só para o snapshot
 
     void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
     void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
+    // largura do navegador aberto (240..460); persist grava nas preferências (só ao soltar a borda)
+    void setNavigatorWidth(int width, bool persist);
+    void setTimelineHeaderWidth(int width);  // só para o snapshot: não grava
+    void togglePanel();                  // painel inferior (mixer) aberto ou recolhido
+    void setMixerFull(bool full);        // mixer em tela cheia (aba Mixer)
 
     std::function<void()> onQuitAllowed;
 
@@ -54,6 +61,8 @@ private:
     void reportStatus(const daw::Status& status);
     void handleAction(TransportBar::Action action);
     void tapTempo();
+    void openQuantiseMenu();    // quantização de lançamento: nenhuma, tempo ou compasso
+    bool sessionShown() const;
     bool navigatorOpen() const { return navigatorChoice_.value_or(!smallScreen_); }
 
     void toggleProjectMenu();
@@ -84,6 +93,7 @@ private:
     TransportBar bar_;
     Navigator navigator_;
     CentralView central_{backend_};
+    BottomPanel panel_{backend_, central_.timeline()};
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};
     MenuList projectMenu_;
@@ -99,6 +109,10 @@ private:
     bool forcedNoInput_ = false;
     bool noInputDismissed_ = false;
     bool smallScreen_ = false;
+    int navWidth_ = Navigator::kWidth;  // largura pedida pelo usuário; a janela pode mostrar menos
+    bool sessionPanelOpen_ = false;  // Session nasce com o painel fechado (mockup): os canais estão na grade
+    bool panelOpen_ = true;
+    bool mixerFull_ = false;  // tela cheia do mixer (mockup MixerTela): sem timeline
     std::optional<bool> navigatorChoice_;
     juce::TooltipWindow tooltips_{this, 600};
     std::vector<double> taps_;

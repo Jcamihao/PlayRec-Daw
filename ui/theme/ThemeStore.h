@@ -25,6 +25,11 @@ public:
     bool animationsEnabled() const;
     void setAnimationsEnabled(bool enabled);
 
+    // Larguras de painel (navegador, cabeçalho da timeline). setLayoutWidth só guarda na memória; saveSettings grava.
+    int layoutWidth(const juce::String& key, int fallback) const;
+    void setLayoutWidth(const juce::String& key, int width);
+    void saveSettings();
+
 private:
     ThemeStore();
 

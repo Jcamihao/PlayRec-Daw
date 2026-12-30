@@ -3,10 +3,14 @@
 namespace daw {
 class CommandRegistry;
 class IClips;
+class IClipboard;
+class IEffects;
 class IDevices;
 class IGroups;
 class IExporter;
 class IHistory;
+class IAudioSetup;
+class IAutomation;
 class IMixer;
 class INotes;
 class ILevels;
@@ -21,15 +25,19 @@ void registerProjectCommands(CommandRegistry& registry, IProject& project);
 void registerTransportCommands(CommandRegistry& registry, ITransport& transport);
 void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
 void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
+void registerAudioCommands(CommandRegistry& registry, IAudioSetup& audio);  // drivers, driver, buffer, rate, latency
 void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
+void registerAutomationCommands(CommandRegistry& registry, IAutomation& automation);  // "auto ls|sel|pts|add|mv|rm"
 void registerLevelCommands(CommandRegistry& registry, ILevels& levels, ITracks& tracks);  // "level ls|reset"
 void registerClipCommands(CommandRegistry& registry, IClips& clips);
+void registerClipboardCommands(CommandRegistry& registry, IClipboard& clipboard);  // "copy|cut|paste"
 void registerGroupCommands(CommandRegistry& registry, IGroups& groups);
 void registerTakeCommands(CommandRegistry& registry, ITakes& takes);  // "take ls|use|rename|rm"
 void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& clips);  // "color track|clip"
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
+void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "fx ls|add|rm|on|off|mv|params|set"
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"
 void registerExportCommands(CommandRegistry& registry, IExporter& exporter);
 }  // namespace daw

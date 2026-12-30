@@ -11,6 +11,7 @@ const std::string midiUsage = "clip midi <faixa> <início> <duração>";
 const std::string moveUsage = "clip mv <clipe> <faixa> <início>";
 const std::string splitUsage = "clip split <clipe> <posição>";
 const std::string removeUsage = "clip rm <clipe>";
+const std::string joinUsage = "clip join <clipe> <clipe> [...]";
 const std::string listUsage = "clip ls";
 
 std::optional<Beats> parseBeats(const std::string& text)
@@ -58,6 +59,19 @@ Status splitClip(IClips& clips, const Arguments& args)
     return clip && at ? printCreated(clips.split(*clip, *at)) : usageError(splitUsage);
 }
 
+Status joinClips(IClips& clips, const Arguments& args)
+{
+    std::vector<Id> ids;
+    for (const auto& arg : args) {
+        const auto id = parseId(arg);
+        if (!id) {
+            return usageError(joinUsage);
+        }
+        ids.push_back(*id);
+    }
+    return ids.size() >= 2 ? printCreated(clips.consolidate(ids)) : usageError(joinUsage);
+}
+
 Status removeClip(IClips& clips, const Arguments& args)
 {
     const auto clip = args.size() == 1 ? parseId(args[0]) : std::nullopt;
@@ -94,13 +108,14 @@ Status printClips(IClips& clips, const Arguments& args)
 void registerClipCommands(CommandRegistry& registry, IClips& clips)
 {
     const auto help = importUsage + " | " + midiUsage + " | " + moveUsage + " | " + splitUsage + " | " + removeUsage
-                      + " | " + listUsage;
+                      + " | " + listUsage + " | " + joinUsage;
     addSubcommands<IClips>(registry, "clip", help, clips,
                            {{"import", importClip},
                             {"midi", addMidiClip},
                             {"mv", moveClip},
                             {"split", splitClip},
                             {"rm", removeClip},
+                            {"join", joinClips},
                             {"ls", printClips}});
 }
 }  // namespace daw

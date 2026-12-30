@@ -1,6 +1,10 @@
 #include "engine/Backend.h"
 
 #include "engine/EngineContext.h"
+#include "engine/TracktionEffects.h"
+#include "engine/TracktionAudioSetup.h"
+#include "engine/TracktionAutomation.h"
+#include "engine/TracktionClipboard.h"
 #include "engine/TracktionClips.h"
 #include "engine/TracktionDevices.h"
 #include "engine/TracktionExporter.h"
@@ -24,16 +28,20 @@ struct Backend::Impl {
     TracktionTransport transport{context};
     TracktionHistory history{context};
     TracktionDevices devices{context};
+    TracktionAudioSetup audioSetup{context};
     TracktionTracks tracks{context};
     TracktionGroups groups{context};
     TracktionMixer mixer{context};
     TracktionLevels levels{context};
     TracktionClips clips{context};
+    TracktionClipboard clipboard{context};
     TracktionNotes notes{context};
     TracktionPlugins plugins{context};
     TracktionSession session{context};
     TracktionExporter exporter{context};
     TracktionTakes takes{context};
+    TracktionAutomation automation{context};
+    TracktionEffects effects{context};
 };
 
 Backend::Backend() : impl_(std::make_unique<Impl>()) {}
@@ -49,10 +57,14 @@ ITracks& Backend::tracks() { return impl_->tracks; }
 IMixer& Backend::mixer() { return impl_->mixer; }
 ILevels& Backend::levels() { return impl_->levels; }
 IClips& Backend::clips() { return impl_->clips; }
+IClipboard& Backend::clipboard() { return impl_->clipboard; }
 IGroups& Backend::groups() { return impl_->groups; }
 INotes& Backend::notes() { return impl_->notes; }
 IPlugins& Backend::plugins() { return impl_->plugins; }
 ISession& Backend::session() { return impl_->session; }
 IExporter& Backend::exporter() { return impl_->exporter; }
 ITakes& Backend::takes() { return impl_->takes; }
+IAutomation& Backend::automation() { return impl_->automation; }
+IEffects& Backend::effects() { return impl_->effects; }
+IAudioSetup& Backend::audioSetup() { return impl_->audioSetup; }
 }  // namespace daw
