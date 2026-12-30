@@ -664,6 +664,8 @@
 /* barra de transporte: abaixo de 1656 px de janela, somem os rótulos longos */
 @media (max-width:1655px){.larga{display:none!important}}
 @media (max-width:1459px){.barra-t{--bt-vao:7px;--bt-num:54px;--bt-pos:78px;--bt-toque:26px}.folgada{display:none!important}}
+/* abaixo de 1280 px: o que também está no menu Opções sai da barra */
+@media (max-width:1279px){.barra-t{--bt-vao:6px;--bt-pos:82px}.so1280{display:none!important}}
 .barra-t.compacta{--bt-vao:7px;--bt-num:54px;--bt-pos:78px;--bt-toque:26px}
 .compacta .folgada,.compacta .larga{display:none!important}
 /* animações: escala 0 desliga tudo; 5 é só para enxergar no protótipo */
@@ -673,6 +675,8 @@
 .anim-lenta{--anim-escala:5}
 /* escala do fader curta: ficam só 6, 0, 6, 12, 24 e o fim */
 @container (max-height:150px){.reg-m{display:none}}
+/* EQ gráfico: a lista com valores só aparece com o painel a partir de 400 px */
+@container (max-height:320px){.eqg-lista{display:none}}
 @keyframes entra{from{height:0;opacity:0}}
 @keyframes surge{from{opacity:0}}
 @keyframes corre{from{left:25%}to{left:50%}}

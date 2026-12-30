@@ -23,9 +23,9 @@ h1,h2,h3,p{margin:0}
 .compacta .larga{display:none!important}
 </style>
 </helmet>
-<div data-rev="5" class="{{classe}}" ref="{{raiz}}" onMouseEnter="{{entra}}" onMouseLeave="{{sai}}" style="position: relative; width: 100%; height: 100vh; min-width: 1280px; min-height: 720px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--fundo); color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; overflow: hidden">
+<div data-rev="6" class="{{classe}}" data-raiz="" ref="{{raiz}}" onMouseEnter="{{entra}}" onMouseLeave="{{sai}}" style="user-select: none; position: relative; width: 100%; height: 100vh; min-width: 1024px; min-height: 600px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--fundo); color: var(--texto); font-family: var(--fonte-texto); font-size: calc(13px * var(--escala-texto)); line-height: 1.2; overflow: hidden">
 <div style="position: relative; flex: none; height: 56px"><dc-import name="Transporte" vista="mixer" estado="{{estado}}" nav="{{navAberto}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div>
-<div style="flex: 1 1 0; min-height: 0; display: flex"><div style="flex: none; width: {{navL}}; position: relative; transition: {{navTrans}}"><dc-import name="Navegador" puxando="{{puxaNav}}" alarga="{{alargaNav}}" padrao="{{navPadrao}}" cheia="{{navCheia}}" p="{{navP}}" modo="{{nav}}" item="{{navItem}}" fechado="{{navFechado}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div><main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column"><div style="position: relative; flex: 1 1 0; min-height: 0"><dc-import name="Canais" estado="{{estado}}" modo="{{modo}}" grupos="{{grupos}}" cores="{{cores}}" poucas="{{poucas}}" vivo="{{vivo}}" hint-size="100%,100%"></dc-import></div></main></div><div style="position: relative; flex: none; height: 28px"><dc-import name="Rodape" aba="mixer" alto="{{ true }}" vista="mixer" estado="{{estado}}" cores="{{cores}}" vivo="{{vivo}}" hint-size="100%,100%"></dc-import></div></div>
+<div style="flex: 1 1 0; min-height: 0; display: flex"><div style="flex: none; width: {{navL}}; position: relative; transition: {{navTrans}}"><dc-import name="Navegador" puxando="{{puxaNav}}" alarga="{{alargaNav}}" padrao="{{navPadrao}}" cheia="{{navCheia}}" p="{{navP}}" modo="{{nav}}" item="{{navItem}}" fechado="{{navFechado}}" alternar="{{alterna}}" hint-size="100%,100%"></dc-import></div><main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column"><div style="position: relative; flex: 1 1 0; min-height: 0"><dc-import name="Canais" estado="{{estado}}" modo="{{modo}}" grupos="{{grupos}}" cores="{{cores}}" poucas="{{poucas}}" vivo="{{vivo}}" hint-size="100%,100%"></dc-import></div></main></div><div style="position: relative; flex: none; height: 28px"><dc-import name="Rodape" aba="mixer" alto="{{ true }}" vista="mixer" estado="{{estado}}" cores="{{cores}}" vivo="{{vivo}}" hint-size="100%,100%"></dc-import></div><sc-if value="{{gAb}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: {{gX}}; top: {{gY}}; z-index: 60; height: 26px; padding: 0 10px 0 8px; display: flex; align-items: center; gap: 8px; border-radius: calc(2px * var(--cantos)); background: var(--controle-ativo); border: 2px solid var(--selecao); color: var(--texto); font-size: calc(12px * var(--escala-texto)); font-weight: 600; white-space: nowrap; pointer-events: none"><svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor" aria-hidden="true" style="flex: none"><circle cx="2" cy="2" r="1.100"></circle><circle cx="6" cy="2" r="1.100"></circle><circle cx="2" cy="6" r="1.100"></circle><circle cx="6" cy="6" r="1.100"></circle><circle cx="2" cy="10" r="1.100"></circle><circle cx="6" cy="10" r="1.100"></circle></svg>{{gNome}}</div></sc-if></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"tema": {"editor": "enum", "options": ["espaco", "realeza", "marinho", "royal"], "default": "espaco"}, "nav": {"editor": "enum", "options": ["aberto", "recolhido", "estreito", "largura", "samples", "todos", "vst", "vstfab", "plugins"], "default": "aberto"}, "estado": {"editor": "enum", "options": ["normal", "vazio"], "default": "normal"}, "modo": {"editor": "enum", "options": ["", "solo"], "default": ""}, "cores": {"editor": "enum", "options": ["", "projeto", "extremos"], "default": ""}, "grupos": {"editor": "enum", "options": ["", "aberto", "recolhido"], "default": ""}, "$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
@@ -46,10 +46,30 @@ class Component extends DCLogic {
     const solta = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', solta); this.setState({ puxaNav: false }); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', solta);
   }
+  // ordem dos efeitos. Vale depois de 4 px, para o clique continuar abrindo o plugin. Esc cancela
+  poeOrdem(n, ids) { this.liga({ ordem: { ...(((this.state ?? {}).vivo ?? {}).ordem ?? {}), [n]: ids } }); }
+  moveFx(n, ids, de, para) { if (de === para) return; const l = [...ids], [x] = l.splice(de, 1); l.splice(para, 0, x); this.poeOrdem(n, l); }
+  pegaFx(e, a) {
+    if (e.button || a.onde === 'cadeia' && e.target.closest('button') && !e.target.closest('[data-tira]')) return;
+    const item = e.currentTarget.closest('[data-fx]'), lista = item.parentElement.closest('[data-listafx]'), raiz = e.currentTarget.closest('[data-raiz]'), lado = a.onde === 'cadeia', x0 = e.clientX, y0 = e.clientY; let on = false, gap = a.de;
+    const move = (ev) => {
+      if (ev.buttons === 0) return solta(ev);
+      if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return; on = true; ev.preventDefault();
+      const l = [...lista.querySelectorAll('[data-fx]')].map((q) => q.getBoundingClientRect()); gap = Math.max(a.min, l.filter((r) => (lado ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2)).length);
+      const R = raiz.getBoundingClientRect(), z = R.width / raiz.offsetWidth; this.setState({ arr: { onde: a.onde, n: a.n, de: a.de, gap, nome: a.nome, x: (ev.clientX - R.left) / z, y: (ev.clientY - R.top) / z } });
+    };
+    const nao = (ev) => ev.preventDefault(); window.addEventListener('dragstart', nao, true);
+    const fim = () => { window.removeEventListener('dragstart', nao, true); ['pointermove', 'pointerup', 'pointercancel'].forEach((k, i) => window.removeEventListener(k, [move, solta, desiste][i])); window.removeEventListener('keydown', esc, true); this.setState({ arr: null }); if (on) { const c = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; window.addEventListener('click', c, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', c, true), 50); } };
+    const solta = () => { fim(); if (on) this.moveFx(a.n, a.ids, a.de + a.base, gap + a.base - (gap > a.de ? 1 : 0)); };
+    const desiste = () => { gap = a.de; fim(); };
+    const esc = (ev) => { if (ev.key === 'Escape') { ev.stopImmediatePropagation(); desiste(); } };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', solta); window.addEventListener('pointercancel', desiste); window.addEventListener('keydown', esc, true);
+  }
+  arrDe() { const s = this.state ?? {}; if (s.arr !== undefined) return s.arr; const p = this.props.arrfx; if (!p) return null; const [onde, n, de, gap, nome, x, y] = p.split('|'); return { onde, n: Number(n), de: Number(de), gap: Number(gap), nome, x: Number(x), y: Number(y) }; }
   // borda de cima do painel: 320 a 640 px. Cada 23 px a mais abrem uma linha de efeito; depois da última, cresce o fader
-  alargaPainel(e, h0) {
-    e.preventDefault(); const t = e.currentTarget, m = t.closest('main'), esc = m.getBoundingClientRect().height / m.offsetHeight, y0 = e.clientY, max = Math.max(320, Math.min(640, m.offsetHeight - 200));
-    const move = (ev) => ev.buttons === 0 ? solta() : this.setState({ puxaP: true, altP: Math.round(Math.min(max, Math.max(320, h0 - (ev.clientY - y0) / esc))) });
+  alargaPainel(e, h0, chave = 'altP', min = 320) {
+    e.preventDefault(); const t = e.currentTarget, m = t.closest('main'), esc = m.getBoundingClientRect().height / m.offsetHeight, y0 = e.clientY, max = Math.max(min, Math.min(640, m.offsetHeight - 200));
+    const move = (ev) => ev.buttons === 0 ? solta() : this.setState({ puxaP: true, [chave]: Math.round(Math.min(max, Math.max(min, h0 - (ev.clientY - y0) / esc))) });
     const solta = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', solta); this.setState({ puxaP: false }); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', solta);
   }
@@ -59,22 +79,24 @@ class Component extends DCLogic {
   liga(o) { this.setState((s) => ({ vivo: { ...((s ?? {}).vivo ?? {}), ...o } })); }
   clAnim() { const s = this.state ?? {}; return (this.props.demo ? ' com-anim' : '') + (s.semAnim ? ' sem-anim' : '') + (s.lenta ? ' anim-lenta' : ''); }
   feitos() {
-    const x = (this.state && this.state.vivo) ?? {}, MAISFX = (q) => Array.from({ length: q }, (_, i) => ['Delay', 'EQ', 'Chorus', 'Compressor', 'Saturador', 'Limitador'][i % 6]), s = this.state ?? {}, ms = s.semAnim ? 0 : 160 * (s.lenta ? 5 : 1);
+    const x = (this.state && this.state.vivo) ?? {}, MAISFX = (q) => Array.from({ length: q }, (_, i) => ['Delay', 'EQ 5', 'Chorus', 'Compressor', 'Saturador', 'Limitador'][i % 6]), s = this.state ?? {}, ms = s.semAnim ? 0 : 160 * (s.lenta ? 5 : 1);
     const pf = this.props.faixa; return { ...x, clipe: x.clipe ?? ((pf ?? '') !== '' ? { n: Number(pf), i: Number(this.props.clipe || -1) } : undefined),
       zera: (k) => this.liga({ zerados: k === 'todos' ? { todos: true } : { ...(x.zerados ?? {}), [k]: true } }),
       // janela com todos os efeitos: nasce em cima da linha clicada, para o medidor continuar à vista
-      fxDe: (s.fx === undefined ? (this.props.menufx ? { n: Number(this.props.menufx) } : null) : s.fx)?.n, poeOff: (k, off) => this.liga({ off: { ...(x.off ?? {}), [k]: off } }), abreJan: () => this.setState({ jan: true, fx: null }),
+      fxDe: (s.fx === undefined ? (this.props.menufx ? { n: Number(this.props.menufx) } : null) : s.fx)?.n, poeOff: (k, off) => this.liga({ off: { ...(x.off ?? {}), [k]: off } }), // EQ não tem janela: abre a aba de plugins da faixa
+      abreJan: (n, nome, k) => { if (['EQ 3', 'EQ 5', 'EQ 8'].includes(nome)) return this.feitos().poeFaixa(n, true); this.setState({ jan: { n, nome, k }, fx: null }); }, poePar: (k, o) => this.setState((z) => { const w = (z ?? {}).vivo ?? {}; return { vivo: { ...w, par: { ...(w.par ?? {}), [k]: o } } }; }),
       abreFx: (e, n, q) => { const b = e.currentTarget, r = b.closest('main').parentElement.parentElement, R = r.getBoundingClientRect(), B = b.getBoundingClientRect(), z = R.width / r.offsetWidth; this.setState({ fx: s.fx && s.fx.n === n ? null : { n, q, x: Math.min((B.left - R.left) / z, r.offsetWidth - 240), y: (R.bottom - B.top) / z + 4, max: r.offsetHeight - (R.bottom - B.top) / z - 12 } }); },
-      extra: x.extra ?? (this.props.extras ? { 1: MAISFX(Number(this.props.extras)) } : undefined),
+      extra: x.extra ?? (this.props.extras ? { 1: MAISFX(Number(this.props.extras)) } : this.props.mais ? { [this.props.mais.split(':')[0]]: this.props.mais.split(':')[1].split(',') } : undefined),
+      arr: this.arrDe(), pegaFx: (e, a) => this.pegaFx(e, a), moveFx: (n, ids, de, para) => this.moveFx(n, ids, de, para),
       somaFx: (n) => { const ex = this.feitos().extra ?? {}, l = ex[n] ?? []; this.liga({ extra: { ...ex, [n]: MAISFX(l.length + 1) } }); this.setState((z) => (z.fx && z.fx.n === n ? { fx: { ...z.fx, q: z.fx.q + 1 } } : {})); },
       // Session: a grade e o mixer rolam juntos para o lado
       rola: (e) => { const x = e.currentTarget.scrollLeft; e.currentTarget.closest('main').querySelectorAll('[data-rola]').forEach((q) => { if (Math.abs(q.scrollLeft - x) > 1) q.scrollLeft = x; }); },
       poeClipe: (n, i) => { this.liga({ clipe: { n, i } }); this.abreAba('clipe'); }, poeFaixa: (n, abre) => { this.liga({ clipe: { n, i: -1 } }); this.setState({ fx: null }); if (abre) this.abreAba('plugins'); },
       grupoTroca: (g) => this.liga({ grupo: g }), cria: (tipo) => this.liga({ novas: [...(x.novas ?? []), tipo ?? 'audio'] }),
-      poeMon: (n, e) => this.liga({ mon: { ...(x.mon ?? {}), [n]: e } }), poeCab: (w) => this.setState({ cab: w }),
+      poeMon: (n, e) => this.liga({ mon: { ...(x.mon ?? {}), [n]: e } }), poeCab: (w) => this.setState({ cab: w }), poeTl: (o) => this.setState((z) => { const w = (z ?? {}).vivo ?? {}; return { vivo: { ...w, tl: { ...(w.tl ?? {}), ...o } } }; }),
       remove: (n) => { this.liga({ sai: { ...(x.sai ?? {}), [n]: true } }); setTimeout(() => this.setState((z) => ({ vivo: { ...z.vivo, fora: { ...((z.vivo ?? {}).fora ?? {}), [n]: true } } })), ms + 20); } };
   }
-  mede(el) { if (!el || this.olho || typeof ResizeObserver === 'undefined') return; this.olho = new ResizeObserver(() => { const b = el.offsetHeight > 0 && el.offsetHeight < 900; if (b !== !!(this.state && this.state.baixa)) this.setState({ baixa: b }); }); this.olho.observe(el); }
+  mede(el) { if (el) this.raizEl = el; if (!el || this.olho || typeof ResizeObserver === 'undefined') return; this.olho = new ResizeObserver(() => { const b = el.offsetHeight > 0 && el.offsetHeight < 900; if (b !== !!(this.state && this.state.baixa)) this.setState({ baixa: b }); }); this.olho.observe(el); }
   componentDidMount() {
     window.telasPlayRec = (window.telasPlayRec || 0) + 1;
     this.tecla = (e) => {
@@ -83,6 +105,7 @@ class Component extends DCLogic {
       if (k === 'escape' && this.state && this.state.fx) this.setState({ fx: null });
       if (k === 'escape' && this.state && this.state.menuP) this.setState({ menuP: null });
       if (ctrl && !e.shiftKey && k === 'b') { e.preventDefault(); this.alternar(); }
+      if (!ctrl && !e.shiftKey && (k === 'w' || k === 'h') && !escreve && this.raizEl) { const b = this.raizEl.querySelector('[data-aj=' + k + ']'); if (b) { e.preventDefault(); b.click(); } }
       if (ctrl && k === 't') { e.preventDefault(); this.feitos().cria(e.shiftKey ? 'midi' : 'audio'); }
       if (!ctrl && !e.shiftKey && k === 'tab' && this.temVistas && !escreve) { e.preventDefault(); this.poeVista(this.naSes() ? 'timeline' : 'session'); }
     };
@@ -92,7 +115,7 @@ class Component extends DCLogic {
   renderVals() {
 
     const p = this.props; const fechado = this.estaFechado(), nav = this.props.nav === 'recolhido' ? 'aberto' : this.props.nav ?? 'aberto', navCheia = (this.state && this.state.navW) ?? (this.props.navw ? Number(this.props.navw) : nav === 'largura' ? 460 : nav === 'estreito' ? 240 : 320), puxaNav = !!(this.state && this.state.puxaNav) || (nav === 'largura' || !!this.props.navw) && !(this.state && this.state.navW), navP = this.props.navq !== undefined ? Number(this.props.navq) : fechado ? 1 : 0, navPx = Math.round(navCheia + (44 - navCheia) * navP), baixa = nav === 'estreito' || !!(this.state && this.state.baixa);
-    return { painelF: this.painelFe(), painelAb: this.painelFe() ? 'fechado' : 'aberto', painelVis: this.painelFe() ? 'hidden' : 'visible', painelT: this.state && this.state.puxaP ? 'none' : 'height var(--anim-painel) var(--curva-padrao), visibility var(--anim-painel) linear', recolhePainel: () => this.setState({ painelF: !this.painelFe() }), irAba: (k) => this.irAba(k), cabF: this.cabFe(), cabAb: this.cabFe() ? 'fechado' : 'aberto', recolheCab: () => this.setState({ cabF: !this.cabFe() }), puxaNav, navTrans: puxaNav && this.state && this.state.puxaNav ? 'none' : 'width var(--anim-navegador) var(--curva-padrao)', alargaNav: (e) => this.alargaNav(e, navCheia), navPadrao: () => this.setState({ navW: 320, puxaNav: false }), vivo: this.feitos(), raiz: this.raizRef ?? (this.raizRef = (el) => this.mede(el)), nav, navCheia, navP, navItem: 'bumbo_seco', navFechado: fechado, navAberto: !fechado, navL: navPx + 'px', alterna: () => this.alternar(), entra: () => { this.dentro = true; }, sai: () => { this.dentro = false; }, classe: 'tema-' + (p.tema ?? 'espaco') + this.clAnim(), estado: p.estado ?? 'normal', modo: p.modo ?? '', poucas: !!p.poucas, grupos: p.grupos ?? '', cores: p.cores ?? '' };
+    return { gAb: !!this.arrDe(), gX: ((this.arrDe() ?? {}).x ?? 0) + 12 + 'px', gY: ((this.arrDe() ?? {}).y ?? 0) + 10 + 'px', gNome: (this.arrDe() ?? {}).nome ?? '', painelF: this.painelFe(), painelAb: this.painelFe() ? 'fechado' : 'aberto', painelVis: this.painelFe() ? 'hidden' : 'visible', painelT: this.state && this.state.puxaP ? 'none' : 'height var(--anim-painel) var(--curva-padrao), visibility var(--anim-painel) linear', recolhePainel: () => this.setState({ painelF: !this.painelFe() }), irAba: (k) => this.irAba(k), cabF: this.cabFe(), cabAb: this.cabFe() ? 'fechado' : 'aberto', recolheCab: () => this.setState({ cabF: !this.cabFe() }), puxaNav, navTrans: puxaNav && this.state && this.state.puxaNav ? 'none' : 'width var(--anim-navegador) var(--curva-padrao)', alargaNav: (e) => this.alargaNav(e, navCheia), navPadrao: () => this.setState({ navW: 320, puxaNav: false }), vivo: this.feitos(), raiz: this.raizRef ?? (this.raizRef = (el) => this.mede(el)), nav, navCheia, navP, navItem: 'bumbo_seco', navFechado: fechado, navAberto: !fechado, navL: navPx + 'px', alterna: () => this.alternar(), entra: () => { this.dentro = true; }, sai: () => { this.dentro = false; }, classe: 'tema-' + (p.tema ?? 'espaco') + this.clAnim(), estado: p.estado ?? 'normal', modo: p.modo ?? '', poucas: !!p.poucas, grupos: p.grupos ?? '', cores: p.cores ?? '' };
   }
 }
 </script>

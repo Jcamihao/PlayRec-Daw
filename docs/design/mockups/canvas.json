@@ -591,7 +591,7 @@
     },
     "FolhaPainel.dc.html": {
       "expand": "fill",
-      "h": 4220,
+      "h": 4745,
       "page": "painel",
       "title": "Painel de baixo e rodapé: estados",
       "w": 1920,
@@ -599,7 +599,7 @@
       "y": 4800
     },
     "FolhaSlot.dc.html": {
-      "h": 1568,
+      "h": 1751,
       "page": "session",
       "title": "Session: folha do slot",
       "w": 1920,
@@ -607,7 +607,7 @@
       "y": 3700
     },
     "FolhaTamanhos.dc.html": {
-      "h": 2823,
+      "h": 3090,
       "is_interactive": true,
       "page": "tamanhos",
       "title": "Monitor, tamanhos e atalhos: folha",
@@ -616,7 +616,7 @@
       "y": 0
     },
     "FolhaTransporte.dc.html": {
-      "h": 3822,
+      "h": 4530,
       "page": "transporte",
       "title": "Transporte: momentos e estados",
       "w": 1920,
@@ -1658,6 +1658,303 @@
       "w": 1920,
       "x": 2000,
       "y": 5475
+    },
+    "OrdemJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Mudar a ordem: arrastando o Limitador na janela",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "OrdemCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Mudar a ordem: arrastando o Saturador na cadeia",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "OrdemMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Mudar a ordem: arrastando o Limitador no Mixer",
+      "w": 1920,
+      "x": 6000,
+      "y": 2400
+    },
+    "AjusteAntes.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "tamanhos",
+      "title": "Antes: zoom de perto, faixas de 105 px",
+      "w": 1920,
+      "x": 2000,
+      "y": 4800
+    },
+    "AjusteW.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "tamanhos",
+      "title": "W: do início ao fim do último clipe",
+      "w": 1920,
+      "x": 4000,
+      "y": 4800
+    },
+    "AjusteH.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "tamanhos",
+      "title": "H: todas as faixas na tela",
+      "w": 1920,
+      "x": 6000,
+      "y": 4800
+    },
+    "AjusteMuitas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "tamanhos",
+      "title": "W e H juntos, com 16 faixas",
+      "w": 1920,
+      "x": 2000,
+      "y": 6000
+    },
+    "TransV1.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "transporte",
+      "title": "Primeira versão: na Timeline",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "TransV1Session.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "transporte",
+      "title": "Primeira versão: na Session",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "TransV1Minima.dc.html": {
+      "expand": "fill",
+      "h": 720,
+      "page": "transporte",
+      "title": "Primeira versão: em 1280 px",
+      "w": 1280,
+      "x": 4000,
+      "y": 1200
+    },
+    "EfCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "Voz com os quatro efeitos na aba de plugins",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "EfJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "Janela do Compressor",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "EfMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "efeitos",
+      "title": "1024x600: EQ e compressor na aba",
+      "w": 1024,
+      "x": 4000,
+      "y": 0
+    },
+    "EfMinimaJanela.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "efeitos",
+      "title": "1024x600: janela do Compressor",
+      "w": 1024,
+      "x": 5104,
+      "y": 0
+    },
+    "EfRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "EQ na aba, no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "EfMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "Janela do Delay, no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "EfRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "Janela do Reverb, no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "FolhaEq5.dc.html": {
+      "expand": "fill",
+      "h": 1887,
+      "page": "efeitos",
+      "title": "EQ de 5 bandas: estados e regras",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "FolhaEq3.dc.html": {
+      "expand": "fill",
+      "h": 1887,
+      "page": "efeitos",
+      "title": "EQ de 3 bandas: estados e regras",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "FolhaCompressor.dc.html": {
+      "expand": "fill",
+      "h": 2724,
+      "page": "efeitos",
+      "title": "Compressor: estados e regras",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "FolhaReverb.dc.html": {
+      "expand": "fill",
+      "h": 2724,
+      "page": "efeitos",
+      "title": "Reverb: estados e regras",
+      "w": 1920,
+      "x": 6000,
+      "y": 2400
+    },
+    "FolhaDelay.dc.html": {
+      "expand": "fill",
+      "h": 2983,
+      "page": "efeitos",
+      "title": "Delay: estados e regras",
+      "w": 1920,
+      "x": 8000,
+      "y": 2400
+    },
+    "Efeito.dc.html": {
+      "expand": "fill",
+      "h": 496,
+      "page": "sistema",
+      "title": "Janela de efeito nativo (peça)",
+      "w": 720,
+      "x": 4500,
+      "y": 4774
+    },
+    "Ef8Tela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "EQ de 8 bandas na aba, na Guitarra",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "Ef8Minima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "efeitos",
+      "title": "1024x600: EQ de 8 bandas",
+      "w": 1024,
+      "x": 6208,
+      "y": 0
+    },
+    "FolhaEq8.dc.html": {
+      "expand": "fill",
+      "h": 2599,
+      "page": "efeitos",
+      "title": "EQ de 8 bandas: estados e regras",
+      "w": 1920,
+      "x": 10000,
+      "y": 2400
+    },
+    "EqgCadeia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "EQ gráfico na cadeia, painel de 420 px",
+      "w": 1920,
+      "x": 0,
+      "y": 5700
+    },
+    "EqgJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "efeitos",
+      "title": "EQ gráfico em janela grande",
+      "w": 1920,
+      "x": 2000,
+      "y": 5700
+    },
+    "EqgMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "efeitos",
+      "title": "1024x600: EQ gráfico na cadeia, painel de 320 px",
+      "w": 1024,
+      "x": 4000,
+      "y": 5700
+    },
+    "EqgMinimaJanela.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "efeitos",
+      "title": "1024x600: EQ gráfico em janela, 31 bandas",
+      "w": 1024,
+      "x": 5104,
+      "y": 5700
+    },
+    "FolhaEqg.dc.html": {
+      "expand": "fill",
+      "h": 4713,
+      "page": "efeitos",
+      "title": "EQ gráfico: janela grande, estados e regras",
+      "w": 2160,
+      "x": 0,
+      "y": 6900
+    },
+    "FolhaEqgPeca.dc.html": {
+      "expand": "fill",
+      "h": 3019,
+      "page": "efeitos",
+      "title": "EQ gráfico: peça na cadeia, estados e alturas",
+      "w": 2304,
+      "x": 2240,
+      "y": 6900
+    },
+    "EqGrafico.dc.html": {
+      "expand": "fill",
+      "h": 508,
+      "page": "sistema",
+      "title": "Janela do EQ gráfico (peça)",
+      "w": 960,
+      "x": 5300,
+      "y": 4774
     }
   },
   "createdOnFiles": {
@@ -2001,7 +2298,40 @@
     "EfeitosPadrao.dc.html",
     "MenuEfeitos.dc.html",
     "MixerFxCresce.dc.html",
-    "MixerFxLimite.dc.html"
+    "MixerFxLimite.dc.html",
+    "OrdemJanela.dc.html",
+    "OrdemCadeia.dc.html",
+    "OrdemMixer.dc.html",
+    "AjusteAntes.dc.html",
+    "AjusteW.dc.html",
+    "AjusteH.dc.html",
+    "AjusteMuitas.dc.html",
+    "TransV1.dc.html",
+    "TransV1Session.dc.html",
+    "TransV1Minima.dc.html",
+    "EfCadeia.dc.html",
+    "EfJanela.dc.html",
+    "EfMinima.dc.html",
+    "EfMinimaJanela.dc.html",
+    "EfRealeza.dc.html",
+    "EfMarinho.dc.html",
+    "EfRoyal.dc.html",
+    "FolhaEq5.dc.html",
+    "FolhaEq3.dc.html",
+    "FolhaCompressor.dc.html",
+    "FolhaReverb.dc.html",
+    "FolhaDelay.dc.html",
+    "Efeito.dc.html",
+    "Ef8Tela.dc.html",
+    "Ef8Minima.dc.html",
+    "FolhaEq8.dc.html",
+    "EqgCadeia.dc.html",
+    "EqgJanela.dc.html",
+    "EqgMinima.dc.html",
+    "EqgMinimaJanela.dc.html",
+    "FolhaEqg.dc.html",
+    "FolhaEqgPeca.dc.html",
+    "EqGrafico.dc.html"
   ],
   "pages": [
     {
@@ -2015,6 +2345,10 @@
     {
       "id": "painel",
       "name": "Clipe, plugins e rodapé"
+    },
+    {
+      "id": "efeitos",
+      "name": "Efeitos nativos"
     },
     {
       "id": "tamanhos",

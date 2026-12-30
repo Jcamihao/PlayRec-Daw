@@ -62,12 +62,12 @@ class Component extends DCLogic {
     const vazio = estado === 'vazio', semEntrada = estado === 'sementrada', preparando = estado === 'preparando', ausente = estado === 'ausente';
     const parado = this.props.parado ?? ['vazio', 'exportando', 'naosalvo', 'dispositivos'].includes(estado);
     const FAIXAS = [
-      { n: 1, name: 'Bateria', c: 1, db: -3, pan: 0, lv: 63, plugs: ['Compressor', 'EQ', 'Saturador', 'Limitador'], clips: [[1, 4, 'drum', 'bateria_intro'], [5, 8, 'drum', 'bateria_verso'], [13, 8, 'drum', 'bateria_verso'], [21, 8, 'drum', 'bateria_refrão']] },
+      { n: 1, name: 'Bateria', c: 1, db: -3, pan: 0, lv: 63, plugs: ['Compressor', 'EQ 3', 'Saturador', 'Limitador'], clips: [[1, 4, 'drum', 'bateria_intro'], [5, 8, 'drum', 'bateria_verso'], [13, 8, 'drum', 'bateria_verso'], [21, 8, 'drum', 'bateria_refrão']] },
       { n: 2, name: 'Baixo', midi: true, c: 2, db: -5.5, pan: 0, lv: 52, plugs: ['Sintetizador', 'Saturador'], clips: [[5, 8, 'bass', 'Baixo verso'], [13, 8, 'bass', 'Baixo verso'], [21, 8, 'bass', 'Baixo refrão']] },
       { n: 3, name: 'Teclado', midi: true, c: 3, db: -8, pan: -20, lv: 44, plugs: ['Piano elétrico', 'Chorus'], mon: 'on', clips: [[1, 8, 'keys', 'Teclado A'], [9, 8, 'keys', 'Teclado A', 'sel'], [21, 8, 'keys', 'Teclado B']] },
       { n: 4, name: 'Guitarra', c: 4, db: -9.5, pan: 35, lv: 40, plugs: ['Amplificador'], clips: [[5, 8, 'gtr', 'guitarra_take2', 'prep'], [21, 10, 'gtr', 'guitarra_refrão']] },
       { n: 5, name: 'Pad', midi: true, c: 5, db: -14, pan: 0, lv: 33, plugs: ['Sintetizador'], clips: [[1, 12, 'pad', 'Pad'], [17, 12, 'pad', 'Pad']] },
-      { n: 6, name: 'Voz', c: 6, db: -4, pan: 0, lv: 58, plugs: ['EQ', 'Compressor', 'Delay'], clips: [[9, 4.5, 'voice', 'Gravando', 'rec']], arm: true, mon: 'auto' },
+      { n: 6, name: 'Voz', c: 6, db: -4, pan: 0, lv: 58, plugs: ['EQ 5', 'Compressor', 'Delay'], clips: [[9, 4.5, 'voice', 'Gravando', 'rec']], arm: true, mon: 'auto' },
       { n: 7, name: 'Coro', c: 7, db: -12, pan: -45, lv: 0, plugs: [], clips: [[21, 8, 'voice', 'coro_refrão']], mute: true }
     ];
     if (['recolhido', 'expandido', 'selecao', 'ouvir', 'minima'].includes(this.props.takes ?? '')) { if (FAIXAS[5]) FAIXAS[5].arm = false; }
@@ -107,7 +107,11 @@ class Component extends DCLogic {
     if (this.props.poucas) FAIXAS.length = 4; if (this.props.doismix) FAIXAS.length = 2;
     if (cores) FAIXAS.forEach((t) => { t.c = CORES[t.name]; t.mute = false; });
     (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push({ n: 8 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (8 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true }));
-    FAIXAS.forEach((t) => { t.plugs = t.plugs.concat((vivo.extra ?? {})[t.n] ?? []); });
+    const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };
+    FAIXAS.forEach((t) => Object.assign(t, ordena(t.n, t.plugs.concat((vivo.extra ?? {})[t.n] ?? []))));
+    // arraste de um efeito: o que está na mão apaga um pouco e um risco mostra onde ele entra
+    const mexe = (onde, n, ids, i, tot, min, base, nome) => { const A0 = vivo.arr ?? (this.props.arrfx === 'x' ? { onde: 'cadeia', n: 1, de: 2, gap: 0 } : null), a = A0 && A0.onde === onde && A0.n === n ? A0 : null, muda = a && a.gap !== a.de && a.gap !== a.de + 1, fixo = i < min;
+      return { fixo, movel: !fixo, alfa: a && a.de === i ? 0.35 : 1, riscoA: !!muda && a.gap === i, riscoD: !!muda && i === tot - 1 && a.gap === tot, mao: fixo ? 'default' : a ? 'grabbing' : 'grab', pega: fixo || !vivo.pegaFx ? undefined : (e) => vivo.pegaFx(e, { onde, n, ids, de: i, min, base, nome }), tecla: fixo || !vivo.pegaFx ? undefined : (e) => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (e.altKey && d) { e.preventDefault(); vivo.moveFx(n, ids, i + base, Math.max(min + base, Math.min(ids.length - 1, i + base + d))); } } }; };
     if (vivo.fora && !this.guardaRemovidas) for (let i = FAIXAS.length - 1; i >= 0; i--) if (vivo.fora[FAIXAS[i].n]) FAIXAS.splice(i, 1);
     // grupos: '' | aberto | recolhido | menu | selecao | arrasto | arrastofora
     const gp = vivo.grupo ?? this.props.grupos ?? '', temGrupo = gp !== '' && gp !== 'selecao', recolhido = gp === 'recolhido';
