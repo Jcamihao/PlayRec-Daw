@@ -1,1 +1,2077 @@
-{"v": 3, "attachments": {}, "boards": {"Abas.dc.html": {"h": 40, "page": "sistema", "title": "Abas do painel", "w": 1920, "x": 4000, "y": 164}, "Canais.dc.html": {"h": 978, "page": "sistema", "title": "Canais do mixer (peça)", "w": 1880, "x": 4000, "y": 1480}, "Componentes.dc.html": {"h": 1716, "page": "sistema", "title": "Estados dos componentes", "w": 1920, "x": 2000, "y": 0}, "CorClipe.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cor: menu de contexto de um clipe", "w": 1920, "x": 4000, "y": 1200}, "CorExtremos.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cores extremas: Timeline e mixer", "w": 1920, "x": 2000, "y": 2400}, "CorExtremosMixer.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cores extremas: Mixer", "w": 1920, "x": 6000, "y": 2400}, "CorExtremosSession.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cores extremas: Session", "w": 1920, "x": 4000, "y": 2400}, "CorFaixa.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cor: seletor aberto numa faixa", "w": 1920, "x": 0, "y": 1200}, "CorLista.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Projeto colorido: lista, grupo e takes", "w": 1920, "x": 2000, "y": 0}, "CorMarinho.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "O mesmo projeto no tema Marinho", "w": 1920, "x": 2000, "y": 3600}, "CorMinima.dc.html": {"h": 720, "page": "cor", "title": "Cor: seletor na janela mínima", "w": 1280, "x": 6000, "y": 3600}, "CorMixer.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Projeto colorido: Mixer", "w": 1920, "x": 6000, "y": 0}, "CorRealeza.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "O mesmo projeto no tema Realeza", "w": 1920, "x": 0, "y": 3600}, "CorRoyal.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "O mesmo projeto no tema Royal", "w": 1920, "x": 4000, "y": 3600}, "CorSelecao.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cor: seleção múltipla", "w": 1920, "x": 2000, "y": 1200}, "CorSession.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Projeto colorido: Session", "w": 1920, "x": 4000, "y": 0}, "CorSlot.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cor: clipe de slot", "w": 1920, "x": 0, "y": 2400}, "CorTake.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Cor: um take", "w": 1920, "x": 6000, "y": 1200}, "CorTimeline.dc.html": {"expand": "fill", "h": 1080, "page": "cor", "title": "Projeto colorido: Timeline", "w": 1920, "x": 0, "y": 0}, "Dispositivos.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Áudio e MIDI", "w": 1920, "x": 4000, "y": 0}, "EstadoAusente.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Plugin ausente", "w": 1920, "x": 4000, "y": 2400}, "EstadoClipou.dc.html": {"expand": "fill", "h": 1080, "page": "medidores", "title": "Bateria clipou: clique no pico para zerar", "w": 1920, "x": 2000, "y": 0, "is_interactive": true}, "EstadoErro.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Erro de operação", "w": 1920, "x": 4000, "y": 1200}, "EstadoExportando.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Exportando", "w": 1920, "x": 0, "y": 2400}, "EstadoPreparando.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Áudio sendo preparado", "w": 1920, "x": 2000, "y": 2400}, "EstadoSemEntrada.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Sem dispositivo de entrada", "w": 1920, "x": 2000, "y": 1200}, "EstadoTimelineMuda.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Timeline muda na faixa", "w": 1920, "x": 0, "y": 3600}, "EstadoVazio.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Projeto vazio", "w": 1920, "x": 0, "y": 1200}, "Faixas.dc.html": {"h": 700, "page": "sistema", "title": "Faixas da timeline", "w": 1880, "x": 4000, "y": 302}, "FolhaCor.dc.html": {"h": 987, "page": "cor", "title": "Cor: paleta, regras e estados", "w": 1920, "x": 0, "y": 4800}, "FolhaMixer.dc.html": {"h": 1595, "page": "mixer", "title": "Mixer: folha de componentes", "w": 1920, "x": 0, "y": 3600}, "FolhaSlot.dc.html": {"h": 1574, "page": "session", "title": "Session: folha do slot", "w": 1920, "x": 0, "y": 3700}, "FolhaTransporte.dc.html": {"h": 2729, "page": "transporte", "title": "Transporte: momentos e estados", "w": 1920, "x": 0, "y": 2100}, "Grade.dc.html": {"h": 916, "page": "sistema", "title": "Grade da Session", "w": 1880, "x": 4000, "y": 2558}, "GrupoAberto.dc.html": {"expand": "fill", "h": 1080, "page": "grupos", "title": "Faixas: grupo aberto", "w": 1920, "x": 0, "y": 0}, "GrupoArrasto.dc.html": {"expand": "fill", "h": 1080, "page": "grupos", "title": "Faixas: arrastar para dentro", "w": 1920, "x": 0, "y": 2400}, "GrupoArrastoFora.dc.html": {"expand": "fill", "h": 1080, "page": "grupos", "title": "Faixas: arrastar para fora", "w": 1920, "x": 2000, "y": 2400}, "GrupoMarinho.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Grupos no tema Marinho", "w": 1920, "x": 2000, "y": 3600}, "GrupoMenu.dc.html": {"expand": "fill", "h": 1080, "page": "grupos", "title": "Faixas: menu do grupo", "w": 1920, "x": 2000, "y": 1200}, "GrupoMinima.dc.html": {"h": 720, "page": "grupos", "title": "Faixas com grupo: janela mínima", "w": 1280, "x": 0, "y": 3600}, "GrupoRealeza.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Grupos no tema Realeza", "w": 1920, "x": 0, "y": 3600}, "GrupoRecolhido.dc.html": {"expand": "fill", "h": 1080, "page": "grupos", "title": "Faixas: grupo recolhido", "w": 1920, "x": 2000, "y": 0}, "GrupoRoyal.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Grupos no tema Royal", "w": 1920, "x": 4000, "y": 3600}, "GrupoSelecao.dc.html": {"expand": "fill", "h": 1080, "page": "grupos", "title": "Faixas: seleção múltipla e menu", "w": 1920, "x": 0, "y": 1200}, "ListaPlugins.dc.html": {"h": 400, "page": "sistema", "title": "Plugins (peça)", "w": 1880, "x": 4000, "y": 4274}, "Main.dc.html": {"expand": "fill", "h": 1080, "page": "telas", "title": "Timeline e mixer", "w": 1920, "x": 0, "y": 0, "is_interactive": true}, "Mixer.dc.html": {"h": 278, "page": "sistema", "title": "Mixer (peça)", "w": 1880, "x": 4000, "y": 1102}, "MixerGrupoAberto.dc.html": {"expand": "fill", "h": 1080, "page": "mixer", "title": "Mixer: grupo aberto", "w": 1920, "x": 0, "y": 1200}, "MixerGrupoRecolhido.dc.html": {"expand": "fill", "h": 1080, "page": "mixer", "title": "Mixer: grupo recolhido", "w": 1920, "x": 2000, "y": 1200}, "MixerMarinho.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Mixer no tema Marinho", "w": 1920, "x": 2000, "y": 2400}, "MixerMinima.dc.html": {"h": 720, "page": "mixer", "title": "Mixer: janela mínima", "w": 1280, "x": 2000, "y": 2400}, "MixerRealeza.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Mixer no tema Realeza", "w": 1920, "x": 0, "y": 2400}, "MixerRoyal.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Mixer no tema Royal", "w": 1920, "x": 4000, "y": 2400}, "MixerSolo.dc.html": {"expand": "fill", "h": 1080, "page": "mixer", "title": "Mixer: solo em uma faixa", "w": 1920, "x": 2000, "y": 0}, "MixerTela.dc.html": {"expand": "fill", "h": 1080, "page": "mixer", "title": "Mixer: 16 canais", "w": 1920, "x": 0, "y": 0, "is_interactive": true}, "MixerVazio.dc.html": {"expand": "fill", "h": 1080, "page": "mixer", "title": "Mixer: projeto sem faixas", "w": 1920, "x": 0, "y": 2400}, "NaoSalvo.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Alterações não salvas", "w": 1920, "x": 2000, "y": 0}, "NavArrastoNova.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador: soltar em área vazia cria faixa", "w": 1920, "x": 2000, "y": 1200}, "NavArrastoPlugin.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador: arrastar plugin para uma faixa", "w": 1920, "x": 0, "y": 1200}, "NavArrastoTimeline.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador: arrastar sample para a timeline", "w": 1920, "x": 2000, "y": 0}, "NavAusente.dc.html": {"x": 2000, "y": 4800, "w": 320, "h": 976, "title": "Plugin ausente", "page": "navegador"}, "NavEscaneando.dc.html": {"x": 1600, "y": 4800, "w": 320, "h": 976, "title": "Escaneando", "page": "navegador"}, "NavLargura.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador: ajustar a largura", "w": 1920, "x": 2000, "y": 2400}, "NavMarinho.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador no tema Marinho", "w": 1920, "x": 2000, "y": 5900}, "NavMenu.dc.html": {"x": 4400, "y": 4800, "w": 320, "h": 976, "title": "Marcar um item", "page": "navegador"}, "NavMinima.dc.html": {"h": 720, "page": "navegador", "title": "Navegador: janela mínima", "w": 1280, "x": 2000, "y": 3600}, "NavRealeza.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador no tema Realeza", "w": 1920, "x": 0, "y": 5900}, "NavRecolhido.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador recolhido com Ctrl+B", "w": 1920, "x": 0, "y": 3600, "is_interactive": true}, "NavRoyal.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador no tema Royal", "w": 1920, "x": 4000, "y": 5900}, "NavSamples.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador: ouvir um sample", "w": 1920, "x": 0, "y": 0}, "NavSemResultado.dc.html": {"x": 5200, "y": 4800, "w": 320, "h": 976, "title": "Sem resultado", "page": "navegador"}, "NavSlot.dc.html": {"expand": "fill", "h": 1080, "page": "navegador", "title": "Navegador: arrastar sample para um slot", "w": 1920, "x": 0, "y": 2400}, "NavTodos.dc.html": {"x": 2800, "y": 4800, "w": 320, "h": 976, "title": "Todos", "page": "navegador"}, "NavVazio.dc.html": {"x": 4800, "y": 4800, "w": 320, "h": 976, "title": "Vazio", "page": "navegador"}, "Navegador.dc.html": {"h": 976, "page": "sistema", "title": "Navegador (peça)", "w": 320, "x": 4000, "y": 5306}, "Notas.dc.html": {"h": 600, "page": "sistema", "title": "Piano roll (peça)", "w": 1880, "x": 4000, "y": 3574}, "PianoRoll.dc.html": {"expand": "fill", "h": 1080, "page": "telas", "title": "Piano roll", "w": 1920, "x": 2000, "y": 0, "is_interactive": true}, "Plugins.dc.html": {"expand": "fill", "h": 1080, "page": "telas", "title": "Plugins VST3", "w": 1920, "x": 0, "y": 1200, "is_interactive": true}, "ProjetoMenu.dc.html": {"expand": "fill", "h": 1080, "page": "estados", "title": "Projeto: novo, abrir, salvar", "w": 1920, "x": 0, "y": 0}, "SeletorCor.dc.html": {"h": 432, "page": "sistema", "title": "Seletor de cor (peça)", "w": 300, "x": 4000, "y": 4774}, "Session.dc.html": {"expand": "fill", "h": 1080, "page": "session", "title": "Session: vários estados", "w": 1920, "x": 0, "y": 0, "is_interactive": true}, "SessionMarinho.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Session no tema Marinho", "w": 1920, "x": 2000, "y": 1200}, "SessionMenu.dc.html": {"expand": "fill", "h": 1080, "page": "session", "title": "Session: menu do clipe", "w": 1920, "x": 2000, "y": 1200}, "SessionMidi.dc.html": {"expand": "fill", "h": 1080, "page": "session", "title": "Session: criar clipe MIDI", "w": 1920, "x": 0, "y": 2400}, "SessionMinima.dc.html": {"h": 720, "page": "session", "title": "Session: janela mínima", "w": 1280, "x": 2000, "y": 2400}, "SessionMuitas.dc.html": {"expand": "fill", "h": 1080, "page": "session", "title": "Session: 20 faixas, rola para o lado", "w": 1920, "x": 2000, "y": 0}, "SessionRealeza.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Session no tema Realeza", "w": 1920, "x": 0, "y": 1200}, "SessionRoyal.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Session no tema Royal", "w": 1920, "x": 4000, "y": 1200}, "SessionVazia.dc.html": {"expand": "fill", "h": 1080, "page": "session", "title": "Session: projeto novo", "w": 1920, "x": 0, "y": 1200}, "TakesExpandido.dc.html": {"expand": "fill", "h": 1080, "page": "takes", "title": "Takes: faixa expandida", "w": 1920, "x": 0, "y": 0}, "TakesGravando.dc.html": {"expand": "fill", "h": 1080, "page": "takes", "title": "Takes: gravando o take 5", "w": 1920, "x": 2000, "y": 1200}, "TakesMarinho.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Takes no tema Marinho", "w": 1920, "x": 2000, "y": 4800}, "TakesMidi.dc.html": {"expand": "fill", "h": 1080, "page": "takes", "title": "Takes: faixa MIDI", "w": 1920, "x": 2000, "y": 2400}, "TakesMinima.dc.html": {"h": 720, "page": "takes", "title": "Takes: janela mínima", "w": 1280, "x": 0, "y": 3600}, "TakesOuvir.dc.html": {"expand": "fill", "h": 1080, "page": "takes", "title": "Takes: ouvir um take e menu", "w": 1920, "x": 0, "y": 2400}, "TakesRealeza.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Takes no tema Realeza", "w": 1920, "x": 0, "y": 4800}, "TakesRecolhido.dc.html": {"expand": "fill", "h": 1080, "page": "takes", "title": "Takes: faixa recolhida", "w": 1920, "x": 2000, "y": 0}, "TakesRoyal.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Takes no tema Royal", "w": 1920, "x": 4000, "y": 4800}, "TakesSelecao.dc.html": {"expand": "fill", "h": 1080, "page": "takes", "title": "Takes: seleção em andamento", "w": 1920, "x": 0, "y": 1200}, "TelaTema.dc.html": {"expand": "fill", "h": 1080, "is_interactive": true, "page": "temas", "title": "Seletor de tema: clique para trocar", "w": 1920, "x": 6000, "y": 1200}, "TemaEspaco.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Tema Espaço", "w": 1920, "x": 0, "y": 0}, "TemaMarinho.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Tema Marinho", "w": 1920, "x": 4000, "y": 0}, "TemaRealeza.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Tema Realeza", "w": 1920, "x": 2000, "y": 0}, "TemaRoyal.dc.html": {"expand": "fill", "h": 1080, "page": "temas", "title": "Tema Royal", "w": 1920, "x": 6000, "y": 0}, "Tokens.dc.html": {"h": 6303, "page": "sistema", "title": "Folha de tokens", "w": 1920, "x": 0, "y": 0}, "TransMinima.dc.html": {"h": 720, "page": "transporte", "title": "Transporte em 1280 px", "w": 1280, "x": 0, "y": 1200}, "TransSession.dc.html": {"expand": "fill", "h": 1080, "page": "transporte", "title": "Transporte na Session", "w": 1920, "x": 2000, "y": 0}, "TransSessionMinima.dc.html": {"h": 720, "page": "transporte", "title": "Transporte na Session, 1280 px", "w": 1280, "x": 2000, "y": 1200}, "TransTimeline.dc.html": {"expand": "fill", "h": 1080, "page": "transporte", "title": "Transporte na Timeline", "w": 1920, "x": 0, "y": 0}, "Transporte.dc.html": {"h": 64, "page": "sistema", "title": "Título e transporte", "w": 1920, "x": 4000, "y": 0}, "FolhaVinil.dc.html": {"x": 2000, "y": 0, "w": 1920, "h": 1519, "title": "Ícone: discos na estante", "page": "icone"}, "FolhaIcone.dc.html": {"x": 4000, "y": 0, "w": 1920, "h": 1519, "title": "Ícone: variações das faixas", "page": "icone"}, "FolhaMusica.dc.html": {"x": 2000, "y": 1836, "w": 1920, "h": 1913, "title": "Ícones de música", "page": "sistema"}, "NavPSamples.dc.html": {"x": 0, "y": 4800, "w": 320, "h": 976, "title": "Samples", "page": "navegador"}, "NavVst.dc.html": {"x": 400, "y": 4800, "w": 320, "h": 976, "title": "Plugins VST, por tipo", "page": "navegador"}, "NavVstFab.dc.html": {"x": 800, "y": 4800, "w": 320, "h": 976, "title": "Plugins VST, por fabricante", "page": "navegador"}, "NavVstPastas.dc.html": {"x": 1200, "y": 4800, "w": 320, "h": 976, "title": "Pastas de VST3", "page": "navegador"}, "NavTravou.dc.html": {"x": 2400, "y": 4800, "w": 320, "h": 976, "title": "Plugin que travou", "page": "navegador"}, "NavInstrumentos.dc.html": {"x": 3200, "y": 4800, "w": 320, "h": 976, "title": "Instrumentos", "page": "navegador"}, "NavClipes.dc.html": {"x": 3600, "y": 4800, "w": 320, "h": 976, "title": "Clipes", "page": "navegador"}, "NavProjetos.dc.html": {"x": 4000, "y": 4800, "w": 320, "h": 976, "title": "Projetos", "page": "navegador"}, "NavEstreito.dc.html": {"x": 5600, "y": 4800, "w": 240, "h": 976, "title": "Largura mínima, 240", "page": "navegador"}, "NavVstTela.dc.html": {"x": 4000, "y": 0, "w": 1920, "h": 1080, "title": "Navegador: Plugins VST", "page": "navegador", "expand": "fill"}, "FolhaLogo.dc.html": {"x": 0, "y": 0, "w": 1920, "h": 1596, "title": "Logo do PlayRec DAW", "page": "icone"}, "NavRecolhidoSession.dc.html": {"x": 4000, "y": 3600, "w": 1920, "h": 1080, "title": "Session com o navegador recolhido", "page": "navegador", "expand": "fill", "is_interactive": true}, "NavRecolhidoMixer.dc.html": {"x": 6000, "y": 3600, "w": 1920, "h": 1080, "title": "Mixer com o navegador recolhido", "page": "navegador", "expand": "fill", "is_interactive": true}, "NavDica.dc.html": {"x": 6000, "y": 4800, "w": 320, "h": 976, "title": "Aberto, com a dica", "page": "navegador"}, "NavTrilho.dc.html": {"x": 6400, "y": 4800, "w": 260, "h": 976, "title": "Recolhido, 44, com a dica", "page": "navegador"}, "AutoSem.dc.html": {"x": 0, "y": 0, "w": 1920, "h": 1080, "title": "Sem parâmetro escolhido: faixa normal", "page": "automacao", "expand": "fill", "is_interactive": true}, "AutoCom.dc.html": {"x": 2000, "y": 0, "w": 1920, "h": 1080, "title": "Volume escolhido em Teclado: a linha aparece", "page": "automacao", "expand": "fill", "is_interactive": true}, "AutoPlugin.dc.html": {"x": 4000, "y": 0, "w": 1920, "h": 1080, "title": "Parâmetro de um plugin, em Baixo", "page": "automacao", "expand": "fill", "is_interactive": true}, "AutoArrasta.dc.html": {"x": 0, "y": 1200, "w": 1920, "h": 1080, "title": "Arrastando um ponto", "page": "automacao", "expand": "fill", "is_interactive": true}, "AutoAlturas.dc.html": {"x": 2000, "y": 1200, "w": 1920, "h": 1080, "title": "Recolhida, expandida e normal", "page": "automacao", "expand": "fill", "is_interactive": true}, "AutoDisp.dc.html": {"x": 4000, "y": 1200, "w": 1920, "h": 1080, "title": "Escolhendo o dispositivo", "page": "automacao", "expand": "fill", "is_interactive": true}, "AutoPar.dc.html": {"x": 0, "y": 2400, "w": 1920, "h": 1080, "title": "Escolhendo o parâmetro", "page": "automacao", "expand": "fill", "is_interactive": true}, "AutoMinima.dc.html": {"x": 2000, "y": 2400, "w": 1280, "h": 720, "title": "Janela mínima", "page": "automacao", "is_interactive": true}, "AutoMinimaMista.dc.html": {"x": 3400, "y": 2400, "w": 1280, "h": 720, "title": "Janela mínima: alturas misturadas", "page": "automacao", "is_interactive": true}, "AutoRealeza.dc.html": {"x": 0, "y": 3600, "w": 1920, "h": 1080, "title": "Tema Realeza", "page": "automacao", "expand": "fill"}, "AutoMarinho.dc.html": {"x": 2000, "y": 3600, "w": 1920, "h": 1080, "title": "Tema Marinho", "page": "automacao", "expand": "fill"}, "AutoRoyal.dc.html": {"x": 4000, "y": 3600, "w": 1920, "h": 1080, "title": "Tema Royal", "page": "automacao", "expand": "fill"}, "FolhaFaixa.dc.html": {"x": 6000, "y": 0, "w": 1920, "h": 2697, "title": "Cabeçalho de faixa: folha de componentes", "page": "automacao"}, "FolhaMedidor.dc.html": {"x": 0, "y": 0, "w": 1920, "h": 2291, "title": "Níveis e picos: estados", "page": "medidores", "is_interactive": true}, "AnimProto.dc.html": {"x": 0, "y": 0, "w": 1920, "h": 1080, "title": "Protótipo: clique em tudo", "page": "animacoes", "expand": "fill", "is_interactive": true}, "NavQuadro0.dc.html": {"x": 0, "y": 1200, "w": 1920, "h": 1080, "title": "Fechando: início, 0 ms", "page": "animacoes", "expand": "fill"}, "NavQuadro1.dc.html": {"x": 2000, "y": 1200, "w": 1920, "h": 1080, "title": "Fechando: meio, 100 ms", "page": "animacoes", "expand": "fill"}, "NavQuadro2.dc.html": {"x": 4000, "y": 1200, "w": 1920, "h": 1080, "title": "Fechando: fim, 200 ms", "page": "animacoes", "expand": "fill"}, "NavQuadro3.dc.html": {"x": 6000, "y": 1200, "w": 1920, "h": 1080, "title": "Abrindo: meio, 100 ms", "page": "animacoes", "expand": "fill"}, "FolhaAnimacao.dc.html": {"x": 0, "y": 2400, "w": 1920, "h": 3653, "title": "Animações: tokens e quadros", "page": "animacoes"}}, "createdOnFiles": {"at": "2026-12-29T17:25:00Z", "v": 1}, "designSystems": [], "launch": {"page": "telas", "view": "canvas"}, "notes": {"tituloCor": {"kind": "title1", "maxW": 7920, "page": "cor", "text": "Cor de faixas, clipes e takes", "w": 240, "x": 0, "y": -300}, "tituloEstados": {"kind": "title1", "maxW": 5920, "page": "estados", "text": "Projeto, dispositivos e estados", "w": 240, "x": 0, "y": -300}, "tituloGrupos": {"kind": "title1", "maxW": 3920, "page": "grupos", "text": "Lista de faixas com grupos", "w": 240, "x": 0, "y": -300}, "tituloMixer": {"kind": "title1", "maxW": 3920, "page": "mixer", "text": "Visão de mixer", "w": 240, "x": 0, "y": -300}, "tituloNav": {"kind": "title1", "maxW": 3920, "page": "navegador", "text": "Navegador", "w": 240, "x": 0, "y": -300}, "tituloPecas": {"kind": "title1", "maxW": 1920, "page": "sistema", "text": "Peças reutilizadas nas telas", "w": 240, "x": 4000, "y": -300}, "tituloSession": {"kind": "title1", "maxW": 3920, "page": "session", "text": "Session view", "w": 240, "x": 0, "y": -300}, "tituloTakes": {"kind": "title1", "maxW": 3920, "page": "takes", "text": "Takes e comping", "w": 240, "x": 0, "y": -300}, "tituloTelas": {"kind": "title1", "maxW": 3920, "page": "telas", "text": "Timeline, piano roll e plugins", "w": 240, "x": 0, "y": -300}, "tituloTemas": {"kind": "title1", "maxW": 7920, "page": "temas", "text": "Os quatro temas do app", "w": 240, "x": 0, "y": -300}, "tituloTrans": {"kind": "title1", "maxW": 3920, "page": "transporte", "text": "Barra de transporte", "w": 240, "x": 0, "y": -300}, "tituloIcone": {"kind": "title1", "maxW": 3920, "page": "icone", "text": "Ícone do PlayRec DAW", "w": 240, "x": 0, "y": -300}, "tituloAuto": {"kind": "title1", "maxW": 3920, "page": "automacao", "text": "Automação", "w": 240, "x": 0, "y": -300}, "tituloMed": {"kind": "title1", "maxW": 3920, "page": "medidores", "text": "Níveis e picos", "w": 240, "x": 0, "y": -300}, "tituloAnim": {"kind": "title1", "maxW": 3920, "page": "animacoes", "text": "Animações", "w": 240, "x": 0, "y": -300}}, "order": ["Main.dc.html", "PianoRoll.dc.html", "Plugins.dc.html", "MixerTela.dc.html", "MixerSolo.dc.html", "MixerGrupoAberto.dc.html", "MixerGrupoRecolhido.dc.html", "MixerVazio.dc.html", "MixerMinima.dc.html", "FolhaMixer.dc.html", "GrupoAberto.dc.html", "GrupoRecolhido.dc.html", "GrupoSelecao.dc.html", "GrupoMenu.dc.html", "GrupoArrasto.dc.html", "GrupoArrastoFora.dc.html", "GrupoMinima.dc.html", "TransTimeline.dc.html", "TransSession.dc.html", "TransMinima.dc.html", "TransSessionMinima.dc.html", "FolhaTransporte.dc.html", "CorTimeline.dc.html", "CorLista.dc.html", "CorSession.dc.html", "CorMixer.dc.html", "CorFaixa.dc.html", "CorSelecao.dc.html", "CorClipe.dc.html", "CorTake.dc.html", "CorSlot.dc.html", "CorExtremos.dc.html", "CorExtremosSession.dc.html", "CorExtremosMixer.dc.html", "CorRealeza.dc.html", "CorMarinho.dc.html", "CorRoyal.dc.html", "CorMinima.dc.html", "FolhaCor.dc.html", "NavSamples.dc.html", "NavArrastoTimeline.dc.html", "NavArrastoPlugin.dc.html", "NavArrastoNova.dc.html", "NavSlot.dc.html", "NavLargura.dc.html", "NavRecolhido.dc.html", "NavMinima.dc.html", "NavTodos.dc.html", "NavMenu.dc.html", "NavEscaneando.dc.html", "NavAusente.dc.html", "NavVazio.dc.html", "NavSemResultado.dc.html", "NavRealeza.dc.html", "NavMarinho.dc.html", "NavRoyal.dc.html", "TakesExpandido.dc.html", "TakesRecolhido.dc.html", "TakesSelecao.dc.html", "TakesGravando.dc.html", "TakesOuvir.dc.html", "TakesMidi.dc.html", "TakesMinima.dc.html", "Session.dc.html", "SessionMuitas.dc.html", "SessionVazia.dc.html", "SessionMenu.dc.html", "SessionMidi.dc.html", "SessionMinima.dc.html", "FolhaSlot.dc.html", "ProjetoMenu.dc.html", "NaoSalvo.dc.html", "Dispositivos.dc.html", "EstadoVazio.dc.html", "EstadoSemEntrada.dc.html", "EstadoErro.dc.html", "EstadoExportando.dc.html", "EstadoPreparando.dc.html", "EstadoAusente.dc.html", "EstadoTimelineMuda.dc.html", "TemaEspaco.dc.html", "TemaRealeza.dc.html", "TemaMarinho.dc.html", "TemaRoyal.dc.html", "SessionRealeza.dc.html", "SessionMarinho.dc.html", "SessionRoyal.dc.html", "MixerRealeza.dc.html", "MixerMarinho.dc.html", "MixerRoyal.dc.html", "TelaTema.dc.html", "GrupoRealeza.dc.html", "GrupoMarinho.dc.html", "GrupoRoyal.dc.html", "TakesRealeza.dc.html", "TakesMarinho.dc.html", "TakesRoyal.dc.html", "Tokens.dc.html", "Componentes.dc.html", "Transporte.dc.html", "Abas.dc.html", "Faixas.dc.html", "Mixer.dc.html", "Canais.dc.html", "Grade.dc.html", "Notas.dc.html", "ListaPlugins.dc.html", "SeletorCor.dc.html", "Navegador.dc.html", "EstadoClipou.dc.html", "FolhaVinil.dc.html", "FolhaIcone.dc.html", "FolhaMusica.dc.html", "NavPSamples.dc.html", "NavVst.dc.html", "NavVstFab.dc.html", "NavVstPastas.dc.html", "NavTravou.dc.html", "NavInstrumentos.dc.html", "NavClipes.dc.html", "NavProjetos.dc.html", "NavEstreito.dc.html", "NavVstTela.dc.html", "FolhaLogo.dc.html", "NavRecolhidoSession.dc.html", "NavRecolhidoMixer.dc.html", "NavDica.dc.html", "NavTrilho.dc.html", "AutoSem.dc.html", "AutoCom.dc.html", "AutoPlugin.dc.html", "AutoArrasta.dc.html", "AutoAlturas.dc.html", "AutoDisp.dc.html", "AutoPar.dc.html", "AutoMinima.dc.html", "AutoMinimaMista.dc.html", "AutoRealeza.dc.html", "AutoMarinho.dc.html", "AutoRoyal.dc.html", "FolhaFaixa.dc.html", "FolhaMedidor.dc.html", "AnimProto.dc.html", "NavQuadro0.dc.html", "NavQuadro1.dc.html", "NavQuadro2.dc.html", "NavQuadro3.dc.html", "FolhaAnimacao.dc.html"], "pages": [{"id": "telas", "name": "Telas"}, {"id": "icone", "name": "Ícone"}, {"id": "transporte", "name": "Transporte"}, {"id": "grupos", "name": "Faixas e grupos"}, {"id": "automacao", "name": "Automação"}, {"id": "medidores", "name": "Níveis e picos"}, {"id": "animacoes", "name": "Animações"}, {"id": "takes", "name": "Takes"}, {"id": "cor", "name": "Cor"}, {"id": "navegador", "name": "Navegador"}, {"id": "session", "name": "Session"}, {"id": "mixer", "name": "Mixer"}, {"id": "estados", "name": "Projeto e estados"}, {"id": "temas", "name": "Temas"}, {"id": "sistema", "name": "Tokens e componentes"}], "title": "PlayRec DAW: telas"}
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AnimProto.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "animacoes",
+      "title": "Protótipo: clique em tudo",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "AutoAlturas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Recolhida, expandida e normal",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "AutoArrasta.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Arrastando um ponto",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "AutoCom.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Volume escolhido em Teclado: a linha aparece",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "AutoDisp.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Escolhendo o dispositivo",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "AutoMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "automacao",
+      "title": "Tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "AutoMinima.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Janela mínima",
+      "w": 1280,
+      "x": 2000,
+      "y": 2400
+    },
+    "AutoMinimaMista.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Janela mínima: alturas misturadas",
+      "w": 1280,
+      "x": 3400,
+      "y": 2400
+    },
+    "AutoPar.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Escolhendo o parâmetro",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "AutoPlugin.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Parâmetro de um plugin, em Baixo",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "AutoRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "automacao",
+      "title": "Tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "AutoRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "automacao",
+      "title": "Tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "AutoSem.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "automacao",
+      "title": "Sem parâmetro escolhido: faixa normal",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "CabEstreita.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Cabeçalhos: 250 px, o mínimo",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "CabLarga.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Cabeçalhos: 480 px, o máximo",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "CabMinima.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Janela mínima: cabeçalhos estreitos",
+      "w": 1280,
+      "x": 6000,
+      "y": 2400
+    },
+    "CabPadrao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Cabeçalhos: 355 px, o padrão",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "Canais.dc.html": {
+      "h": 978,
+      "page": "sistema",
+      "title": "Canais do mixer (peça)",
+      "w": 1880,
+      "x": 4000,
+      "y": 1480
+    },
+    "ClipeAudio.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "telas",
+      "title": "Clipe de áudio escolhido: onda, ganho e andamento",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "ClipeBaixo.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Editor de clipe com o Baixo",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "ClipeMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Editor de clipe no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "ClipeMinima.dc.html": {
+      "expand": "fill",
+      "h": 720,
+      "page": "painel",
+      "title": "Editor de clipe na janela mínima",
+      "w": 1280,
+      "x": 0,
+      "y": 3600
+    },
+    "ClipeRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Editor de clipe no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "ClipeRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Editor de clipe no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "ColunaQuadro0.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Coluna das faixas fechando: início, 0 ms",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "ColunaQuadro1.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Coluna das faixas fechando: meio, 100 ms",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "ColunaQuadro2.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Coluna das faixas fechando: fim, 200 ms",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "Componentes.dc.html": {
+      "h": 1716,
+      "page": "sistema",
+      "title": "Estados dos componentes",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "CorClipe.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cor: menu de contexto de um clipe",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "CorExtremos.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cores extremas: Timeline e mixer",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "CorExtremosMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cores extremas: Mixer",
+      "w": 1920,
+      "x": 6000,
+      "y": 2400
+    },
+    "CorExtremosSession.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cores extremas: Session",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "CorFaixa.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cor: seletor aberto numa faixa",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "CorLista.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Projeto colorido: lista, grupo e takes",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "CorMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "O mesmo projeto no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "CorMinima.dc.html": {
+      "h": 720,
+      "page": "cor",
+      "title": "Cor: seletor na janela mínima",
+      "w": 1280,
+      "x": 6000,
+      "y": 3600
+    },
+    "CorMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Projeto colorido: Mixer",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "CorRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "O mesmo projeto no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "CorRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "O mesmo projeto no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "CorSelecao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cor: seleção múltipla",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "CorSession.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Projeto colorido: Session",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "CorSlot.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cor: clipe de slot",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "CorTake.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Cor: um take",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "CorTimeline.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "cor",
+      "title": "Projeto colorido: Timeline",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "CriaMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Nova faixa: áudio ou MIDI",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "Dispositivos.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Áudio e MIDI",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "EfeitosMin.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Clique na linha com +3: todos os efeitos da faixa",
+      "w": 1920,
+      "x": 2800,
+      "y": 3600
+    },
+    "EfeitosPadrao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "A mesma janela com o painel no padrão",
+      "w": 1920,
+      "x": 4800,
+      "y": 3600
+    },
+    "EstadoAusente.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Plugin ausente",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "EstadoClipou.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "medidores",
+      "title": "Bateria clipou: clique no pico para zerar",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "EstadoErro.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Erro de operação",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "EstadoExportando.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Exportando",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "EstadoPreparando.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Áudio sendo preparado",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "EstadoSemEntrada.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Sem dispositivo de entrada",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "EstadoTimelineMuda.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Timeline muda na faixa",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "EstadoVazio.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Projeto vazio",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "Faixas.dc.html": {
+      "h": 700,
+      "page": "sistema",
+      "title": "Faixas da timeline",
+      "w": 1880,
+      "x": 4000,
+      "y": 302
+    },
+    "FolhaAnimacao.dc.html": {
+      "h": 4171,
+      "page": "animacoes",
+      "title": "Animações: tokens e quadros",
+      "w": 1920,
+      "x": 0,
+      "y": 4800
+    },
+    "FolhaCor.dc.html": {
+      "h": 987,
+      "page": "cor",
+      "title": "Cor: paleta, regras e estados",
+      "w": 1920,
+      "x": 0,
+      "y": 4800
+    },
+    "FolhaFaixa.dc.html": {
+      "h": 2924,
+      "page": "automacao",
+      "title": "Cabeçalho de faixa: folha de componentes",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "FolhaIcone.dc.html": {
+      "h": 1519,
+      "page": "icone",
+      "title": "Ícone: variações das faixas",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "FolhaLogo.dc.html": {
+      "h": 1596,
+      "page": "icone",
+      "title": "Logo do PlayRec DAW",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "FolhaMedidor.dc.html": {
+      "h": 1535,
+      "is_interactive": true,
+      "page": "medidores",
+      "title": "Níveis e picos: estados",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "FolhaMixer.dc.html": {
+      "h": 1675,
+      "page": "mixer",
+      "title": "Mixer: folha de componentes",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "FolhaMusica.dc.html": {
+      "h": 1913,
+      "page": "sistema",
+      "title": "Ícones de música",
+      "w": 1920,
+      "x": 2000,
+      "y": 1836
+    },
+    "FolhaPainel.dc.html": {
+      "expand": "fill",
+      "h": 4220,
+      "page": "painel",
+      "title": "Painel de baixo e rodapé: estados",
+      "w": 1920,
+      "x": 0,
+      "y": 4800
+    },
+    "FolhaSlot.dc.html": {
+      "h": 1568,
+      "page": "session",
+      "title": "Session: folha do slot",
+      "w": 1920,
+      "x": 0,
+      "y": 3700
+    },
+    "FolhaTamanhos.dc.html": {
+      "h": 2823,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Monitor, tamanhos e atalhos: folha",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "FolhaTransporte.dc.html": {
+      "h": 3822,
+      "page": "transporte",
+      "title": "Transporte: momentos e estados",
+      "w": 1920,
+      "x": 0,
+      "y": 2100
+    },
+    "FolhaVinil.dc.html": {
+      "h": 1519,
+      "page": "icone",
+      "title": "Ícone: discos na estante",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "Grade.dc.html": {
+      "h": 916,
+      "page": "sistema",
+      "title": "Grade da Session",
+      "w": 1880,
+      "x": 4000,
+      "y": 2558
+    },
+    "GrupoAberto.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "grupos",
+      "title": "Faixas: grupo aberto",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "GrupoArrasto.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "grupos",
+      "title": "Faixas: arrastar para dentro",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "GrupoArrastoFora.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "grupos",
+      "title": "Faixas: arrastar para fora",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "GrupoMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Grupos no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "GrupoMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "grupos",
+      "title": "Faixas: menu do grupo",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "GrupoMinima.dc.html": {
+      "h": 720,
+      "page": "grupos",
+      "title": "Faixas com grupo: janela mínima",
+      "w": 1280,
+      "x": 0,
+      "y": 3600
+    },
+    "GrupoRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Grupos no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "GrupoRecolhido.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "grupos",
+      "title": "Faixas: grupo recolhido",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "GrupoRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Grupos no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "GrupoSelecao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "grupos",
+      "title": "Faixas: seleção múltipla e menu",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "ListaPlugins.dc.html": {
+      "h": 240,
+      "page": "sistema",
+      "title": "Cadeia de plugins (peça)",
+      "w": 1600,
+      "x": 4000,
+      "y": 4274
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "telas",
+      "title": "Timeline e mixer",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "MenuEfeitos.dc.html": {
+      "expand": "fill",
+      "h": 215,
+      "page": "sistema",
+      "title": "Efeitos da faixa (janela)",
+      "w": 232,
+      "x": 5660,
+      "y": 4274
+    },
+    "Mixer.dc.html": {
+      "h": 357,
+      "page": "sistema",
+      "title": "Mixer (peça)",
+      "w": 1880,
+      "x": 4000,
+      "y": 1102
+    },
+    "MixerGrupoAberto.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "mixer",
+      "title": "Mixer: grupo aberto",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "MixerGrupoRecolhido.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "mixer",
+      "title": "Mixer: grupo recolhido",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "MixerMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Mixer no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "MixerMinima.dc.html": {
+      "h": 720,
+      "page": "mixer",
+      "title": "Mixer: janela mínima",
+      "w": 1280,
+      "x": 2000,
+      "y": 2400
+    },
+    "MixerRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Mixer no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "MixerRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Mixer no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "MixerSolo.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "mixer",
+      "title": "Mixer: solo em uma faixa",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "MixerTela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "mixer",
+      "title": "Mixer em tela cheia: 16 canais",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "MixerVazio.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "mixer",
+      "title": "Mixer: projeto sem faixas",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "NaoSalvo.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Alterações não salvas",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "NavArrastoNova.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador: soltar em área vazia cria faixa",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "NavArrastoPlugin.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador: arrastar plugin para uma faixa",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "NavArrastoTimeline.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador: arrastar sample para a timeline",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "NavAusente.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Plugin ausente",
+      "w": 320,
+      "x": 2000,
+      "y": 4800
+    },
+    "NavClipes.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Clipes",
+      "w": 320,
+      "x": 3600,
+      "y": 4800
+    },
+    "NavDica.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Aberto, com a dica",
+      "w": 320,
+      "x": 6000,
+      "y": 4800
+    },
+    "NavEscaneando.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Escaneando",
+      "w": 320,
+      "x": 1600,
+      "y": 4800
+    },
+    "NavEstreito.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Largura mínima, 240",
+      "w": 240,
+      "x": 5600,
+      "y": 4800
+    },
+    "NavInstrumentos.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Instrumentos",
+      "w": 320,
+      "x": 3200,
+      "y": 4800
+    },
+    "NavLargura.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador: 460 px, o máximo",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "NavMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 5900
+    },
+    "NavMenu.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Marcar um item",
+      "w": 320,
+      "x": 4400,
+      "y": 4800
+    },
+    "NavMin.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Navegador: 240 px, o mínimo",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "NavMinima.dc.html": {
+      "h": 720,
+      "page": "navegador",
+      "title": "Navegador: janela mínima",
+      "w": 1280,
+      "x": 2000,
+      "y": 3600
+    },
+    "NavPSamples.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Samples",
+      "w": 320,
+      "x": 0,
+      "y": 4800
+    },
+    "NavPadrao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Navegador: 320 px, o padrão",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "NavProjetos.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Projetos",
+      "w": 320,
+      "x": 4000,
+      "y": 4800
+    },
+    "NavQuadro0.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Fechando: início, 0 ms",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "NavQuadro1.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Fechando: meio, 100 ms",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "NavQuadro2.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Fechando: fim, 200 ms",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "NavQuadro3.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Abrindo: meio, 100 ms",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "NavRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 5900
+    },
+    "NavRecolhido.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "navegador",
+      "title": "Navegador recolhido com Ctrl+B",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "NavRecolhidoMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "navegador",
+      "title": "Mixer com o navegador recolhido",
+      "w": 1920,
+      "x": 6000,
+      "y": 3600
+    },
+    "NavRecolhidoSession.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "navegador",
+      "title": "Session com o navegador recolhido",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "NavRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 5900
+    },
+    "NavSamples.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador: ouvir um sample",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "NavSemResultado.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Sem resultado",
+      "w": 320,
+      "x": 5200,
+      "y": 4800
+    },
+    "NavSlot.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador: arrastar sample para um slot",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "NavTodos.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Todos",
+      "w": 320,
+      "x": 2800,
+      "y": 4800
+    },
+    "NavTravou.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Plugin que travou",
+      "w": 320,
+      "x": 2400,
+      "y": 4800
+    },
+    "NavTrilho.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Recolhido, 44, com a dica",
+      "w": 260,
+      "x": 6400,
+      "y": 4800
+    },
+    "NavVazio.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Vazio",
+      "w": 320,
+      "x": 4800,
+      "y": 4800
+    },
+    "NavVst.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Plugins VST, por tipo",
+      "w": 320,
+      "x": 400,
+      "y": 4800
+    },
+    "NavVstFab.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Plugins VST, por fabricante",
+      "w": 320,
+      "x": 800,
+      "y": 4800
+    },
+    "NavVstPastas.dc.html": {
+      "h": 976,
+      "page": "navegador",
+      "title": "Pastas de VST3",
+      "w": 320,
+      "x": 1200,
+      "y": 4800
+    },
+    "NavVstTela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "navegador",
+      "title": "Navegador: Plugins VST",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "Navegador.dc.html": {
+      "h": 976,
+      "page": "sistema",
+      "title": "Navegador (peça)",
+      "w": 320,
+      "x": 4000,
+      "y": 5306
+    },
+    "Notas.dc.html": {
+      "h": 367,
+      "page": "sistema",
+      "title": "Editor de clipe (peça)",
+      "w": 1600,
+      "x": 4000,
+      "y": 3574
+    },
+    "PainelAlto.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Painel: 520 px, todos os efeitos e fader maior",
+      "w": 1920,
+      "x": 6000,
+      "y": 3600
+    },
+    "PainelEfeitos.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Painel: 411 px, três linhas de efeitos",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "PainelMin.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Painel: 320 px, o mínimo",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "PainelQuadro0.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Painel de baixo fechando: início, 0 ms",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "PainelQuadro1.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Painel de baixo fechando: meio, 100 ms",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "PainelQuadro2.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Painel de baixo fechando: fim, 200 ms",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "PianoRoll.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "telas",
+      "title": "Clipe MIDI escolhido: editor aberto",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "Plugins.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "telas",
+      "title": "Faixa escolhida: cadeia de plugins",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "PluginsAusente.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Plugin ausente na cadeia",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "PluginsBateria.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Cadeia com quatro plugins: dois recolhidos, um desligado",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "PluginsJanela.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Janela do plugin aberta por cima",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "PluginsMinima.dc.html": {
+      "expand": "fill",
+      "h": 720,
+      "page": "painel",
+      "title": "Cadeia de plugins na janela mínima",
+      "w": 1280,
+      "x": 1400,
+      "y": 3600
+    },
+    "PoucasFaixas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Poucas faixas: canais de 120 px, sem esticar",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "PoucasMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "tamanhos",
+      "title": "Mixer em tela cheia com poucas faixas",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "ProjetoMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "estados",
+      "title": "Projeto: novo, abrir, salvar",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "Rodape.dc.html": {
+      "expand": "fill",
+      "h": 40,
+      "page": "sistema",
+      "title": "Rodapé (peça)",
+      "w": 1920,
+      "x": 4000,
+      "y": 164
+    },
+    "SeletorCor.dc.html": {
+      "h": 432,
+      "page": "sistema",
+      "title": "Seletor de cor (peça)",
+      "w": 300,
+      "x": 4000,
+      "y": 4774
+    },
+    "Session.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "session",
+      "title": "Session: vários estados",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "SessionClipe.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Session com o editor de clipe aberto",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "SessionMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Session no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "SessionMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "session",
+      "title": "Session: menu do clipe",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "SessionMidi.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "session",
+      "title": "Session: criar clipe MIDI",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "SessionMinima.dc.html": {
+      "h": 720,
+      "page": "session",
+      "title": "Session: janela mínima",
+      "w": 1280,
+      "x": 2000,
+      "y": 2400
+    },
+    "SessionMuitas.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "session",
+      "title": "Session: 20 faixas, rola para o lado",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "SessionPlugins.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "painel",
+      "title": "Session com a cadeia de plugins aberta",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "SessionRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Session no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "SessionRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Session no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "SessionVazia.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "session",
+      "title": "Session: projeto novo",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "TakesExpandido.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "takes",
+      "title": "Takes: faixa expandida",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "TakesGravando.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "takes",
+      "title": "Takes: gravando o take 5",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "TakesMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Takes no tema Marinho",
+      "w": 1920,
+      "x": 2000,
+      "y": 4800
+    },
+    "TakesMidi.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "takes",
+      "title": "Takes: faixa MIDI",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "TakesMinima.dc.html": {
+      "h": 720,
+      "page": "takes",
+      "title": "Takes: janela mínima",
+      "w": 1280,
+      "x": 0,
+      "y": 3600
+    },
+    "TakesOuvir.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "takes",
+      "title": "Takes: ouvir um take e menu",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "TakesRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Takes no tema Realeza",
+      "w": 1920,
+      "x": 0,
+      "y": 4800
+    },
+    "TakesRecolhido.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "takes",
+      "title": "Takes: faixa recolhida",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "TakesRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Takes no tema Royal",
+      "w": 1920,
+      "x": 4000,
+      "y": 4800
+    },
+    "TakesSelecao.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "takes",
+      "title": "Takes: seleção em andamento",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "TelaTema.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "temas",
+      "title": "Seletor de tema: clique para trocar",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "TemaEspaco.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Tema Espaço",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "TemaMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Tema Marinho",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "TemaRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Tema Realeza",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "TemaRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "temas",
+      "title": "Tema Royal",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "Tokens.dc.html": {
+      "h": 6615,
+      "page": "sistema",
+      "title": "Folha de tokens",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "TransMinima.dc.html": {
+      "h": 720,
+      "page": "transporte",
+      "title": "Transporte em 1280 px",
+      "w": 1280,
+      "x": 0,
+      "y": 1200
+    },
+    "TransSession.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "transporte",
+      "title": "Transporte na Session",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "TransSessionMinima.dc.html": {
+      "h": 720,
+      "page": "transporte",
+      "title": "Transporte na Session, 1280 px",
+      "w": 1280,
+      "x": 2000,
+      "y": 1200
+    },
+    "TransTimeline.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "transporte",
+      "title": "Transporte na Timeline",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "Transporte.dc.html": {
+      "h": 56,
+      "page": "sistema",
+      "title": "Título e transporte",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "TudoRecolhido.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "animacoes",
+      "title": "Navegador, painel e coluna recolhidos",
+      "w": 1920,
+      "x": 6000,
+      "y": 2400
+    },
+    "MixerFxCresce.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "mixer",
+      "title": "Mixer: Bateria com 7 efeitos, a caixa cresce 34 px",
+      "w": 1920,
+      "x": 0,
+      "y": 5475
+    },
+    "MixerFxLimite.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "mixer",
+      "title": "Mixer: Bateria com 12 efeitos, a caixa para em 60 px e rola",
+      "w": 1920,
+      "x": 2000,
+      "y": 5475
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-29T17:25:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "telas",
+    "view": "canvas"
+  },
+  "notes": {
+    "titulo-painel": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "painel",
+      "text": "Clipe, plugins e rodapé",
+      "w": 700,
+      "x": 0,
+      "y": -300
+    },
+    "tituloAnim": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "animacoes",
+      "text": "Animações",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloAuto": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "automacao",
+      "text": "Automação",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloCor": {
+      "kind": "title1",
+      "maxW": 7920,
+      "page": "cor",
+      "text": "Cor de faixas, clipes e takes",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloEstados": {
+      "kind": "title1",
+      "maxW": 5920,
+      "page": "estados",
+      "text": "Projeto, dispositivos e estados",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloGrupos": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "grupos",
+      "text": "Lista de faixas com grupos",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloIcone": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "icone",
+      "text": "Ícone do PlayRec DAW",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloMed": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "medidores",
+      "text": "Níveis e picos",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloMixer": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "mixer",
+      "text": "Visão de mixer",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloNav": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "navegador",
+      "text": "Navegador",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloPecas": {
+      "kind": "title1",
+      "maxW": 1920,
+      "page": "sistema",
+      "text": "Peças reutilizadas nas telas",
+      "w": 240,
+      "x": 4000,
+      "y": -300
+    },
+    "tituloSession": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "session",
+      "text": "Session view",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloTakes": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "takes",
+      "text": "Takes e comping",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloTelas": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "telas",
+      "text": "Timeline, piano roll e plugins",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloTemas": {
+      "kind": "title1",
+      "maxW": 7920,
+      "page": "temas",
+      "text": "Os quatro temas do app",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "tituloTrans": {
+      "kind": "title1",
+      "maxW": 3920,
+      "page": "transporte",
+      "text": "Barra de transporte",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "PianoRoll.dc.html",
+    "Plugins.dc.html",
+    "MixerTela.dc.html",
+    "MixerSolo.dc.html",
+    "MixerGrupoAberto.dc.html",
+    "MixerGrupoRecolhido.dc.html",
+    "MixerVazio.dc.html",
+    "MixerMinima.dc.html",
+    "FolhaMixer.dc.html",
+    "GrupoAberto.dc.html",
+    "GrupoRecolhido.dc.html",
+    "GrupoSelecao.dc.html",
+    "GrupoMenu.dc.html",
+    "GrupoArrasto.dc.html",
+    "GrupoArrastoFora.dc.html",
+    "GrupoMinima.dc.html",
+    "TransTimeline.dc.html",
+    "TransSession.dc.html",
+    "TransMinima.dc.html",
+    "TransSessionMinima.dc.html",
+    "FolhaTransporte.dc.html",
+    "CorTimeline.dc.html",
+    "CorLista.dc.html",
+    "CorSession.dc.html",
+    "CorMixer.dc.html",
+    "CorFaixa.dc.html",
+    "CorSelecao.dc.html",
+    "CorClipe.dc.html",
+    "CorTake.dc.html",
+    "CorSlot.dc.html",
+    "CorExtremos.dc.html",
+    "CorExtremosSession.dc.html",
+    "CorExtremosMixer.dc.html",
+    "CorRealeza.dc.html",
+    "CorMarinho.dc.html",
+    "CorRoyal.dc.html",
+    "CorMinima.dc.html",
+    "FolhaCor.dc.html",
+    "NavSamples.dc.html",
+    "NavArrastoTimeline.dc.html",
+    "NavArrastoPlugin.dc.html",
+    "NavArrastoNova.dc.html",
+    "NavSlot.dc.html",
+    "NavLargura.dc.html",
+    "NavRecolhido.dc.html",
+    "NavMinima.dc.html",
+    "NavTodos.dc.html",
+    "NavMenu.dc.html",
+    "NavEscaneando.dc.html",
+    "NavAusente.dc.html",
+    "NavVazio.dc.html",
+    "NavSemResultado.dc.html",
+    "NavRealeza.dc.html",
+    "NavMarinho.dc.html",
+    "NavRoyal.dc.html",
+    "TakesExpandido.dc.html",
+    "TakesRecolhido.dc.html",
+    "TakesSelecao.dc.html",
+    "TakesGravando.dc.html",
+    "TakesOuvir.dc.html",
+    "TakesMidi.dc.html",
+    "TakesMinima.dc.html",
+    "Session.dc.html",
+    "SessionMuitas.dc.html",
+    "SessionVazia.dc.html",
+    "SessionMenu.dc.html",
+    "SessionMidi.dc.html",
+    "SessionMinima.dc.html",
+    "FolhaSlot.dc.html",
+    "ProjetoMenu.dc.html",
+    "NaoSalvo.dc.html",
+    "Dispositivos.dc.html",
+    "EstadoVazio.dc.html",
+    "EstadoSemEntrada.dc.html",
+    "EstadoErro.dc.html",
+    "EstadoExportando.dc.html",
+    "EstadoPreparando.dc.html",
+    "EstadoAusente.dc.html",
+    "EstadoTimelineMuda.dc.html",
+    "TemaEspaco.dc.html",
+    "TemaRealeza.dc.html",
+    "TemaMarinho.dc.html",
+    "TemaRoyal.dc.html",
+    "SessionRealeza.dc.html",
+    "SessionMarinho.dc.html",
+    "SessionRoyal.dc.html",
+    "MixerRealeza.dc.html",
+    "MixerMarinho.dc.html",
+    "MixerRoyal.dc.html",
+    "TelaTema.dc.html",
+    "GrupoRealeza.dc.html",
+    "GrupoMarinho.dc.html",
+    "GrupoRoyal.dc.html",
+    "TakesRealeza.dc.html",
+    "TakesMarinho.dc.html",
+    "TakesRoyal.dc.html",
+    "Tokens.dc.html",
+    "Componentes.dc.html",
+    "Transporte.dc.html",
+    "Faixas.dc.html",
+    "Mixer.dc.html",
+    "Canais.dc.html",
+    "Grade.dc.html",
+    "Notas.dc.html",
+    "ListaPlugins.dc.html",
+    "SeletorCor.dc.html",
+    "Navegador.dc.html",
+    "EstadoClipou.dc.html",
+    "FolhaVinil.dc.html",
+    "FolhaIcone.dc.html",
+    "FolhaMusica.dc.html",
+    "NavPSamples.dc.html",
+    "NavVst.dc.html",
+    "NavVstFab.dc.html",
+    "NavVstPastas.dc.html",
+    "NavTravou.dc.html",
+    "NavInstrumentos.dc.html",
+    "NavClipes.dc.html",
+    "NavProjetos.dc.html",
+    "NavEstreito.dc.html",
+    "NavVstTela.dc.html",
+    "FolhaLogo.dc.html",
+    "NavRecolhidoSession.dc.html",
+    "NavRecolhidoMixer.dc.html",
+    "NavDica.dc.html",
+    "NavTrilho.dc.html",
+    "AutoSem.dc.html",
+    "AutoCom.dc.html",
+    "AutoPlugin.dc.html",
+    "AutoArrasta.dc.html",
+    "AutoAlturas.dc.html",
+    "AutoDisp.dc.html",
+    "AutoPar.dc.html",
+    "AutoMinima.dc.html",
+    "AutoMinimaMista.dc.html",
+    "AutoRealeza.dc.html",
+    "AutoMarinho.dc.html",
+    "AutoRoyal.dc.html",
+    "FolhaFaixa.dc.html",
+    "FolhaMedidor.dc.html",
+    "AnimProto.dc.html",
+    "NavQuadro0.dc.html",
+    "NavQuadro1.dc.html",
+    "NavQuadro2.dc.html",
+    "NavQuadro3.dc.html",
+    "FolhaAnimacao.dc.html",
+    "FolhaTamanhos.dc.html",
+    "CabEstreita.dc.html",
+    "CabPadrao.dc.html",
+    "CabLarga.dc.html",
+    "NavMin.dc.html",
+    "NavPadrao.dc.html",
+    "CriaMenu.dc.html",
+    "PoucasFaixas.dc.html",
+    "PoucasMixer.dc.html",
+    "CabMinima.dc.html",
+    "PainelMin.dc.html",
+    "PainelEfeitos.dc.html",
+    "PainelAlto.dc.html",
+    "ColunaQuadro0.dc.html",
+    "PainelQuadro0.dc.html",
+    "ColunaQuadro1.dc.html",
+    "PainelQuadro1.dc.html",
+    "ColunaQuadro2.dc.html",
+    "PainelQuadro2.dc.html",
+    "TudoRecolhido.dc.html",
+    "ClipeAudio.dc.html",
+    "ClipeBaixo.dc.html",
+    "PluginsBateria.dc.html",
+    "PluginsAusente.dc.html",
+    "PluginsJanela.dc.html",
+    "SessionClipe.dc.html",
+    "SessionPlugins.dc.html",
+    "ClipeRealeza.dc.html",
+    "ClipeMarinho.dc.html",
+    "ClipeRoyal.dc.html",
+    "ClipeMinima.dc.html",
+    "PluginsMinima.dc.html",
+    "FolhaPainel.dc.html",
+    "Rodape.dc.html",
+    "EfeitosMin.dc.html",
+    "EfeitosPadrao.dc.html",
+    "MenuEfeitos.dc.html",
+    "MixerFxCresce.dc.html",
+    "MixerFxLimite.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "telas",
+      "name": "Telas"
+    },
+    {
+      "id": "icone",
+      "name": "Ícone"
+    },
+    {
+      "id": "painel",
+      "name": "Clipe, plugins e rodapé"
+    },
+    {
+      "id": "tamanhos",
+      "name": "Tamanhos e monitor"
+    },
+    {
+      "id": "transporte",
+      "name": "Transporte"
+    },
+    {
+      "id": "grupos",
+      "name": "Faixas e grupos"
+    },
+    {
+      "id": "automacao",
+      "name": "Automação"
+    },
+    {
+      "id": "medidores",
+      "name": "Níveis e picos"
+    },
+    {
+      "id": "animacoes",
+      "name": "Animações"
+    },
+    {
+      "id": "takes",
+      "name": "Takes"
+    },
+    {
+      "id": "cor",
+      "name": "Cor"
+    },
+    {
+      "id": "navegador",
+      "name": "Navegador"
+    },
+    {
+      "id": "session",
+      "name": "Session"
+    },
+    {
+      "id": "mixer",
+      "name": "Mixer"
+    },
+    {
+      "id": "estados",
+      "name": "Projeto e estados"
+    },
+    {
+      "id": "temas",
+      "name": "Temas"
+    },
+    {
+      "id": "sistema",
+      "name": "Tokens e componentes"
+    }
+  ],
+  "title": "PlayRec DAW: telas"
+}
