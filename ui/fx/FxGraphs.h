@@ -25,6 +25,15 @@ void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::
 void irResponse(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& raw,
                 const std::vector<double>& corrected, double lowCutHz, double highCutHz, bool on);
 
+// Reverb, "Cauda no tempo": barra do som direto, primeiras reflexões e a queda (tracejado: agudos, que o
+// amortecimento encurta). Ajustes de 0 a 1; preDelay em segundos. card = peça da cadeia.
+void reverbTail(juce::Graphics& g, juce::Rectangle<float> area, double room, double damping, double mix, double preDelay,
+                bool on, bool card);
+// Reverb, "Largura": leque de abertura estéreo (0 a 1).
+void reverbWidth(juce::Graphics& g, juce::Rectangle<float> area, double width, bool on);
+// Célula "Cauda" da peça: duração estimada e barra de 0 a 6 s.
+void reverbTailCell(juce::Graphics& g, juce::Rectangle<float> area, double seconds, bool on);
+
 // Últimos ~3 s de nível de entrada e saída, em dB.
 struct History {
     static constexpr std::size_t size = 90;

@@ -218,6 +218,10 @@ int main()
               std::abs(irCorrectedDb(0.0, 8000.0, 20.0, 8000.0, 0.0, 1.0) + 3.0103) < 0.001,
           "gabinete: cortes com -3 dB na frequência de corte");
 
+    check(near(reverbTailSeconds(0.0), 0.3) && near(reverbTailSeconds(1.0), 8.0) && near(reverbTailSeconds(2.0), 8.0) &&
+              specOf(daw::EffectKind::reverb)->graph == Graph::reverbTail,
+          "reverb: cauda desenhada de 0,3 s a 8 s");
+
     check(irReason("IR silencioso (todas as amostras são zero)") == "IR silencioso (todas as amostras são zero)." &&
               irReason("arquivo do IR não encontrado: C:\\a.wav") == "arquivo do IR não encontrado." && irReason("").empty(),
           "motivo do IR inválido sem o caminho");

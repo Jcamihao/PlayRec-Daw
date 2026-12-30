@@ -82,6 +82,11 @@ FigureLayout figureLayout(int top, int width)
     return l;
 }
 // Controles na peça: a ordem da peça (cardOrder) pode ser um subconjunto da janela.
+bool hasReadout(const fx::Spec& spec)
+{
+    return spec.meter || spec.graph == fx::Graph::reverbTail;
+}
+
 int shownCount(const fx::Spec& spec)
 {
     return spec.cardOrder.empty() ? static_cast<int>(spec.controls.size()) : static_cast<int>(spec.cardOrder.size());
@@ -145,7 +150,7 @@ int FxView::preferredWidth() const
     if (bandRow()) {
         return kEq8CardW + kOutputW;
     }
-    const int cells = shownCount(spec_) + (spec_.meter ? 1 : 0);
+    const int cells = shownCount(spec_) + (hasReadout(spec_) ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
     // O cabeçalho (nome, predefinição e os dois ícones) precisa caber inteiro.
     const int header = static_cast<int>(std::ceil(fonts::text(13.0f, 700).getStringWidthFloat(utf8(spec_.title)))) + 30 + 8 + 84 + 4 + 52;
@@ -520,6 +525,11 @@ void FxView::paint(juce::Graphics& g)
             fxgraph::levelHistory(g, {221.0f, 67.0f, 356.0f, 204.0f}, history_, threshold, on_);
             fxgraph::compressorMeters(g, {585.0f, 67.0f, 126.0f, 204.0f}, meter_, on_);
         }
+        else if (spec_.graph == fx::Graph::reverbTail) {
+            fxgraph::reverbTail(g, {9.0f, 67.0f, 494.0f, 204.0f}, valueOf("room-size") / 100.0, valueOf("damping") / 100.0,
+                                valueOf("mix") / 100.0, 0.0, on_, false);
+            fxgraph::reverbWidth(g, {511.0f, 67.0f, 200.0f, 204.0f}, valueOf("width") / 100.0, on_);
+        }
         else if (spec_.graph == fx::Graph::drive) {
             fxgraph::driveWave(g, {9.0f, 99.0f, 702.0f, 172.0f}, driveType_, valueOf("drive"), on_, false);
         }
@@ -575,6 +585,10 @@ void FxView::paint(juce::Graphics& g)
         fxgraph::compressorCurve(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("threshold"),
                                  valueOf("ratio"), on_, meter_.inDb, true);
     }
+    if (spec_.graph == fx::Graph::reverbTail) {
+        fxgraph::reverbTail(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("room-size") / 100.0,
+                            valueOf("damping") / 100.0, valueOf("mix") / 100.0, 0.0, on_, true);
+    }
     if (spec_.graph == fx::Graph::drive) {
         fxgraph::driveWave(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, driveType_, valueOf("drive"), on_, true);
     }
@@ -589,13 +603,17 @@ void FxView::paint(juce::Graphics& g)
         }
         paintEqNodes(g);
     }
-    if (spec_.meter) {
+    if (hasReadout(spec_)) {  // última célula: redução (compressor) ou cauda (reverb)
         const int slot = shownCount(spec_);
         const int columns = (slot + 2) / 2;
         const float x = static_cast<float>(getWidth() - (columns - slot % columns) * (kCellW + 3));
-        fxgraph::reductionCell(g, {x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(kCellW),
-                                   static_cast<float>(kCellH)},
-                               meter_.reductionDb, on_);
+        const juce::Rectangle<float> cell{x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(kCellW),
+                                          static_cast<float>(kCellH)};
+        if (spec_.meter) {
+            fxgraph::reductionCell(g, cell, meter_.reductionDb, on_);
+        } else {
+            fxgraph::reverbTailCell(g, cell, fx::reverbTailSeconds(valueOf("room-size") / 100.0), on_);
+        }
     }
     g.setColour(token("controle-ativo"));
     g.drawRect(bounds, 1.0f);
@@ -976,7 +994,7 @@ void FxView::resized()
         return;
     }
     const int shown = shownCount(spec_);
-    const int slots = shown + (spec_.meter ? 1 : 0);
+    const int slots = shown + (hasReadout(spec_) ? 1 : 0);
     const int columns = (slots + 1) / 2;
     const int left = (spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3) + 3;  // células logo após o desenho
     for (auto& knob : knobs_) {

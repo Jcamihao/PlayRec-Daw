@@ -2,6 +2,13 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S04b desenhos do reverb (2026-12-30)
+
+- Feito: "Cauda no tempo" e "Largura" na janela, cauda e célula "Cauda" na peça (`ui/fx/FxGraphs`).
+- A duração mostrada é a fórmula do design (0,3 s a 8 s conforme o Tamanho), não uma medida do reverb do motor.
+- Verificado: testes verdes; build Windows EXIT=0; snapshots `fx-reverb-janela` e `fx-reverb-cadeia`.
+- Não verificado: som; o quanto o desenho se aproxima da cauda real.
+
 ## feat/telas-efeitos: S19 curva de resposta do gabinete IR (2026-12-30)
 
 - Feito (commit fc2821d): o motor calcula a FFT do IR ao carregar (`core/IrSpectrum.h`, média de 1/6 de oitava) e a devolve por `IEffects::response`; a tela desenha o arquivo em cinza e o resultado (cortes, volume e mistura) em laranja, com taxa e duração no cartão.

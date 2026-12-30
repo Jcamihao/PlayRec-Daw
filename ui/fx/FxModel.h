@@ -21,7 +21,7 @@ enum class Unit { db, ratio, ms, hz, percent, cutHz, q };  // q: fator Q do filt
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
-enum class Graph { none, compressor, drive, file, eqResponse };  // file: área do arquivo do gabinete IR; eqResponse: curva dos EQs
+enum class Graph { none, compressor, drive, file, eqResponse, reverbTail };  // file: área do arquivo do gabinete IR; eqResponse: curva dos EQs
 
 struct Control {
     const char* key;    // chave em IEffects::params
@@ -279,6 +279,13 @@ inline std::vector<Control> geqControls(const std::vector<double>& freqs)
     return out;
 }
 
+// Duração da cauda desenhada no reverb, em segundos: 0,3 s (sala 0) a 8 s (sala 1). É a estimativa do
+// design para o desenho, não uma medida do motor.
+inline double reverbTailSeconds(double room)
+{
+    return 0.3 * std::pow(8.0 / 0.3, std::clamp(room, 0.0, 1.0));
+}
+
 // Curva corrigida do gabinete numa frequência: o IR (rawDb) com os cortes de 12 dB/oitava, o volume e a
 // mistura com o seco, como o motor soma. Corte no extremo (20 Hz ou 20 kHz) fica desligado.
 inline double irCorrectedDb(double rawDb, double freq, double lowCutHz, double highCutHz, double volumeDb, double mix)
@@ -412,7 +419,7 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
-        {EffectKind::reverb, "Reverb", "Sala grande", Graph::none,
+        {EffectKind::reverb, "Reverb", "Sala grande", Graph::reverbTail,
          {{"room-size", "Tamanho", Unit::percent, 0.0, 100.0, 50.0, 72.0, false, false, Map::percent},
           {"damping", "Amortecimento", Unit::percent, 0.0, 100.0, 40.0, 62.0, false, false, Map::percent, "Amortec."},
           {"width", "Largura", Unit::percent, 0.0, 100.0, 100.0, 80.0, false, false, Map::percent},
