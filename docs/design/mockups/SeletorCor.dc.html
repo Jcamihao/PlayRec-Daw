@@ -130,6 +130,7 @@ class Component extends DCLogic {
     const ICPROJ = (vivo.icoProj ?? this.props.icones === 'projeto') ? { 1: 'Bateria', 2: 'Baixo', 3: 'Piano', 4: 'Guitarra', 5: 'Sintetizador', 6: 'Microfone de estúdio', 7: 'Coro' } : {};
     const iconeDe = (t) => (vivo.icones ?? {})[t.n] ?? t.ic ?? ICPROJ[t.n] ?? (t.midi ? 'MIDI' : 'Áudio'), desenhoIc = (nome) => { const [s, f, r] = ICONES[nome] ?? ['', '', 0]; return { s, f, r: r ? 'rotate(' + r + ' 12 12)' : '' }; };
     if (vivo.edc) FAIXAS.forEach((t) => { if (vivo.edc[t.n]) t.clips = vivo.edc[t.n]; });
+    FAIXAS.forEach((t) => { if ((vivo.cadeia ?? {})[t.n]) t.plugs = [...vivo.cadeia[t.n]]; t.tb = (vivo.tbInfo ?? {})[t.n] ?? null; });
     const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };
     FAIXAS.forEach((t) => Object.assign(t, ordena(t.n, t.plugs.concat((vivo.extra ?? {})[t.n] ?? []))));
     // arraste de um efeito: o que está na mão apaga um pouco e um risco mostra onde ele entra
