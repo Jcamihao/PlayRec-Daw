@@ -109,7 +109,8 @@ void drawScale(juce::Graphics& g, juce::Rectangle<float> area, const std::vector
         const float y = area.getBottom() - static_cast<float>(clamp01(heightOfDb(mark) / 100.0)) * area.getHeight();
         juce::String label = mark > 0 ? "+" : "";
         label += mark == 0 ? juce::String{"0"} : juce::String(mark).replace("-", draw::kMinus);
-        drawText(g, label, {area.getX(), y - 7.0f, area.getWidth(), 14.0f}, fonts::number(fontPx, 500), token("texto-apoio"),
+        // "−100" é mais largo que a coluna: sobra para a esquerda, como no CSS
+        drawText(g, label, {area.getX() - 8.0f, y - 7.0f, area.getWidth() + 8.0f, 14.0f}, fonts::number(fontPx, 500), token("texto-apoio"),
                  juce::Justification::centredRight);
     }
 }
