@@ -29,7 +29,8 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch: nenhuma aberta. `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3), build Release verde no Windows, e apagada.
+- Branch atual: `feat/telas-mixer` (tipo feat, base `develop`). Enviada ao remoto (origin) com push, SEM merge. Pendente de decisão do dono antes de mergear.
+- `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
 - O dono testou o app e aprovou: criar faixas, fader/pan com desfazer, renomear, agrupar, arrastar clipe, gravar e tocar.
 - Próximo: fase 3 das telas (mixer). Base: `develop`.
 
@@ -96,6 +97,17 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 - Cores de faixa/clipe e grupos (submix, um nível) estão na `develop` desde 2026-12-29: comandos `group` e `color` no README. Não verificado: audição real, gravação MIDI, janela de plugin em grupo.
 
 ## 6. Onde parou
+
+### Telas, fase 3: mixer (branch `feat/telas-mixer`, 2026-12-29)
+
+- Commits: f25615f (ganho do master lido e com undo de arrasto), 7b88f1d (LevelMeter e Tint movidos para ui/widgets), bcd21cf (mixer no painel inferior: aba, master, tela cheia).
+- Build Release Windows: verde. Syntax check WSL dos arquivos alterados: verde.
+- Snapshot: 58 PNGs em C:\Users\johnm\dev\daw-test\snap-mixer (painel-fechado, mixer-solo, mixer-tela-cheia, timeline-*).
+- Comparado com mockup (renderizado via shim, porta 8732 com servidor estático do próprio repo; a 8731 é de outro processo, não mexer): painel inferior de Main e tela cheia de MixerTela. Estrutura, geometria e cores batem. Diferenças só de dado (plugins, níveis).
+- Achado: projeto novo nasce com master em 0,6376 (-3 dB, gravado explicitamente pelo motor no XML). A tela mostra o valor real do motor. Se o dono quiser 0 dB de início, é ajuste no criar projeto (setMasterGain 0). Não mudei.
+- NÃO verificado: smoke de clique no botão Painel inferior no app. A tentativa de captura falhou (janela do app não foi achada) e capturou a área de trabalho do dono por engano. Nada foi gravado no repositório por isso. Refazer com janela localizada.
+- NÃO verificado: rodar o app com áudio real, e a comparação de temas marinho/realeza/royal e estados vazio/grupo.
+- Limite do shim: Google Fonts sem internet, tipografia diferente do mockup.
 
 ### Telas, fase 2: timeline (branch `feat/telas-timeline`, 2026-12-29)
 
