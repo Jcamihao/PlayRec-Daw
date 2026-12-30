@@ -308,6 +308,12 @@ bool MainView::keyPressed(const juce::KeyPress& key)
     if (modal_ != nullptr) {
         return false;
     }
+    // Tab alterna Session e Timeline (não enquanto se digita num campo de nome)
+    if (key == juce::KeyPress::tabKey
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        handleAction(timelineView_ ? TransportBar::Action::session : TransportBar::Action::timeline);
+        return true;
+    }
     // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui (não com o mixer em tela cheia)
     if (!mixerFull_ && timeline.isVisible() && timeline.keyPressed(key)) {
         return true;

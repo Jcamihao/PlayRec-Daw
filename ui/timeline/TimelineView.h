@@ -179,7 +179,7 @@ private:
     std::map<Id, Anim> anims_;
     std::set<Id> known_;
     bool firstRefresh_ = true;
-    float linha_ = 95.0f;
+    float linha_ = draw::kLinha;
     std::optional<Id> selectedRow_;
     std::optional<Id> selectedClip_;
     std::vector<std::unique_ptr<juce::Component>> overlays_;

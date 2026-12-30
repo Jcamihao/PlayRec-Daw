@@ -416,8 +416,9 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     }
 
     g.restoreState();
-    g.setColour(token("borda-fina"));
-    g.fillRect(0.0f, top + height - 1.0f, width, 1.0f);
+    // contorno da faixa (cabeçalho e pista), pedido do dono
+    g.setColour(borda);
+    g.drawRect(juce::Rectangle<float>{0.0f, top, width, height}, 1.0f);
 }
 
 float TimelineBody::faderLeft(const TimelineView::RowPaint& row)
