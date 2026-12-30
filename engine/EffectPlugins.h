@@ -1,0 +1,44 @@
+#pragma once
+
+#include "core/Effect.h"
+#include "engine/Tracks.h"
+
+#include <optional>
+
+// Interno ao engine/: não incluir de app/.
+namespace daw {
+// Classe Tracktion de cada efeito interno; nullopt para os demais plugins (VST3, volume, medidor).
+inline std::optional<EffectKind> kindOfPlugin(const tracktion::Plugin& plugin)
+{
+    if (dynamic_cast<const tracktion::EqualiserPlugin*>(&plugin) != nullptr) {
+        return EffectKind::eq;
+    }
+    if (dynamic_cast<const tracktion::CompressorPlugin*>(&plugin) != nullptr) {
+        return EffectKind::compressor;
+    }
+    if (dynamic_cast<const tracktion::ReverbPlugin*>(&plugin) != nullptr) {
+        return EffectKind::reverb;
+    }
+    if (dynamic_cast<const tracktion::DelayPlugin*>(&plugin) != nullptr) {
+        return EffectKind::delay;
+    }
+    return std::nullopt;
+}
+
+inline const char* typeOf(EffectKind kind)
+{
+    switch (kind) {
+        case EffectKind::eq: return tracktion::EqualiserPlugin::xmlTypeName;
+        case EffectKind::compressor: return tracktion::CompressorPlugin::xmlTypeName;
+        case EffectKind::reverb: return tracktion::ReverbPlugin::xmlTypeName;
+        case EffectKind::delay: return tracktion::DelayPlugin::xmlTypeName;
+    }
+    return tracktion::EqualiserPlugin::xmlTypeName;
+}
+
+// Plugin que a automação pode tocar: efeito interno ou VST3 (volume e medidor ficam de fora).
+inline bool isAutomatableEffect(const tracktion::Plugin& plugin)
+{
+    return kindOfPlugin(plugin).has_value() || dynamic_cast<const tracktion::ExternalPlugin*>(&plugin) != nullptr;
+}
+}  // namespace daw
