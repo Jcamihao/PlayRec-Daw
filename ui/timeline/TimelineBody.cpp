@@ -42,9 +42,8 @@ void TimelineBody::paint(juce::Graphics& g)
     hits_.clear();
     const float width = static_cast<float>(getWidth());
     const float height = static_cast<float>(getHeight());
-    const float hw = view_.headerWidth();
-    // tudo que é tempo (laço, grade, clipes, cursor) fica à direita do cabeçalho
-    const auto area = juce::Rectangle<int>{juce::roundToInt(hw), 0, juce::roundToInt(width - hw), juce::roundToInt(height)};
+    // tudo que é tempo (laço, grade, clipes, cursor) fica à esquerda da coluna de cabeçalhos
+    const auto area = juce::Rectangle<int>{0, 0, juce::roundToInt(view_.headerX()), juce::roundToInt(height)};
     g.fillAll(token("fundo"));
 
     g.saveState();
@@ -95,12 +94,17 @@ void TimelineBody::paint(juce::Graphics& g)
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const auto& row = rows[index];
         if (!row.removing && row.shown >= 1.0f) {
-            hits_.push_back({{0.0f, view_.rowTop(index) + row.shown - 3.0f, view_.headerWidth(), 7.0f}, Act::resize, row.id, 0});
+            hits_.push_back({{view_.headerX(), view_.rowTop(index) + row.shown - 3.0f, view_.headerWidth(), 7.0f}, Act::resize, row.id, 0});
         }
     }
 
     if (!anyRow) {
         paintEmpty(g, width);
+    } else if (height - view_.bodyHeight() >= 40.0f) {
+        // espaço livre abaixo das faixas: convite para soltar áudio (só áudio funciona hoje)
+        drawText(g, juce::String::fromUTF8("Solte \xc3\xa1udio ou plugins aqui para criar uma faixa"),
+                 {0.0f, view_.bodyHeight(), view_.headerX(), height - view_.bodyHeight()}, fonts::text(12.0f, 500),
+                 token("texto-apoio"), juce::Justification::centred);
     }
 
     g.saveState();
@@ -136,7 +140,7 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
     }
     const float cardW = total + 64.0f;
     const float cardH = 157.0f;
-    const float cardX = view_.headerWidth() + (width - view_.headerWidth() - cardW) / 2.0f;
+    const float cardX = (view_.headerX() - cardW) / 2.0f;
     const float cardY = (static_cast<float>(getHeight()) - cardH) / 2.0f;
     g.setColour(token("fundo"));
     g.fillRoundedRectangle(juce::Rectangle<float>{cardX, cardY, cardW, cardH}, 6.0f);
@@ -181,6 +185,12 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
 
     g.saveState();
     g.reduceClipRegion(juce::Rectangle<int>{0, static_cast<int>(top), static_cast<int>(width), static_cast<int>(std::ceil(height))});
+
+    // cabeçalho na coluna da direita: o desenho fica em coordenadas locais e os acertos são deslocados no fim
+    const float hx = view_.headerX();
+    const auto hitsBefore = hits_.size();
+    g.saveState();
+    g.addTransform(juce::AffineTransform::translation(hx, 0.0f));
 
     // fundo do cabeçalho; o cabeçalho inteiro seleciona a faixa (os botões ficam por cima)
     const auto headBg = row.selected ? token("controle") : row.armed && !group ? token("gravacao-fundo")
@@ -418,9 +428,14 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     g.setColour(borda);
     g.fillRect(view_.headerWidth() - 1.0f, top, 1.0f, height);
 
+    for (auto index = hitsBefore; index < hits_.size(); ++index) {
+        hits_[index].area.translate(hx, 0.0f);
+    }
+    g.restoreState();
+
     // clipes da faixa, ou o resumo do grupo: recortados na área de clipes (o cabeçalho fica limpo)
     g.saveState();
-    g.reduceClipRegion(juce::Rectangle<int>{juce::roundToInt(view_.headerWidth()), 0, getWidth(), getHeight()});
+    g.reduceClipRegion(juce::Rectangle<int>{0, 0, juce::roundToInt(view_.headerX()), getHeight()});
     if (group) {
         if (!row.shut) {
             g.setColour(row.tint.fio);
@@ -680,7 +695,7 @@ void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& c
     }
     g.restoreState();
     // o acerto é só a parte visível (fora da área de clipes não há clique de clipe)
-    const auto inArea = box.getIntersection(juce::Rectangle<float>{view_.headerWidth(), 0.0f, static_cast<float>(getWidth()), static_cast<float>(getHeight())});
+    const auto inArea = box.getIntersection(juce::Rectangle<float>{0.0f, 0.0f, view_.headerX(), static_cast<float>(getHeight())});
     if (!inArea.isEmpty()) {
         hits_.push_back({inArea, Act::clip, track, clip.id});
     }

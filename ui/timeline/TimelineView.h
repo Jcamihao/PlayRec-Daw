@@ -98,6 +98,8 @@ public:
     bool keyPressed(const juce::KeyPress& key) override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
 
     // Corpo e snapshot
     Backend& backend() { return backend_; }
@@ -121,6 +123,7 @@ public:
 
     // largura da coluna de cabeçalhos (310..480); persist grava nas preferências (ao soltar a borda)
     float headerWidth() const { return headerW_; }
+    float headerX() const;  // x da coluna de cabeçalhos (à direita da área de clipes)
     void setHeaderWidth(float width, bool persist);
 
     // zoom e rolagem horizontal (compassos); a área de clipes fica à direita do cabeçalho
@@ -193,6 +196,28 @@ private:
     };
 
     class HeaderEdge;
+
+    enum class OvDrag { none, left, right, move };
+    void paintOverview(juce::Graphics& g);
+    void paintBarRuler(juce::Graphics& g);
+    void paintMaster(juce::Graphics& g);
+    void paintTimeRuler(juce::Graphics& g);
+    void beginOverview(float x);
+    void dragOverview(float x);
+    OvDrag ovDrag_ = OvDrag::none;
+    float ovStartX_ = 0.0f;
+    double ovStartScroll_ = 0.0;
+    bool masterOk_ = false;
+    double masterDb_ = -100.0;
+    LevelPaint masterLevel_;
+    Id masterId_ = 0;
+    double bpm_ = 120.0;
+    bool masterDrag_ = false;
+    bool masterCont_ = false;
+    float masterStartY_ = 0.0f;
+    double masterStartDb_ = 0.0;
+    juce::Rectangle<float> masterVol_;
+    juce::Rectangle<float> masterPeak_;
 
     void timerCallback() override;
     float animated(const Anim& anim, double now) const;
