@@ -1,5 +1,28 @@
 # Handoff
 
+## Onde parou (2026-12-30, tudo pausado a pedido do dono)
+
+Nenhum agente está rodando. Nada do que segue foi mergeado em `develop`.
+
+| Branch | Worktree | Estado |
+|---|---|---|
+| `feat/monitor` (`0efb480`) | `/home/caminhao/coding/myDAW` | Automação (backend) e monitor por faixa revisados, build verde. O dono ouviu o monitor funcionando, com atraso leve (cerca de 10 ms). Gravação e export com monitor não conferidos de ouvido. |
+| `feat/efeitos` | `/home/caminhao/coding/myDAW-fx` | Efeitos e EQs de 3, 5 e gráfico prontos até `3bb0b53` (build verde). Depois há um commit `wip:` da revisão interrompida (refazer nas bandas shelf, `DawReverbPlugin.h` para a cauda do reverb): **não compilado nem testado**. |
+| `feat/telas-v2` | `/home/caminhao/coding/myDAW-ui` | Design novo mergeado e plano das telas. O commit `wip:` traz os atalhos M, R, Ctrl+G, C, X, V, J, E: **interrompido antes de terminar, build e testes não conferidos**. O agente observou 2 amostras de atraso no render da consolidação. |
+
+Ainda não mergeadas em `develop` e sem aprovação do dono: `feat/telas-mixer`, `feat/telas-session`, `feat/layout` (`feat/monitor` e `feat/telas-v2` carregam essas telas junto).
+
+Builds Windows: `C:\Users\johnm\dev\myDAW-session` (`daw-test\build-session.bat`), `myDAW-fx` (`build-fx.bat`), `myDAW-ui` (`build-ui.bat`, se o agente chegou a criar).
+
+### O que o dono pediu, na ordem
+1. Terminar os atalhos (`docs/superpowers/plans/2026-12-30-atalhos.md` em `feat/telas-v2`) e a revisão dos efeitos.
+2. ASIO, tamanho do buffer e baixa latência (item 28 do roadmap).
+3. Juntar tudo em `feat/integracao`, **uma única build** e testes automáticos; o dono testa uma vez. As telas novas (fases 1 a 7 de `2026-12-30-telas-v2.md`) ficam fora dessa build.
+
+### Decisões abertas
+- Projeto salvo com monitor `on`/`auto` abrir sempre em `off` (risco de microfonia).
+- Cauda do reverb do Tracktion, faixa de 105 px do design (o dono tinha pedido mais baixa), master em 0 ou -3 dB, sends/retornos.
+
 Última atualização: 2026-12-29
 
 ## Ponto de retomada imediato
