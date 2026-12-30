@@ -118,6 +118,10 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::timbreNavAusente, "timbre-navegador-ausente"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreMenu, "timbre-menu"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreRenomeia, "timbre-renomeia"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreFaixa, "timbre-faixa"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreFaixaAlterada, "timbre-faixa-alterada"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreFaixaAusente, "timbre-faixa-ausente"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreFaixaMenu, "timbre-faixa-menu"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreNavegador, "timbre-navegador-estreito", -1, 0, 240});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreSalva, "timbre-salva"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreSalvaIgual, "timbre-salva-igual"});
@@ -357,8 +361,12 @@ void prepareTimbreScene(Backend& backend, Preview preview)
         case Preview::timbreSalva:
         case Preview::timbreTrocaAusente: addAmp(); break;
         case Preview::timbreSalvaIgual:
-        case Preview::timbreMinimaSalva: backend.timbres().apply(timbreIdNamed(backend, "Base de estrada"), guitarra); break;
+        case Preview::timbreMinimaSalva:
+        case Preview::timbreFaixa: backend.timbres().apply(timbreIdNamed(backend, "Base de estrada"), guitarra); break;
+        case Preview::timbreFaixaAusente: backend.timbres().apply(timbreIdNamed(backend, "Surf de mola"), guitarra); break;
         case Preview::timbreTroca:
+        case Preview::timbreFaixaAlterada:
+        case Preview::timbreFaixaMenu:
         case Preview::timbreMinimaTroca: {
             backend.timbres().apply(timbreIdNamed(backend, "Base de estrada"), guitarra);
             // alteração na cadeia: o drive sobe 3 dB, então o timbre fica "alterado"

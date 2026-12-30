@@ -54,7 +54,18 @@ public:
 
     enum class RowType { track, group };
 
+    // Timbre de uma faixa, para a linha do cabeçalho e o menu "Timbre". attached = a faixa usa um timbre; empty = sem plugins.
+    struct TimbreMark {
+        juce::String name;
+        bool attached = false;
+        bool modified = false;
+        bool missing = false;
+        bool empty = false;
+    };
+    enum class TimbreAction { update, saveNew, revert, choose, detach };
+
     struct RowPaint {
+        std::optional<TimbreMark> timbre;  // nullopt = a faixa não tem timbre
         Id id = 0;
         RowType type = RowType::track;
         TrackKind kind = TrackKind::audio;
@@ -93,14 +104,16 @@ public:
         bool selected = false;
     };
 
-    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
+    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu, timbreMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, timbreMenu };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
 
     void refresh();  // relê as portas, recalcula alturas e repinta
+    void setTimbreMarks(std::map<Id, TimbreMark> marks);  // o MainView empurra os timbres das faixas no refresh
+    std::function<void(Id, TimbreAction)> onTimbreAction;  // ações do menu "Timbre" (quem faz é o MainView)
     void paint(juce::Graphics& g) override;
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
@@ -289,6 +302,7 @@ private:
     juce::Viewport viewport_;
     std::unique_ptr<TimelineBody> body_;
     std::unique_ptr<HeaderEdge> edge_;
+    std::map<Id, TimbreMark> timbreMarks_;
     float headerW_ = draw::kHeaderDefaultW;     // largura em uso (limitada pela janela)
     float headerPref_ = draw::kHeaderDefaultW;  // largura pedida pelo usuário
     float cursorBars_ = 0.0f;

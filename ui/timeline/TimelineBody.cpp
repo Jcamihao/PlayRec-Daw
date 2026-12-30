@@ -1,5 +1,6 @@
 #include "ui/timeline/TimelineBody.h"
 #include "ui/timeline/TrackIconArt.h"
+#include "ui/timeline/timbres/TrackTimbreLine.h"
 
 #include "core/Beats.h"
 #include "core/GainDb.h"
@@ -659,6 +660,36 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     drawSvg(g, {menuButton.getX() + 5.0f, rowB + 7.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, text);
     hits_.push_back({menuButton, Act::menu, row.id, 0});
 
+    // timbre da faixa: linha com o nome (altura 88 ou mais) ou botão pequeno (56 a 87); clique abre o menu "Timbre"
+    if (row.timbre) {
+        static const std::string kTimbreBody = "<path d=\"M1.5 8h5v8h-5zM9.5 8h5v8h-5zM17.5 8h5v8h-5zM6.5 12h3M14.5 12h3\"/>";
+        static const std::string kMissingBody = "<path d=\"M12 3.5 21.5 20.5H2.5zM12 10v4.5M12 17.3v0\"/>";
+        const auto& mark = *row.timbre;
+        const auto mode = daw::ui::timbres::lineModeFor(height, true);
+        const std::string& body = mark.missing ? kMissingBody : kTimbreBody;
+        if (mode == daw::ui::timbres::LineMode::full) {
+            const juce::Rectangle<float> line{shift + 4.0f, top + 34.0f, blockW - 8.0f, 22.0f};
+            drawSvg(g, {line.getX() + 2.0f, line.getY() + 4.0f, 14.0f, 14.0f}, 24.0f, 24.0f, kStroke + strokeWidth(2.0f), body, ink);
+            const float starW = mark.modified ? 10.0f : 0.0f;
+            drawText(g, mark.name, {line.getX() + 20.0f, line.getY(), line.getWidth() - 20.0f - starW, line.getHeight()},
+                     fonts::text(11.0f, 600), ink, juce::Justification::centredLeft);
+            if (mark.modified) {
+                drawText(g, "*", {line.getRight() - 12.0f, line.getY(), 12.0f, line.getHeight()}, fonts::text(14.0f, 700), ink,
+                         juce::Justification::centred);
+            }
+            hits_.push_back({line, Act::timbre, row.id, 0});
+        } else if (mode == daw::ui::timbres::LineMode::compact) {
+            const juce::Rectangle<float> compactBox{menuButton.getX() - 30.0f, rowB, 26.0f, 22.0f};
+            drawSvg(g, {compactBox.getX() + 4.0f, compactBox.getY() + 3.5f, 15.0f, 15.0f}, 24.0f, 24.0f, kStroke + strokeWidth(2.0f), body,
+                    ink);
+            if (mark.modified) {
+                drawText(g, "*", {compactBox.getX() + 18.0f, compactBox.getY(), 8.0f, compactBox.getHeight()}, fonts::text(13.0f, 700), ink,
+                         juce::Justification::centred);
+            }
+            hits_.push_back({compactBox, Act::timbre, row.id, 0});
+        }
+    }
+
     // linha 1: número (mudo ao clicar), S, R; à esquerda, entrada (sumida no estreito)
     const float rightEnd = hw - 28.0f;
     const juce::Rectangle<float> arm{rightEnd - 24.0f, y1, 24.0f, 20.0f};
@@ -1077,6 +1108,7 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::menu: view_.openMenu(id); break;
         case Act::colour: view_.openOverlay(TimelineView::Overlay::colourTrack, id); break;
         case Act::icon: view_.openOverlay(TimelineView::Overlay::iconTrack, id); break;
+        case Act::timbre: view_.openOverlay(TimelineView::Overlay::timbreMenu, id); break;
         case Act::autoTarget: view_.openOverlay(TimelineView::Overlay::autoMenu, id); break;
         case Act::autoPoint:
             view_.selectAutoPoint(id, found.index);

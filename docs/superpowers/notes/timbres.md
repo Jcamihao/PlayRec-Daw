@@ -91,3 +91,25 @@ Branch `feat/timbres`. Feito: motor, porta, console e testes. Telas não feitas:
 - Menu: o item "Renomear" não aparece em destaque no hover (mockup mostra). Não ajustado.
 - Avisos gravando / faixa MIDI / faixa vazia / igual: usam a mensagem do motor, não o texto do mockup (texto do mockup não foi copiado para o motor).
 - Não verificado: teclado (setas, Enter, F2, Del) e duplo clique (snapshot não tem entrada); fluxo completo Salvar -> Aplicar no app rodando.
+
+## T4 (linha do timbre no cabeçalho da faixa e menu "Timbre")
+
+- Feito: linha com ícone, nome e asterisco (alterado) no rodapé do bloco de cor, com altura 88 px ou mais; botão pequeno com ícone e asterisco de 56 a 87 px; triângulo quando falta plugin; recolhida (menos de 56 px) não mostra. Clique na linha abre o menu "Timbre".
+- Menu "Timbre" na faixa com timbre: Salvar alterações (só se alterado), Salvar como novo…, Voltar ao timbre salvo (só se alterado), Escolher outro no navegador, Tirar o timbre da faixa. Sem timbre: Salvar como timbre… (desabilitado sem plugins) e Escolher no navegador. Textos do Main.dc.html (`timbre:`).
+- Item "Timbre" no menu da faixa, antes de Remover. Marcas dos timbres são lidas no refresh do MainView (não no desenho).
+- Regra de altura em `ui/timeline/timbres/TrackTimbreLine.h` (sem JUCE), testada em `tests/timbre_line_test.cpp`. O desenho fica em `TimelineBody::paintTrackHeader`, não em TrackTimbreLine.cpp (decisão: menos arquivos).
+- Cenas no snapshot: `timbre-faixa`, `timbre-faixa-alterada`, `timbre-faixa-ausente`, `timbre-faixa-menu`.
+
+## Diferenças do design (T4)
+
+- Menu não tem o título "Base de estrada, alterado" nem a nota "a cadeia fica como está" do item Tirar (MenuPanel não tem título nem nota).
+- No design, "Timbre" no menu da faixa abre um submenu lateral; aqui abre o mesmo menu flutuante, na posição da faixa.
+- Nome na linha é cortado na largura do bloco (110 px): "Base de estr…*".
+- Dica da faixa recolhida (tooltip) não feita.
+- TimbreAlturas e TimbreMinima (cenas de altura e de nav recolhido) não feitos nesta fatia.
+
+## Não verificado (T4)
+
+- Ações no app rodando: Salvar como novo, Voltar, Tirar, Escolher outro (só código e build; a cena mostra só o menu).
+- Compacta (56 a 87 px) e clique real na linha: sem cena de snapshot, sem teste de interação.
+- Menu fecha ao clicar fora: comportamento do overlay genérico da timeline, não conferido.

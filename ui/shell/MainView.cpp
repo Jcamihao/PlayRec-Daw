@@ -144,6 +144,24 @@ MainView::MainView(Backend& backend) : backend_(backend)
     timbres_->onApply = [this](const std::string& id) { applyTimbre(id); };
     timbres_->onSave = [this] { saveTimbre(); };
     timbres_->onDelete = [this](const std::string& id) { askDeleteTimbre(id); };
+    central_.timeline().onTimbreAction = [this](Id track, TimelineView::TimbreAction action) {
+        auto& timbres = backend_.timbres();
+        switch (action) {
+            case TimelineView::TimbreAction::update: reportStatus(timbres.update(track)); break;
+            case TimelineView::TimbreAction::revert: reportStatus(timbres.revert(track)); break;
+            case TimelineView::TimbreAction::detach: reportStatus(timbres.detach(track)); break;
+            case TimelineView::TimbreAction::saveNew: saveTimbreOf(track); return;
+            case TimelineView::TimbreAction::choose:
+                central_.timeline().selectRow(track, juce::ModifierKeys{});
+                setNavigatorOpen(true);
+                navigator_.showCategory(Navigator::kTimbresCategory);
+                refresh();
+                timbres_->refresh();
+                return;
+        }
+        refresh();
+        timbres_->refresh();
+    };
     projectMenu_.onPick = [this](int id) { onMenuPick(id); };
     themePicker_.onClose = [this] { closePopovers(); };
 
@@ -239,11 +257,39 @@ void MainView::timerCallback()
     refresh();
 }
 
+namespace {
+// Timbre de cada faixa para a linha do cabeçalho da timeline (lido no refresh, nunca no desenho).
+std::map<Id, TimelineView::TimbreMark> timelineTimbreMarks(Backend& backend)
+{
+    std::map<Id, TimelineView::TimbreMark> marks;
+    const auto tracks = backend.tracks().list();
+    if (!tracks.ok()) {
+        return marks;
+    }
+    for (const auto& track : tracks.value()) {
+        TimelineView::TimbreMark mark;
+        const auto state = backend.timbres().onTrack(track.id);
+        if (state.ok()) {
+            mark.empty = state.value().chain.empty();
+            if (!state.value().id.empty()) {
+                mark.attached = true;
+                mark.name = juce::String::fromUTF8(state.value().name.c_str());
+                mark.modified = state.value().modified;
+                mark.missing = daw::anyMissing(state.value().chain);
+            }
+        }
+        marks[track.id] = mark;
+    }
+    return marks;
+}
+}  // namespace
+
 void MainView::refresh()
 {
     view_ = readTransportView(backend_);
     if (timbres_) {
         syncTimbreTrack();
+        central_.timeline().setTimbreMarks(timelineTimbreMarks(backend_));
     }
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
     title_.setMenuOpen(projectMenuOpen_);
@@ -879,6 +925,10 @@ void MainView::applyPreview(Preview preview)
         case Preview::timbreTrocaAusente:
         case Preview::timbreApaga:
         case Preview::timbreMinimaSalva:
+        case Preview::timbreFaixa:
+        case Preview::timbreFaixaAlterada:
+        case Preview::timbreFaixaAusente:
+        case Preview::timbreFaixaMenu:
         case Preview::timbreMinimaTroca: applyTimbrePreview(preview); break;
     }
     resized();
@@ -996,7 +1046,11 @@ void MainView::saveTimbre(const std::optional<std::pair<std::string, Id>>& then)
         reportStatus(daw::Error{"Escolha uma faixa para salvar como timbre."});
         return;
     }
-    const Id track = *selected;
+    saveTimbreOf(*selected, then);
+}
+
+void MainView::saveTimbreOf(Id track, const std::optional<std::pair<std::string, Id>>& then)
+{
     auto& timbres = backend_.timbres();
     const auto state = timbres.onTrack(track);
     if (!state.ok()) {
@@ -1016,6 +1070,7 @@ void MainView::saveTimbre(const std::optional<std::pair<std::string, Id>>& then)
         if (then) {
             commitTimbre(then->first, then->second);
         } else {
+            refresh();
             timbres_->refresh();
         }
     };
@@ -1109,6 +1164,21 @@ void MainView::applyTimbrePreview(Preview preview)
         case Preview::timbreNavNada: showNav({}, "sanfona", false); break;
         case Preview::timbreNavVazio: showNav({}, {}, false); break;
         case Preview::timbreNavAusente: showNav("Surf de mola", {}, false); break;
+        case Preview::timbreFaixa:
+        case Preview::timbreFaixaAlterada:
+        case Preview::timbreFaixaAusente:
+            if (guitarra) {
+                central_.timeline().selectRow(*guitarra, juce::ModifierKeys{});
+            }
+            refresh();
+            break;
+        case Preview::timbreFaixaMenu:
+            if (guitarra) {
+                central_.timeline().selectRow(*guitarra, juce::ModifierKeys{});
+            }
+            refresh();
+            central_.timeline().applyScene(TimelineView::Scene::timbreMenu);
+            break;
         case Preview::timbreMenu:
             showNav("Base de estrada", {}, false);
             timbres_->openMenuNamed("Base de estrada");
