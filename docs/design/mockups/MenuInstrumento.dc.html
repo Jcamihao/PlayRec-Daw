@@ -128,8 +128,10 @@ class Component extends DCLogic {
     const iconeDe = (t) => (vivo.icones ?? {})[t.n] ?? t.ic ?? ((this.props.icones ?? '') !== 'tipo' && !t.g ? ICN[t.name] : undefined) ?? (t.midi ? 'MIDI' : 'Áudio'), desenhoIc = (nome) => { const [s, f, r] = ICONES[nome] ?? ['', '', 0]; return { s, f, r: r ? 'rotate(' + r + ' 12 12)' : '' }; };
     if (vivo.edc) FAIXAS.forEach((t) => { if (vivo.edc[t.n]) t.clips = vivo.edc[t.n]; });
     FAIXAS.forEach((t) => { if ((vivo.cadeia ?? {})[t.n]) t.plugs = [...vivo.cadeia[t.n]]; t.tb = (vivo.tbInfo ?? {})[t.n] ?? null; });
+    // instrumento VST abrindo: { nome, antes, est }. Vale só enquanto ele é o primeiro da cadeia
+    FAIXAS.forEach((t) => { const c = (vivo.carga ?? {})[t.n]; t.carga = c && t.plugs[0] === c.nome ? c : null; });
     // faixa MIDI sem instrumento, ou com o instrumento vazio, não faz som
-    FAIXAS.forEach((t) => { if (!t.midi) return; const P = (vivo.par ?? {})[t.n + '|0'] ?? {}, I = t.plugs[0]; if (I === 'Sem instrumento' || vivo.semSom === t.n || I === 'Sampler SFZ' && P.arq && P.arq.st !== 'ok' || I === 'Drum rack' && P.pads && Object.values(P.pads).filter((q) => q === null).length === 16) t.lv = 0; });
+    FAIXAS.forEach((t) => { if (!t.midi) return; const P = (vivo.par ?? {})[t.n + '|0'] ?? {}, I = t.plugs[0]; if (I === 'Sem instrumento' || t.carga && !t.carga.antes || vivo.semSom === t.n || I === 'Sampler SFZ' && P.arq && P.arq.st !== 'ok' || I === 'Drum rack' && P.pads && Object.values(P.pads).filter((q) => q === null).length === 16) t.lv = 0; });
     const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };
     FAIXAS.forEach((t) => Object.assign(t, ordena(t.n, t.plugs.concat((vivo.extra ?? {})[t.n] ?? []))));
     // arraste de um efeito: o que está na mão apaga um pouco e um risco mostra onde ele entra
@@ -176,10 +178,10 @@ class Component extends DCLogic {
 
     const INSTR = [["Do PlayRec", [["Drum rack", "16 pads, samples"], ["Sampler SFZ", "Piano e amostras"]]], ["Plugins VST", [["Bateria eletrônica", "VST3"], ["Cordas", "VST3"], ["Órgão", "VST3"], ["Piano elétrico", "VST3"], ["Sampler", "VST3"], ["Sintetizador", "VST3"]]]], SEMI = "Sem instrumento";
     const p = this.props, S = this.state ?? {}, t = FAIXAS.find((q) => q.n === Number(p.nfaixa || 3)) ?? FAIXAS[0], tem = p.atual !== undefined ? p.atual : t.midi ? t.plugs[0] ?? SEMI : '', limpo = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), busca = S.busca ?? p.busca ?? '', b = limpo(busca.trim()), poe = (nome) => vivo.poeInst && vivo.poeInst(t.n, nome);
-    const grupos = INSTR.map(([g, l]) => ({ t: g, l: l.filter(([a, k]) => !b || limpo(a).includes(b) || limpo(k).includes(b)).map(([a, k]) => ({ t: a, k, on: a === tem, peso: a === tem ? 600 : 500, bg: a === tem ? v('controle-ativo') : 'transparent', kFg: a === tem ? v('texto') : v('texto-apoio'), ir: () => (a === tem ? p.fecha && p.fecha() : poe(a)) })) })).filter((g) => g.l.length), L = grupos.flatMap((g) => g.l), cheio = !!tem && tem !== SEMI;
+    const grupos = INSTR.map(([g, l]) => ({ t: g, l: l.filter(([a, k]) => !b || limpo(a).includes(b) || limpo(k).includes(b)).map(([a, k0]) => { const k = a === tem && t.carga ? (t.carga.est === 'falha' ? 'Não abriu' : 'Carregando') : k0; return { t: a, k, on: a === tem, peso: a === tem ? 600 : 500, bg: a === tem ? v('controle-ativo') : 'transparent', kFg: a === tem ? v('texto') : v('texto-apoio'), ir: () => (a === tem ? p.fecha && p.fecha() : poe(a)) }; }) })).filter((g) => g.l.length), L = grupos.flatMap((g) => g.l), cheio = !!tem && tem !== SEMI;
     if (b && L.length && !L.some((q) => q.on)) L[0].bg = v('controle-ativo');
     return { faixa: t.name, busca, grupos, nada: !L.length, atual: tem, fecha: p.fecha, digita: (e) => this.setState({ busca: e.target.value }), limpa: () => this.setState({ busca: '' }), foca: this.fr ?? (this.fr = (el) => { if (el && this.props.fecha) el.focus({ preventScroll: true }); }),
-      tecla: (e) => { e.stopPropagation(); if (e.key === 'Escape') { if (p.fecha) p.fecha(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && b && L.length) L[0].ir(); }, temAcoes: cheio && !b, temJan: cheio, abreJ: () => { if (p.fecha) p.fecha(); if (vivo.abreJan) vivo.abreJan(t.n, tem, t.n + '|0'); }, tira: () => poe(SEMI) };
+      tecla: (e) => { e.stopPropagation(); if (e.key === 'Escape') { if (p.fecha) p.fecha(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && b && L.length) L[0].ir(); }, temAcoes: cheio && !b, temJan: cheio && !t.carga, abreJ: () => { if (p.fecha) p.fecha(); if (vivo.abreJan) vivo.abreJan(t.n, tem, t.n + '|0'); }, tira: () => poe(SEMI) };
   }
 }
 </script>

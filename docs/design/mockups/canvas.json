@@ -3052,7 +3052,7 @@
       "title": "1024x600: faixa MIDI sem instrumento",
       "w": 1024,
       "x": 0,
-      "y": 3600
+      "y": 6000
     },
     "InsMinimaMenu.dc.html": {
       "expand": "fill",
@@ -3061,7 +3061,7 @@
       "title": "1024x600: menu de instrumentos",
       "w": 1024,
       "x": 1104,
-      "y": 3600
+      "y": 6000
     },
     "MenuInstrumento.dc.html": {
       "expand": "fill",
@@ -3069,8 +3069,8 @@
       "page": "escolha",
       "title": "Menu de instrumentos (peça)",
       "w": 282,
-      "x": 2300,
-      "y": 3600
+      "x": 3400,
+      "y": 6000
     },
     "FolhaEscolha.dc.html": {
       "expand": "fill",
@@ -3079,7 +3079,79 @@
       "title": "Escolha de instrumento: menu, cadeia e regras",
       "w": 1920,
       "x": 0,
-      "y": 4320
+      "y": 6720
+    },
+    "CarInstr.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "VST carregando: o instrumento antigo toca até lá",
+      "w": 1920,
+      "x": 0,
+      "y": 3600
+    },
+    "CarDemora.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Carregamento demorado",
+      "w": 1920,
+      "x": 2000,
+      "y": 3600
+    },
+    "CarFalhou.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "O VST não abriu: o antigo continua na faixa",
+      "w": 1920,
+      "x": 4000,
+      "y": 3600
+    },
+    "CarFalha.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "O VST não abriu numa faixa nova",
+      "w": 1920,
+      "x": 6000,
+      "y": 3600
+    },
+    "CarProjeto.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Abrindo um projeto: três instrumentos carregando",
+      "w": 1920,
+      "x": 0,
+      "y": 4800
+    },
+    "CarMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Carregando, no Mixer embaixo da Timeline",
+      "w": 1920,
+      "x": 2000,
+      "y": 4800
+    },
+    "CarMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "escolha",
+      "title": "1024x600: VST carregando",
+      "w": 1024,
+      "x": 2208,
+      "y": 6000
+    },
+    "FolhaCarga.dc.html": {
+      "expand": "fill",
+      "h": 2000,
+      "page": "escolha",
+      "title": "Instrumento carregando: estados e regras",
+      "w": 1920,
+      "x": 2000,
+      "y": 6720
     }
   },
   "createdOnFiles": {
@@ -3581,7 +3653,15 @@
     "InsMinima.dc.html",
     "InsMinimaMenu.dc.html",
     "MenuInstrumento.dc.html",
-    "FolhaEscolha.dc.html"
+    "FolhaEscolha.dc.html",
+    "CarInstr.dc.html",
+    "CarDemora.dc.html",
+    "CarFalhou.dc.html",
+    "CarFalha.dc.html",
+    "CarProjeto.dc.html",
+    "CarMixer.dc.html",
+    "CarMinima.dc.html",
+    "FolhaCarga.dc.html"
   ],
   "pages": [
     {

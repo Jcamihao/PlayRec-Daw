@@ -680,6 +680,8 @@
 @container (max-height:320px){.eqg-lista{display:none}}
 @keyframes entra{from{height:0;opacity:0}}
 @keyframes surge{from{opacity:0}}
+@keyframes girando{to{transform:rotate(360deg)}}
+@keyframes vaivem{from{left:0}to{left:70%}}
 @keyframes corre{from{left:25%}to{left:50%}}
 .faixa-nova{animation:entra var(--anim-criar) var(--curva-padrao)}
 .corre{animation:corre 20s linear infinite}

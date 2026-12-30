@@ -138,8 +138,10 @@ class Component extends DCLogic {
     const iconeDe = (t) => (vivo.icones ?? {})[t.n] ?? t.ic ?? ((this.props.icones ?? '') !== 'tipo' && !t.g ? ICN[t.name] : undefined) ?? (t.midi ? 'MIDI' : 'Áudio'), desenhoIc = (nome) => { const [s, f, r] = ICONES[nome] ?? ['', '', 0]; return { s, f, r: r ? 'rotate(' + r + ' 12 12)' : '' }; };
     if (vivo.edc) FAIXAS.forEach((t) => { if (vivo.edc[t.n]) t.clips = vivo.edc[t.n]; });
     FAIXAS.forEach((t) => { if ((vivo.cadeia ?? {})[t.n]) t.plugs = [...vivo.cadeia[t.n]]; t.tb = (vivo.tbInfo ?? {})[t.n] ?? null; });
+    // instrumento VST abrindo: { nome, antes, est }. Vale só enquanto ele é o primeiro da cadeia
+    FAIXAS.forEach((t) => { const c = (vivo.carga ?? {})[t.n]; t.carga = c && t.plugs[0] === c.nome ? c : null; });
     // faixa MIDI sem instrumento, ou com o instrumento vazio, não faz som
-    FAIXAS.forEach((t) => { if (!t.midi) return; const P = (vivo.par ?? {})[t.n + '|0'] ?? {}, I = t.plugs[0]; if (I === 'Sem instrumento' || vivo.semSom === t.n || I === 'Sampler SFZ' && P.arq && P.arq.st !== 'ok' || I === 'Drum rack' && P.pads && Object.values(P.pads).filter((q) => q === null).length === 16) t.lv = 0; });
+    FAIXAS.forEach((t) => { if (!t.midi) return; const P = (vivo.par ?? {})[t.n + '|0'] ?? {}, I = t.plugs[0]; if (I === 'Sem instrumento' || t.carga && !t.carga.antes || vivo.semSom === t.n || I === 'Sampler SFZ' && P.arq && P.arq.st !== 'ok' || I === 'Drum rack' && P.pads && Object.values(P.pads).filter((q) => q === null).length === 16) t.lv = 0; });
     const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };
     FAIXAS.forEach((t) => Object.assign(t, ordena(t.n, t.plugs.concat((vivo.extra ?? {})[t.n] ?? []))));
     // arraste de um efeito: o que está na mão apaga um pouco e um risco mostra onde ele entra
