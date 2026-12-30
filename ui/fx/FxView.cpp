@@ -38,6 +38,11 @@ int figureTop(const fx::Spec& spec)
     return (spec.graph == fx::Graph::none ? kWindowTop : kGraphTop) + fx::windowRows(spec) * (kKnobRowH + kKnobGap);
 }
 
+// Botões Overdrive / Distortion: uma linha de 24 px acima do desenho (janela do overdrive).
+constexpr float kTypeRow = 24.0f;
+const char* const kTypeNames[2] = {"Overdrive", "Distortion"};
+juce::Rectangle<float> typeButton(int i) { return {9.0f + static_cast<float>(i) * 128.0f, 67.0f, 120.0f, kTypeRow}; }
+
 struct FigureLayout {
     juce::Rectangle<float> mode[2], figs[6], vars[3], text, livre, snap;
 };
@@ -127,6 +132,11 @@ bool FxView::refresh()
             if (info.key == spec_.controls[i].key) {
                 knobs_[i]->setValue(fx::fromEngine(spec_.controls[i].map, info.value));
             }
+        }
+    }
+    for (const auto& info : params.value()) {
+        if (info.key == "type") {
+            driveType_ = static_cast<int>(info.value + 0.5);
         }
     }
     repaint();
@@ -371,6 +381,12 @@ void FxView::paint(juce::Graphics& g)
             fxgraph::levelHistory(g, {221.0f, 67.0f, 356.0f, 204.0f}, history_, threshold, on_);
             fxgraph::compressorMeters(g, {585.0f, 67.0f, 126.0f, 204.0f}, meter_, on_);
         }
+        else if (spec_.graph == fx::Graph::drive) {
+            fxgraph::driveWave(g, {9.0f, 99.0f, 702.0f, 172.0f}, driveType_, valueOf("drive"), on_, false);
+        }
+        if (spec_.typeButtons) {
+            paintTypes(g);
+        }
         if (spec_.figureButtons) {
             paintFigures(g);
         }
@@ -405,6 +421,9 @@ void FxView::paint(juce::Graphics& g)
         fxgraph::compressorCurve(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("threshold"),
                                  valueOf("ratio"), on_, meter_.inDb, true);
     }
+    if (spec_.graph == fx::Graph::drive) {
+        fxgraph::driveWave(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, driveType_, valueOf("drive"), on_, true);
+    }
     if (spec_.meter) {
         const int slot = static_cast<int>(spec_.controls.size());
         const int columns = (slot + 2) / 2;
@@ -415,6 +434,47 @@ void FxView::paint(juce::Graphics& g)
     }
     g.setColour(token("controle-ativo"));
     g.drawRect(bounds, 1.0f);
+}
+
+void FxView::setType(int type)
+{
+    const auto status = backend_.effects().setParam(effect_, "type", type, false);
+    if (status.ok()) {
+        driveType_ = type;
+        repaint();
+        changed();
+    } else if (onStatus) {
+        onStatus(status);
+    }
+}
+
+bool FxView::typeClick(juce::Point<float> p)
+{
+    for (int i = 0; i < 2; ++i) {
+        if (typeButton(i).contains(p)) {
+            if (i != driveType_) {
+                setType(i);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+void FxView::paintTypes(juce::Graphics& g)
+{
+    for (int i = 0; i < 2; ++i) {
+        const auto r = typeButton(i);
+        const bool active = driveType_ == i;
+        g.setColour(token(active ? (on_ ? "ligado" : "controle-ativo") : "controle"));
+        g.fillRoundedRectangle(r, 2.0f);
+        if (active) {
+            g.setColour(token(on_ ? "lampada" : "texto-apoio"));
+            g.fillRect(r.withTop(r.getBottom() - 2.0f));
+        }
+        draw::drawText(g, utf8(kTypeNames[i]), r, fonts::text(12.0f, 600),
+                       token(active && on_ ? "ligado-texto" : "texto"), juce::Justification::centred);
+    }
 }
 
 int FxView::lengthIndex() const
@@ -582,6 +642,8 @@ void FxView::mouseDown(const juce::MouseEvent& e)
         }
     } else if (window_ && spec_.figureButtons && figureClick(p)) {
         // botão Figura / ms tratado
+    } else if (window_ && spec_.typeButtons && typeClick(p)) {
+        // botão Overdrive / Distortion tratado
     } else if (window_ && a.header.contains(p)) {
         dragging_ = true;
         dragger_.startDraggingComponent(this, e);

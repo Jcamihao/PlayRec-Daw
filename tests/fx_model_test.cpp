@@ -96,6 +96,17 @@ int main()
         check(figureIndex("1/9", "") == -1, "base inexistente");
     }
 
+    check(near(driveShape(0, 0.0), 0.0) && near(driveShape(0, 0.5), std::tanh(0.5)), "overdrive é tanh");
+    check(near(driveShape(1, 0.5), 1.5 * 0.5 - 0.5 * 0.125), "distortion é cúbica");
+    check(near(driveShape(1, 1.0), 1.0) && near(driveShape(1, 3.0), 1.0) && near(driveShape(1, -3.0), -1.0), "distortion corta em ±1");
+    check(near(driveShape(0, -0.7), -driveShape(0, 0.7)) && near(driveShape(1, -0.4), -driveShape(1, 0.4)), "formas são ímpares");
+    check(near(driveOut(0, 0.0, 0.5), std::tanh(0.5)), "drive 0 dB não pré-amplifica");
+    check(near(driveOut(0, 20.0, 0.1), std::tanh(1.0)), "drive 20 dB multiplica a entrada por 10");
+    check(near(driveOut(1, 40.0, 0.01), 1.0), "drive 40 dB leva a distortion ao corte");
+    check(specOf(daw::EffectKind::drive) != nullptr && specOf(daw::EffectKind::drive)->graph == Graph::drive &&
+              specOf(daw::EffectKind::drive)->typeButtons,
+          "overdrive tem desenho e botões de tipo");
+
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";
     }

@@ -63,6 +63,9 @@ private:
     double currentBpm();
     bool figureClick(juce::Point<float> p);  // botões Figura / ms (janela do delay)
     void paintFigures(juce::Graphics& g);
+    bool typeClick(juce::Point<float> p);  // botões Overdrive / Distortion (janela)
+    void paintTypes(juce::Graphics& g);
+    void setType(int type);
 
     Backend& backend_;
     Id effect_;
@@ -70,6 +73,7 @@ private:
     bool window_;
     bool on_ = true;
     bool preset_ = false;  // último preset escolhido
+    int driveType_ = 0;    // 0 overdrive, 1 distortion (controle "type" do motor)
     EffectMeter meter_;
     fxgraph::History history_;
     std::vector<std::unique_ptr<FxKnob>> knobs_;

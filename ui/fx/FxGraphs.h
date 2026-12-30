@@ -22,6 +22,9 @@ struct History {
 };
 void levelHistory(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool on);
 
+// Onda do overdrive (0) ou da distortion (1): tracejado é a entrada (seno), cheio é a saída. drive em dB.
+void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double driveDb, bool on, bool card);
+
 // Entra, Reduz, Sai (janela).
 void compressorMeters(juce::Graphics& g, juce::Rectangle<float> area, const EffectMeter& meter, bool on);
 // Célula "Redução" da peça: barra que cresce da direita, 0 a 20 dB.

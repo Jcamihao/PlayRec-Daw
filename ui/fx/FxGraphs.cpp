@@ -168,4 +168,53 @@ void reductionCell(juce::Graphics& g, juce::Rectangle<float> area, double reduct
     label(g, (reductionDb < 0.05 ? juce::String{"0,0"} : utf8(fx::decimal(-reductionDb, 1))) + " dB",
           area.withTop(area.getBottom() - 24.0f), "visor-texto", juce::Justification::centred, 700);
 }
+void driveWave(juce::Graphics& g, juce::Rectangle<float> area, int type, double driveDb, bool on, bool card)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const auto plot = card ? area.withTrimmedTop(26.0f).withTrimmedBottom(28.0f).reduced(9.0f, 0.0f) : area;
+    const float mid = plot.getCentreY();
+    const float amp = plot.getHeight() * 0.5f - 4.0f;
+    constexpr int n = 240;
+    const auto x = [&](int i) { return plot.getX() + plot.getWidth() * static_cast<float>(i) / static_cast<float>(n); };
+    const auto y = [&](double v) { return mid - static_cast<float>(v) * amp; };
+    g.setColour(token("grade-forte"));
+    g.fillRect(plot.getX(), plot.getY(), plot.getWidth(), 1.0f);
+    g.fillRect(plot.getX(), plot.getBottom() - 1.0f, plot.getWidth(), 1.0f);
+    dashed(g, {plot.getX(), mid, plot.getRight(), mid});
+    // Entrada de desenho: seno de 0,5 de amplitude, dois ciclos. Tracejado: um traço sim, um não.
+    constexpr double input = 0.5;
+    g.setColour(token("texto-apoio"));
+    for (int i = 0; i < n; ++i) {
+        if ((i / 4) % 2 == 0) {
+            const double a = 4.0 * juce::MathConstants<double>::pi * i / n;
+            const double b = 4.0 * juce::MathConstants<double>::pi * (i + 1) / n;
+            g.drawLine(x(i), y(input * std::sin(a)), x(i + 1), y(input * std::sin(b)), 1.0f);
+        }
+    }
+    juce::Path wave;
+    for (int i = 0; i <= n; ++i) {
+        const double phase = 4.0 * juce::MathConstants<double>::pi * i / n;
+        const double out = fx::driveOut(type, driveDb, input * std::sin(phase));
+        if (i == 0) {
+            wave.startNewSubPath(x(i), y(out));
+        } else {
+            wave.lineTo(x(i), y(out));
+        }
+    }
+    if (on) {
+        juce::Path fill = wave;
+        fill.lineTo(plot.getRight(), mid);
+        fill.lineTo(plot.getX(), mid);
+        fill.closeSubPath();
+        g.setColour(token("lampada").withAlpha(0.2f));
+        g.fillPath(fill);
+    }
+    g.setColour(token(on ? "lampada" : "texto-desabilitado"));
+    g.strokePath(wave, juce::PathStrokeType{2.0f});
+    if (!card) {
+        label(g, juce::String(type == 0 ? "Overdrive" : "Distortion"),
+              {plot.getX() + 8.0f, plot.getY() + 4.0f, 160.0f, 18.0f}, "texto-apoio", juce::Justification::centredLeft, 700);
+    }
+}
 }  // namespace daw::ui::fxgraph

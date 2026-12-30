@@ -18,7 +18,7 @@ enum class Unit { db, ratio, ms, hz, percent };
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
-enum class Graph { none, compressor };
+enum class Graph { none, compressor, drive };
 
 struct Control {
     const char* key;    // chave em IEffects::params
@@ -41,6 +41,7 @@ struct Spec {
     bool meter = false;             // última célula da peça: redução de ganho
     int windowColumns = 0;          // botões por linha na janela; 0 = todos numa linha
     bool figureButtons = false;     // janela: botões Figura / ms no tempo (controle "length")
+    bool typeButtons = false;       // janela: botões Overdrive / Distortion (controle "type", não é giratório)
 };
 
 // Linhas e colunas dos botões na janela.
@@ -176,13 +177,15 @@ inline const std::vector<Spec>& fxSpecs()
          false,
          0,
          true},
-        {EffectKind::drive, "Overdrive", "Base cheia", Graph::none,
+        {EffectKind::drive, "Overdrive", "Base cheia", Graph::drive,
          {{"drive", "Drive", Unit::db, 0.0, 40.0, 12.0, 21.0},
           {"tone", "Tom", Unit::hz, 500.0, 12000.0, 5000.0, 3400.0, true, false},
           {"level", "Nível de saída", Unit::db, -24.0, 6.0, 0.0, -4.0, false, true, Map::identity, "Saída"}},
          {},
          false,
-         0},
+         0,
+         false,
+         true},
     };
     return specs;
 }
@@ -294,5 +297,21 @@ inline double compressorOutDb(double inDb, double thresholdDb, double ratio)
     const double in = std::pow(10.0, inDb / 20.0);
     const double threshold = std::pow(10.0, thresholdDb / 20.0);
     return 20.0 * std::log10(threshold + (in - threshold) / ratio);
+}
+
+// Forma do overdrive (tanh) e da distortion (cúbica, entrada limitada a ±1), igual a engine/DrivePlugin.cpp.
+inline double driveShape(int type, double x)
+{
+    if (type == 0) {
+        return std::tanh(x);
+    }
+    const double c = std::clamp(x, -1.0, 1.0);
+    return 1.5 * c - 0.5 * c * c * c;
+}
+
+// Saída com o pré-ganho do drive (dB) antes da forma. Só para desenho.
+inline double driveOut(int type, double driveDb, double x)
+{
+    return driveShape(type, x * std::pow(10.0, driveDb / 20.0));
 }
 }  // namespace daw::ui::fx

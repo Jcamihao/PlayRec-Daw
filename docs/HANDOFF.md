@@ -521,6 +521,7 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 - S14 feito: menu "Adicionar efeito" da cadeia em `ui/chain/AddMenu` (tela própria, sem PopupMenu). Lista os nativos com tela (`fxSpecs`) em ordem alfabética, com categoria. Design novo (1798655186-afd7) não muda a lista: Amp NAM e Gate não têm tela, EQ gráfico ainda não tem spec (S10/S11).
 - Diferença do desenho: o menu mostra EQ 5, que o desenho não lista (o contrato manda listar todos os nativos com tela).
 - Não verificado: visual do menu (o snapshot não tem caso do menu; não há PNG dele). Só o build Windows (EXIT=0) e os testes puros.
+- S16 feito: desenho da onda do Overdrive (`FxGraphs::driveWave`, tanh ou cúbica com pré-ganho do drive) e botões Overdrive / Distortion na janela (controle `type`, já existia no motor, com undo). Forma em `driveShape`/`driveOut` (FxModel.h), com teste. Padrão e preset não mudam o tipo (desenho não diz). Desenho do mockup usa outra curva aproximada (expoente 0,58 e corte em 0,8); o app segue o motor. Não verificado contra o mockup renderizado.
 - S15 feito: Spec do Overdrive (Drive, Tom, Nível de saída). Teto do motor +6 dB (desenho +12). Padrões no add: 12 dB, 5 kHz, 0 dB (preset do desenho 21, 3400, -4 não usado no add, como nas outras telas).
 - Snapshot `fx-drive-janela.png` olhado: três botões, rótulos e unidades ok. Referência do mockup: o shim do Chrome abriu o Compressor em vez do Overdrive (shim, não o app), então a comparação lado a lento não foi feita.
 
