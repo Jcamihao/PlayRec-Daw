@@ -68,6 +68,8 @@ void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
         for (auto* track : tracktion::getAudioTracks(*edit_)) {
             track->getClipSlotList();
         }
+        // Antes de limpar o histórico: o monitor pode alocar o contexto, que cria estado com undo.
+        syncMonitors(*edit_);
         edit_->getUndoManager().clearUndoHistory();
         edit_->getUndoManager().addChangeListener(this);
     }

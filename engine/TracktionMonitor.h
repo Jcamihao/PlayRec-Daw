@@ -12,8 +12,9 @@ void registerMonitorType(tracktion::PluginManager& manager);
 // Plugin de monitor da faixa, ou nullptr.
 MonitorPlugin* monitorPluginOf(tracktion::Track& track);
 
-// Põe o plugin no início da cadeia de uma faixa de áudio, se ainda não tem.
-void ensureMonitorPlugin(tracktion::Edit& edit, tracktion::AudioTrack& track);
+// Põe o plugin no início da cadeia de uma faixa de áudio, se ainda não tem. undo só quando a faixa
+// é criada na mesma transação; nas demais (projeto antigo aberto) nullptr, para não entrar no desfazer.
+void ensureMonitorPlugin(tracktion::Edit& edit, tracktion::AudioTrack& track, juce::UndoManager* undo);
 
 // Atualiza modo, entrada e trechos de cada faixa de áudio e mantém o monitor do dispositivo desligado.
 // Thread de mensagens, a cada mudança do projeto.

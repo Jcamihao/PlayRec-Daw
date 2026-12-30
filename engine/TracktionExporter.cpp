@@ -136,7 +136,9 @@ Status TracktionExporter::exportWav(const std::filesystem::path& path)
         if (edit.getLength() <= tracktion::TimeDuration{}) {
             return Error{"a timeline está vazia"};
         }
-        return render(context_, edit, file);
+        const auto rendered = render(context_, edit, file);
+        syncMonitors(edit);  // o render recria o contexto e, com ele, as instâncias de entrada
+        return rendered;
     });
 }
 }  // namespace daw

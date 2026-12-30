@@ -18,7 +18,7 @@ namespace daw {
 // Consumidor e grafo rodam em sequência na mesma chamada de áudio, sem acesso concorrente.
 class MonitorBlock {
 public:
-    static constexpr int maxFrames = 4096;
+    static constexpr int maxFrames = 8192;
     static constexpr int maxChannels = 2;
 
     // Copia o bloco do dispositivo. Acima de maxFrames corta (limite registrado no HANDOFF).
@@ -59,9 +59,8 @@ private:
 };
 
 // Trechos de áudio da faixa, lidos pela thread de áudio. A thread de mensagens publica só quando o
-// projeto muda; três cópias, a publicada troca por índice atômico. Leitura sem lock.
-// Limite: duas publicações dentro do mesmo bloco podem sobrescrever a cópia que a leitura usa
-// (raro: só em edição rápida; o efeito é uma decisão de monitor errada num bloco).
+// projeto muda. Três cópias (buffer triplo): uma do escritor, uma do leitor e uma de troca, permutadas
+// por um atômico. O escritor nunca toca na cópia em leitura. Um escritor e um leitor, sem lock.
 class MonitorSpans {
 public:
     static constexpr std::size_t capacity = 256;
@@ -69,19 +68,22 @@ public:
     // Thread de mensagens.
     void publish(const AudioSpan* spans, std::size_t count) noexcept
     {
-        const auto next = (published_.load(std::memory_order_relaxed) + 1) % copies_.size();
+        auto& copy = copies_[back_];
         const auto total = std::min(count, capacity);
         for (std::size_t i = 0; i < total; ++i) {
-            copies_[next].items[i] = spans[i];
+            copy.items[i] = spans[i];
         }
-        copies_[next].count = total;
-        published_.store(next, std::memory_order_release);
+        copy.count = total;
+        back_ = shared_.exchange(back_ | fresh, std::memory_order_acq_rel) & indexMask;
     }
 
     // Thread de áudio.
-    std::pair<const AudioSpan*, std::size_t> current() const noexcept
+    std::pair<const AudioSpan*, std::size_t> current() noexcept
     {
-        const auto& copy = copies_[published_.load(std::memory_order_acquire)];
+        if ((shared_.load(std::memory_order_relaxed) & fresh) != 0) {
+            front_ = shared_.exchange(front_, std::memory_order_acq_rel) & indexMask;
+        }
+        const auto& copy = copies_[front_];
         return {copy.items.data(), copy.count};
     }
 
@@ -91,6 +93,10 @@ private:
         std::size_t count = 0;
     };
     std::array<Copy, 3> copies_{};
-    std::atomic<std::size_t> published_{0};
+    static constexpr unsigned indexMask = 3;
+    static constexpr unsigned fresh = 4;  // a cópia de troca tem dados que o leitor ainda não pegou
+    unsigned front_ = 0;                  // só o leitor
+    std::atomic<unsigned> shared_{1};
+    unsigned back_ = 2;                   // só o escritor
 };
 }  // namespace daw

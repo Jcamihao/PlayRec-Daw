@@ -106,6 +106,7 @@ Status TracktionTransport::play()
         if (!edit.getTransport().isPlaying()) {
             return engineError(context_, "não foi possível tocar");
         }
+        syncMonitors(edit);  // o play pode ter alocado o contexto, com instâncias de entrada novas
         return success();
     });
 }
@@ -134,6 +135,7 @@ Status TracktionTransport::record()
 {
     return context_.withEdit([this](tracktion::Edit& edit) -> Status {
         const auto connected = connectArmedInputs(edit);
+        syncMonitors(edit);  // o contexto pode ter sido alocado agora
         if (!connected.ok()) {
             return connected;
         }

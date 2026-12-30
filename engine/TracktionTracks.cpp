@@ -67,7 +67,7 @@ Result<Id> TracktionTracks::add(TrackKind kind, const std::string& name)
         if (kind == TrackKind::midi) {
             track->state.setProperty(kindProperty, midiKind, &edit.getUndoManager());
         } else {
-            ensureMonitorPlugin(edit, *track);
+            ensureMonitorPlugin(edit, *track, &edit.getUndoManager());
         }
         return Id{track->itemID.getRawID()};
     });

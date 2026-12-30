@@ -165,6 +165,15 @@ void testSpansPublish()
     auto [data2, count2] = spans.current();
     check(count2 == 1 && data2[0].end == 0.5, "trechos: a última publicação vence");
 
+    // A cópia em leitura não é tocada por publicações seguintes; a próxima leitura pega a última.
+    const auto held = spans.current();
+    const daw::AudioSpan a[1] = {{3.0, 4.0}};
+    const daw::AudioSpan b[1] = {{7.0, 8.0}};
+    spans.publish(a, 1);
+    spans.publish(b, 1);
+    check(held.first[0].end == 0.5, "trechos: duas publicações não sobrescrevem a cópia em leitura");
+    check(spans.current().first[0].start == 7.0, "trechos: leitura seguinte pega a última");
+
     std::vector<daw::AudioSpan> many(daw::MonitorSpans::capacity + 40, daw::AudioSpan{0.0, 1.0});
     spans.publish(many.data(), many.size());
     check(spans.current().second == daw::MonitorSpans::capacity, "trechos: acima da capacidade corta em 256");

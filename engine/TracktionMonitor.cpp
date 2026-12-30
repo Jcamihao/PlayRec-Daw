@@ -1,8 +1,10 @@
 #include "engine/TracktionMonitor.h"
 
 #include "engine/MonitorBlock.h"
+#include "engine/RecordingInputs.h"
 #include "engine/Tracks.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace daw {
@@ -13,20 +15,6 @@ juce::Array<tracktion::InputDeviceInstance*> liveInputs(tracktion::Edit& edit)
         return context->getAllInputs();
     }
     return {};
-}
-
-// Entrada de onda que aponta para a faixa; nullptr se não há.
-tracktion::InputDeviceInstance* inputFor(const juce::Array<tracktion::InputDeviceInstance*>& live,
-                                         const tracktion::Track& track)
-{
-    for (auto* input : live) {
-        const auto& device = input->getInputDevice();
-        if (device.getDeviceType() == tracktion::InputDevice::waveDevice && !device.isTrackDevice() &&
-            input->getTargets().contains(track.itemID)) {
-            return input;
-        }
-    }
-    return nullptr;
 }
 
 // Trechos de clipe de áudio da faixa, em segundos da timeline.
@@ -62,7 +50,7 @@ MonitorPlugin* monitorPluginOf(tracktion::Track& track)
     return nullptr;
 }
 
-void ensureMonitorPlugin(tracktion::Edit& edit, tracktion::AudioTrack& track)
+void ensureMonitorPlugin(tracktion::Edit& edit, tracktion::AudioTrack& track, juce::UndoManager* undo)
 {
     if (monitorPluginOf(track) != nullptr) {
         return;
@@ -70,35 +58,49 @@ void ensureMonitorPlugin(tracktion::Edit& edit, tracktion::AudioTrack& track)
     const auto created = edit.getPluginCache().createNewPlugin(
         MonitorPlugin::xmlTypeName, tracktion::PluginManager::createBuiltInPluginDescription<MonitorPlugin>());
     if (created != nullptr) {
-        track.pluginList.insertPlugin(created, 0, nullptr);
+        // pluginList.insertPlugin sempre usa o UndoManager do Edit: a inserção é feita direto na árvore.
+        const int first = track.state.indexOf(track.state.getChildWithName(tracktion::IDs::PLUGIN));
+        track.state.addChild(created->state, first, undo);
     }
 }
 
 void syncMonitors(tracktion::Edit& edit)
 {
     disableWaveMonitoring(edit.engine);
+    // As entradas só existem com o contexto alocado; sem faixa monitorando, nada é alocado.
+    const auto tracks = tracktion::getAudioTracks(edit);
+    const bool monitoring = std::any_of(tracks.begin(), tracks.end(), [](auto* track) {
+        return kindOf(*track) != TrackKind::midi && monitorOf(*track) != MonitorMode::off;
+    });
+    if (monitoring) {
+        edit.getTransport().ensureContextAllocated();
+    }
     const auto live = liveInputs(edit);
-    for (auto* track : tracktion::getAudioTracks(edit)) {
+    for (auto* track : tracks) {
         if (kindOf(*track) == TrackKind::midi) {
             continue;
         }
-        ensureMonitorPlugin(edit, *track);
+        ensureMonitorPlugin(edit, *track, nullptr);
         auto* plugin = monitorPluginOf(*track);
         if (plugin == nullptr) {
             continue;
         }
-        plugin->setMode(monitorOf(*track));
-        plugin->bindInput(inputFor(live, *track), live);
+        const auto mode = monitorOf(*track);
         plugin->setSpans(audioSpansOf(*track));
+        plugin->setMode(mode);
+        // off não registra consumidor. Não depende de a faixa estar armada: o target é só da gravação.
+        auto* input = mode == MonitorMode::off ? nullptr : waveInputFor(edit.engine, live, *track);
+        plugin->bindInput(input, live);
     }
 }
 
 void unbindMonitors(tracktion::Edit& edit)
 {
     const auto live = liveInputs(edit);
-    for (auto* track : tracktion::getAudioTracks(edit)) {
-        if (auto* plugin = monitorPluginOf(*track)) {
-            plugin->bindInput(nullptr, live);
+    // Pelo cache, não pelas faixas: o plugin de uma faixa recém-removida ainda está ligado.
+    for (auto* plugin : edit.getPluginCache().getPlugins()) {
+        if (auto* monitor = dynamic_cast<MonitorPlugin*>(plugin)) {
+            monitor->bindInput(nullptr, live);
         }
     }
 }

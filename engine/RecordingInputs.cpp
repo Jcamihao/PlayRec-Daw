@@ -134,6 +134,17 @@ Status connectArmedMidiTrack(tracktion::Edit& edit, const Instances& inputs, tra
 }
 }  // namespace
 
+tracktion::InputDeviceInstance* waveInputFor(tracktion::Engine& engine, const Instances& inputs,
+                                             const tracktion::Track& track)
+{
+    const auto desired = inputOf(track);
+    if (!desired) {
+        return chooseWaveInput(engine, inputs);
+    }
+    auto* input = findInput(inputs, toJuceString(*desired));
+    return input != nullptr && isWaveInput(*input) ? input : nullptr;
+}
+
 Status connectArmedInputs(tracktion::Edit& edit)
 {
     if (edit.getTransport().isRecording()) {

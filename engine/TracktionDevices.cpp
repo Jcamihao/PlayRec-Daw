@@ -19,10 +19,13 @@ juce::StringArray audioDeviceNames(juce::AudioDeviceManager& audio, bool input)
 TracktionDevices::TracktionDevices(EngineContext& context) : context_(context)
 {
     context_.engine().getDeviceManager().addChangeListener(this);
+    // Reiniciar o dispositivo (buffer, taxa) recria as entradas sem aviso do DeviceManager do motor.
+    context_.engine().getDeviceManager().deviceManager.addChangeListener(this);
 }
 
 TracktionDevices::~TracktionDevices()
 {
+    context_.engine().getDeviceManager().deviceManager.removeChangeListener(this);
     context_.engine().getDeviceManager().removeChangeListener(this);
 }
 
@@ -112,12 +115,22 @@ Status TracktionDevices::reconnectArmedTracks()
     return context_.withEdit([](tracktion::Edit& edit) {
         const auto connected = connectArmedInputs(edit);
         edit.restartPlayback();
+        syncMonitors(edit);  // o dispositivo novo tem instâncias novas, sem o consumidor do monitor
         return connected;
     });
 }
 
-void TracktionDevices::changeListenerCallback(juce::ChangeBroadcaster*)
+void TracktionDevices::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
+    auto& manager = context_.engine().getDeviceManager();
+    if (source == &manager.deviceManager) {
+        manager.dispatchPendingUpdates();  // termina o reinício, que recria as instâncias de entrada
+        context_.withEdit([](tracktion::Edit& edit) {
+            syncMonitors(edit);
+            return success();
+        });
+        return;
+    }
     // Uma falha aqui reaparece no rec, que religa e informa o erro.
     reconnectArmedTracks();
 }
