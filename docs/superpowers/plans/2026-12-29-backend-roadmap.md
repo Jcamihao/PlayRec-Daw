@@ -42,8 +42,7 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 
 - Controles: tipo de voz para o afinador (na imagem, "média"; presume-se grave, média ou aguda), tom da música, escala ligada ao tom, andamento (controle deslizante, 90 BPM na imagem), ganho de entrada e volume de saída (começam em 0 dB).
 - Presets de um clique (um clique liga, outro desliga), somáveis: back vocal (soprano, contralto, tenor, baixo); harmonias (duas vozes acima); delay intenso com repetições longas; autotune natural (nota firme, voz natural), moderno (efeito marcado), robótico e trap (o mais pesado).
-- Coral: o dono quer um modo de coro. Referência que ele gosta e vai mandar o link: um plugin chamado algo como "I Am Choir" (nome não confirmado).
-- Referência confirmada em 2026-12-30: I AM CHOIR (amiaudio.io). Segundo a página, não é efeito ao vivo: recebe uma voz solo seca já gravada e gera um coral (gospel com 10 vozes, infantil com 11, gang vocals com 12), que se arrasta para a timeline; processa no computador. No DAW, o equivalente seria "Gerar coral" no clique direito de um clipe de voz, como o "Separar Stems", separado do harmonizer ao vivo.
+- Coral à parte (I AM CHOIR, amiaudio.io): o dono pediu em 2026-12-30 para esquecer por enquanto. O escopo do item 30 é o que está acima.
 
 Animações (pedido do dono, 2026-12-29): abrir e fechar o navegador, e recolher/expandir, criar e remover faixas na timeline.
 
