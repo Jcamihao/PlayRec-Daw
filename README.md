@@ -179,12 +179,13 @@ Cada faixa ou grupo tem uma cadeia de efeitos internos do motor (sem VST), antes
 | Comando | Efeito |
 |---|---|
 | `fx ls <faixa>` | Lista os efeitos da faixa (posição, id, tipo, nome, ligado/desligado) |
-| `fx add <faixa> eq\|eq3\|eq5\|geq10\|geq15\|geq31\|comp\|reverb\|delay` | Cria o efeito e mostra o id |
+| `fx add <faixa> eq\|eq3\|eq5\|geq10\|geq15\|geq31\|comp\|reverb\|delay\|ir\|drive` | Cria o efeito e mostra o id |
 | `fx rm <id>` | Remove o efeito (tem undo) |
 | `fx on\|off <id>` | Liga ou desliga (desligado = bypass, sem processar) |
 | `fx mv <id> <posição>` | Reordena entre os efeitos da faixa (0 = primeiro) |
 | `fx params <id>` | Lista chave, nome, valor, unidade e intervalo de cada parâmetro |
 | `fx set <id> <chave> <valor>` | Ajusta um parâmetro, na unidade de `fx params` |
+| `fx ir <id> [arquivo.wav]` | Sem arquivo: mostra o IR salvo e se está carregado (e o motivo, se não). Com arquivo: troca o IR (tem undo); arquivo inválido não muda nada |
 | `fx resp <id> <taxa> <hz...>` | Ganho em dB da curva de um EQ de bandas, nas frequências dadas |
 
 Tipos:
@@ -192,6 +193,8 @@ Tipos:
 - `eq3` e `eq5`: bandas `b1` a `b3` (ou `b5`).
 - `geq10`, `geq15`, `geq31`: gráfico de 10 oitavas ISO; 15 de dois em dois terços ISO de 31,5 Hz a 20 kHz; 31 terços de oitava de 20 Hz a 20 kHz.
 - `comp`, `reverb`, `delay`: parâmetros em `fx params`. Delay: tempo (`length`) de 1 a 2000 ms, sem automação.
+- `ir` (gabinete IR): `volume` (-24 a +12 dB), `low-cut` (20 a 1000 Hz), `high-cut` (2000 a 20000 Hz), `mix` (0 a 1). Cortes de 12 dB/oitava, só na saída do IR; no extremo (20 Hz e 20000 Hz) ficam desligados. O IR é um .wav mono ou estéreo de até 20 s, salvo no projeto. Sem IR, ou com IR ausente ou inválido, o som passa limpo e `fx ir` mostra o motivo. Sem IR de terceiros no repositório.
+- `drive` (overdrive ou distortion): `drive` (0 a 40 dB), `tone` (500 a 16000 Hz, passa-baixa depois da distorção), `level` (-30 a +6 dB) automatizáveis; `type` (0 overdrive, 1 distortion) com undo, sem automação. Oversampling 4x; a latência vai para o motor (compensação).
 
 Cada banda de `eq3`, `eq5` e dos gráficos tem:
 - `bN-freq` (20 a 20000 Hz), `bN-gain` (-12 a +12 dB), `bN-q` (0,1 a 18): automatizáveis.
@@ -215,7 +218,7 @@ python -m pip install torch torchaudio demucs==4.1.0 numpy einops beartype rotar
 
 GPU, downloads na primeira separação e licença dos pesos: docs/HANDOFF.md, seção Stems. Testes sem torch nem pesos: `python tests/stems/teste_separar_stems.py` e `python tests/console/teste_stems.py <daw_console> <pasta>`; MIDI: `python tests/console/teste_midi.py <daw_console> <pasta>`.
 
-Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
+Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos, incluindo `ir` e `drive`).
 
 ## Takes e comp
 

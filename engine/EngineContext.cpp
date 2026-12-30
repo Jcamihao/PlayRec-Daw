@@ -1,7 +1,9 @@
 #include "engine/EngineContext.h"
 
 #include "engine/BandEqPlugin.h"
+#include "engine/CabinetPlugin.h"
 #include "engine/DawReverbPlugin.h"
+#include "engine/DrivePlugin.h"
 #include "engine/PluginWindow.h"
 #include "engine/TracktionMonitor.h"
 
@@ -54,6 +56,8 @@ EngineContext::EngineContext()
     registerMonitorType(engine_.getPluginManager());
     registerBandEqTypes(engine_.getPluginManager());
     engine_.getPluginManager().createBuiltInType<DawReverbPlugin>();
+    engine_.getPluginManager().createBuiltInType<CabinetPlugin>();
+    engine_.getPluginManager().createBuiltInType<DrivePlugin>();
 }
 
 EngineContext::~EngineContext()

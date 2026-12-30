@@ -18,6 +18,9 @@ public:
     // index é a posição entre os efeitos internos da faixa (0 = primeiro).
     virtual Status move(Id effect, int index) = 0;
     virtual Status setEnabled(Id effect, bool enabled) = 0;  // desligado = bypass
+    // Só gabinete IR: troca o .wav (com undo) se o arquivo for válido; inválido não muda nada.
+    virtual Status setIr(Id effect, const std::string& path) = 0;
+    virtual Result<IrInfo> ir(Id effect) const = 0;
     virtual Result<std::vector<EffectInfo>> list(Id track) const = 0;
     virtual Result<std::vector<EffectParamInfo>> params(Id effect) const = 0;
     // value na unidade de EffectParamInfo::unit; fora do intervalo devolve erro.

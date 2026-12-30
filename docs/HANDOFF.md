@@ -207,6 +207,19 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 
 ## 6. Onde parou
 
+### Gabinete IR e overdrive (branch feat/cab-overdrive, 2026-12-30; só backend, fases 23 e 24)
+
+- Branch criada de origin/feat/integracao. Plano: docs/superpowers/plans/2026-12-30-gabinete-overdrive.md. O commit do plano saiu sem a linha Co-Authored-By (sem amend pelas regras).
+- Código: engine/CabinetPlugin (tipo dawCabinet, juce::dsp::Convolution, cortes com BandFilter, volume, mistura) e engine/DrivePlugin (tipo dawDrive, WaveShaper em juce::dsp::Oversampling 4x, tom, nível, tipo). Comandos: fx add ... ir|drive e fx ir <id> [arquivo]. Porta IEffects ganhou setIr e ir. O export chama syncCabinets antes do render; o plugin espera o IR ativo no render offline (até 10 s).
+- Revisado e medido em 2026-12-30 no Windows, com patch temporário que impede abrir dispositivo (conferido: `latency` e `rate` respondem "nenhuma placa de áudio aberta"), depois removido e recompilado. Só áudio e IRs gerados por script, render em 44,1 kHz, medição nas amostras exportadas: 74 checagens, 0 falhas; `fx_redo_test.py` 430 ciclos, 0 falhas. Scripts fora do repositório: `C:\Users\johnm\dev\daw-test\timbre\harness.py` e `audio_test.py` (exigem o build com o patch).
+- Corrigido na revisão: IR não ficava ativo fora do export (o `Convolution` só instalava ao processar, e o plugin não processava sem IR ativo); troca para IR de mesmo tamanho exportava o anterior; o distortion dobrava o sinal acima do teto (limitava a saída da cúbica, não a entrada); NaN ou infinito na entrada silenciava o efeito para sempre; cortes no extremo coloriam o IR (até 2 dB no pico); o drive deixava 2 amostras de latência sem compensar; o gabinete começava com os valores padrão e fazia rampa até os salvos (volume, mistura, cortes).
+- Medido: convolução igual à esperada (erro abaixo de 1e-6, mono e estéreo, IR de 19 s); cortes a 0,001 dB da curva; volume exato; IR de 48 e 96 kHz a no máximo 0,22 dB até 5 kHz; aliasing do drive entre -74 e -109 dBc (sem oversampling: -13 a -28); atraso residual do drive 0,3 amostra (filtro de tom a 16 kHz); carregar IR estéreo de 20 s leva 0,24 s na thread de controle.
+- NÃO verificado: som real e placa; reprodução ao vivo (troca de IR ou de tipo tocando pode estalar, não há crossfade); render em 48 ou 96 kHz (sem placa o motor usa 44,1 kHz); app gráfico. Observado fora deste escopo: o export sem efeito já sai 2 amostras depois do clipe de entrada (4410 sai em 4412), causa não investigada.
+- Cada IR carregado cria uma thread (fila do `Convolution` do JUCE); não compartilhar a fila, ela aceita um só produtor.
+- Para o dono ouvir: `C:\Users\johnm\dev\myDAW-timbre\build\Release\daw_console.exe` (sem patch, ASIO ligado).
+
+### Anterior (integração)
+
 O estado geral está em "Ponto de retomada imediato". Abaixo, os detalhes por área, todos presentes em `feat/integracao`.
 
 ### Baixa latência: driver, buffer e ASIO
