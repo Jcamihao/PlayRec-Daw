@@ -99,11 +99,12 @@ Result<tracktion::AutomatableParameter*> resolve(tracktion::Edit& edit, Id track
 }
 
 // O Tracktion grava o valor automatizado no próprio fader enquanto a curva toca. Por isso o valor
-// do fader é guardado na faixa quando a primeira curva é criada, e volta quando a última some.
+// do fader é guardado na faixa quando a primeira curva é criada, e volta quando a última some
+// (aqui ao apagar o último ponto; no undo/redo, em undoOrRedo).
 // Parâmetro de plugin não tem fader: fica no último valor da curva.
 juce::Identifier baseProperty(const AutomationTarget& target)
 {
-    return target.kind == Kind::pan ? juce::Identifier{"dawAutoBasePan"} : juce::Identifier{"dawAutoBaseVolume"};
+    return target.kind == Kind::pan ? autoBasePanProperty : autoBaseVolumeProperty;
 }
 
 void rememberBase(tracktion::Edit& edit, tracktion::Track& track, const AutomationTarget& target)
@@ -239,6 +240,8 @@ Result<int> TracktionAutomation::add(Id track, const AutomationTarget& target, A
         if (owner->getCurve().getNumPoints() == 0) {
             rememberBase(edit, *findAnyTrack(edit, track), target);
         }
+        // O Tracktion guarda os pontos em segundos e, sem isto, o andamento não os move com os clipes.
+        owner->automatableEditElement.remapOnTempoChange = true;
         const auto raw = owner->valueRange.convertFrom0to1(static_cast<float>(point.value));
         const auto index = owner->getCurve().addPoint(time, raw, 0.0f);  // curva 0 = reta
         owner->curveHasChanged();

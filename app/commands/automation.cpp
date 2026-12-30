@@ -13,8 +13,8 @@ namespace {
 const std::string lsUsage = "auto ls <faixa>";
 const std::string selUsage = "auto sel <faixa> off|<número de auto ls>";
 const std::string ptsUsage = "auto pts <faixa>";
-const std::string addUsage = "auto add <faixa> <compasso> <0..1>";
-const std::string mvUsage = "auto mv <faixa> <ponto> <compasso> <0..1>";
+const std::string addUsage = "auto add <faixa> <tempo> <0..1>";
+const std::string mvUsage = "auto mv <faixa> <ponto> <tempo> <0..1>";
 const std::string rmUsage = "auto rm <faixa> <ponto>";
 
 std::string number(double value)
@@ -105,7 +105,7 @@ Status pts(IAutomation& automation, const Arguments& args)
     }
     for (std::size_t i = 0; i < points.value().size(); ++i) {
         const auto& point = points.value()[i];
-        std::cout << i << " compasso " << number(point.at.value) << " valor " << number(point.value) << '\n';
+        std::cout << i << " tempo " << number(point.at.value) << " valor " << number(point.value) << '\n';
     }
     return Status{std::monostate{}};
 }

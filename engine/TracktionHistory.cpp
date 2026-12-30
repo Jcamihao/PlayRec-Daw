@@ -15,8 +15,7 @@ Status TracktionHistory::undo()
             return Error{"nada para desfazer"};
         }
         context_.markChanged();
-        edit.undo();
-        refreshMixerParameters(edit);
+        undoOrRedo(edit, false);
         return success();
     });
 }
@@ -32,8 +31,7 @@ Status TracktionHistory::redo()
             return Error{"nada para refazer"};
         }
         context_.markChanged();
-        edit.redo();
-        refreshMixerParameters(edit);
+        undoOrRedo(edit, true);
         return success();
     });
 }

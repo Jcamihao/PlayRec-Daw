@@ -124,12 +124,12 @@ Cada faixa ou grupo pode ter uma linha de automação de um alvo: volume, pan ou
 |---|---|
 | `auto ls <id>` | Lista os alvos da faixa (número, nome); `*` marca o selecionado |
 | `auto sel <id> off\|<número>` | Escolhe o alvo da linha (`off` esconde a linha) |
-| `auto pts <id>` | Lista os pontos do alvo selecionado (índice, compasso, valor) |
-| `auto add <id> <compasso> <0..1>` | Cria um ponto; devolve o índice |
-| `auto mv <id> <ponto> <compasso> <0..1>` | Move um ponto; devolve o novo índice (a ordem muda com o tempo) |
+| `auto pts <id>` | Lista os pontos do alvo selecionado (índice, posição em tempos, valor) |
+| `auto add <id> <tempo> <0..1>` | Cria um ponto; devolve o índice |
+| `auto mv <id> <ponto> <tempo> <0..1>` | Move um ponto (não passa dos vizinhos); devolve o índice |
 | `auto rm <id> <ponto>` | Apaga um ponto |
 
-Os pontos são ligados por trechos retos. Cada alteração é um passo de desfazer. O alvo fica salvo no projeto.
+As posições são em tempos e acompanham mudanças de andamento. Os pontos são ligados por trechos retos. Cada alteração é um passo de desfazer. O alvo fica salvo no projeto.
 
 ## Takes e comp
 

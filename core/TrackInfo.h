@@ -22,6 +22,6 @@ struct TrackInfo {
     std::optional<Id> group;      // grupo do nível de cima; nullopt no topo
     std::optional<Colour> colour;  // cor própria; nullopt = padrão
     std::optional<std::string> input;  // entrada desta faixa; nullopt = padrão
-    MonitorMode monitor;               // monitor de entrada: padrão off
+    MonitorMode monitor = MonitorMode::off;  // monitor de entrada
 };
 }  // namespace daw

@@ -15,6 +15,9 @@ inline const juce::Identifier kindProperty{"dawKind"};
 inline const juce::Identifier armedProperty{"dawArmed"};
 inline const juce::Identifier inputProperty{"dawInput"};
 inline const juce::Identifier monitorProperty{"dawMonitor"};
+// Valor do fader e do pan antes da automação (ver TracktionAutomation).
+inline const juce::Identifier autoBaseVolumeProperty{"dawAutoBaseVolume"};
+inline const juce::Identifier autoBasePanProperty{"dawAutoBasePan"};
 inline const juce::String midiKind{"midi"};
 
 inline TrackKind kindOf(const tracktion::Track& track)
