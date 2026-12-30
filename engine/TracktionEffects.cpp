@@ -2,6 +2,7 @@
 
 #include "engine/BandEqPlugin.h"
 #include "engine/CabinetPlugin.h"
+#include "engine/DawCompressorPlugin.h"
 #include "engine/DrivePlugin.h"
 #include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
@@ -250,14 +251,17 @@ Result<std::vector<EffectParamInfo>> TracktionEffects::params(Id id) const
     });
 }
 
-Status TracktionEffects::setParam(Id id, const std::string& key, double value)
+Status TracktionEffects::setParam(Id id, const std::string& key, double value, bool continuing)
 {
-    return withEffect(context_, id, [this, &key, value](tracktion::Edit& edit, tracktion::Plugin& plugin) -> Status {
+    return withEffect(context_, id, [this, &key, value, continuing](tracktion::Edit& edit, tracktion::Plugin& plugin) -> Status {
+        const auto change = [this, continuing](tracktion::Edit& e) {
+            continuing ? context_.markChanged() : context_.beginChange(e);
+        };
         if (auto* delay = dynamic_cast<tracktion::DelayPlugin*>(&plugin); delay != nullptr && key == "length") {
             if (!(value >= minDelayMs && value <= maxDelayMs)) {
                 return Error{"tempo fora do intervalo (1 a 2000 ms)"};
             }
-            context_.beginChange(edit);
+            change(edit);
             delay->lengthMs = static_cast<int>(std::lround(value));
             return success();
         }
@@ -270,7 +274,7 @@ Status TracktionEffects::setParam(Id id, const std::string& key, double value)
             if (!(value >= low && value <= high)) {
                 return Error{"valor fora do intervalo (veja fx params)"};
             }
-            context_.beginChange(edit);
+            change(edit);
             param->setParameter(static_cast<float>(value), juce::sendNotification);
             return success();
         }
@@ -278,7 +282,7 @@ Status TracktionEffects::setParam(Id id, const std::string& key, double value)
             if (!(value == 0 || value == 1)) {
                 return Error{"tipo fora de 0 e 1 (0 overdrive, 1 distortion)"};
             }
-            context_.beginChange(edit);
+            change(edit);
             drive->setType(static_cast<int>(value));
             return success();
         }
@@ -286,11 +290,23 @@ Status TracktionEffects::setParam(Id id, const std::string& key, double value)
             if (const auto checked = band->checkSetting(key, value); !checked.ok()) {
                 return checked;
             }
-            context_.beginChange(edit);
+            change(edit);
             band->writeSetting(key, value);
             return success();
         }
         return Error{"parâmetro não encontrado (veja fx params)"};
+    });
+}
+
+Result<EffectMeter> TracktionEffects::meter(Id id) const
+{
+    return context_.withEdit([id](tracktion::Edit& edit) -> Result<EffectMeter> {
+        const auto ref = findEffect(edit, id);
+        const auto* comp = dynamic_cast<const DawCompressorPlugin*>(ref.plugin);
+        if (comp == nullptr) {
+            return Error{"o efeito não tem medidor"};
+        }
+        return comp->meter();
     });
 }
 

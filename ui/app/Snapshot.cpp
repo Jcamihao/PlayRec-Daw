@@ -139,6 +139,11 @@ std::vector<Shot> shotList()
     }
     shots.push_back({"espaco", 1024, 600, Preview::none, "larg-cab-480-1024x600", -1, 0, 0, 480, true});
     shots.push_back({"espaco", 1024, 600, Preview::none, "larg-cab-310-1024x600", -1, 0, 0, 310, true});
+    // efeitos: cadeia com o compressor e a janela dele (1920x1080 e 1280x720)
+    shots.push_back({"espaco", 1920, 1080, Preview::fxChain, "fx-cadeia"});
+    shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, "fx-compressor"});
+    shots.push_back({"espaco", 1280, 720, Preview::fxWindow, "fx-compressor-1280x720"});
+    shots.push_back({"royal", 1920, 1080, Preview::fxWindow, "fx-compressor-royal"});
     // Faixas: 1, 7 e 20, em 1024x600, 1920x1080 e 3840x2160 (no fim: o exemplo volta depois de cada cena)
     const std::vector<std::pair<int, int>> trackSizes{{1024, 600}, {1920, 1080}, {3840, 2160}};
     for (const int count : {1, 7, 20}) {
@@ -412,6 +417,19 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
             }
         }
         return;
+    }
+    if (preview == Preview::fxChain || preview == Preview::fxWindow) {
+        if (const auto tracks = backend.tracks().list(); tracks.ok() && !tracks.value().empty()) {
+            const auto first = tracks.value().front().id;
+            if (const auto effects = backend.effects().list(first); effects.ok() && effects.value().empty()) {
+                if (const auto added = backend.effects().add(first, EffectKind::compressor); added.ok()) {
+                    backend.effects().setParam(added.value(), "threshold", 0.126, true);  // -18 dB
+                    backend.effects().setParam(added.value(), "ratio", 0.25, true);
+                    backend.effects().setParam(added.value(), "attack", 10.0, true);
+                    backend.effects().setParam(added.value(), "release", 120.0, true);
+                }
+            }
+        }
     }
     if (preview == Preview::zoomOutLong) {
         if (const auto clips = backend.clips().list(); clips.ok() && !clips.value().empty()) {

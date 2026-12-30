@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/chain/ChainView.h"
 #include "ui/mixer/MixerView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -27,6 +28,7 @@ public:
     bool isOpen() const { return open_; }
     void setTabLit(bool lit) { tabLit_ = lit; repaint(); }
     void setTall(bool tall);
+    void showPlugins(bool plugins);  // aba Plugins (cadeia de efeitos) no lugar do mixer
     int preferredHeight() const { return open_ ? kTabsHeight + kMixerHeight : kTabsHeight; }
 
     std::function<void()> onToggle;
@@ -36,6 +38,8 @@ public:
     std::function<void()> onDevices;
     std::function<void(const daw::Status&)> onStatus;
 
+    std::function<void(Id effect)> onOpenEffect;
+
     void paint(juce::Graphics& g) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -44,6 +48,10 @@ private:
     Backend& backend_;
     TimelineView& timeline_;
     MixerView mixer_;
+    ChainView chain_;
+    bool plugins_ = false;
+    bool tall_ = false;
+    juce::Rectangle<float> pluginsTab_;
     bool open_ = true;
     bool tabLit_ = true;
     bool hasInput_ = false;

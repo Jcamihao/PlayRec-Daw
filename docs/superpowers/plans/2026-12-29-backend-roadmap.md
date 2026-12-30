@@ -6,7 +6,7 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 |---|---|---|---|
 | 1 | Cores de faixa e clipe; grupos de faixas | Motor: FolderTrack | feita (2026-12-29) |
 | 2 | Takes e comping | Motor: takes próprios (CompManager não usado) | feita (2026-12-29) |
-| 3 | Efeitos básicos: EQ, compressor, reverb, delay | Motor: efeitos internos | pendente |
+| 3 | Efeitos básicos: EQ, compressor, reverb, delay | Motor: efeitos internos | motor feito; tela só do compressor (contratos das demais em `.superpowers/sdd/telas-efeitos/`) |
 | 4 | Sampler e drum rack | Motor: sampler interno | feita (2026-12-30, sem console Windows) |
 | 5 | Ferramentas MIDI: quantizar, transpor, humanizar | | feita (2026-12-30, sem console Windows) |
 | 6 | Capture MIDI | Motor: gravação retroativa | pulada: Tracktion desta versão não tem CaptureManager; falta gravar MIDI ao vivo |

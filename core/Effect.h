@@ -84,6 +84,22 @@ struct EffectInfo {
     bool enabled = true;
 };
 
+// Último bloco medido de um efeito (só o compressor mede). blocks muda a cada bloco processado:
+// parado = sem sinal. Picos e redução em dB.
+struct EffectMeter {
+    double inDb = -100.0;
+    double outDb = -100.0;
+    double reductionDb = 0.0;
+    unsigned blocks = 0;
+};
+
+// Redução de ganho em dB: o que o compressor tirou, sem contar o ganho de saída. Nunca negativa.
+inline double gainReductionDb(double inDb, double outDb, double makeupDb)
+{
+    const double reduction = inDb + makeupDb - outDb;
+    return inDb > -100.0 && reduction > 0.0 ? reduction : 0.0;
+}
+
 // key é o nome usado no console (paramID com espaço trocado por hífen, ex.: "mid-freq-1").
 // min e max são o intervalo aceito, em unit; value já está em unit.
 struct EffectParamInfo {

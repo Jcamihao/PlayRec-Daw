@@ -1,0 +1,163 @@
+#pragma once
+
+#include "core/Effect.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <vector>
+
+// Lógica das telas de efeito, sem JUCE (testada em tests/fx_model_test.cpp).
+// Um efeito novo entra quase só como mais um FxSpec em fxSpecs().
+namespace daw::ui::fx {
+enum class Unit { db, ratio, ms, hz, percent };
+// Como o valor mostrado vira o valor de IEffects.
+enum class Map { identity, dbToAmp, inverse };
+// Desenho grande da peça e da janela.
+enum class Graph { none, compressor };
+
+struct Control {
+    const char* key;    // chave em IEffects::params
+    const char* label;  // nome no botão giratório
+    Unit unit;
+    double min, max, def, preset;  // na unidade mostrada
+    bool log = false;              // escala logarítmica (min > 0)
+    bool bipolar = false;          // o arco nasce no zero
+    Map map = Map::identity;
+    const char* shortLabel = nullptr;  // nome na peça da cadeia, se o label não couber
+};
+
+struct Spec {
+    EffectKind kind;
+    const char* title;
+    const char* presetName;
+    Graph graph;
+    std::vector<Control> controls;  // ordem da janela
+    std::vector<int> cardOrder;     // ordem na peça da cadeia (índices de controls)
+    bool meter = false;             // última célula da peça: redução de ganho
+};
+
+inline const std::vector<Spec>& fxSpecs()
+{
+    static const std::vector<Spec> specs{
+        {EffectKind::compressor, "Compressor", "Firme", Graph::compressor,
+         {{"threshold", "Limiar", Unit::db, -40.0, 0.0, -18.0, -22.0, false, false, Map::dbToAmp},
+          {"ratio", "Razão", Unit::ratio, 1.0 / 0.95, 20.0, 4.0, 3.0, true, false, Map::inverse},
+          {"attack", "Ataque", Unit::ms, 0.3, 200.0, 10.0, 4.0, true},
+          {"release", "Soltura", Unit::ms, 10.0, 300.0, 120.0, 90.0, true},
+          {"output-gain", "Ganho de saída", Unit::db, -10.0, 24.0, 0.0, 4.0, false, true, Map::identity, "Ganho"}},
+         {0, 1, 4, 2, 3},
+         true},
+    };
+    return specs;
+}
+
+inline const Spec* specOf(EffectKind kind)
+{
+    for (const auto& spec : fxSpecs()) {
+        if (spec.kind == kind) {
+            return &spec;
+        }
+    }
+    return nullptr;
+}
+
+inline double toEngine(Map map, double shown)
+{
+    switch (map) {
+        case Map::dbToAmp: return std::pow(10.0, shown / 20.0);
+        case Map::inverse: return 1.0 / shown;
+        case Map::identity: break;
+    }
+    return shown;
+}
+
+inline double fromEngine(Map map, double value)
+{
+    switch (map) {
+        case Map::dbToAmp: return 20.0 * std::log10(std::max(value, 1e-6));
+        case Map::inverse: return 1.0 / std::max(value, 1e-6);
+        case Map::identity: break;
+    }
+    return value;
+}
+
+// Posição do botão (0 a 1) e o caminho de volta.
+inline double toNorm(const Control& c, double shown)
+{
+    const double v = std::clamp(shown, c.min, c.max);
+    return c.log ? std::log(v / c.min) / std::log(c.max / c.min) : (v - c.min) / (c.max - c.min);
+}
+
+inline double fromNorm(const Control& c, double norm)
+{
+    const double x = std::clamp(norm, 0.0, 1.0);
+    return c.log ? c.min * std::pow(c.max / c.min, x) : c.min + (c.max - c.min) * x;
+}
+
+// Vírgula decimal e "−" (U+2212), em UTF-8.
+inline std::string decimal(double value, int places)
+{
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.*f", places, std::fabs(value));
+    std::string text = buffer;
+    std::replace(text.begin(), text.end(), '.', ',');
+    const bool zero = text.find_first_not_of("0,") == std::string::npos;
+    return (value < 0.0 && !zero ? std::string{"\xe2\x88\x92"} : std::string{}) + text;
+}
+
+// sign: põe "+" nos positivos (controles bipolares).
+inline std::string format(Unit unit, double v, bool sign = false)
+{
+    switch (unit) {
+        case Unit::db: return (sign && v >= 0.05 ? "+" : "") + decimal(v, 1) + " dB";
+        case Unit::ratio: return decimal(v, 1) + ":1";
+        case Unit::ms: return v >= 999.5 ? decimal(v / 1000.0, 2) + " s" : decimal(v, v < 9.95 ? 1 : 0) + " ms";
+        case Unit::hz:
+            if (v >= 9950.0) {
+                return decimal(v / 1000.0, 0) + " kHz";
+            }
+            return v >= 999.5 ? decimal(v / 1000.0, 1) + " kHz" : decimal(v, 0) + " Hz";
+        case Unit::percent: return decimal(v, 0) + "%";
+    }
+    return {};
+}
+
+// Texto digitado: vírgula ou ponto, sinal "−" ou "-", unidade opcional ("k" e "s" multiplicam por 1000).
+inline std::optional<double> parse(Unit unit, std::string text)
+{
+    const std::string minus = "\xe2\x88\x92";
+    if (const auto at = text.find(minus); at != std::string::npos) {
+        text.replace(at, minus.size(), "-");
+    }
+    std::replace(text.begin(), text.end(), ',', '.');
+    char* end = nullptr;
+    double value = std::strtod(text.c_str(), &end);
+    if (end == text.c_str() || !std::isfinite(value)) {
+        return std::nullopt;
+    }
+    while (*end == ' ') {
+        ++end;
+    }
+    if ((unit == Unit::hz && (*end == 'k' || *end == 'K')) || (unit == Unit::ms && *end == 's')) {
+        value *= 1000.0;
+    }
+    return value;
+}
+
+// Curva do compressor do motor: joelho duro e razão aplicada na amplitude (ver CompressorPlugin).
+// slope = 1/razão; devolve a saída em dB para uma entrada em dB, sem o ganho de saída.
+inline double compressorOutDb(double inDb, double thresholdDb, double ratio)
+{
+    if (inDb <= thresholdDb) {
+        return inDb;
+    }
+    const double in = std::pow(10.0, inDb / 20.0);
+    const double threshold = std::pow(10.0, thresholdDb / 20.0);
+    return 20.0 * std::log10(threshold + (in - threshold) / ratio);
+}
+}  // namespace daw::ui::fx

@@ -1,0 +1,65 @@
+#include "ui/fx/FxModel.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace {
+int failures = 0;
+
+void check(bool condition, const char* what)
+{
+    if (!condition) {
+        std::cerr << "FALHOU: " << what << '\n';
+        ++failures;
+    }
+}
+
+bool near(double a, double b) { return std::fabs(a - b) < 1e-6; }
+}  // namespace
+
+int main()
+{
+    using namespace daw::ui::fx;
+
+    for (const auto& spec : fxSpecs()) {
+        check(spec.cardOrder.size() == spec.controls.size(), "peça mostra todos os controles");
+        for (const auto& c : spec.controls) {
+            check(c.def >= c.min && c.def <= c.max, "padrão dentro da faixa");
+            check(c.preset >= c.min && c.preset <= c.max, "preset dentro da faixa");
+            check(near(fromNorm(c, toNorm(c, c.def)), c.def), "posição do botão ida e volta");
+            check(near(fromNorm(c, 0.0), c.min) && near(fromNorm(c, 1.0), c.max), "extremos do botão");
+            check(near(fromEngine(c.map, toEngine(c.map, c.def)), c.def), "conversão com o motor ida e volta");
+        }
+    }
+    check(near(toEngine(Map::dbToAmp, -40.0), 0.01), "limiar mínimo do motor");
+    check(near(toEngine(Map::inverse, 4.0), 0.25), "razão vira inclinação");
+
+    check(format(Unit::db, -18.0) == "\xe2\x88\x92" "18,0 dB", "dB negativo");
+    check(format(Unit::db, 4.0, true) == "+4,0 dB", "dB com sinal");
+    check(format(Unit::db, -0.01, true) == "0,0 dB", "zero sem sinal");
+    check(format(Unit::ratio, 4.0) == "4,0:1", "razão");
+    check(format(Unit::ms, 4.0) == "4,0 ms" && format(Unit::ms, 120.0) == "120 ms", "ms");
+    check(format(Unit::ms, 1000.0) == "1,00 s", "segundos");
+    check(format(Unit::hz, 85.0) == "85 Hz" && format(Unit::hz, 6800.0) == "6,8 kHz", "Hz");
+    check(format(Unit::percent, 85.0) == "85%", "porcento");
+
+    check(parse(Unit::db, "\xe2\x88\x92" "12,5 dB") == -12.5, "digitar com vírgula");
+    check(parse(Unit::hz, "6,8 k") == 6800.0, "digitar kHz");
+    check(parse(Unit::ms, "1,5 s") == 1500.0, "digitar segundos");
+    check(!parse(Unit::db, "abc").has_value(), "texto inválido");
+
+    check(near(compressorOutDb(-30.0, -18.0, 4.0), -30.0), "abaixo do limiar não muda");
+    check(compressorOutDb(0.0, -18.0, 4.0) < -6.0, "acima do limiar reduz");
+    check(near(compressorOutDb(0.0, -18.0, 1.0), 0.0), "razão 1 não reduz");
+
+    check(near(daw::gainReductionDb(-12.0, -14.7, 4.0), 6.7), "redução desconta o ganho");
+    check(daw::gainReductionDb(-12.0, -8.0, 4.0) == 0.0, "redução nunca negativa");
+    check(daw::gainReductionDb(-100.0, -100.0, 4.0) == 0.0, "silêncio sem redução");
+
+    if (failures == 0) {
+        std::cout << "fx_model_test OK\n";
+    }
+    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}

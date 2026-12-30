@@ -2,6 +2,7 @@
 
 #include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
+#include "ui/fx/FxView.h"
 #include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
 #include "ui/shell/Navigator.h"
@@ -23,7 +24,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -44,6 +45,8 @@ public:
     void setTimelineHeaderWidth(int width);  // só para o snapshot: não grava
     void togglePanel();                  // painel inferior (mixer) aberto ou recolhido
     void setMixerFull(bool full);        // mixer em tela cheia (aba Mixer)
+    void openEffect(Id effect);          // janela flutuante de um efeito nativo
+    void closeEffect();
 
     std::function<void()> onQuitAllowed;
 
@@ -99,6 +102,7 @@ private:
     Banner errorBanner_{Banner::Kind::alert};
     MenuList projectMenu_;
     ThemePicker themePicker_;
+    std::unique_ptr<FxView> effectWindow_;
     Scrim scrim_;
     std::unique_ptr<juce::Component> modal_;
     std::vector<std::unique_ptr<juce::Component>> retired_;  // destruídos no próximo tique (não dentro do próprio clique)

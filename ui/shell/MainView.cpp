@@ -4,6 +4,7 @@
 
 #include "core/Bpm.h"
 #include "engine/Backend.h"
+#include "ui/chain/ChainView.h"
 #include "core/ports/ITracks.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
@@ -104,6 +105,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     panel_.onFull = [this] { setMixerFull(!mixerFull_); };
     panel_.onChanged = [this] { refresh(); };
     panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
+    panel_.onOpenEffect = [this](Id effect) { openEffect(effect); };
     bar_.onAction = [this](TransportBar::Action action) { handleAction(action); };
     bar_.onTempo = [this](double value) {
         if (const auto bpm = Bpm::from(value)) {
@@ -241,6 +243,48 @@ void MainView::refresh()
     if (showStatus != statusBanner_.isVisible()) {
         statusBanner_.setVisible(showStatus);
         resized();
+    }
+}
+
+void MainView::openEffect(Id effect)
+{
+    const auto tracks = backend_.tracks().list();
+    if (!tracks.ok()) {
+        return;
+    }
+    for (const auto& track : tracks.value()) {
+        const auto effects = backend_.effects().list(track.id);
+        if (!effects.ok()) {
+            continue;
+        }
+        for (const auto& info : effects.value()) {
+            const auto* spec = fx::specOf(info.kind);
+            if (info.id != effect || spec == nullptr) {
+                continue;
+            }
+            closeEffect();
+            effectWindow_ = std::make_unique<FxView>(backend_, effect, *spec, true);
+            const auto tag = trackTagOf(backend_, track.id);
+            effectWindow_->setTrack((tag.number > 0 ? juce::String{tag.number} + " " : juce::String{}) + tag.name, tag.fill,
+                                    tag.ink);
+            effectWindow_->onStatus = [this](const daw::Status& status) { reportStatus(status); };
+            effectWindow_->onChanged = [this] { refresh(); };
+            effectWindow_->onClose = [this] { closeEffect(); };
+            addAndMakeVisible(*effectWindow_);
+            effectWindow_->setCentrePosition(getLocalBounds().getCentre());
+            effectWindow_->refresh();
+            effectWindow_->grabKeyboardFocus();
+            return;
+        }
+    }
+}
+
+void MainView::closeEffect()
+{
+    if (effectWindow_ != nullptr) {
+        effectWindow_->setVisible(false);
+        effectWindow_->onClose = nullptr;
+        retired_.push_back(std::move(effectWindow_));  // pode estar chamando: morre no próximo tique
     }
 }
 
@@ -784,6 +828,16 @@ void MainView::applyPreview(Preview preview)
         case Preview::autoWH: central_.timeline().applyScene(TimelineView::Scene::autoWH); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
         case Preview::panelClosed: panelOpen_ = false; break;
+        case Preview::fxChain: panel_.showPlugins(true); break;
+        case Preview::fxWindow:
+            panel_.showPlugins(true);
+            if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {
+                if (const auto effects = backend_.effects().list(tracks.value().front().id);
+                    effects.ok() && !effects.value().empty()) {
+                    openEffect(effects.value().front().id);
+                }
+            }
+            break;
         case Preview::mixerFull: setMixerFull(true); break;
         case Preview::mixerSolo: break;      // o solo é posto pelo snapshot (prepareScene)
         case Preview::mixerFullSolo:

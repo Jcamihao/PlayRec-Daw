@@ -1,0 +1,452 @@
+#include "ui/fx/FxView.h"
+
+#include "engine/Backend.h"
+#include "ui/theme/Fonts.h"
+#include "ui/theme/ThemeStore.h"
+#include "ui/timeline/TimelineDraw.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace daw::ui {
+namespace {
+constexpr int kWindowWidth = 720;
+constexpr int kWindowHeight = 496;
+constexpr int kWindowNoGraph = 292;
+constexpr float kCardHeader = 27.0f;
+constexpr float kWindowHeader = 31.0f;
+constexpr int kCellW = 72;
+constexpr int kCellH = 96;
+constexpr int kCardGraphW = 236;
+
+juce::String utf8(const char* text) { return juce::String::fromUTF8(text); }
+}  // namespace
+
+FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
+    : backend_(backend), effect_(effect), spec_(spec), window_(window)
+{
+    setWantsKeyboardFocus(true);
+    for (std::size_t i = 0; i < spec.controls.size(); ++i) {
+        auto knob = std::make_unique<FxKnob>(spec.controls[i], window);
+        knob->onSet = [this, i](double shown, bool continuing) { set(static_cast<int>(i), shown, continuing); };
+        knob->onGestureEnd = [this] { changed(); };
+        addAndMakeVisible(*knob);
+        knobs_.push_back(std::move(knob));
+    }
+    setSize(preferredWidth(), preferredHeight());
+    refresh();
+    startTimerHz(30);
+}
+
+int FxView::preferredWidth() const
+{
+    if (window_) {
+        return kWindowWidth;
+    }
+    const int cells = static_cast<int>(spec_.controls.size()) + (spec_.meter ? 1 : 0);
+    const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
+    return 3 + graph + (cells + 1) / 2 * (kCellW + 3);
+}
+
+int FxView::preferredHeight() const
+{
+    if (!window_) {
+        return kCardHeight;
+    }
+    return spec_.graph == fx::Graph::none ? kWindowNoGraph : kWindowHeight;
+}
+
+void FxView::setTrack(const juce::String& label, juce::Colour fill, juce::Colour ink)
+{
+    trackLabel_ = label;
+    trackFill_ = fill;
+    trackInk_ = ink;
+    repaint();
+}
+
+double FxView::valueOf(const char* key) const
+{
+    for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        if (std::strcmp(spec_.controls[i].key, key) == 0) {
+            return knobs_[i]->value();
+        }
+    }
+    return 0.0;
+}
+
+bool FxView::refresh()
+{
+    const auto params = backend_.effects().params(effect_);
+    if (!params.ok()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        for (const auto& info : params.value()) {
+            if (info.key == spec_.controls[i].key) {
+                knobs_[i]->setValue(fx::fromEngine(spec_.controls[i].map, info.value));
+            }
+        }
+    }
+    repaint();
+    return true;
+}
+
+void FxView::timerCallback()
+{
+    if (!isShowing()) {
+        return;
+    }
+    // ligado/desligado pode vir do undo ou do console
+    bool found = false;
+    if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            if (const auto effects = backend_.effects().list(track.id); effects.ok()) {
+                for (const auto& info : effects.value()) {
+                    if (info.id == effect_) {
+                        found = true;
+                        on_ = info.enabled;
+                    }
+                }
+            }
+        }
+    }
+    if (!found || !refresh()) {
+        if (onClose) {
+            onClose();
+        }
+        return;
+    }
+    for (auto& knob : knobs_) {
+        knob->setOn(on_);
+    }
+    if (const auto meter = backend_.effects().meter(effect_); meter.ok()) {
+        // blocos parados = transporte parado: os medidores caem
+        const bool live = meter.value().blocks != meter_.blocks;
+        meter_ = meter.value();
+        if (!live) {
+            meter_.inDb = meter_.outDb = -100.0;
+            meter_.reductionDb = 0.0;
+        }
+        history_.push(static_cast<float>(meter_.inDb), static_cast<float>(meter_.outDb));
+    }
+}
+
+void FxView::set(int index, double shown, bool continuing)
+{
+    const auto& control = spec_.controls[static_cast<std::size_t>(index)];
+    const auto params = backend_.effects().params(effect_);
+    if (!params.ok()) {
+        return;
+    }
+    for (const auto& info : params.value()) {
+        if (info.key == control.key) {
+            const double value = std::clamp(fx::toEngine(control.map, shown), info.min, info.max);
+            const auto status = backend_.effects().setParam(effect_, control.key, value, continuing);
+            if (!status.ok() && onStatus) {
+                onStatus(status);
+            }
+        }
+    }
+    repaint();
+}
+
+void FxView::apply(bool preset)
+{
+    preset_ = preset;
+    for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        const auto& control = spec_.controls[i];
+        const double shown = preset ? control.preset : control.def;
+        knobs_[i]->setValue(shown);
+        set(static_cast<int>(i), shown, i > 0);
+    }
+    changed();
+}
+
+bool FxView::matches(bool preset) const
+{
+    for (std::size_t i = 0; i < spec_.controls.size(); ++i) {
+        const auto& control = spec_.controls[i];
+        if (std::abs(fx::toNorm(control, knobs_[i]->value()) - fx::toNorm(control, preset ? control.preset : control.def)) >
+            0.004) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void FxView::changed()
+{
+    if (onChanged) {
+        onChanged();
+    }
+}
+
+void FxView::toggle()
+{
+    const auto status = backend_.effects().setEnabled(effect_, !on_);
+    if (status.ok()) {
+        on_ = !on_;
+        for (auto& knob : knobs_) {
+            knob->setOn(on_);
+        }
+        repaint();
+        changed();
+    } else if (onStatus) {
+        onStatus(status);
+    }
+}
+
+void FxView::remove()
+{
+    const auto status = backend_.effects().remove(effect_);
+    if (onStatus) {
+        onStatus(status);
+    }
+    changed();
+}
+
+void FxView::showPresets()
+{
+    juce::PopupMenu menu;
+    menu.addItem(1, utf8("Padr\xc3\xa3o"));
+    menu.addItem(2, utf8(spec_.presetName));
+    menu.showMenuAsync({}, [safe = juce::Component::SafePointer<FxView>(this)](int id) {
+        if (safe != nullptr && id > 0) {
+            safe->apply(id == 2);
+        }
+    });
+}
+
+void FxView::showMenu()
+{
+    juce::PopupMenu menu;
+    menu.addItem(1, utf8("Voltar ao padr\xc3\xa3o"));
+    if (!window_) {
+        menu.addItem(2, "Mover para a esquerda");
+        menu.addItem(3, "Mover para a direita");
+    }
+    menu.addItem(4, "Remover efeito");
+    menu.showMenuAsync({}, [safe = juce::Component::SafePointer<FxView>(this)](int id) {
+        if (safe == nullptr) {
+            return;
+        }
+        if (id == 1) {
+            safe->apply(false);
+        } else if ((id == 2 || id == 3) && safe->onShift) {
+            safe->onShift(id == 2 ? -1 : 1);
+        } else if (id == 4) {
+            safe->remove();
+        }
+    });
+}
+
+FxView::Areas FxView::areas() const
+{
+    const auto w = static_cast<float>(getWidth());
+    Areas a;
+    if (window_) {
+        a.header = {0.0f, 0.0f, w, kWindowHeader};
+        a.close = {w - 30.0f, 4.0f, 24.0f, 24.0f};
+        a.power = {9.0f, 37.0f, 98.0f, 24.0f};
+        a.previous = {125.0f, 37.0f, 26.0f, 24.0f};
+        a.preset = {157.0f, 37.0f, 208.0f, 24.0f};
+        a.next = {371.0f, 37.0f, 26.0f, 24.0f};
+        a.menu = {w - 37.0f, 37.0f, 28.0f, 24.0f};
+    } else {
+        a.header = {0.0f, 0.0f, w, kCardHeader};
+        a.power = {4.0f, 3.0f, 20.0f, 21.0f};
+        const float nameW = fonts::text(13.0f, 700).getStringWidthFloat(utf8(spec_.title));
+        a.preset = {30.0f + nameW + 8.0f, 3.0f, 84.0f, 21.0f};
+        a.menu = {w - 26.0f, 3.0f, 22.0f, 21.0f};
+        a.openWindow = {w - 52.0f, 3.0f, 22.0f, 21.0f};
+    }
+    return a;
+}
+
+void FxView::paint(juce::Graphics& g)
+{
+    const auto a = areas();
+    const auto bounds = getLocalBounds().toFloat();
+    g.setColour(token(window_ ? "superficie" : "visor"));
+    g.fillRect(bounds);
+    const bool defaults = matches(false);
+    const juce::String presetName = defaults || !preset_ ? utf8("Padr\xc3\xa3o") : utf8(spec_.presetName);
+    const bool altered = !matches(preset_) && !defaults;
+    const auto button = [&g](juce::Rectangle<float> r, const juce::String& text) {
+        g.setColour(token("controle"));
+        g.fillRoundedRectangle(r, 2.0f);
+        g.setColour(token("controle-ativo"));
+        g.drawRoundedRectangle(r.reduced(0.5f), 2.0f, 1.0f);
+        draw::drawText(g, text, r, fonts::text(13.0f, 700), token("texto"), juce::Justification::centred);
+    };
+    const auto chevron = [&g](juce::Point<float> c, juce::Colour colour) {
+        juce::Path path;
+        path.startNewSubPath(c.x - 3.0f, c.y - 1.5f);
+        path.lineTo(c.x, c.y + 1.5f);
+        path.lineTo(c.x + 3.0f, c.y - 1.5f);
+        g.setColour(colour);
+        g.strokePath(path, juce::PathStrokeType{1.5f});
+    };
+    const juce::String ellipsis = utf8("\xc2\xb7\xc2\xb7\xc2\xb7");
+    g.setColour(token(window_ ? "controle" : "controle-ativo"));
+    g.fillRect(a.header);
+    if (window_) {
+        const auto chipFont = fonts::text(12.0f, 700);
+        const float chipW = chipFont.getStringWidthFloat(trackLabel_) + 14.0f;
+        const juce::Rectangle<float> chip{9.0f, 6.0f, chipW, 20.0f};
+        g.setColour(trackFill_);
+        g.fillRect(chip);
+        draw::drawText(g, trackLabel_, chip, chipFont, trackInk_, juce::Justification::centred);
+        draw::drawText(g, utf8(spec_.title), {chip.getRight() + 9.0f, 0.0f, 300.0f, kWindowHeader}, fonts::title(15.0f),
+                       token("texto"), juce::Justification::centredLeft);
+        draw::drawText(g, utf8("\xc3\x97"), a.close, fonts::text(18.0f, 700), token("texto"),
+                       juce::Justification::centred);
+
+        g.setColour(token(on_ ? "ligado" : "controle"));
+        g.fillRoundedRectangle(a.power, 2.0f);
+        g.setColour(token(on_ ? "lampada" : "controle-ativo"));
+        g.fillRect(a.power.withTop(a.power.getBottom() - 2.0f));
+        const auto ink = token(on_ ? "ligado-texto" : "texto");
+        g.setColour(ink);
+        const juce::Rectangle<float> dot{a.power.getX() + 22.0f, a.power.getCentreY() - 5.0f, 10.0f, 10.0f};
+        on_ ? g.fillEllipse(dot) : g.drawEllipse(dot.reduced(0.5f), 1.5f);
+        draw::drawText(g, on_ ? "Ligado" : "Desligado", a.power.withTrimmedLeft(38.0f), fonts::text(12.0f, 700), ink,
+                       juce::Justification::centredLeft);
+        g.setColour(token("borda"));
+        g.fillRect(116.0f, 39.0f, 1.0f, 20.0f);
+        button(a.previous, utf8("\xe2\x80\xb9"));
+        button(a.next, utf8("\xe2\x80\xba"));
+        button(a.preset, {});
+        draw::drawText(g, presetName + (altered ? " (alterado)" : ""), a.preset.withTrimmedLeft(9.0f),
+                       fonts::text(12.0f, 700), token("texto"), juce::Justification::centredLeft);
+        chevron({a.preset.getRight() - 12.0f, a.preset.getCentreY()}, token("texto"));
+        button(a.menu, ellipsis);
+
+        const auto meterIn = meter_.inDb;
+        if (spec_.graph == fx::Graph::compressor) {
+            const double threshold = valueOf("threshold");
+            fxgraph::compressorCurve(g, {9.0f, 67.0f, 204.0f, 204.0f}, threshold, valueOf("ratio"), on_, meterIn, false);
+            fxgraph::levelHistory(g, {221.0f, 67.0f, 356.0f, 204.0f}, history_, threshold, on_);
+            fxgraph::compressorMeters(g, {585.0f, 67.0f, 126.0f, 204.0f}, meter_, on_);
+        }
+        draw::drawText(g,
+                       utf8("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: volta ao padr\xc3\xa3o."),
+                       {11.0f, bounds.getBottom() - 24.0f, bounds.getWidth() - 22.0f, 20.0f}, fonts::text(11.0f, 400),
+                       token("texto-apoio"), juce::Justification::centredLeft);
+        g.setColour(token("controle-ativo"));
+        g.drawRect(bounds, 1.0f);
+        return;
+    }
+
+    g.setColour(token(on_ ? "lampada" : "texto-apoio"));
+    const juce::Rectangle<float> dot{8.0f, 7.5f, 12.0f, 12.0f};
+    on_ ? g.fillEllipse(dot) : g.drawEllipse(dot.reduced(0.5f), 1.5f);
+    draw::drawText(g, utf8(spec_.title), {30.0f, 0.0f, 200.0f, kCardHeader}, fonts::text(13.0f, 700), token("texto"),
+                   juce::Justification::centredLeft);
+    const auto presetFont = fonts::text(12.0f, 600);
+    const juce::String shown = on_ ? presetName + (altered ? " *" : "") : juce::String{"Desligado"};
+    draw::drawText(g, shown, a.preset, presetFont, token("texto"), juce::Justification::centredLeft);
+    if (on_) {
+        chevron({a.preset.getX() + std::min(presetFont.getStringWidthFloat(shown), 72.0f) + 9.0f, a.preset.getCentreY()},
+                token("texto"));
+    }
+    g.setColour(token("texto"));
+    const auto icon = a.openWindow.withSizeKeepingCentre(12.0f, 10.0f);
+    g.drawRect(icon, 1.3f);
+    g.fillRect(icon.withHeight(3.0f));
+    draw::drawText(g, ellipsis, a.menu, fonts::text(13.0f, 700), token("texto"), juce::Justification::centred);
+
+    if (spec_.graph == fx::Graph::compressor) {
+        fxgraph::compressorCurve(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("threshold"),
+                                 valueOf("ratio"), on_, meter_.inDb, true);
+    }
+    if (spec_.meter) {
+        const int slot = static_cast<int>(spec_.controls.size());
+        const int columns = (slot + 2) / 2;
+        const float x = static_cast<float>(getWidth() - (columns - slot % columns) * (kCellW + 3));
+        fxgraph::reductionCell(g, {x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(kCellW),
+                                   static_cast<float>(kCellH)},
+                               meter_.reductionDb, on_);
+    }
+    g.setColour(token("controle-ativo"));
+    g.drawRect(bounds, 1.0f);
+}
+
+void FxView::resized()
+{
+    const int count = static_cast<int>(knobs_.size());
+    if (count == 0) {
+        return;
+    }
+    if (window_) {
+        const int width = (702 - 6 * (count - 1)) / count;
+        const int top = spec_.graph == fx::Graph::none ? 71 : 279;
+        for (int i = 0; i < count; ++i) {
+            knobs_[static_cast<std::size_t>(i)]->setBounds(9 + i * (width + 6), top, width, 180);
+        }
+        return;
+    }
+    const int slots = count + (spec_.meter ? 1 : 0);
+    const int columns = (slots + 1) / 2;
+    const int left = getWidth() - columns * (kCellW + 3);
+    for (int slot = 0; slot < count; ++slot) {
+        const auto index = static_cast<std::size_t>(spec_.cardOrder[static_cast<std::size_t>(slot)]);
+        knobs_[index]->setBounds(left + (slot % columns) * (kCellW + 3), 30 + (slot / columns) * (kCellH + 3), kCellW,
+                                 kCellH);
+    }
+}
+
+void FxView::mouseDown(const juce::MouseEvent& e)
+{
+    const auto a = areas();
+    const auto p = e.position;
+    dragging_ = false;
+    if (a.close.contains(p)) {
+        if (onClose) {
+            onClose();
+        }
+    } else if (a.power.contains(p)) {
+        toggle();
+    } else if (a.previous.contains(p) || a.next.contains(p)) {
+        apply(!preset_);  // só há dois: padrão e o do efeito
+    } else if (a.preset.contains(p)) {
+        showPresets();
+    } else if (a.menu.contains(p)) {
+        showMenu();
+    } else if (a.openWindow.contains(p)) {
+        if (onOpen) {
+            onOpen();
+        }
+    } else if (window_ && a.header.contains(p)) {
+        dragging_ = true;
+        dragger_.startDraggingComponent(this, e);
+    }
+}
+
+void FxView::mouseDrag(const juce::MouseEvent& e)
+{
+    if (dragging_) {
+        juce::ComponentBoundsConstrainer limits;
+        limits.setMinimumOnscreenAmounts(static_cast<int>(kWindowHeader), 100, 40, 100);
+        dragger_.dragComponent(this, e, &limits);
+    }
+}
+
+void FxView::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    const auto a = areas();
+    if (!window_ && a.header.contains(e.position) && !a.power.contains(e.position) && !a.menu.contains(e.position) && onOpen) {
+        onOpen();
+    }
+}
+
+bool FxView::keyPressed(const juce::KeyPress& key)
+{
+    if (window_ && key == juce::KeyPress::escapeKey && onClose) {
+        onClose();
+        return true;
+    }
+    return false;
+}
+}  // namespace daw::ui

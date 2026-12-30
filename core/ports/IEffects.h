@@ -24,7 +24,10 @@ public:
     virtual Result<std::vector<EffectInfo>> list(Id track) const = 0;
     virtual Result<std::vector<EffectParamInfo>> params(Id effect) const = 0;
     // value na unidade de EffectParamInfo::unit; fora do intervalo devolve erro.
-    virtual Status setParam(Id effect, const std::string& key, double value) = 0;
+    // continuing = mesmo gesto da chamada anterior (arrasto): não abre outro passo de desfazer.
+    virtual Status setParam(Id effect, const std::string& key, double value, bool continuing = false) = 0;
+    // Medidores do compressor; os demais efeitos devolvem erro.
+    virtual Result<EffectMeter> meter(Id effect) const = 0;
     // Ganho em dB de um EQ de bandas (bandas ligadas) em cada frequência de freqs (Hz), na taxa sampleRate.
     virtual Result<std::vector<double>> response(Id effect, double sampleRate, const std::vector<double>& freqs) const = 0;
 };

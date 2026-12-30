@@ -1,0 +1,171 @@
+#include "ui/fx/FxGraphs.h"
+
+#include "ui/fx/FxModel.h"
+#include "ui/theme/Fonts.h"
+#include "ui/theme/ThemeStore.h"
+#include "ui/timeline/TimelineDraw.h"
+
+#include <algorithm>
+
+namespace daw::ui::fxgraph {
+namespace {
+juce::String utf8(const std::string& text) { return juce::String::fromUTF8(text.c_str()); }
+
+void label(juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, const char* colour,
+           juce::Justification justification, int weight = 400)
+{
+    draw::drawText(g, text, area, fonts::text(11.0f, weight), token(colour), justification);
+}
+
+void dashed(juce::Graphics& g, juce::Line<float> line)
+{
+    const float dashes[] = {4.0f, 4.0f};
+    g.setColour(token("texto-apoio"));
+    g.drawDashedLine(line, dashes, 2, 1.0f);
+}
+}  // namespace
+
+void compressorCurve(juce::Graphics& g, juce::Rectangle<float> area, double thresholdDb, double ratio, bool on,
+                     double inputDb, bool card)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const auto plot = card ? area.withTrimmedTop(26.0f).withTrimmedBottom(28.0f).reduced(9.0f, 0.0f) : area;
+    const auto x = [&](double db) { return plot.getX() + static_cast<float>((db + 60.0) / 60.0) * plot.getWidth(); };
+    const auto y = [&](double db) { return plot.getBottom() - static_cast<float>((db + 60.0) / 60.0) * plot.getHeight(); };
+    g.setColour(token("grade-forte"));
+    for (int k = 1; k < 5; ++k) {
+        g.fillRect(plot.getX() + plot.getWidth() * 0.2f * k, plot.getY(), 1.0f, plot.getHeight());
+        g.fillRect(plot.getX(), plot.getY() + plot.getHeight() * 0.2f * k, plot.getWidth(), 1.0f);
+    }
+    dashed(g, {x(-60.0), y(-60.0), x(0.0), y(0.0)});
+    juce::Path line;
+    line.startNewSubPath(x(-60.0), y(-60.0));
+    for (int db = -59; db <= 0; ++db) {
+        line.lineTo(x(db), y(on ? fx::compressorOutDb(db, thresholdDb, ratio) : db));
+    }
+    if (on) {
+        juce::Path fill = line;
+        fill.lineTo(x(0.0), plot.getBottom());
+        fill.closeSubPath();
+        g.setColour(token("lampada").withAlpha(0.2f));
+        g.fillPath(fill);
+        dashed(g, {x(thresholdDb), plot.getY(), x(thresholdDb), plot.getBottom()});
+    }
+    g.setColour(token(on ? "lampada" : "texto-desabilitado"));
+    g.strokePath(line, juce::PathStrokeType{2.0f});
+    if (inputDb > -60.0) {
+        const double in = std::min(inputDb, 0.0);
+        g.setColour(token("texto"));
+        g.fillEllipse(x(in) - 4.0f, y(on ? fx::compressorOutDb(in, thresholdDb, ratio) : in) - 4.0f, 8.0f, 8.0f);
+    }
+    const auto top = area.withHeight(26.0f).reduced(9.0f, 0.0f);
+    label(g, "Curva", top, card ? "texto-apoio" : "texto", juce::Justification::centredLeft, card ? 400 : 700);
+    if (card) {
+        label(g, "Limiar " + utf8(fx::format(fx::Unit::db, thresholdDb)), top, "visor-texto",
+              juce::Justification::centredRight, 700);
+        const auto foot = area.withTop(area.getBottom() - 26.0f).reduced(9.0f, 0.0f);
+        label(g, utf8("\xe2\x88\x92" "60"), foot, "texto-apoio", juce::Justification::centredLeft);
+        label(g, "Entrada", foot, "texto-apoio", juce::Justification::centred);
+        label(g, "0 dB", foot, "texto-apoio", juce::Justification::centredRight);
+    } else {
+        label(g, utf8(fx::format(fx::Unit::ratio, on ? ratio : 1.0)), top, "visor-texto",
+              juce::Justification::centredRight, 700);
+    }
+}
+
+void History::push(float inDb, float outDb)
+{
+    std::rotate(in.begin(), in.begin() + 1, in.end());
+    std::rotate(out.begin(), out.begin() + 1, out.end());
+    in.back() = inDb;
+    out.back() = outDb;
+}
+
+void levelHistory(juce::Graphics& g, juce::Rectangle<float> area, const History& history, double thresholdDb, bool on)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const auto plot = area.withTrimmedTop(23.0f);
+    const auto y = [&](double db) {
+        return plot.getY() + static_cast<float>((6.0 - std::max(-48.0, db)) / 54.0) * plot.getHeight();
+    };
+    const auto x = [&](std::size_t i) {
+        return plot.getX() + plot.getWidth() * static_cast<float>(i) / static_cast<float>(History::size - 1);
+    };
+    g.setColour(token("grade-forte"));
+    for (const int db : {0, -12, -24, -36}) {
+        g.fillRect(plot.getX(), y(db), plot.getWidth(), 1.0f);
+    }
+    juce::Path in, out;
+    in.startNewSubPath(x(0), plot.getBottom());
+    for (std::size_t i = 0; i < History::size; ++i) {
+        in.lineTo(x(i), std::min(y(history.in[i]), plot.getBottom()));
+        const juce::Point<float> p{x(i), std::min(y(history.out[i]), plot.getBottom() - 1.0f)};
+        i == 0 ? out.startNewSubPath(p) : out.lineTo(p);
+    }
+    in.lineTo(x(History::size - 1), plot.getBottom());
+    g.setColour(token("controle"));
+    g.fillPath(in);
+    g.setColour(token(on ? "lampada" : "texto-desabilitado"));
+    g.strokePath(out, juce::PathStrokeType{2.0f});
+    if (on) {
+        dashed(g, {plot.getX(), y(thresholdDb), plot.getRight(), y(thresholdDb)});
+    }
+    const auto top = area.withHeight(23.0f).reduced(9.0f, 0.0f);
+    label(g, utf8("N\xc3\xadvel no tempo"), top, "texto", juce::Justification::centredLeft, 700);
+    if (on) {
+        label(g, "fundo: entrada", top.withTrimmedLeft(92.0f), "texto-apoio", juce::Justification::centredLeft);
+        label(g, "Limiar " + utf8(fx::format(fx::Unit::db, thresholdDb)), top, "visor-texto",
+              juce::Justification::centredRight, 700);
+    } else {
+        label(g, "Desligado: o som passa direto", plot, "texto-apoio", juce::Justification::centred);
+    }
+}
+
+void compressorMeters(juce::Graphics& g, juce::Rectangle<float> area, const EffectMeter& meter, bool on)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    const float column = area.getWidth() / 3.0f;
+    const auto level = [](double db) { return static_cast<float>(std::clamp((db + 60.0) / 66.0, 0.0, 1.0)); };
+    const char* names[] = {"Entra", "Reduz", "Sai"};
+    for (int i = 0; i < 3; ++i) {
+        const juce::Rectangle<float> cell{area.getX() + column * i, area.getY(), column, area.getHeight()};
+        label(g, names[i], cell.withHeight(22.0f), "texto", juce::Justification::centred, 700);
+        const juce::Rectangle<float> bar{cell.getCentreX() - 7.0f, cell.getY() + 22.0f, 14.0f, cell.getHeight() - 48.0f};
+        g.setColour(token("controle-ativo"));
+        g.drawRect(bar, 1.0f);
+        const float fraction = i == 1 ? static_cast<float>(std::clamp(meter.reductionDb / 20.0, 0.0, 1.0))
+                                      : level(i == 0 ? meter.inDb : meter.outDb);
+        const float height = fraction * (bar.getHeight() - 2.0f);
+        for (float d = 0.0f; d + 3.0f <= height; d += 5.0f) {
+            const float top = i == 1 ? bar.getY() + 1.0f + d : bar.getBottom() - 4.0f - d;
+            const float at = d / (bar.getHeight() - 2.0f);
+            g.setColour(token(i == 1 ? (on ? "lampada" : "texto-desabilitado")
+                                     : (at > 0.89f ? "medidor-pico" : at > 0.8f ? "medidor-alto" : "medidor")));
+            g.fillRect(bar.getX() + 1.0f, top, bar.getWidth() - 2.0f, 3.0f);
+        }
+        const double db = i == 0 ? meter.inDb : meter.outDb;
+        const juce::String text =
+            i == 1 ? (meter.reductionDb < 0.05 ? juce::String{"0,0"} : utf8(fx::decimal(-meter.reductionDb, 1)))
+                   : (db <= -100.0 ? draw::kMinus + draw::kInfinity : utf8(fx::decimal(db, 1)));
+        label(g, text, cell.withTop(cell.getBottom() - 24.0f), "visor-texto", juce::Justification::centred, 600);
+    }
+}
+
+void reductionCell(juce::Graphics& g, juce::Rectangle<float> area, double reductionDb, bool on)
+{
+    g.setColour(token("visor"));
+    g.fillRect(area);
+    label(g, utf8("Redu\xc3\xa7\xc3\xa3o"), area.withHeight(20.0f), "texto-apoio", juce::Justification::centred, 700);
+    const juce::Rectangle<float> bar{area.getCentreX() - 27.0f, area.getY() + 39.0f, 54.0f, 13.0f};
+    g.setColour(token("controle-ativo"));
+    g.drawRect(bar, 1.0f);
+    const float width = static_cast<float>(std::clamp(reductionDb / 20.0, 0.0, 1.0)) * (bar.getWidth() - 2.0f);
+    g.setColour(token(on ? "lampada" : "texto-desabilitado"));
+    g.fillRect(bar.getRight() - 1.0f - width, bar.getY() + 1.0f, width, bar.getHeight() - 2.0f);
+    label(g, (reductionDb < 0.05 ? juce::String{"0,0"} : utf8(fx::decimal(-reductionDb, 1))) + " dB",
+          area.withTop(area.getBottom() - 24.0f), "visor-texto", juce::Justification::centred, 700);
+}
+}  // namespace daw::ui::fxgraph

@@ -121,6 +121,10 @@ target_sources(PlayRecDAW PRIVATE
     ui/app/MainWindow.cpp
     ui/app/PlayRecApplication.cpp
     ui/app/Snapshot.cpp
+    ui/chain/ChainView.cpp
+    ui/fx/FxGraphs.cpp
+    ui/fx/FxKnob.cpp
+    ui/fx/FxView.cpp
     ui/dialogs/Dialogs.cpp
     ui/mixer/BottomPanel.cpp
     ui/mixer/MixerMaster.cpp
