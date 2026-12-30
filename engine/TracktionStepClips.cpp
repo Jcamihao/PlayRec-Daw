@@ -67,6 +67,9 @@ Status TracktionStepClips::setPitch(Id clipId, int row, int pitch)
         if (!Pitch::from(pitch)) {
             return Error{"altura deve estar entre 0 e 127"};
         }
+        if (clip->getChannels()[row]->noteNumber.get() == pitch) {
+            return success();  // uma transação vazia faria o undo seguinte pular para a anterior
+        }
         context_.beginChange(edit);
         clip->getChannels()[row]->noteNumber.setValue(pitch, &edit.getUndoManager());
         return success();
@@ -87,8 +90,11 @@ Status TracktionStepClips::setStep(Id clipId, int row, int step, bool on, int ve
         if (!valid.ok()) {
             return valid;
         }
-        context_.beginChange(edit);
         auto pattern = clip->getPattern(0);
+        if (pattern.getNote(row, step) == on && (!on || pattern.getVelocity(row, step) == velocity)) {
+            return success();  // nada muda: não gasta um undo
+        }
+        context_.beginChange(edit);
         pattern.setNote(row, step, on);
         if (on) {
             pattern.setVelocity(row, step, velocity);
