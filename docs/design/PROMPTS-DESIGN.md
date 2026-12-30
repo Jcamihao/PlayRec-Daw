@@ -63,7 +63,7 @@ Estados comuns: padrão, ajustado, desligado, parâmetro com automação, valor 
 
 ```text
 No projeto PlayRec DAW, use os mesmos tokens, os quatro temas, fontes e componentes das telas atuais. Nenhum estado depende só da cor, alvos de clique de pelo menos 22 px, números com vírgula decimal. Desenhe também o caso de janela 1024x600.
-Desenhe a janela de escolha do ícone da faixa, usando os ícones da folha de ícones de música: como abrir (clique no ícone do bloco de cor e item no menu da faixa), grade por categoria, busca por nome, ícone atual marcado, opção sem ícone. Mostre o ícone no cabeçalho nas alturas recolhida, normal e expandida, e no canal do mixer e da Session.
+Não crie janela nova: use a mesma janela da seleção de cor ("Cor de MIDI 7": título, botão de fechar, grade, "Recentes"), com os mesmos tamanhos, espaçamentos e componentes, e acrescente nela a escolha do ícone da faixa, usando os ícones da folha de ícones de música. Desenhe: como alternar entre Cor e Ícone dentro da janela, grade de ícones por categoria com rolagem, busca por nome, ícones recentes, ícone atual marcado, opção sem ícone, e como abrir já no ícone (clique no ícone do bloco de cor e item no menu da faixa). Mostre o ícone no cabeçalho nas alturas recolhida, normal e expandida, e no canal do mixer e da Session.
 ```
 
 ## 4. Timbres prontos
