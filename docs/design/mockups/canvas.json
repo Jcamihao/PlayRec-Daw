@@ -2936,6 +2936,150 @@
       "w": 2080,
       "x": 2160,
       "y": 4320
+    },
+    "InsNova.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Faixa MIDI nova: a cadeia pede um instrumento",
+      "w": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "InsMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Menu de instrumentos, aberto na faixa nova",
+      "w": 1920,
+      "x": 2000,
+      "y": 0
+    },
+    "InsTroca.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Trocar o instrumento da faixa Teclado",
+      "w": 1920,
+      "x": 4000,
+      "y": 0
+    },
+    "InsTrocado.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Instrumento trocado: os efeitos ficam, e dá para desfazer",
+      "w": 1920,
+      "x": 6000,
+      "y": 0
+    },
+    "InsBusca.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Buscando um instrumento",
+      "w": 1920,
+      "x": 0,
+      "y": 1200
+    },
+    "InsFaixaMenu.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Menu da faixa MIDI com o item Instrumento",
+      "w": 1920,
+      "x": 2000,
+      "y": 1200
+    },
+    "InsMixer.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Menu aberto no nome do instrumento, no Mixer em tela cheia",
+      "w": 1920,
+      "x": 4000,
+      "y": 1200
+    },
+    "InsArrasta.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Arrastando um instrumento para a faixa Teclado",
+      "w": 1920,
+      "x": 6000,
+      "y": 1200
+    },
+    "InsArrastaNova.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Arrastando para o espaço vazio: cria uma faixa MIDI",
+      "w": 1920,
+      "x": 0,
+      "y": 2400
+    },
+    "InsRealeza.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Escolha de instrumento no tema Realeza",
+      "w": 1920,
+      "x": 2000,
+      "y": 2400
+    },
+    "InsMarinho.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Escolha de instrumento no tema Marinho",
+      "w": 1920,
+      "x": 4000,
+      "y": 2400
+    },
+    "InsRoyal.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "page": "escolha",
+      "title": "Escolha de instrumento no tema Royal",
+      "w": 1920,
+      "x": 6000,
+      "y": 2400
+    },
+    "InsMinima.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "escolha",
+      "title": "1024x600: faixa MIDI sem instrumento",
+      "w": 1024,
+      "x": 0,
+      "y": 3600
+    },
+    "InsMinimaMenu.dc.html": {
+      "expand": "fill",
+      "h": 600,
+      "page": "escolha",
+      "title": "1024x600: menu de instrumentos",
+      "w": 1024,
+      "x": 1104,
+      "y": 3600
+    },
+    "MenuInstrumento.dc.html": {
+      "expand": "fill",
+      "h": 424,
+      "page": "escolha",
+      "title": "Menu de instrumentos (peça)",
+      "w": 282,
+      "x": 2300,
+      "y": 3600
+    },
+    "FolhaEscolha.dc.html": {
+      "expand": "fill",
+      "h": 2162,
+      "page": "escolha",
+      "title": "Escolha de instrumento: menu, cadeia e regras",
+      "w": 1920,
+      "x": 0,
+      "y": 4320
     }
   },
   "createdOnFiles": {
@@ -3421,7 +3565,23 @@
     "SamplerSfz.dc.html",
     "DrumRack.dc.html",
     "FolhaSampler.dc.html",
-    "FolhaDrum.dc.html"
+    "FolhaDrum.dc.html",
+    "InsNova.dc.html",
+    "InsMenu.dc.html",
+    "InsTroca.dc.html",
+    "InsTrocado.dc.html",
+    "InsBusca.dc.html",
+    "InsFaixaMenu.dc.html",
+    "InsMixer.dc.html",
+    "InsArrasta.dc.html",
+    "InsArrastaNova.dc.html",
+    "InsRealeza.dc.html",
+    "InsMarinho.dc.html",
+    "InsRoyal.dc.html",
+    "InsMinima.dc.html",
+    "InsMinimaMenu.dc.html",
+    "MenuInstrumento.dc.html",
+    "FolhaEscolha.dc.html"
   ],
   "pages": [
     {
@@ -3451,6 +3611,10 @@
     {
       "id": "instr",
       "name": "Sampler e drum rack"
+    },
+    {
+      "id": "escolha",
+      "name": "Escolha de instrumento"
     },
     {
       "id": "timbres",

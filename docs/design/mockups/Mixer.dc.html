@@ -137,16 +137,17 @@ class Component extends DCLogic {
     // ícone de instrumento de cada faixa do projeto; icones="tipo" volta para áudio e MIDI
     const ICN = { Bateria: 'Bateria', Baixo: 'Baixo', Teclado: 'Teclado', Guitarra: 'Guitarra', Pad: 'Sintetizador', Voz: 'Microfone de estúdio', Coro: 'Coro', 'Percussão': 'Conga', 'Guitarra 2': 'Guitarra', Cordas: 'Violino', Metais: 'Naipe de metais', Lead: 'Sintetizador', Arpejo: 'Sintetizador', 'Voz 2': 'Microfone de estúdio', 'Voz dobra': 'Microfone de estúdio', 'Violão': 'Violão', Palmas: 'Palma', Sub: 'Sintetizador', 'Órgão': 'Órgão', 'Ruído': 'Ambiente' };
     if ((this.props.icones ?? '') !== 'tipo') FAIXAS.forEach((t) => { if (!t.g && t.ic === undefined && ICN[t.name]) t.ic = ICN[t.name]; });
-    if (vivo.semSom) FAIXAS.forEach((t) => { if (t.n === vivo.semSom) t.lv = 0; }); // instrumento sem arquivo: a faixa não soa
     // bateria tocada pelo Drum rack: a faixa 1 vira MIDI
     if (vivo.batMidi) { FAIXAS[0].midi = true; FAIXAS[0].clips = FAIXAS[0].clips.map((c) => [c[0], c[1], 'ritmo', c[3].replace('bateria_', 'Bateria ')]); }
     const N0 = FAIXAS.length + 1, gravaOn = vivo.grava !== false;
-    (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push(tipo.copia ? { ...tipo.copia, n: N0 + k, nova: true } : { n: N0 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (N0 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: [], clips: [], nova: true }));
+    (vivo.novas ?? []).forEach((tipo, k) => FAIXAS.push(tipo.copia ? { ...tipo.copia, n: N0 + k, nova: true } : { n: N0 + k, name: (tipo === 'midi' ? 'MIDI ' : 'Áudio ') + (N0 + k), midi: tipo === 'midi', c: (7 + k) % 8 + 1, db: 0, pan: 0, lv: 0, plugs: tipo === 'midi' ? ['Sem instrumento'] : [], clips: [], nova: true }));
     if (vivo.corF) FAIXAS.forEach((t) => { if (vivo.corF[t.n] !== undefined) t.c = vivo.corF[t.n]; });
     // ÍCONE da faixa: o que a pessoa escolheu; sem escolha, o do tipo. 'nenhum' deixa o lugar vazio
     const iconeDe = (t) => (vivo.icones ?? {})[t.n] ?? t.ic ?? ((this.props.icones ?? '') !== 'tipo' && !t.g ? ICN[t.name] : undefined) ?? (t.midi ? 'MIDI' : 'Áudio'), desenhoIc = (nome) => { const [s, f, r] = ICONES[nome] ?? ['', '', 0]; return { s, f, r: r ? 'rotate(' + r + ' 12 12)' : '' }; };
     if (vivo.edc) FAIXAS.forEach((t) => { if (vivo.edc[t.n]) t.clips = vivo.edc[t.n]; });
     FAIXAS.forEach((t) => { if ((vivo.cadeia ?? {})[t.n]) t.plugs = [...vivo.cadeia[t.n]]; t.tb = (vivo.tbInfo ?? {})[t.n] ?? null; });
+    // faixa MIDI sem instrumento, ou com o instrumento vazio, não faz som
+    FAIXAS.forEach((t) => { if (!t.midi) return; const P = (vivo.par ?? {})[t.n + '|0'] ?? {}, I = t.plugs[0]; if (I === 'Sem instrumento' || vivo.semSom === t.n || I === 'Sampler SFZ' && P.arq && P.arq.st !== 'ok' || I === 'Drum rack' && P.pads && Object.values(P.pads).filter((q) => q === null).length === 16) t.lv = 0; });
     const ordena = (n, l) => { const o = (vivo.ordem ?? {})[n], t = l.map((_, i) => i), ids = o ? [...o.filter((i) => i < l.length), ...t.filter((i) => !o.includes(i))] : t; return { ids, plugs: ids.map((i) => l[i]) }; };
     FAIXAS.forEach((t) => Object.assign(t, ordena(t.n, t.plugs.concat((vivo.extra ?? {})[t.n] ?? []))));
     // arraste de um efeito: o que está na mão apaga um pouco e um risco mostra onde ele entra
@@ -200,7 +201,7 @@ class Component extends DCLogic {
       canalW: (this.props.canal || 100) + 'px', mestreW: (this.props.mestre || 110) + 'px', rola: vivo.rola,
       vazio, alto, mestre, fxA: FX * 23 - 3 + 'px',
       tracks: vazio ? [] : LINHAS.map((t) => {
-        const q = (t.pan * 1.35 - 90) * Math.PI / 180, slots = t.plugs.map((name, i) => ({ name, bg: v('controle'), fg: (vivo.off ?? {})[t.n + '|' + ((t.ids ?? [])[i] ?? i)] ? v('texto-desabilitado') : v('texto'), falta: name === 'Reverb de mola', k: t.n + '|' + ((t.ids ?? [])[i] ?? i) })).map((x) => (x.falta ? { ...x, bg: v('aviso-fundo'), fg: v('aviso') } : x));
+        const q = (t.pan * 1.35 - 90) * Math.PI / 180, slots = t.plugs.map((name, i) => ({ name, bg: v('controle'), fg: (vivo.off ?? {})[t.n + '|' + ((t.ids ?? [])[i] ?? i)] || name === 'Sem instrumento' ? v('texto-apoio') : v('texto'), falta: name === 'Reverb de mola', k: t.n + '|' + ((t.ids ?? [])[i] ?? i) })).map((x) => (x.falta ? { ...x, bg: v('aviso-fundo'), fg: v('aviso') } : x));
         if (ausente && t.n === 3) slots.push({ name: 'Reverb de mola', bg: v('aviso-fundo'), fg: v('aviso'), falta: true });
         const K = slots.length, n = Math.min(K, FX), ordem = K > n ? [...slots.filter((x) => x.falta), ...slots.filter((x) => !x.falta)] : slots;
         return {
