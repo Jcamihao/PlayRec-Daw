@@ -1,35 +1,28 @@
 # Handoff
 
-## Onde parou (2026-12-30, tudo pausado a pedido do dono)
-
-Nenhum agente está rodando. Nada do que segue foi mergeado em `develop`.
-
-| Branch | Worktree | Estado |
-|---|---|---|
-| `feat/monitor` (`0efb480`) | `/home/caminhao/coding/myDAW` | Automação (backend) e monitor por faixa revisados, build verde. O dono ouviu o monitor funcionando, com atraso leve (cerca de 10 ms). Gravação e export com monitor não conferidos de ouvido. |
-| `feat/efeitos` | `/home/caminhao/coding/myDAW-fx` | Efeitos e EQs de 3, 5 e gráfico prontos até `3bb0b53` (build verde). Depois há um commit `wip:` da revisão interrompida (refazer nas bandas shelf, `DawReverbPlugin.h` para a cauda do reverb): **não compilado nem testado**. |
-| `feat/telas-v2` | `/home/caminhao/coding/myDAW-ui` | Design novo mergeado e plano das telas. O commit `wip:` traz os atalhos M, R, Ctrl+G, C, X, V, J, E: **interrompido antes de terminar, build e testes não conferidos**. O agente observou 2 amostras de atraso no render da consolidação. |
-
-Ainda não mergeadas em `develop` e sem aprovação do dono: `feat/telas-mixer`, `feat/telas-session`, `feat/layout` (`feat/monitor` e `feat/telas-v2` carregam essas telas junto).
-
-Builds Windows: `C:\Users\johnm\dev\myDAW-session` (`daw-test\build-session.bat`), `myDAW-fx` (`build-fx.bat`), `myDAW-ui` (`build-ui.bat`, se o agente chegou a criar).
-
-### O que o dono pediu, na ordem
-1. Terminar os atalhos (`docs/superpowers/plans/2026-12-30-atalhos.md` em `feat/telas-v2`) e a revisão dos efeitos.
-2. ASIO, tamanho do buffer e baixa latência (item 28 do roadmap).
-3. Juntar tudo em `feat/integracao`, **uma única build** e testes automáticos; o dono testa uma vez. As telas novas (fases 1 a 7 de `2026-12-30-telas-v2.md`) ficam fora dessa build.
-
-### Decisões abertas
-- Projeto salvo com monitor `on`/`auto` abrir sempre em `off` (risco de microfonia).
-- Cauda do reverb do Tracktion, faixa de 105 px do design (o dono tinha pedido mais baixa), master em 0 ou -3 dB, sends/retornos.
-
-Última atualização: 2026-12-29
+Última atualização: 2026-12-30
 
 ## Ponto de retomada imediato
 
-Fases 1 e 2 das telas (casca e timeline) e a entrada por faixa com nível/pico estão na `develop`. Executável: `C:\Users\johnm\dev\myDAW\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`. Compilar com `C:\Users\johnm\build-feat.bat` (um app aberto trava o link).
+**Branch `feat/integracao` (2026-12-30), enviada ao remoto, SEM merge em `develop`.** Reúne, com `merge --no-ff` sobre `origin/develop` e nesta ordem: `feat/monitor` (0efb480), `feat/telas-v2` (621f12d), `feat/efeitos` (41cc3ee) e `feat/baixa-latencia` (7527293). Essas quatro já contêm `feat/automacao`, `feat/layout`, `feat/telas-mixer` e `feat/telas-session`.
 
-Próximo: fase 3 das telas, mixer. Decisão aberta do dono: rótulo "Sem ent." ou "Padrão" para faixa sem entrada escolhida (grava da entrada padrão).
+Executáveis com ASIO (build de 2026-12-30, exit 0, sem patch):
+
+- `C:\Users\johnm\dev\myDAW-integracao\build\Release\daw_console.exe`
+- `C:\Users\johnm\dev\myDAW-integracao\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`
+
+Script: `C:\Users\johnm\dev\daw-test\build-integracao.bat` (`-DDAW_ASIO=ON`, headers ASIO em `C:\Users\johnm\dev\asio-sdk\common`, fora do repositório). O `third_party` do clone é uma cópia do de `myDAW-asio` (JUCE 8.0.6).
+
+Correções feitas na integração: a faixa colada nasce com o monitor desligado (antes dobrava a entrada ao vivo); README ganhou `track monitor` e deixou de dizer que não há monitoração por software; `tests/console/teste_edicao.py` passou a ler os ids (o plugin de monitor muda a sequência).
+
+Verificado em 2026-12-30:
+
+- Core no WSL (`g++ -Wall -Wextra -Werror`): `audio_setup_test`, `eq_design_test`, `monitor_block_test`, `monitor_gate_test` passaram.
+- Console, com patch temporário que impede abrir dispositivo (removido e recompilado depois): `fx_redo_test.py` 420 ciclos e 0 falhas; `teste_edicao.py` 23 checagens e 0 falhas; roteiro extra de encontro entre as features (`daw-test\integracao\encontro.py`, fora do repositório) sem falhas: consolidado sai seco e o export aplica o efeito uma vez só, monitor e efeitos sobrevivem a join, export, copiar faixa, desfazer e reabrir, automação lista o efeito e não o monitor, comandos de áudio sem placa respondem com erro.
+
+NÃO verificado: som real, ASIO4ALL, monitor ao vivo, troca de driver/buffer/taxa com placa, app gráfico aberto (só compilado), teclas e mouse.
+
+Relato do dono sobre ASIO (no build `myDAW-asio`, antes da integração): `latency` mostrou ASIO4ALL v2, 44100 Hz, 3,9 ms com buffer 128, mas não saiu áudio e houve um estouro distorcido. O dono disse que já sabe a causa e vai testar depois. Não investigado.
 
 ## Requisitos do dono para as telas (2026-12-29)
 
@@ -52,9 +45,9 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
-- Branch: nenhuma aberta. `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3), build Release verde no Windows, e apagada.
-- O dono testou o app e aprovou: criar faixas, fader/pan com desfazer, renomear, agrupar, arrastar clipe, gravar e tocar.
-- Próximo: fase 3 das telas (mixer). Base: `develop`.
+- Branch atual: `feat/integracao` (tipo feat, base `develop`), worktree `/home/caminhao/coding/myDAW-integracao`. Enviada ao remoto, SEM merge em `develop`: falta o dono testar.
+- Branches contidas nela e ainda sem merge próprio: `feat/monitor`, `feat/telas-v2`, `feat/efeitos`, `feat/baixa-latencia` (e, por elas, `feat/automacao`, `feat/layout`, `feat/telas-mixer`, `feat/telas-session`). Outros worktrees: `myDAW` (`feat/monitor`), `myDAW-ui`, `myDAW-fx`, `myDAW-asio`.
+- `feat/telas-timeline` foi mergeada na `develop` em 2026-12-29 (6c18be3) e apagada.
 
 ## 3. Stack
 
@@ -80,7 +73,7 @@ Depois rodar `daw_console`. Os comandos estão no `README.md` (`help` lista no c
 - Os submódulos foram adicionados com `--depth 1`.
 - A máquina WSL é fraca e não tem CMake. Lá só se confere com `g++ -fsyntax-only`, um processo por vez, com `nice -n 19 ionice -c3 taskset -c 0,1`:
   `g++ -std=c++20 -fsyntax-only -I. -Ithird_party/tracktion_engine/modules -Ithird_party/JUCE/modules -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 -DJUCE_WEB_BROWSER=0 -DJUCE_USE_CURL=0 -DJUCE_PLUGINHOST_VST3=1 -DTRACKTION_ENABLE_TIMESTRETCH_SOUNDTOUCH=1 <arquivo.cpp>`
-- Placa do dono: Behringer UMC2. Monitorar pelo botão Direct Monitor da própria placa (não há monitoração por software).
+- Placa do dono: Behringer UMC2. Monitorar pelo botão Direct Monitor da própria placa (o monitor por software é o `track monitor`, desligado por padrão; não use os dois juntos).
 
 ### Roteiro de conferência no Windows ("Pronto quando" do design)
 
@@ -119,6 +112,95 @@ Trocar `<id>`, `<clipe>` e `<plugin>` pelos valores que o console mostrar.
 - Cores de faixa/clipe e grupos (submix, um nível) estão na `develop` desde 2026-12-29: comandos `group` e `color` no README. Não verificado: audição real, gravação MIDI, janela de plugin em grupo.
 
 ## 6. Onde parou
+
+O estado geral está em "Ponto de retomada imediato". Abaixo, os detalhes por área, todos presentes em `feat/integracao`.
+
+### Baixa latência: driver, buffer e ASIO
+
+- Core `core/AudioSetup.h` e porta `IAudioSetup`; engine `TracktionAudioSetup`; console `drivers`, `driver`, `buffer`, `rate`, `latency`.
+- ASIO compila com o JUCE 8.0.6 usando os headers ASIO distribuídos pelo JUCE 8.0.13 (GPLv3), copiados para fora do repositório. `DAW_ASIO` é OFF por padrão.
+- Histórico: subir o JUCE para 8.0.13 não compila com o Tracktion 3.2; o submódulo ficou em 8.0.6, sem patch em `third_party`.
+- O modo exclusivo do WASAPI não é exposto. A persistência do driver escolhido (`saveSettings`) é presumida pelo código, não rodada.
+
+### Monitor de entrada por faixa
+
+- Comando `track monitor <id> off|auto|on` (padrão off). Plugin interno `dawMonitor` no índice 0 de cada faixa de áudio; o sinal ao vivo passa pelos efeitos da faixa. Não aparece em `plugin ls`, `fx ls` nem `auto ls`. Export não inclui a entrada ao vivo.
+- `syncMonitors` roda após toda mudança de projeto, play, rec, export e reinício do dispositivo.
+- Limites: o gate decide pelo início do bloco; até 256 clipes por faixa e 8192 frames por callback; `auto` olha só a timeline, não os slots; projeto salvo com `on` já abre monitorando.
+- Testes que criam `EngineContext` abrem o dispositivo padrão (inclusive o microfone). Para evitar, só no clone de teste, faça `DawEngineBehaviour` devolver `false` em `autoInitialiseDeviceManager` e `addSystemAudioIODeviceTypes`, e desfaça depois.
+- Não verificado: som real, latência medida, gravação com monitor ligado, duas faixas na mesma entrada, troca física de placa.
+
+### Automação
+
+- Porta `IAutomation`, adaptador `TracktionAutomation`, comandos `auto ls|sel|pts|add|mv|rm`. Vale para volume, pan e parâmetros de plugins e efeitos.
+- Não feito: linha de automação na timeline e fader seguindo a curva na tela. Limite: parâmetro de plugin fica no último valor ao apagar a última curva. Não verificado: reprodução em tempo real e grupo.
+
+### Efeitos e EQ (console)
+
+- `fx ls|add|rm|on|off|mv|params|set|resp`: `eq`, `comp`, `reverb`, `delay` e EQs próprios `eq3`, `eq5`, `geq10`, `geq15`, `geq31`. Detalhes no README, seção "Efeitos". Sem tela ainda.
+- Verificado por amostra na branch `feat/efeitos` (export); na integração, o `fx_redo_test.py` foi repetido.
+- Limites: master sem efeitos; tipo, inclinação e ligada são lidos pela thread de áudio sem atômico; Q só vale no corte de 12 dB; a escolha das frequências do `geq15` precisa de confirmação do dono. Não verificado: tempo real, ouvido, grupo, faixa mono, clique no `fx on|off`.
+
+### Atalhos e área de transferência
+
+- Ctrl+C/X/V, Ctrl+J (consolidar), Ctrl+E (cortar) no app; `copy`, `cut`, `paste`, `clip join` no console. O clipe consolidado sai sem os efeitos da faixa (eles continuam valendo na reprodução).
+- Limites: com comandos em rajada o desfazer do join já falhou (o teste usa pausa de 0,3 s); o render do join é síncrono e trava a tela em arquivo longo.
+- Não verificado: as teclas em si, Ctrl+G, Ctrl+E por clique.
+
+### Layout e design
+
+- Mixer de largura fixa, navegador e cabeçalho da timeline redimensionáveis, verificados por snapshot. Não verificado: arrasto real da borda, nome longo no mixer.
+- O design novo está em `develop`; o plano de adequação (`docs/superpowers/plans/2026-12-30-telas-v2.md`, fases 1 a 7) NÃO foi implementado.
+
+### Telas, fase 4: session (branch `feat/telas-session`, 2026-12-30)
+
+Código em `ui/session/` (`SessionModel`: leitura do backend; `SessionGrid`: grade de slots, cenas, faixas e canais; `SessionView`: barra superior, rolagem e estado vazio). Integração em `ui/shell/CentralView` e `MainView`. Leituras novas no port `ISession` (cenas, quantização, lançamentos, faixas na session), implementadas em `engine/TracktionSession`. A timeline deixou de mostrar clipes de slot. Plano: `docs/superpowers/plans/2026-12-30-telas-session.md`.
+
+Revisão da fase 4 (2026-12-30). Corrigido:
+
+- Menus do slot ("Novo clipe MIDI", "Cor", "Apagar clipe") não respondiam ao clique: o fundo do cartão engolia o clique antes dos botões.
+- Textos com acento quebrados, abas e botão do painel acesos na Session, barras de rolagem sem tema (e a horizontal sobrando).
+- Estado do canal ("Session, cena N", "Timeline", "Timeline muda") e o aviso na barra, que o backend já permitia.
+- Projeto novo não tem cenas: a tela mostra no mínimo 8 linhas e cria a cena na primeira ação no slot (ler não altera o projeto).
+- Quantização de lançamento ligada na barra de transporte (Nenhuma, Tempo, Compasso).
+- Clique sob o cabeçalho, a faixa de canais ou a coluna de cenas não alcança mais o que está rolado por baixo.
+- Menu e seletor fecham quando a faixa, a cena ou o clipe somem, ao trocar de vista ou de projeto; Esc e Del agem no menu aberto; Ctrl+T não sai mais da Session.
+- A grade só desenha o que está visível (consumo de CPU no nível do da timeline).
+- Snapshot com os dados do mockup (7 faixas, tocando, na fila, parando). Esses estados são injetados só no `--snapshot`.
+
+Verificado em 2026-12-30:
+
+- Build Release Windows no clone próprio `C:\Users\johnm\dev\myDAW-session` (`build-session`); o clone do dono não foi tocado.
+- PNGs em `C:\Users\johnm\dev\daw-test\snap-session\rev-final`, comparados com o mockup pelo shim.
+- Por código temporário dentro do próprio processo (não versionado): lançar clipe e cena, fila, parada, parar o transporte, ler 200 vezes sem mexer no desfazer, salvar e reabrir slots e quantização, criar clipe pelo menu, remover faixa ou clipe com menu aberto, trocar de projeto e de vista.
+- No app aberto, por UI Automation: Session, Timeline, "+ Faixa", "+ Cena", quantização e desfazer.
+- Console: faixas, ganho, mudo, solo, master, desfazer, refazer, slot MIDI, lançar, parar, salvar, fechar e reabrir.
+- `ui/` sem Tracktion e sem cor literal.
+
+Diferenças que restam em relação ao mockup, por falta de backend: progresso de loop ("Loop 3 de 4", "Entra no 14"), gravando, preparando, arquivo ausente, "Abrir no piano roll" (desabilitado), arrastar do navegador para o slot, e o slot vazio de faixa armada ("gravar neste slot"), que fica sem ação.
+
+Não verificado: clique e teclado reais, importar áudio pelo diálogo de arquivo, audição do áudio dos slots, escala do Windows de 125% a 200%.
+
+### Telas, fase 3: mixer (branch `feat/telas-mixer`, 2026-12-29)
+
+Código em `ui/mixer/` (`BottomPanel`: abas e painel inferior; `MixerView`, `MixerStrips`, `MixerMaster`: mixer do painel, segundo `Mixer.dc.html`; `MixerTela.cpp`: tela cheia, segundo `Canais.dc.html`/`MixerTela`). Plano: `docs/superpowers/plans/2026-12-29-telas-mixer.md`.
+
+A tela cheia abre com um clique na aba "Mixer" já ativa (o design não mostra como abrir; é decisão aberta). Fecha com novo clique na aba, Timeline, Session, botão do painel inferior ou o chevron.
+
+Commits: f25615f, 7b88f1d, bcd21cf (implementação) e 0549251, 0285281 (revisão).
+
+A revisão corrigiu: tela cheia diferente do design e sem caminho para abrir; medidores da timeline zerados porque o mixer lia antes (`TracktionLevels` agora guarda a leitura por 40 ms); fader e pan com atraso de até 100 ms; Del, F2 e Ctrl+G agindo na timeline escondida; "1 faixas"; arco de pan em faixa muda; "-100" cortado na escala.
+
+Verificado em 2026-12-29:
+
+- Build Release Windows verde e console sem regressão (criar faixa, `level ls`, master, desfazer, refazer, salvar).
+- Snapshots em `C:\Users\johnm\dev\daw-test\snap-mixer-rev` (painel, tela cheia, grupo aberto e recolhido, solo, vazio, 4 temas, 1024x600 a 3840x2160), comparados com o mockup. Diferenças só de dados e de fonte (o shim não tem Google Fonts).
+- No app aberto, por mensagens dirigidas à janela do próprio processo e UI Automation: botão do painel, chevron, aba Mixer para tela cheia, voltar pela Timeline, mudo, solo, arrasto de pan, fader e master (cada arrasto volta com um único desfazer) e faixas removidas por desfazer com o mixer aberto, sem travamento.
+- `ui/mixer`, `ui/widgets`, `ui/shell` e `ui/transport` sem Tracktion e sem cor literal.
+
+**Não verificado:** medidores, nível e pico com áudio real (inclusive o clique no pico); mouse real; escala do Windows de 125% a 200%; remover faixa pelo menu com o mixer aberto.
+
+**Limites conhecidos:** inserts de plugin são cortados quando não cabem (sem rolagem); não há renomear nem selecionar faixa pelo mixer; o "+" de plugin está inativo; grupo não tem medidor. Projeto novo nasce com master em -3 dB (valor gravado pelo motor; não alterado).
 
 ### Telas, fase 2: timeline (branch `feat/telas-timeline`, 2026-12-29)
 
@@ -175,21 +257,22 @@ Tarefas 1 a 8 escritas: esqueleto, contrato, projeto/transporte/histórico/dispo
 - Gravando, `save`, `undo` e `redo` recusam, e `new`, `open`, `close` e `quit` tratam o projeto como não salvo. Conferir no Windows.
 - `click` e `countin` não têm undo.
 - Gravação: `track arm` e `rec` ligam a entrada padrão (áudio) e todas as entradas MIDI ativas às faixas armadas. `midiin` e mudança na lista de dispositivos religam as faixas armadas. Conferir no Windows com a UMC2, inclusive MIDI ao vivo e o arquivo gravado na pasta do projeto.
-- Várias faixas de áudio armadas gravam a mesma entrada (não há escolha de entrada por faixa). **Resolvido em 2026-12-29**: `track in` por faixa; conferido com gravação real no fifine. Não conferido: duas portas na UMC2 (ouvir cada canal), undo do `track in`, nível MIDI em faixa MIDI.
-- Session view (tarefa 7) nunca rodou: lançamento, quantização, loop de slot, notas em slot, desfazer de cenas.
+- Várias faixas de áudio armadas gravavam a mesma entrada. **Resolvido em 2026-12-29**: `track in` por faixa; conferido com gravação real no fifine. Não conferido: duas portas na UMC2 (ouvir cada canal), undo do `track in`, nível MIDI em faixa MIDI.
+- Session view (tarefa 7): lançar, parar, quantização e desfazer foram conferidos na fase 4 das telas; audição dos slots, loop e notas em slot não.
 - Áudio em slot usa SoundTouch (LGPL, ligado no CMake) para seguir o andamento; qualidade e compilação no MSVC não conferidas.
 - `stop` do transporte para os slots e devolve as faixas à timeline. `stop track|all` só para os clipes: a timeline da faixa fica muda até o `stop`.
 - `launch scene` para as faixas com slot vazio (como no Ableton). Faixa lançada e gravada antes do `stop` grava num slot livre (comportamento do Tracktion).
 - Quantização "beat" é calculada no motor; no arquivo aparece como `quarter` do Tracktion.
 - `clip mv` e `clip split` recusam clipe de slot.
 - Nota gravada ganha id no `stop` (e ao abrir o projeto). Se o motor parar a gravação sozinho, `note ls` mostra id 0 até um `stop`.
+- Efeitos, automação e monitor: ver as seções próprias acima.
 - Volume máximo +6 dB (limite do fader do Tracktion); `GainDb` mudou de +12 para +6.
-- VST3 (tarefa 6): scan, carga e janela nunca rodaram. O scan usa processo filho (o próprio executável) com limite de 300 s por arquivo. Arquivos recém-bloqueados saem no log (stderr).
+- VST3 (tarefa 6): carga e janela conferidas pelo dono com o Surge XT. O scan usa processo filho (o próprio executável) com limite de 300 s por arquivo. Arquivos recém-bloqueados saem no log (stderr).
 - Arquivo que trava ou cai no scan vai para a lista negra do JUCE e não é retentado; não há comando para limpar. O filho travado pode sobrar no Gerenciador de Tarefas.
 - Carga roda dentro do app: plugin que cai ao carregar (ou ao reabrir o projeto) derruba o app. Plugin ausente aparece como "(ausente)" e mantém o estado salvo.
 - O scan bloqueia o loop de mensagens até terminar.
 - Submódulos adicionados com `--depth 1`; JUCE fixado em 19edd538429c93d277bf95b55aaa7e3eb545f951.
-- Export (tarefa 8) nunca rodou. Sai em WAV 24 bits, na taxa do dispositivo de saída, do zero até o fim do último clipe da timeline, sem cauda de reverb/delay.
+- Export (tarefa 8): conferido por amostra nas fases de automação, efeitos e integração. Sai em WAV 24 bits, na taxa do dispositivo de saída, do zero até o fim do último clipe da timeline, sem cauda de reverb/delay.
 - Export recusa arquivo que já existe (assim nenhum áudio do projeto é sobrescrito) e exige o transporte parado.
 - Export bloqueia o console até terminar. Falha de escrita no meio (disco cheio) pode deixar WAV cortado e responder `ok`.
 - Export recusa o projeto se algum clipe de áudio (timeline ou slot) está com o arquivo ausente.
@@ -202,16 +285,15 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 
 ## 7. O que falta
 
-1. Dono conferir a timeline com mouse e teclado; depois, merge de `feat/telas-timeline` em `develop`.
-2. Testar o que falta do roteiro (ver "NÃO verificado"); pode ser junto com as telas.
-3. Telas fases 3 a 7 (mixer, session view, takes, piano roll/plugins, navegador) e testes automatizados.
+1. Dono testar `feat/integracao` (ASIO4ALL, monitor, efeitos, app aberto).
+2. Aprovado o teste, merge de `feat/integracao` em `develop` e apagar as branches contidas.
+3. Telas novas, fases 1 a 7 do plano `2026-12-30-telas-v2.md`.
 4. Gerador de IA (fase própria; ACE-Step como serviço local separado).
 
 ## 8. Desafios e riscos
 
-- Sem testes e sem telas na fase 1: defeitos podem aparecer só na fase de telas.
+- Poucos testes automatizados; o que depende de placa, ouvido ou mouse só o dono confere.
 - Carga de plugin roda dentro do app; um plugin ruim derruba o programa. Sem comando para limpar a lista negra do scan.
-- Várias faixas de áudio armadas gravam a mesma entrada.
 - `click`, `countin`, `track arm` e os destinos de entrada ficam fora do undo.
 - Nome de faixa é cortado em 64 caracteres sem aviso.
 - Fechar durante a gravação deixa o WAV gravado sem clipe no projeto.
@@ -219,8 +301,10 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 
 ## 9. Decisões abertas do dono
 
-- Entrada de faixa sem escolha: a tela mostra "Sem ent.", como no design, mas o motor grava da entrada padrão ao armar; o menu chama essa opção de "Padrão" (o design usa "Nenhuma"). Escolher entre mudar o rótulo para "Padrão" ou criar o estado "sem entrada" no motor.
-- Aprovar o merge da fase 2 em `develop`.
+- Mixer em tela cheia: abrir pelo clique na aba "Mixer" já ativa (como está) ou outro controle.
+- Volume inicial do master: manter -3 dB (padrão do motor) ou começar em 0 dB.
+- Aprovar o merge de `feat/integracao` em `develop`.
+- Frequências do `geq15`: confirmar a escolha (dois terços ISO de 31,5 Hz a 20 kHz).
 
 - Licença LGPL do SoundTouch: manter (ligado hoje, estático) ou tirar (clipes de áudio em slot deixam de seguir o andamento).
 - Quais features de `docs/referencias/features.md` entram em fases futuras.
