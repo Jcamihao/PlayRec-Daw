@@ -67,6 +67,11 @@ FigureLayout figureLayout(int top, int width)
     l.snap = {x0 + w - 160.0f, y + 30.0f, 160.0f, kFigureRow};
     return l;
 }
+// Controles na peça: a ordem da peça (cardOrder) pode ser um subconjunto da janela.
+int shownCount(const fx::Spec& spec)
+{
+    return spec.cardOrder.empty() ? static_cast<int>(spec.controls.size()) : static_cast<int>(spec.cardOrder.size());
+}
 }  // namespace
 
 FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
@@ -74,7 +79,8 @@ FxView::FxView(Backend& backend, Id effect, const fx::Spec& spec, bool window)
 {
     setWantsKeyboardFocus(true);
     for (std::size_t i = 0; i < spec.controls.size(); ++i) {
-        auto knob = std::make_unique<FxKnob>(spec.controls[i], window);
+        // Botão grande só quando a janela tem poucas colunas (EQ 8 usa 8 colunas: botões pequenos).
+        auto knob = std::make_unique<FxKnob>(spec.controls[i], window && fx::windowColumns(spec) <= 5);
         knob->onSet = [this, i](double shown, bool continuing) { set(static_cast<int>(i), shown, continuing); };
         knob->onGestureEnd = [this] { changed(); };
         addAndMakeVisible(*knob);
@@ -90,7 +96,7 @@ int FxView::preferredWidth() const
     if (window_) {
         return kWindowWidth;
     }
-    const int cells = static_cast<int>(spec_.controls.size()) + (spec_.meter ? 1 : 0);
+    const int cells = shownCount(spec_) + (spec_.meter ? 1 : 0);
     const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
     // Cabeçalho (nome, predefinição, ícones) precisa de 3 colunas de células, senão se sobrepõe.
     const int cellsW = std::max((cells + 1) / 2, 3) * (kCellW + 3);
@@ -441,7 +447,7 @@ void FxView::paint(juce::Graphics& g)
         paintFile(g);
     }
     if (spec_.meter) {
-        const int slot = static_cast<int>(spec_.controls.size());
+        const int slot = shownCount(spec_);
         const int columns = (slot + 2) / 2;
         const float x = static_cast<float>(getWidth() - (columns - slot % columns) * (kCellW + 3));
         fxgraph::reductionCell(g, {x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(kCellW),
@@ -735,12 +741,17 @@ void FxView::resized()
         }
         return;
     }
-    const int slots = count + (spec_.meter ? 1 : 0);
+    const int shown = shownCount(spec_);
+    const int slots = shown + (spec_.meter ? 1 : 0);
     const int columns = (slots + 1) / 2;
     const int left = (spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3) + 3;  // células logo após o desenho
-    for (int slot = 0; slot < count; ++slot) {
+    for (auto& knob : knobs_) {
+        knob->setVisible(false);  // na peça só aparecem os de cardOrder
+    }
+    for (int slot = 0; slot < shown; ++slot) {
         const auto at = static_cast<std::size_t>(slot);
         const auto index = spec_.cardOrder.empty() ? at : static_cast<std::size_t>(spec_.cardOrder[at]);
+        knobs_[index]->setVisible(true);
         knobs_[index]->setBounds(left + (slot % columns) * (kCellW + 3), 30 + (slot / columns) * (kCellH + 3), kCellW,
                                  kCellH);
     }

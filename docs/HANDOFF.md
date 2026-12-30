@@ -2,6 +2,14 @@
 
 Última atualização: 2026-12-30
 
+## feat/telas-efeitos: S07 EQ 8 controles feita (2026-12-30)
+
+- Feito: `Unit::q` (fator Q, 2 casas, sem ":1") em `ui/fx/FxModel.h`; `eq8Controls()` (24 controles na ordem da janela: 8 ganhos, 8 frequências, 8 Qs; faixas do contrato; padrão e preset "Limpeza geral" de cada banda); Spec do EQ 8 sem desenho, 8 colunas na janela, peça com `cardOrder` {5, 13, 21} (banda 6). Molde: `cardOrder` pode ser subconjunto (a peça esconde os outros, `shownCount` para largura e célula de redução); botões grandes só com até 5 colunas (`FxView`, construtor).
+- Verificado: `tests/*.cpp` verdes no WSL (`fx_model_test`: 24 controles em 3 linhas, banda 6 na peça, "0,71" e "12,00" para Q); build Windows EXIT=0 (`build-s07.log`); `efeitos-snap.bat` EXIT=0; `fx-eq8-janela.png` olhado: 24 botões em 3 linhas de 8, valores e unidades certos (30 Hz... 18 kHz, Q 0,71); `fx-eq8-cadeia.png`: peça com Ganho 6, Freq. 6 e Q 6.
+- Diferenças do design: o preset "Limpeza geral" não é aplicado como ação (abre em Padrão, como nas outras fatias); a peça mostra só a banda 6 (decisão do contrato); a folha `FolhaEq8` mostra o espectro e a curva, não um card de controles, então não serviu de referência de peça; sem curva, tipo, inclinação e "ligada" por banda (S08, S07b, S09). O motor não tem parâmetro de tipo nesta fatia: nada de controle morto.
+- Não verificado: clique, arrasto e digitação no EQ 8 no app aberto (sem mouse); comparação pixel a pixel (a referência é só o espectro da folha); `Ef8Minima` (1024x600) não renderizado; o som (proibido).
+- Próximo: S07b (eq8 tipo, inclinação e liga por banda).
+
 ## feat/telas-efeitos: S18 gabinete IR, arquivo e estados feita (2026-12-30)
 
 - Feito: `Graph::file` (valor novo do enum) e `irStateOf` (vazio, carregado, ausente, inválido) em `ui/fx/FxModel.h`; o Gabinete IR usa `Graph::file`. `FxView` ganha a área do arquivo: na peça (236x195, no lugar do desenho) e na janela (702x204, acima dos botões). Botão de escolher por `juce::FileChooser` (só `*.wav`, começa na pasta do arquivo atual); arrastar `.wav` para a peça ou a janela (`FileDragAndDropTarget`); `setIr` com um passo de desfazer; erro do motor vai para a barra de status. `refresh()` lê `ir()` a cada 30 Hz.

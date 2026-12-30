@@ -25,7 +25,10 @@ int main()
     using namespace daw::ui::fx;
 
     for (const auto& spec : fxSpecs()) {
-        check(spec.cardOrder.empty() || spec.cardOrder.size() == spec.controls.size(), "peça mostra todos os controles");
+        check(spec.cardOrder.size() <= spec.controls.size(), "peça não tem mais controles que a janela");
+        for (const int index : spec.cardOrder) {
+            check(index >= 0 && index < static_cast<int>(spec.controls.size()), "índice da peça existe");
+        }
         check(windowRows(spec) * windowColumns(spec) >= static_cast<int>(spec.controls.size()), "janela mostra todos");
         for (const auto& c : spec.controls) {
             check(c.def >= c.min && c.def <= c.max, "padrão dentro da faixa");
@@ -117,6 +120,14 @@ int main()
     check(irStateOf("a.wav", false, true) == IrState::invalid, "arquivo que não carrega é inválido");
     check(specOf(daw::EffectKind::cabinet) != nullptr && specOf(daw::EffectKind::cabinet)->graph == Graph::file,
           "gabinete tem área do arquivo");
+
+    const Spec* eq8 = specOf(daw::EffectKind::eq8);
+    check(eq8 != nullptr && eq8->controls.size() == 24 && windowColumns(*eq8) == 8 && windowRows(*eq8) == 3,
+          "EQ 8: 24 controles em 3 linhas de 8");
+    check(eq8 != nullptr && eq8->cardOrder == std::vector<int>({5, 13, 21}), "peça do EQ 8 mostra só a banda 6");
+    check(format(Unit::q, 0.71) == "0,71" && format(Unit::q, 12.0) == "12,00", "Q sem ':1', 2 casas, vírgula");
+    check(eq8 != nullptr && eq8->controls[13].key == std::string("b6-freq") && eq8->controls[13].preset == 3400.0,
+          "banda 6 tem frequência com preset 3,4 kHz");
 
     if (failures == 0) {
         std::cout << "fx_model_test OK\n";

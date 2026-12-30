@@ -14,7 +14,7 @@
 // Lógica das telas de efeito, sem JUCE (testada em tests/fx_model_test.cpp).
 // Um efeito novo entra quase só como mais um FxSpec em fxSpecs().
 namespace daw::ui::fx {
-enum class Unit { db, ratio, ms, hz, percent, cutHz };  // cutHz: corte de filtro, 20 Hz ou 20 kHz = "Desligado"
+enum class Unit { db, ratio, ms, hz, percent, cutHz, q };  // q: fator Q do filtro, 2 casas, sem ":1"  // cutHz: corte de filtro, 20 Hz ou 20 kHz = "Desligado"
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
@@ -127,6 +127,35 @@ inline int figureIndex(const std::string& base, const std::string& variation)
     return variation.empty() ? -1 : figureIndex(base, std::string{});
 }
 
+// EQ 8: 8 bandas, cada uma com ganho, frequência e Q. Ordem da janela: 8 ganhos, 8 frequências, 8 Qs.
+// Padrão de frequência e Q, e os valores do preset "Limpeza geral".
+inline std::vector<Control> eq8Controls()
+{
+    static const char* const gainKey[8] = {"b1-gain", "b2-gain", "b3-gain", "b4-gain", "b5-gain", "b6-gain", "b7-gain", "b8-gain"};
+    static const char* const freqKey[8] = {"b1-freq", "b2-freq", "b3-freq", "b4-freq", "b5-freq", "b6-freq", "b7-freq", "b8-freq"};
+    static const char* const qKey[8] = {"b1-q", "b2-q", "b3-q", "b4-q", "b5-q", "b6-q", "b7-q", "b8-q"};
+    static const double defFreq[8] = {30.0, 80.0, 200.0, 500.0, 1200.0, 3000.0, 8000.0, 18000.0};
+    static const double presetFreq[8] = {95.0, 190.0, 340.0, 760.0, 1500.0, 3400.0, 9000.0, 16000.0};
+    static const double presetGain[8] = {0.0, -2.0, -4.5, 0.0, 1.5, 4.0, 4.5, 0.0};
+    static const double presetQ[8] = {0.71, 0.71, 1.6, 6.0, 0.9, 1.2, 0.71, 0.71};
+    static const char* const gainName[8] = {"Ganho 1", "Ganho 2", "Ganho 3", "Ganho 4", "Ganho 5", "Ganho 6", "Ganho 7", "Ganho 8"};
+    static const char* const freqName[8] = {"Frequência 1", "Frequência 2", "Frequência 3", "Frequência 4",
+                                            "Frequência 5", "Frequência 6", "Frequência 7", "Frequência 8"};
+    static const char* const freqShort[8] = {"Freq. 1", "Freq. 2", "Freq. 3", "Freq. 4", "Freq. 5", "Freq. 6", "Freq. 7", "Freq. 8"};
+    static const char* const qName[8] = {"Q 1", "Q 2", "Q 3", "Q 4", "Q 5", "Q 6", "Q 7", "Q 8"};
+    std::vector<Control> out;
+    for (std::size_t i = 0; i < 8; ++i) {
+        out.push_back({gainKey[i], gainName[i], Unit::db, -12.0, 12.0, 0.0, presetGain[i], false, true});
+    }
+    for (std::size_t i = 0; i < 8; ++i) {
+        out.push_back({freqKey[i], freqName[i], Unit::hz, 20.0, 20000.0, defFreq[i], presetFreq[i], true, false, Map::identity, freqShort[i]});
+    }
+    for (std::size_t i = 0; i < 8; ++i) {
+        out.push_back({qKey[i], qName[i], Unit::q, 0.3, 12.0, 0.71, presetQ[i], true, false});
+    }
+    return out;
+}
+
 inline const std::vector<Spec>& fxSpecs()
 {
     static const std::vector<Spec> specs{
@@ -194,6 +223,7 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
+        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::none, eq8Controls(), {5, 13, 21}, false, 8},
     };
     return specs;
 }
@@ -269,6 +299,7 @@ inline std::string format(Unit unit, double v, bool sign = false)
             }
             return v >= 999.5 ? decimal(v / 1000.0, 1) + " kHz" : decimal(v, 0) + " Hz";
         case Unit::percent: return decimal(v, 0) + "%";
+        case Unit::q: return decimal(v, 2);
         case Unit::cutHz:
             if (v <= 20.5 || v >= 19999.5) {
                 return "Desligado";
