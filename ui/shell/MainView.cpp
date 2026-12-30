@@ -384,6 +384,7 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         case 'N': requestNew(); return true;
         case 'T': addTrack(modifiers.isShiftDown() ? daw::TrackKind::midi : daw::TrackKind::audio); return true;
         case 'B': setNavigatorOpen(!navigatorOpen()); return true;
+        case 'F': setNavigatorOpen(true); navigator_.focusSearch(); return true;
         case 'O': requestOpen(); return true;
         case 'S': saveProject(); return true;
         case 'Z':

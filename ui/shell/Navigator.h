@@ -34,6 +34,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void focusSearch();  // Ctrl+F: abre o navegador e põe o cursor na busca
 
 private:
     class Category;
@@ -54,5 +55,6 @@ private:
     std::vector<std::unique_ptr<Category>> categories_;
     KeyButton toggle_, addFolder_, scan_;
     std::unique_ptr<Edge> edge_;
+    std::unique_ptr<juce::TextEditor> search_;  // campo "Buscar", transparente sobre o desenho do campo
 };
 }  // namespace daw::ui

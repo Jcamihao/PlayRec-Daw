@@ -98,3 +98,51 @@ Diferenças que sobraram:
 - Mockup `EdFaixas` (`timeline/mock-faixas.png`) mostra o menu de 3 faixas por cima; o sinal fica coberto ali, então a conferência de faixa é o `selecao.png`.
 
 Ajuste temporário de snapshot feito e desfeito no clone (rsync). Não commitado.
+
+## Fatia 3: atalhos da folha (FolhaAtalhos.dc.html)
+
+Conferência linha a linha (33 linhas). "Já tinha" = conferido no código, não testado com teclado real.
+
+| Atalho | Onde é tratado | Situação |
+|---|---|---|
+| Tab | MainView.cpp keyPressed | já tinha (em campo de texto, fica sem efeito na casca; o "próximo campo" não foi verificado) |
+| M | MainView.cpp keyPressed | já tinha |
+| R | MainView.cpp keyPressed | já tinha |
+| Ctrl+B | MainView.cpp keyPressed (case 'B') | já tinha |
+| Ctrl+T | MainView.cpp keyPressed (case 'T') | já tinha |
+| Ctrl+Shift+T | MainView.cpp keyPressed (case 'T', Shift = MIDI) | já tinha |
+| Ctrl+clique (faixas) | TimelineView.cpp selectRow | já tinha |
+| Ctrl+G | TimelineEdit.cpp editKey | já tinha |
+| Ctrl+Shift+G | TimelineEdit.cpp editKey | já tinha |
+| Ctrl+Z | MainView.cpp keyPressed (case 'Z') | já tinha |
+| Ctrl+Y | MainView.cpp keyPressed (case 'Y') | já tinha |
+| Ctrl+clique (clipe) | TimelineView.cpp toggleClipMark | já tinha |
+| Ctrl+C | TimelineEdit.cpp editKey | já tinha |
+| Ctrl+X | TimelineEdit.cpp editKey | já tinha |
+| Ctrl+V | TimelineEdit.cpp editKey | já tinha |
+| Ctrl+E | TimelineEdit.cpp editKey | já tinha |
+| Ctrl+J | TimelineEdit.cpp editKey | já tinha |
+| Del | TimelineEdit.cpp editKey (também Backspace) | já tinha |
+| Espaço | MainView.cpp keyPressed | já tinha |
+| Ctrl+D | TimelineEdit.cpp editKey | já tinha |
+| Ctrl+A | TimelineEdit.cpp editKey -> TimelineView.cpp selectAllTracks | FEITO nesta fatia: marca todas as faixas (não clipes) |
+| F2 | TimelineView.cpp keyPressed | já tinha |
+| Home | TimelineView.cpp keyPressed -> scrollStart | FEITO nesta fatia: rolagem ao início (só com a timeline visível) |
+| Ctrl+F | MainView.cpp keyPressed (case 'F') -> Navigator.cpp focusSearch | FEITO nesta fatia: abre o navegador e põe o cursor no campo Buscar (campo de busca real, sem filtro) |
+| Ctrl+N | MainView.cpp requestNew | já tinha |
+| Ctrl+O | MainView.cpp requestOpen | já tinha |
+| Ctrl+S | MainView.cpp saveProject | já tinha |
+| Ctrl+= | TimelineView.cpp keyPressed (zoomByKey) | já tinha |
+| Ctrl+- | TimelineView.cpp keyPressed (zoomByKey) | já tinha |
+| Ctrl+roda | TimelineView.cpp wheelZoomOrScroll | já tinha |
+| Shift+roda | TimelineView.cpp wheelZoomOrScroll (scrollView / scrollEnd) | já tinha |
+| W | TimelineView.cpp keyPressed (toggleAutoWidth) | já tinha |
+| H | TimelineView.cpp keyPressed (toggleAutoHeight) | já tinha |
+
+Decisões desta fatia:
+- Ctrl+A marca só faixas. Marcar clipes junto faria Del e Ctrl+C agirem sobre clipes (eles têm prioridade sobre faixas), o que contraria o uso de "tudo".
+- Home e Ctrl+A valem só com a timeline na tela (o foco passa pela timeline só nessa condição).
+- Campo Buscar do navegador: antes era texto pintado; agora é um TextEditor transparente com o mesmo texto de vazio. Sem efeito de busca ainda (a folha não pede filtro).
+
+Verificado: build Windows exit 0 (timeline/build-fatia3.log); tests/edit_rules_test.cpp exit 0.
+Não verificado: teclas reais (sem entrada de teclado no teste); aparência do campo Buscar contra o mockup (falta snapshot com o ajuste temporário do clone).

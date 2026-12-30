@@ -578,6 +578,20 @@ void TimelineView::selectRow(Id row, const juce::ModifierKeys& mods)
     refresh();
 }
 
+void TimelineView::selectAllTracks()
+{
+    autoPointTrack_.reset();
+    marked_.clear();
+    for (const auto& row : rows_) {
+        if (!row.removing && row.type == RowType::track) {
+            marked_.insert(row.id);
+        }
+    }
+    selectedClip_.reset();
+    clipMarks_.clear();
+    refresh();
+}
+
 void TimelineView::clearSelection()
 {
     autoPointTrack_.reset();
@@ -1063,6 +1077,13 @@ void TimelineView::scrollEnd()
     applyView();
 }
 
+void TimelineView::scrollStart()
+{
+    autoW_ = false;
+    zoom_.scrollBy(-extentBars_, extentBars_);  // Home: a rolagem para no início
+    applyView();
+}
+
 // W: do compasso 1 ao fim do último clipe, com folga de 4% (no mínimo 1 compasso)
 void TimelineView::applyWidthFit()
 {
@@ -1117,6 +1138,12 @@ bool TimelineView::keyPressed(const juce::KeyPress& key)
     }
     if (key == juce::KeyPress::F2Key && selectedRow_) {
         beginRename(*selectedRow_);
+        return true;
+    }
+    // Home (sem modificador): volta ao início; não age com campo de texto focado
+    if (key == juce::KeyPress::homeKey
+        && dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) == nullptr) {
+        scrollStart();
         return true;
     }
     // W e H: ajustam a timeline à tela; não agem com Ctrl/Alt nem com campo de texto focado

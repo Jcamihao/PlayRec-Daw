@@ -122,6 +122,15 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
     addAndMakeVisible(toggle_);
     edge_ = std::make_unique<Edge>(*this);
     addAndMakeVisible(*edge_);
+    search_ = std::make_unique<juce::TextEditor>("busca");
+    search_->setFont(fonts::text(13.0f, 500));
+    search_->setColour(juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
+    search_->setColour(juce::TextEditor::textColourId, token("texto"));
+    search_->setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+    search_->setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+    search_->setTextToShowWhenEmpty("Buscar", token("texto-apoio"));
+    search_->setIndents(0, 0);
+    addAndMakeVisible(*search_);
     for (auto* button : {&addFolder_, &scan_}) {
         button->setParts({KeyButton::Part::ofText(button->getName())});
         button->setPadding(14);
@@ -133,6 +142,13 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
 }
 
 Navigator::~Navigator() = default;
+
+void Navigator::focusSearch()
+{
+    if (search_ != nullptr && search_->isVisible()) {
+        search_->grabKeyboardFocus();
+    }
+}
 
 int Navigator::preferredWidth() const
 {
@@ -181,6 +197,7 @@ void Navigator::setLayout(bool open, bool narrow)
     toggle_.setParts({KeyButton::Part::ofIcon(open ? Icon::collapse : Icon::expand, 12.0f)});
     toggle_.setTooltip(open ? "Recolher navegador (Ctrl+B)" : "Abrir navegador (Ctrl+B)");
     addFolder_.setVisible(open);
+    search_->setVisible(open);
     scan_.setVisible(open);
     for (size_t i = 0; i < categories_.size(); ++i) {
         categories_[i]->setLook(static_cast<int>(i) == selected_, !open, open && !narrow);
@@ -212,9 +229,6 @@ void Navigator::paint(juce::Graphics& g)
         g.setColour(token("borda"));
         g.drawRoundedRectangle(field.reduced(0.5f), 2.0f, 1.0f);
         drawIcon(g, Icon::search, {field.getX() + 10.0f, field.getY() + 9.0f, 14.0f, 14.0f}, token("texto-apoio"));
-        g.setColour(token("texto-apoio"));
-        g.setFont(fonts::text(13.0f, 500));
-        g.drawText("Buscar", field.withTrimmedLeft(32.0f), juce::Justification::centredLeft, false);
     }
 
     g.setColour(token("borda"));
@@ -292,6 +306,7 @@ void Navigator::resized()
     const bool labelled = open_ && !narrow_;
     edge_->setBounds(w - 6, 0, 6, getHeight());
     edge_->setVisible(open_);
+    search_->setBounds(40, 8, std::max(0, w - 86), 32);
     toggle_.setBounds(open_ ? juce::Rectangle<int>{w - 36, 8, 28, 32} : juce::Rectangle<int>{(w - 32) / 2, 8, 32, 32});
     const int categoryHeight = labelled ? 48 : 38;
     int y = kHeaderHeight + 6;

@@ -180,6 +180,7 @@ public:
     void removeSelection();
     void selectClip(std::optional<Id> clip);
     void toggleClipMark(Id clip);  // Ctrl+clique: marca ou desmarca clipes de áudio
+    void selectAllTracks();        // Ctrl+A: marca todas as faixas
     std::optional<Id> selectedTrack() const;  // faixa selecionada (não grupo)
     std::vector<Id> clipSelection() const;    // marcados, mais o selecionado
 
@@ -269,6 +270,7 @@ private:
     void scrollView(double bars);
     void applyView();
     void scrollEnd();     // Shift+roda para baixo: vai ao fim
+    void scrollStart();   // Home: vai ao início
     void applyWidthFit(); // W: vista do compasso 1 ao fim do último clipe
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
     std::vector<Id> trackSelection() const;  // as de `selection` que não são grupo

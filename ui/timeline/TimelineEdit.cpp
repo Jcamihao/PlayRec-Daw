@@ -553,6 +553,7 @@ bool TimelineView::editKey(const juce::KeyPress& key)
         case 'E': splitAtMark(); return true;
         case 'J': joinSelection(); return true;
         case 'D': duplicateSelection(); return true;
+        case 'A': selectAllTracks(); return true;
         default: return false;
     }
 }
