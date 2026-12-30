@@ -36,18 +36,29 @@ void FxKnob::setOn(bool on)
     }
 }
 
+void FxKnob::setDead(bool dead)
+{
+    if (dead != dead_) {
+        dead_ = dead;
+        setInterceptsMouseClicks(!dead, false);
+        setWantsKeyboardFocus(!dead);
+        setAlpha(dead ? 0.35f : 1.0f);
+        repaint();
+    }
+}
+
 juce::Rectangle<float> FxKnob::valueArea() const
 {
     const auto w = static_cast<float>(getWidth());
     const auto h = static_cast<float>(getHeight());
     return large_ ? juce::Rectangle<float>{w / 2.0f - 39.0f, h - 31.0f, 78.0f, 22.0f}
-                  : juce::Rectangle<float>{2.0f, h - 22.0f, w - 4.0f, 18.0f};
+                  : juce::Rectangle<float>{2.0f, h - (compact() ? 16.0f : 22.0f), w - 4.0f, compact() ? 15.0f : 18.0f};
 }
 
 void FxKnob::paint(juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
-    const float strip = large_ ? 22.0f : 20.0f;
+    const float strip = large_ ? 22.0f : (compact() ? 17.0f : 20.0f);
     g.setColour(token("superficie-2"));
     g.fillRect(area);
     g.setColour(token(dragging_ ? "texto" : "controle"));
@@ -56,9 +67,11 @@ void FxKnob::paint(juce::Graphics& g)
                    fonts::text(11.0f, 600), token(dragging_ ? "texto-inverso" : (on_ ? "texto" : "texto-apoio")),
                    juce::Justification::centred);
 
-    const float radius = large_ ? 43.0f : 17.0f;
+    // compacto: o arco ocupa o que sobra entre o nome e o número
+    const float room = (area.getHeight() - strip - 16.0f) * 0.5f;
+    const float radius = large_ ? 43.0f : (compact() ? std::min(17.0f, room - 2.0f) : 17.0f);
     const float cx = area.getCentreX();
-    const float cy = large_ ? strip + 64.0f : strip + 31.0f;
+    const float cy = large_ ? strip + 64.0f : (compact() ? strip + room + 2.0f : strip + 31.0f);
     const float stroke = large_ ? 10.0f : 4.0f;
     const auto arc = [&](float from, float to, juce::Colour colour) {
         juce::Path path;
@@ -87,7 +100,7 @@ void FxKnob::paint(juce::Graphics& g)
         g.fillRoundedRectangle(box, 2.0f);
     }
     if (editor_ == nullptr) {
-        draw::drawText(g, utf8(fx::format(control_.unit, value_, control_.bipolar)), box,
+        draw::drawText(g, dead_ ? utf8("\xe2\x80\x93") : utf8(fx::format(control_.unit, value_, control_.bipolar)), box,
                        fonts::text(13.0f, 600), token(on_ ? "visor-texto" : "texto-apoio"),
                        juce::Justification::centred);
     }

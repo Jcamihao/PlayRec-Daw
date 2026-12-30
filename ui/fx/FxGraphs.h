@@ -15,7 +15,10 @@ void compressorCurve(juce::Graphics& g, juce::Rectangle<float> area, double thre
                      double inputDb, bool card);
 
 // Curva de resposta dos EQs: db nas frequências de fx::eqFreqs(); eixo de +16 a -16 dB. card = peça da cadeia.
-void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card);
+// full = desenho do EQ 8: a curva ocupa a área toda, com os rótulos por cima.
+juce::Rectangle<float> eqPlot(juce::Rectangle<float> area, bool card, bool full);
+void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card,
+                     bool full);
 
 // Últimos ~3 s de nível de entrada e saída, em dB.
 struct History {

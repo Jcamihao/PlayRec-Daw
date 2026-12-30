@@ -557,6 +557,11 @@ Item 1 do `PROMPT-CONTINUAR.md`. Plano: `docs/superpowers/plans/2026-12-29-entra
 - S15 feito: Spec do Overdrive (Drive, Tom, Nível de saída). Teto do motor +6 dB (desenho +12). Padrões no add: 12 dB, 5 kHz, 0 dB (preset do desenho 21, 3400, -4 não usado no add, como nas outras telas).
 - Snapshot `fx-drive-janela.png` olhado: três botões, rótulos e unidades ok. Referência do mockup: o shim do Chrome abriu o Compressor em vez do Overdrive (shim, não o app), então a comparação lado a lento não foi feita.
 
+- Revisão das fatias Haiku (S01 a S08, S14 a S18) corrigida: janela do EQ 8 (24 botões, maior que 600 px) trocada pelo desenho do EQ 8 (curva, banda escolhida à esquerda, fileira de 8 bandas), na janela (720x361) e na peça (681 px); janelas com duas linhas de botões (EQ 5) usam botões pequenos e cabem em 600 px; o ícone de janela não cobre mais o nome da predefinição na peça estreita.
+- S09 feito (`ui/fx/FxEq.cpp`): pontos na curva dos EQs 3, 5 e 8. EQ 5 e 8 arrastam ganho e frequência; EQ 3 só ganho. Shift: fino. Roda sobre o ponto: Q (0,3 a 12). Duplo clique: ganho em 0 dB. Botão direito: menu da banda (tipo e dB por oitava no EQ 8, ligar/desligar, zerar ganho). No EQ 3 e no EQ 5, "Padrão" também devolve Q e liga de fábrica.
+- Diferenças do desenho: menus são `PopupMenu` (não a lista própria); sem espectro (o motor não mede); ganho de ±12 dB; inclinação 12/24/48 no menu (o desenho fixa 24). O desenho atual não traz mais a peça do EQ 8 nem a do EQ 5; a referência foi o `ListaPlugins` do commit 935a01d. O EQ 8 não tem janela no desenho: a janela usa o mesmo corpo da peça.
+- Não verificado: nenhum gesto de mouse foi executado (arrasto, roda, duplo clique, menu, desfazer do gesto, balão) e não há teste de áudio. Conferido só por testes puros, build Windows (EXIT=0) e snapshots, inclusive 1024x600.
+
 ## 11. Onde estão os detalhes
 
 - Comandos do console: `README.md`

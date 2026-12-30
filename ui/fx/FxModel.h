@@ -43,7 +43,7 @@ struct Spec {
     int windowColumns = 0;          // botões por linha na janela; 0 = todos numa linha
     bool figureButtons = false;     // janela: botões Figura / ms no tempo (controle "length")
     bool typeButtons = false;       // janela: botões Overdrive / Distortion (controle "type", não é giratório)
-    bool bandButtons = false;       // janela: botões da banda escolhida (EQ 8): tipo, inclinação e ligada
+    bool bandButtons = false;       // EQ 8: curva com pontos, banda escolhida à esquerda e fileira de bandas
 };
 
 // Linhas e colunas dos botões na janela.
@@ -237,6 +237,40 @@ inline double eqDbToY(double db)
     return std::clamp((16.0 - db) / 32.0, 0.0, 1.0);
 }
 
+// Pontos arrastáveis na curva. Faixas de ganho e frequência do motor; Q na faixa do desenho.
+struct EqPoint {
+    double freq = 1000.0;
+    double gain = 0.0;
+    double q = 1.0;
+};
+
+// Arrasto: dx e dy são a fração da largura e da altura do desenho; fine = Shift. Um dB de tela = 1 dB.
+inline EqPoint eqDrag(EqPoint start, double dx, double dy, bool fine)
+{
+    const double m = fine ? 0.15 : 1.0;
+    start.freq = std::clamp(start.freq * std::pow(1000.0, dx * m), 20.0, 20000.0);
+    start.gain = std::clamp(start.gain - dy * 32.0 * m, -12.0, 12.0);
+    return start;
+}
+
+// Roda do mouse sobre um ponto: Q em escala log. delta positivo = mais estreito.
+inline double eqWheelQ(double q, double delta, bool fine)
+{
+    return std::clamp(q * std::exp(delta * (fine ? 0.15 : 1.0)), 0.3, 12.0);
+}
+
+// EQ 3: o ponto de cada banda fica no centro (geométrico) da sua parte, entre os dois cortes.
+inline double eq3PointFreq(int band, double low, double high)
+{
+    return band == 0 ? std::sqrt(20.0 * low) : (band == 1 ? std::sqrt(low * high) : std::sqrt(high * 20000.0));
+}
+
+// Q de fábrica do motor no EQ 3 e no EQ 5: 0,707 nas pontas (shelf), 1 nos sinos.
+inline double eqDefaultQ(int band, int bands)
+{
+    return band == 0 || band == bands - 1 ? 0.707 : 1.0;
+}
+
 inline const std::vector<Spec>& fxSpecs()
 {
     static const std::vector<Spec> specs{
@@ -304,7 +338,7 @@ inline const std::vector<Spec>& fxSpecs()
          {},
          false,
          0},
-        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::eqResponse, eq8Controls(), {5, 13, 21}, false, 8, false, false, true},
+        {EffectKind::eq8, "EQ 8", "Limpeza geral", Graph::eqResponse, eq8Controls(), {}, false, 8, false, false, true},
     };
     return specs;
 }

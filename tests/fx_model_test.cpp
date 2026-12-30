@@ -124,7 +124,19 @@ int main()
     const Spec* eq8 = specOf(daw::EffectKind::eq8);
     check(eq8 != nullptr && eq8->controls.size() == 24 && windowColumns(*eq8) == 8 && windowRows(*eq8) == 3,
           "EQ 8: 24 controles em 3 linhas de 8");
-    check(eq8 != nullptr && eq8->cardOrder == std::vector<int>({5, 13, 21}), "peça do EQ 8 mostra só a banda 6");
+    {
+        const EqPoint a{1000.0, 0.0, 1.0};
+        const auto b = eqDrag(a, 1.0 / 3.0, -0.25, false);
+        check(near(b.freq, 10000.0) && near(b.gain, 8.0) && near(b.q, 1.0), "arrasto: um terço da largura é uma década, para cima soma dB");
+        check(near(eqDrag(a, 0.0, -0.25, true).gain, 1.2), "Shift: ajuste fino");
+        check(near(eqDrag(a, 2.0, -2.0, false).freq, 20000.0) && near(eqDrag(a, -2.0, 2.0, false).gain, -12.0), "arrasto limitado");
+        check(eqWheelQ(1.0, 0.2, false) > 1.0 && eqWheelQ(1.0, -0.2, false) < 1.0, "roda muda o Q nos dois sentidos");
+        check(near(eqWheelQ(12.0, 1.0, false), 12.0) && near(eqWheelQ(0.3, -1.0, false), 0.3), "Q limitado");
+        check(near(eq3PointFreq(1, 200.0, 3200.0), 800.0) && near(eq3PointFreq(0, 200.0, 3200.0), std::sqrt(4000.0)) &&
+                  near(eq3PointFreq(2, 200.0, 3200.0), 8000.0),
+              "pontos do EQ 3 no centro de cada parte");
+        check(near(eqDefaultQ(0, 3), 0.707) && near(eqDefaultQ(1, 3), 1.0) && near(eqDefaultQ(4, 5), 0.707), "Q de fábrica");
+    }
     check(format(Unit::q, 0.71) == "0,71" && format(Unit::q, 12.0) == "12,00", "Q sem ':1', 2 casas, vírgula");
     check(eq8 != nullptr && eq8->controls[13].key == std::string("b6-freq") && eq8->controls[13].preset == 3400.0,
           "banda 6 tem frequência com preset 3,4 kHz");

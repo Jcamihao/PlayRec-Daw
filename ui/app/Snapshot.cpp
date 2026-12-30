@@ -150,6 +150,8 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-janela", -1, 0, 0, 0, false, i});
         shots.push_back({"espaco", 1280, 720, Preview::fxWindow, name + "-janela-1280x720", -1, 0, 0, 0, false, i});
         shots.push_back({"royal", 1920, 1080, Preview::fxWindow, name + "-janela-royal", -1, 0, 0, 0, false, i});
+        shots.push_back({"espaco", 1024, 600, Preview::fxChain, name + "-cadeia-1024x600", -1, 0, 0, 0, false, i});
+        shots.push_back({"espaco", 1024, 600, Preview::fxWindow, name + "-janela-1024x600", -1, 0, 0, 0, false, i});
     }
     // Faixas: 1, 7 e 20, em 1024x600, 1920x1080 e 3840x2160 (no fim: o exemplo volta depois de cada cena)
     const std::vector<std::pair<int, int>> trackSizes{{1024, 600}, {1920, 1080}, {3840, 2160}};

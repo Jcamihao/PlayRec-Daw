@@ -25,19 +25,27 @@ void dashed(juce::Graphics& g, juce::Line<float> line)
 }
 }  // namespace
 
-void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card)
+juce::Rectangle<float> eqPlot(juce::Rectangle<float> area, bool card, bool full)
+{
+    return full ? area : area.withTrimmedTop(26.0f).withTrimmedBottom(card ? 28.0f : 26.0f).reduced(9.0f, 0.0f);
+}
+
+void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::vector<double>& db, bool on, bool card,
+                     bool full)
 {
     g.setColour(token("visor"));
     g.fillRect(area);
-    const auto plot = area.withTrimmedTop(26.0f).withTrimmedBottom(card ? 28.0f : 26.0f).reduced(9.0f, 0.0f);
+    const auto plot = eqPlot(area, card, full);
     const auto x = [&](double freq) { return plot.getX() + static_cast<float>(fx::eqFreqToX(freq)) * plot.getWidth(); };
     const auto y = [&](double level) { return plot.getY() + static_cast<float>(fx::eqDbToY(level)) * plot.getHeight(); };
     g.setColour(token("grade-forte"));
     for (const double level : {12.0, 6.0, -6.0, -12.0}) {
         g.fillRect(plot.getX(), y(level), plot.getWidth(), 1.0f);
     }
-    for (const double freq : {100.0, 1000.0, 10000.0}) {
-        g.fillRect(x(freq), plot.getY(), 1.0f, plot.getHeight());
+    for (const double freq : {50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0}) {
+        if (full || freq == 100.0 || freq == 1000.0 || freq == 10000.0) {
+            g.fillRect(x(freq), plot.getY(), 1.0f, plot.getHeight());
+        }
     }
     dashed(g, {plot.getX(), y(0.0), plot.getRight(), y(0.0)});
     const auto& freqs = fx::eqFreqs();
@@ -49,13 +57,44 @@ void eqResponseCurve(juce::Graphics& g, juce::Rectangle<float> area, const std::
             line.lineTo(x(freqs[i]), y(db[i]));
         }
     }
-    g.setColour(token(on ? "lampada" : "texto-desabilitado"));
-    g.strokePath(line, juce::PathStrokeType{2.0f});
-    label(g, "Resposta", area.withHeight(26.0f).reduced(9.0f, 0.0f), card ? "texto-apoio" : "texto",
-          juce::Justification::centredLeft, card ? 400 : 700);
-    const auto foot = area.withTop(area.getBottom() - 26.0f);
+    if (on && !line.isEmpty()) {
+        juce::Path fill = line;
+        fill.lineTo(plot.getRight(), y(0.0));
+        fill.lineTo(plot.getX(), y(0.0));
+        fill.closeSubPath();
+        g.setColour(token("lampada").withAlpha(0.2f));
+        g.fillPath(fill);
+        g.setColour(token("lampada"));
+        g.strokePath(line, juce::PathStrokeType{2.0f});
+    } else {
+        // desligado: linha reta e a curva guardada em tracejado
+        juce::Path kept;
+        const float dashes[] = {4.0f, 4.0f};
+        juce::PathStrokeType{1.5f}.createDashedStroke(kept, line, dashes, 2);
+        g.setColour(token("texto-apoio"));
+        g.fillPath(kept);
+        g.setColour(token("texto-desabilitado"));
+        g.fillRect(plot.getX(), y(0.0) - 1.0f, plot.getWidth(), 2.0f);
+    }
+    if (full) {
+        for (const auto& [level, text] : {std::pair{12.0, "+12"}, std::pair{6.0, "+6"}, std::pair{0.0, "0"},
+                                          std::pair{-6.0, "\xe2\x88\x92" "6"}, std::pair{-12.0, "\xe2\x88\x92" "12"}}) {
+            label(g, juce::String::fromUTF8(text), {area.getX() + 4.0f, y(level) - 7.0f, 30.0f, 13.0f}, "texto-apoio",
+                  juce::Justification::centredLeft);
+        }
+    } else {
+        label(g, "Resposta", area.withHeight(26.0f).reduced(9.0f, 0.0f), card ? "texto-apoio" : "texto",
+              juce::Justification::centredLeft, card ? 400 : 700);
+    }
+    const auto foot = area.withTop(area.getBottom() - (full ? 16.0f : 26.0f));
     for (const auto& [freq, text] : {std::pair{100.0, "100 Hz"}, std::pair{1000.0, "1 kHz"}, std::pair{10000.0, "10 kHz"}}) {
         label(g, text, {x(freq) - 30.0f, foot.getY(), 60.0f, foot.getHeight()}, "texto-apoio", juce::Justification::centred);
+    }
+    if (!on) {
+        const juce::Rectangle<float> badge{area.getRight() - 85.0f, area.getY() + 5.0f, 80.0f, 20.0f};
+        g.setColour(token("controle"));
+        g.fillRect(badge);
+        label(g, "Desligado", badge, "texto", juce::Justification::centred, 700);
     }
 }
 

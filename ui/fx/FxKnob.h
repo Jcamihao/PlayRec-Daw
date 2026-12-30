@@ -17,6 +17,8 @@ public:
     void setValue(double shown);  // vindo do projeto
     double value() const { return value_; }
     void setOn(bool on);          // efeito desligado: textos apagados
+    void setDead(bool dead);      // controle sem efeito (ganho num corte): apagado, mostra um traço
+    // Célula com menos de 96 px de altura (coluna do EQ 8) usa o desenho compacto.
 
     // continuing = mesmo gesto (arrasto): um passo só de desfazer.
     std::function<void(double shown, bool continuing)> onSet;
@@ -42,6 +44,8 @@ private:
     bool on_ = true;
     bool dragging_ = false;
     bool moved_ = false;
+    bool dead_ = false;
+    bool compact() const { return !large_ && getHeight() < 96; }
     double value_ = 0.0;
     double startNorm_ = 0.0;
     std::unique_ptr<juce::TextEditor> editor_;

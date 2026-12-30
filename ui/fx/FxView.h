@@ -22,6 +22,9 @@ namespace daw::ui {
 // EQ 8: tipo, inclinação e ligada de cada banda para o padrão ou o preset (passo de desfazer se continuing).
 void applyBandSettings(Backend& backend, Id effect, bool preset, bool continuing);
 
+// Cortes (graves e agudos) e notch não usam ganho.
+bool bandHasGain(int type);
+
 // Um efeito nativo na tela: peça compacta da cadeia (card) ou janela flutuante. Tudo vem de fx::Spec.
 class FxView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer {
 public:
@@ -46,6 +49,8 @@ public:
     void resized() override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;  // Q do ponto
     void mouseDoubleClick(const juce::MouseEvent& e) override;
     bool keyPressed(const juce::KeyPress& key) override;
     bool isInterestedInFileDrag(const juce::StringArray& files) override;  // gabinete: .wav solto na peça
@@ -73,9 +78,21 @@ private:
     bool typeClick(juce::Point<float> p);  // botões Overdrive / Distortion (janela)
     void paintTypes(juce::Graphics& g);
     void setType(int type);
-    bool bandClick(juce::Point<float> p);  // botões da banda escolhida (EQ 8, janela)
-    void paintBands(juce::Graphics& g);
-    void setBand(int band, const char* suffix, int value);
+    // Curva dos EQs (ui/fx/FxEq.cpp): pontos arrastáveis, fileira de bandas do EQ 8 e menu da banda.
+    int eqBands() const;                       // 0 = o efeito não é EQ com curva
+    juce::Rectangle<float> eqArea() const;     // área do desenho
+    juce::Point<float> eqNode(int band) const;  // centro do ponto
+    int eqNodeAt(juce::Point<float> p) const;   // -1 = nenhum
+    juce::Rectangle<float> bandCell(int band) const;  // EQ 8: célula da banda, embaixo da curva
+    int bandCellAt(juce::Point<float> p) const;
+    void layoutEq8();
+    void readEq();                             // pontos, ajustes e curva vindos do motor
+    void paintEqNodes(juce::Graphics& g) const;
+    void paintBands(juce::Graphics& g) const;
+    void selectBand(int band);
+    bool eqMouseDown(const juce::MouseEvent& e);
+    void setEq(int band, const char* suffix, double value, bool continuing);
+    void showBandMenu(int band);
     juce::Rectangle<float> fileArea() const;  // área do arquivo do gabinete (peça ou janela)
     void paintFile(juce::Graphics& g) const;
     void chooseFile();
@@ -88,7 +105,15 @@ private:
     bool on_ = true;
     bool preset_ = false;  // último preset escolhido
     int driveType_ = 0;    // 0 overdrive, 1 distortion (controle "type" do motor)
-    int bandSel_ = 0;      // banda escolhida nos botões (EQ 8), 0 = banda 1
+    int bandSel_ = 5;      // banda escolhida (EQ 8), 0 = banda 1
+    std::array<fx::EqPoint, fx::kEqBands> points_{};  // frequência, ganho e Q de cada banda, lidos do motor
+    enum class EqDrag { none, node, value };
+    EqDrag eqDragging_ = EqDrag::none;
+    int eqDragBand_ = 0;
+    bool eqMoved_ = false;
+    fx::EqPoint eqStart_;
+    juce::uint32 wheelTime_ = 0;  // rolagens seguidas no mesmo ponto são um só passo de desfazer
+    int wheelBand_ = -1;
     std::array<fx::BandAjuste, fx::kEqBands> bands_{};  // tipo, inclinação e ligada de cada banda, lidos do motor
     EffectMeter meter_;
     fxgraph::History history_;
