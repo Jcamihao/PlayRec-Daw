@@ -176,6 +176,13 @@ inline const std::vector<Spec>& fxSpecs()
          false,
          0,
          true},
+        {EffectKind::drive, "Overdrive", "Base cheia", Graph::none,
+         {{"drive", "Drive", Unit::db, 0.0, 40.0, 12.0, 21.0},
+          {"tone", "Tom", Unit::hz, 500.0, 12000.0, 5000.0, 3400.0, true, false},
+          {"level", "Nível de saída", Unit::db, -24.0, 6.0, 0.0, -4.0, false, true, Map::identity, "Saída"}},
+         {},
+         false,
+         0},
     };
     return specs;
 }
