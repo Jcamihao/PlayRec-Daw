@@ -1,3 +1,4 @@
+#include "ui/timeline/TrackIconArt.h"
 #include "ui/timeline/TimelineBody.h"
 
 #include "core/Beats.h"
@@ -24,6 +25,11 @@ const char* kChevronRight = "<path d=\"M5.5 3 10.5 8 5.5 13\"/>";
 const char* kFolder = "<path d=\"M1.5 2h5l1.5 2h6.5v7h-13z\"/>";
 const char* kAudioIcon = "<path d=\"M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0\"/>";
 const char* kSmallChevron = "<path d=\"M2 3.5 5 6.5 8 3.5\"/>";
+std::string iconArt(const std::optional<std::string>& icon)
+{
+    return icon ? std::string{daw::ui::trackIconBody(*icon)} : std::string{};
+}
+
 const char* kMidiIcon = "<path d=\"M2 2h5M8 6h6M3 10h6\"/>";
 const char* kDots = "<circle cx=\"2\" cy=\"2\" r=\"1.6\"/><circle cx=\"7\" cy=\"2\" r=\"1.6\"/><circle cx=\"12\" cy=\"2\" r=\"1.6\"/>";
 constexpr float kFaderX = 131.0f;
@@ -234,8 +240,14 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
                  juce::Justification::centred);
     }
     if (!compact) {
-        drawSvg(g, {shift + 9.0f, stackY + upper + 6.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
-                group ? kFolder : row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
+        if (row.icon) {
+            const juce::Rectangle<float> glyph{shift + (kColourW - 14.0f) * 0.5f, stackY + upper + 5.0f, 14.0f, 14.0f};
+            drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
+            hits_.push_back({glyph, Act::icon, row.id, 0});
+        } else {
+            drawSvg(g, {shift + 9.0f, stackY + upper + 6.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
+                    group ? kFolder : row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
+        }
     }
 
     const float y1 = top + 4.0f;
@@ -495,8 +507,14 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
              juce::Justification::centredLeft);
     // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
     const float rowB = lines == 3 ? top + 75.0f : top + height - 26.0f;
-    drawSvg(g, {shift + 9.0f, rowB + 2.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
-            row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
+    if (row.icon) {
+        const juce::Rectangle<float> glyph{shift + 9.0f, rowB + 1.0f, 16.0f, 16.0f};
+        drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
+        hits_.push_back({glyph, Act::icon, row.id, 0});
+    } else {
+        drawSvg(g, {shift + 9.0f, rowB + 2.0f, 16.0f, 12.0f}, 16.0f, 12.0f, kStroke + strokeWidth(1.6f),
+                row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
+    }
     const juce::Rectangle<float> menuButton{shift + blockW - 29.0f, rowB, 24.0f, 18.0f};
     drawSvg(g, {menuButton.getX() + 5.0f, rowB + 7.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, text);
     hits_.push_back({menuButton, Act::menu, row.id, 0});
@@ -882,6 +900,7 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         case Act::input: view_.openOverlay(TimelineView::Overlay::inputMenu, id); break;
         case Act::menu: view_.openMenu(id); break;
         case Act::colour: view_.openOverlay(TimelineView::Overlay::colourTrack, id); break;
+        case Act::icon: view_.openOverlay(TimelineView::Overlay::iconTrack, id); break;
         case Act::name:
             view_.selectRow(id, e.mods);
             if (e.mods.isPopupMenu()) {

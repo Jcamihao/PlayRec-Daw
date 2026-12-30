@@ -78,6 +78,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
 | `track in <id> <nome>\|padrao` | Porta de entrada desta faixa: nome de canal da entrada escolhida em `in` (o erro lista as disponíveis; "Input 1"...) ou entrada MIDI (faixas MIDI). Sem escolha: áudio usa a porta padrão e MIDI, todas as ativas. Tem undo |
 | `track monitor <id> off\|auto\|on` | Ouve a entrada da faixa pelo software, passando pelos efeitos dela (padrão `off`). `auto` silencia enquanto toca um clipe de áudio da faixa. Tem undo. Com caixa de som, `on` causa microfonia |
+| `track icon <id> <nome>\|none` | Põe o ícone do catálogo do design (FolhaMusica) na faixa ou no grupo; `none` tira. Aceita o nome ou o id sem acento (`violao`). Tem undo |
 | `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
 | `group add <nome> <faixa> [faixa...]` | Cria grupo (submix) com as faixas, na ordem atual, na posição da primeira; mostra o id. Faixa já em grupo ou id repetido recusa |
 | `group rm <grupo>` | Desagrupa: as faixas voltam ao nível de cima, na mesma posição e ordem; o grupo some |

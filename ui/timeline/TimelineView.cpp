@@ -173,6 +173,7 @@ void TimelineView::refresh()
             row.solo = track.solo;
             row.armed = track.armed;
             row.monitor = track.monitor;
+            row.icon = track.icon;
             row.noInput = noInput;
             row.hasInput = track.input.has_value();
             if (track.input) {
@@ -1573,18 +1574,23 @@ void TimelineView::openOverlay(Overlay kind, Id target)
     overlayTarget_ = target;
     const int rowY = static_cast<int>(kTopH + rowTop(static_cast<std::size_t>(index))) - viewport_.getViewPositionY();
 
-    if (kind == Overlay::colourTrack || kind == Overlay::colourClip) {
+    if (kind == Overlay::colourTrack || kind == Overlay::iconTrack || kind == Overlay::colourClip) {
         const bool isClip = kind == Overlay::colourClip;
         juce::String title;
+        juce::String subject;
         std::optional<juce::Colour> current;
+        std::optional<std::string> currentIcon;
         int x = static_cast<int>(headerX()) + 46;
         if (isClip) {
             title = "Cor de " + clipName(target);
+            subject = clipName(target);
             x = clipMenuX(target) - 304;
         } else {
             const auto& row = rows_[static_cast<std::size_t>(index)];
             title = "Cor de " + row.name;
             current = row.tint.bg;
+            currentIcon = row.icon;
+            subject = row.name;
         }
         // só uma seletora de cor por vez; os menus continuam abertos
         for (auto it = overlays_.begin(); it != overlays_.end();) {
@@ -1614,6 +1620,20 @@ void TimelineView::openOverlay(Overlay kind, Id target)
                                                          }
                                                          refresh();
                                                      });
+        if (!isClip) {
+            picker->enableIcons(subject, currentIcon,
+                                [this, target](std::optional<std::string> icon) {
+                                    if (marked_.size() > 1 && marked_.count(target) > 0) {
+                                        for (const auto id : selection()) {
+                                            report(backend_.tracks().setIcon(id, icon));
+                                        }
+                                    } else {
+                                        report(backend_.tracks().setIcon(target, icon));
+                                    }
+                                    refresh();
+                                },
+                                kind == Overlay::iconTrack);
+        }
         auto* raw = picker.get();
         juce::Component::SafePointer<juce::Component> safe{raw};
         picker->onDone = [this, safe] {
@@ -1640,6 +1660,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto group = target;
         items.push_back({"Renomear", "F2", true, false, [this, group] { beginRename(group); }});
         items.push_back({"Cor", ">", true, true, [this, group] { openOverlay(Overlay::colourTrack, group); }});
+        items.push_back({juce::String::fromUTF8("\xc3\xad" "cone"), ">", true, true, [this, group] { openOverlay(Overlay::iconTrack, group); }});
         items.push_back({row.shut ? "Expandir" : "Recolher", "", true, false, [this, group] { toggleGroupCollapsed(group); }});
         items.push_back({"Desagrupar", "Ctrl+Shift+G", true, false, [this, group] {
                              report(backend_.groups().remove(group));
@@ -1655,6 +1676,7 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         if (row.child) {
             items.push_back({"Tirar do grupo", "", true, false, [this, track] { ungroupTrack(track); }});
         }
+        items.push_back({juce::String::fromUTF8("Ã­" "cone"), ">", true, true, [this, track] { openOverlay(Overlay::iconTrack, track); }});
         items.push_back({"Remover faixa", "Del", true, false, [this, track] { removeTrack(track); }});
     } else if (kind == Overlay::inputMenu) {
         const auto& row = rows_[static_cast<std::size_t>(index)];
@@ -1845,6 +1867,11 @@ void TimelineView::applyScene(Scene scene)
         case Scene::colourTrack:
             if (firstTrack) {
                 openOverlay(Overlay::colourTrack, *firstTrack);
+            }
+            break;
+        case Scene::iconTrack:
+            if (firstTrack) {
+                openOverlay(Overlay::iconTrack, *firstTrack);
             }
             break;
         case Scene::colourClip:

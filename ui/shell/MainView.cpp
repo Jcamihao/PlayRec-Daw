@@ -756,6 +756,7 @@ void MainView::applyPreview(Preview preview)
         case Preview::groupCollapsed: central_.timeline().applyScene(TimelineView::Scene::groupCollapsed); break;
         case Preview::groupMenu: central_.timeline().applyScene(TimelineView::Scene::groupMenu); break;
         case Preview::colourTrack: central_.timeline().applyScene(TimelineView::Scene::colourTrack); break;
+        case Preview::iconTrack: central_.timeline().applyScene(TimelineView::Scene::iconTrack); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;

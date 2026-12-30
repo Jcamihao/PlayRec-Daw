@@ -23,5 +23,6 @@ struct TrackInfo {
     std::optional<Colour> colour;  // cor própria; nullopt = padrão
     std::optional<std::string> input;  // entrada desta faixa; nullopt = padrão
     MonitorMode monitor = MonitorMode::off;  // monitor de entrada
+    std::optional<std::string> icon;         // id do ícone (core/TrackIcon.h); nullopt = sem ícone
 };
 }  // namespace daw

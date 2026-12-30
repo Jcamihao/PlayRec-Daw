@@ -21,6 +21,8 @@ public:
     virtual Status move(Id track, int index) = 0;
     virtual Status arm(Id track, bool armed) = 0;
     virtual Status setColour(Id track, std::optional<Colour> colour) = 0;  // nullopt = padrão
+    // Ícone da faixa ou do grupo: id do catálogo de core/TrackIcon.h; nullopt = sem ícone.
+    virtual Status setIcon(Id track, std::optional<std::string> icon) = 0;
     // Entrada desta faixa (nome como em devices); nullopt = padrão. Só faixas de áudio e MIDI.
     virtual Status setInput(Id track, std::optional<std::string> device) = 0;
     // Monitor de entrada da faixa de áudio ou MIDI (grupo recusa). Padrão off.

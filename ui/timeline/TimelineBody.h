@@ -25,6 +25,7 @@ public:
 
 private:
     enum class Act {
+    icon,
         mute, solo, arm, fader, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
         emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle
     };

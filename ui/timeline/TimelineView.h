@@ -64,6 +64,7 @@ public:
         bool solo = false;
         bool armed = false;
         MonitorMode monitor = MonitorMode::off;  // monitor de entrada
+        std::optional<std::string> icon;         // ícone da faixa ou do grupo (id do catálogo)
         bool noInput = false;                    // sem canal de entrada aberto na placa (monitor apagado)
         bool hasInput = false;
         juce::String input;
@@ -85,9 +86,9 @@ public:
         bool selected = false;
     };
 
-    enum class Overlay { none, colourTrack, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
+    enum class Overlay { none, colourTrack, iconTrack, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;

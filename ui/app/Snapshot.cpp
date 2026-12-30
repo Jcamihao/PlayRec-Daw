@@ -72,6 +72,9 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::groupMenu, "grupo-menu"});
     shots.push_back({"espaco", 1920, 1080, Preview::colourTrack, "cor-faixa"});
     shots.push_back({"espaco", 1920, 1080, Preview::colourClip, "cor-clipe"});
+    // ícones (FolhaMusica): aba Ícone no seletor e os ícones nas faixas do projeto
+    shots.push_back({"espaco", 1920, 1080, Preview::iconTrack, "icone-faixa"});
+    shots.push_back({"espaco", 1920, 1080, Preview::none, "icones-linhas"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});
     // W e H (design AjusteW, AjusteH, AjusteMuitas): altura por quantidade de faixas (3 = três linhas, 8 = duas, 16 = uma)
@@ -444,6 +447,20 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
                 value = Colour::from(std::string{"#"} + token(*name).toDisplayString(false).toStdString());
             }
             backend.tracks().setColour(track.id, value);
+            // ícones: só nas cenas de ícone e na base (faixas com nome de instrumento do catálogo)
+            std::optional<std::string> icon;
+            if (preview == Preview::iconTrack || preview == Preview::none) {
+                if (track.name == "Bateria") {
+                    icon = "bateria";
+                } else if (track.name == "Baixo") {
+                    icon = "baixo";
+                } else if (track.name == "Guitarra") {
+                    icon = "guitarra";
+                } else if (track.name == "Teclado") {
+                    icon = "teclado";
+                }
+            }
+            backend.tracks().setIcon(track.id, icon);
         }
     }
 }
