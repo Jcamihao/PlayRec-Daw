@@ -30,6 +30,8 @@ Fonte única da ordem de trabalho do backend. Cada fase vira uma branch `feat/` 
 | 23 | Gabinete IR: efeito que carrega um `.wav` de resposta ao impulso, com volume, corte de graves, corte de agudos e mistura | `juce::dsp::Convolution`; o mesmo motor serve a um reverb por convolução; incluir só IRs com licença de distribuição; depois da fase 3 | pendente |
 | 24 | Overdrive e distortion próprios, com oversampling e filtro de tom | `juce::dsp::WaveShaper` e `Oversampling`; depois da fase 3 | pendente |
 | 25 | Amplificador com Neural Amp Modeler | NeuralAmpModelerCore (licença MIT); usar com a fase 23; depende do monitor por faixa | pendente |
+| 26 | Tocador de samples SFZ para piano e outros instrumentos | sfizz (conferir a licença antes de embutir); piano Salamander Grand (CC-BY, exige crédito); depois da fase 4 | pendente |
+| 27 | Timbres prontos: salvar uma cadeia inteira (instrumento, amp, IR, EQ, compressor, efeitos) com nome e aplicar com um clique; presets para violão, guitarra e piano | depende das fases 3, 23, 25 e 26; só incluir no app material com licença de distribuição | pendente |
 
 Animações (pedido do dono, 2026-12-29): abrir e fechar o navegador, e recolher/expandir, criar e remover faixas na timeline.
 
