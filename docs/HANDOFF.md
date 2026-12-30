@@ -84,6 +84,8 @@ Código local em `/home/caminhao/coding/myDAW` (WSL) e `C:\Users\johnm\dev\myDAW
 
 ### Branch de trabalho
 
+- Atual (2026-12-30): `feat/zoom-timeline` (tipo feat, base `develop` em 798aaf8, worktree `/home/caminhao/coding/myDAW-zoom`). Aberta, SEM merge em `develop`: o dono pediu só a branch. Código em b709632; docs no commit seguinte.
+
 - Atual (2026-12-30): base `develop` (worktree `/home/caminhao/coding/myDAW-integracao`), com as fases 5, 11, 12, 4 e 13. Fase 6 pulada; fases 14 a 16 canceladas; 17 a 19 suspensas. Abertas: `feat/cab-overdrive` e `feat/telas-novas`, ambas no remoto.
 
 - `feat/integracao` foi mergeada na `develop` em 2026-12-30 (`merge --no-ff`) e apagada. Base para trabalho novo: `develop`.
@@ -181,6 +183,16 @@ O estado geral está em "Ponto de retomada imediato". Abaixo, os detalhes por á
 - `fx ls|add|rm|on|off|mv|params|set|resp`: `eq`, `comp`, `reverb`, `delay` e EQs próprios `eq3`, `eq5`, `geq10`, `geq15`, `geq31`. Detalhes no README, seção "Efeitos". Sem tela ainda.
 - Verificado por amostra na branch `feat/efeitos` (export); na integração, o `fx_redo_test.py` foi repetido.
 - Limites: master sem efeitos; tipo, inclinação e ligada são lidos pela thread de áudio sem atômico; Q só vale no corte de 12 dB; a escolha das frequências do `geq15` precisa de confirmação do dono. Não verificado: tempo real, ouvido, grupo, faixa mono, clique no `fx on|off`.
+
+### Zoom e rolagem da timeline (branch `feat/zoom-timeline`, 2026-12-30)
+
+- Conta em `ui/timeline/TimelineZoom.h` (sem JUCE). Vista de 1 a 512 compassos visíveis; começa em 32. Rolagem vai até o fim do último clipe mais 8 compassos, nunca menos que 32.
+- Atalhos: Ctrl+= / Ctrl+- (e do numérico), Ctrl+roda (zoom com o compasso sob o mouse parado), Shift+roda (rolagem; para cima avança). Sem barra de rolagem nova. Cabeçalhos não mudam; desenho recortado fora da coluna de cabeçalhos.
+- Régua, grade, laço, clipes, agulha, clique, Ctrl+E, arrasto de clipe e arquivo solto do Explorer usam a mesma conversão tempo-pixel (`TimelineView::xOfBars`, `barsAtX`, `barsPerPixel`).
+- Shift+roda: vale o maior eixo (deltaX ou deltaY), com a inversão de `isReversed` do JUCE. A direção segue o pedido do dono (para cima avança); não foi testada na máquina.
+- Verificado: `g++ -std=c++20 -Wall -Wextra -Werror` com `tests/timeline_zoom_test.cpp` (OK); `build-midi.bat` no clone `myDAW-midi` com os 6 arquivos copiados, exit 0, sem warning nos arquivos da timeline.
+- NÃO verificado: nenhuma tecla, roda ou arrasto no app (não foi aberto, de propósito). Shift+roda no Windows, `isReversed`, régua com rótulos em zoom alto/baixo, drop de arquivo com zoom, arrasto de clipe com zoom.
+- Limites: Ctrl+roda sobre a barra vertical da timeline rola na vertical; cada evento da roda é um passo (touchpad acelera); o nome do clipe não acompanha a parte visível quando o início está fora da tela; sem rolagem automática no arrasto.
 
 ### Atalhos e área de transferência
 
