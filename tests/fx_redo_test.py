@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-KINDS = ["eq", "comp", "reverb", "delay", "eq3", "eq5", "geq10", "geq15", "geq31", "ir", "drive"]
+KINDS = ["eq", "comp", "reverb", "delay", "eq3", "eq5", "eq8", "geq10", "geq15", "geq31", "ir", "drive"]
 LINE = re.compile(r'^(\S+) ".*?" = (-?[\d.]+)')
 
 exe, folder = sys.argv[1], sys.argv[2]

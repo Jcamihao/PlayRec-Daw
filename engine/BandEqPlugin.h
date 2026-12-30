@@ -17,7 +17,7 @@ struct BandDefault {
     double q;
 };
 
-// Um tipo de EQ de bandas por entrada: 3, 5 ou gráfico de 10, 15, 31 bandas.
+// Um tipo de EQ de bandas por entrada: 3, 5, 8 ou gráfico de 10, 15, 31 bandas.
 struct BandLayout {
     EffectKind kind;
     std::string xmlType;

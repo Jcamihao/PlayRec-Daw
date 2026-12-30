@@ -30,6 +30,16 @@ const std::vector<BandLayout>& allLayouts()
                       {BandType::bell, 1000.0, 1.0},
                       {BandType::bell, 4000.0, 1.0},
                       {BandType::highShelf, 10000.0, 0.707}}});
+        // Paramétrico de 8: todas planas de início; cada uma pode virar corte ou notch (bN-type).
+        v.push_back({EffectKind::eq8, "dawEq8", "EQ 8 bandas",
+                     {{BandType::lowShelf, 60.0, 0.707},
+                      {BandType::bell, 150.0, 1.0},
+                      {BandType::bell, 400.0, 1.0},
+                      {BandType::bell, 1000.0, 1.0},
+                      {BandType::bell, 2400.0, 1.0},
+                      {BandType::bell, 5000.0, 1.0},
+                      {BandType::bell, 9000.0, 1.0},
+                      {BandType::highShelf, 14000.0, 0.707}}});
         // Gráficos em frequências ISO: 10 oitavas; 15 = um de cada dois terços de oitava (31,5 Hz a 20 kHz); 31 = terços.
         v.push_back(graphic(EffectKind::geq10, "dawGeq10", "EQ gráfico 10 bandas",
                             {31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000}, 1.0));
