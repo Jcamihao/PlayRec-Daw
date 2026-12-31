@@ -57,6 +57,7 @@ public:
 
 private:
     void build();
+    void chooseDriver();
     void chooseOutput();
     void chooseInput();
     void toggleMidi(const juce::String& name);
@@ -64,10 +65,10 @@ private:
     Backend& backend_;
     std::function<void(const daw::Status&)> onStatus_;
     juce::StringArray outputs_, inputs_, midis_;
-    juce::String outputChoice_, inputChoice_;
+    juce::String driverChoice_, outputChoice_, inputChoice_;
     std::set<juce::String> midiOn_;
     std::unique_ptr<KeyButton> close_;
-    std::unique_ptr<ComboField> outputCombo_, inputCombo_;
+    std::unique_ptr<ComboField> driverCombo_, outputCombo_, inputCombo_;
     std::vector<std::unique_ptr<MidiToggle>> midiToggles_;
     std::unique_ptr<KeyButton> done_;
 };
