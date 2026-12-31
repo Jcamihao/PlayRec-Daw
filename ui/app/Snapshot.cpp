@@ -128,6 +128,12 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-8", -1, 8});
     shots.push_back({"espaco", 1920, 1080, Preview::autoWH, "ajuste-wh-16", -1, 16});
     // Mixer: painel fechado, solo, tela cheia (MixerTela) em 1920x1080 e 1280x720
+    // quadro principal do mockup (1920x1032) com níveis de exemplo no mixer: compara mixer e rodapé
+    shots.push_back({"espaco", 1920, 1032, Preview::none, "base-principal", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1920, 1032, Preview::mixerFullEffects, "base-mixer-cheio", -1, 0, 0, 0, true});
+    shots.push_back({"espaco", 1920, 1032, Preview::session, "base-session"});
+    shots.push_back({"espaco", 1920, 1032, Preview::selection, "base-selecao"});
+    shots.push_back({"espaco", 1024, 600, Preview::none, "base-1024x600"});
     shots.push_back({"espaco", 1920, 1080, Preview::panelClosed, "painel-fechado"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerSolo, "mixer-solo"});
     shots.push_back({"espaco", 1920, 1080, Preview::mixerFull, "mixer-tela-cheia"});
@@ -638,6 +644,19 @@ void demoSession(session::SessionModel& model)
             model.inSession.insert(track.id);
         }
     }
+}
+
+// Níveis e picos de exemplo (sem dispositivo de áudio os medidores ficam vazios).
+void demoMixer(MixerModel& model)
+{
+    double level = -4.0;
+    for (auto& channel : model.channels) {
+        channel.levelDb = level;
+        channel.peakDb = level + 3.0;
+        level = level <= -14.0 ? -4.0 : level - 2.5;
+    }
+    model.master.levelDb = -2.0;
+    model.master.peakDb = -0.2;
 }
 
 // Deixa exatamente N faixas: tira as que passam e acrescenta "Faixa k" (MIDI a cada três).
@@ -1180,6 +1199,9 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
             fit.view().setTimelineHeaderWidth(shot.headerWidth);
         }
         fit.view().session().setDemo(demoSession);
+        if (shot.name.startsWith("base-")) {
+            fit.view().bottomPanel().setMixerDemo(demoMixer);
+        }
         fit.view().applyPreview(shot.preview);
         const auto image = fit.createComponentSnapshot(fit.getLocalBounds(), false);
         const auto file = outputDir.getChildFile(shot.name + ".png");
