@@ -1,5 +1,6 @@
 #include "ui/timeline/TimelineShapes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -30,7 +31,8 @@ ShapePath waveShape(ShapeKind kind, double bars, int seed)
 {
     constexpr double kPi = 3.14159265358979323846;
     Lcg rnd{static_cast<std::int64_t>(seed) * 977 + 13};
-    const int n = static_cast<int>(std::lround(bars * 28));
+    // Teto de pontos: um clipe de uma hora teria 140 mil, redesenhados a cada repintura.
+    const int n = static_cast<int>(std::lround(std::min(bars, 128.0) * 28));
     std::vector<double> up(static_cast<std::size_t>(n) + 1), down(static_cast<std::size_t>(n) + 1);
     for (int i = 0; i <= n; ++i) {
         const double beat = std::fmod(i / 7.0, 1.0);
@@ -66,6 +68,7 @@ ShapePath midiShape(ShapeKind kind, double bars)
 {
     constexpr double roots[] = {70, 52, 34, 60};
     ShapePath shape;
+    bars = std::min(bars, 512.0);  // mesmo teto para as notas de desenho
     shape.width = static_cast<float>(bars * 16);
     const auto note = [&shape](double x, double y, double w) {
         shape.path.addRectangle(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), 5.0f);

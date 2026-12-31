@@ -1,5 +1,11 @@
 # Handoff
 
+## Onda real e travamento com áudio longo (2026-12-31)
+
+- Causa: a onda na timeline era desenhada por fórmula (`waveShape`), com cerca de 140 mil pontos num arquivo de 85 minutos, redesenhada inteira a cada repintura.
+- Feito: porta `IWaveforms` (`engine/TracktionWaveforms`, `juce::AudioThumbnail`, picos lidos em segundo plano, cache por arquivo); a timeline pede só as colunas visíveis e respeita offset, velocidade, loop e takes (`core/WaveMap.h`, `tests/wave_map_test.cpp`). A onda de desenho ficou só no snapshot, com teto de pontos; as notas MIDI de desenho também têm teto.
+- Medição sem dispositivo de áudio: `DAW_SNAPSHOT_WAV=<arquivo>` junto com `--snapshot <pasta> --sem-audio`.
+
 ## Canais de entrada por faixa e painel do driver (2026-12-31, tarde)
 
 - Feito (branch `feat/telas-completas`): cada faixa de áudio escolhe "Entrada N" (mono) ou o par "Entrada N+N+1" no seletor do cabeçalho; a lista vem dos canais abertos do driver (`core/InputChannels.h`, `IDevices::inputChannels`), com o nome que o driver informa entre parênteses, relida a cada abertura do menu. O projeto guarda a chave ("Entrada 2"); "Input 1" e "Input 1 + 2" antigos ainda são entendidos. Na janela "Áudio e MIDI": linha com os canais detectados e, com ASIO e painel próprio, o botão "Configurar driver" (`IAudioSetup::showControlPanel`, que reabre a placa depois).

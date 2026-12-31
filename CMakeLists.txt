@@ -58,6 +58,7 @@ add_library(daw_engine STATIC
     engine/TracktionAutomation.cpp
     engine/TracktionClipboard.cpp
     engine/TracktionClips.cpp
+    engine/TracktionWaveforms.cpp
     engine/BandEqPlugin.cpp
     engine/CabinetPlugin.cpp
     engine/DrivePlugin.cpp

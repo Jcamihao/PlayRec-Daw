@@ -51,8 +51,11 @@ public:
         bool muted = false;
         bool selected = false;
         int lane = 0;  // faixa filha (só no resumo do grupo recolhido)
-        ShapePath shape;
+        ShapePath shape;    // notas (MIDI) ou a onda de desenho do snapshot
+        bool audio = false;  // sem shape: a onda real do arquivo é pedida na pintura
     };
+    // Só o snapshot: onda do design no lugar da real (os clipes de exemplo são silêncio).
+    static inline bool designWaves = false;
 
     struct LevelPaint {
         double levelDb = -100.0;

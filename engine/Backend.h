@@ -24,6 +24,7 @@
 #include "core/ports/ITracks.h"
 #include "core/ports/ITimbres.h"
 #include "core/ports/ITransport.h"
+#include "core/ports/IWaveforms.h"
 #include "engine/EventLoop.h"
 #include <memory>
 
@@ -59,6 +60,7 @@ public:
     IEffects& effects();
     IAudioSetup& audioSetup();
     ITimbres& timbres();
+    IWaveforms& waveforms();  // forma de onda real dos clipes de áudio
 
 private:
     struct Impl;

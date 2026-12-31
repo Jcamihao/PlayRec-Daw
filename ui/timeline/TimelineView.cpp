@@ -258,7 +258,10 @@ void TimelineView::refresh()
                             const auto midiKind = kind == ShapeKind::bass ? ShapeKind::bass : kind == ShapeKind::keys ? ShapeKind::keys : ShapeKind::pad;
                             paint.shape = cachedShape(midiKind, true, paint.lengthBars, 0);
                         } else {
-                            paint.shape = cachedShape(kind, false, paint.lengthBars, seed);
+                            paint.audio = !designWaves;
+                            if (designWaves) {
+                                paint.shape = cachedShape(kind, false, paint.lengthBars, seed);
+                            }
                         }
                         row.clips.push_back(paint);
                         ++index;
@@ -472,7 +475,8 @@ void TimelineView::refresh()
             }
         }
     }
-    state << juce::String{"|M "} << (masterOk_ ? 1 : 0) << ' ' << masterDb_ << ' ' << masterLevel_.levelDb << ' ' << masterLevel_.peakDb << ' ' << bpm_;
+    state << juce::String{"|M "} << (masterOk_ ? 1 : 0) << ' ' << masterDb_ << ' ' << masterLevel_.levelDb << ' ' << masterLevel_.peakDb << ' ' << bpm_
+          << ' ' << static_cast<juce::int64>(backend_.waveforms().revision());
     if (state != drawn_) {
         drawn_ = state;
         resized();

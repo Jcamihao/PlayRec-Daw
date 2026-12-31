@@ -55,6 +55,7 @@ private:
     void paintRow(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width);
     void paintMark(juce::Graphics& g, double bars, float top, float height);
     void paintTrackHeader(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float shift);
+    void paintWave(juce::Graphics& g, Id clip, juce::Rectangle<float> area);
     void paintClip(juce::Graphics& g, const TimelineView::ClipPaint& clip, Id track, float top, float height,
                    float offsetBars, bool compact);
     void paintEmpty(juce::Graphics& g, float width);

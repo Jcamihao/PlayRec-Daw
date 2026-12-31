@@ -1309,6 +1309,42 @@ void seedNavigator(const juce::File& outputDir)
     setEnvironment("DAW_LIBRARY_DIR", root);
 }
 
+// Cronometra um arquivo de áudio grande na timeline (DAW_SNAPSHOT_WAV): importar, pintar e repintar já com os picos.
+int measureLongAudio(Backend& backend, const juce::File& outputDir, const juce::File& wav)
+{
+    const auto elapsed = [](double since) { return juce::Time::getMillisecondCounterHiRes() - since; };
+    const auto track = backend.tracks().add(TrackKind::audio, "Onda longa");
+    if (!track.ok()) {
+        std::cerr << "snapshot: " << track.error().message << std::endl;
+        return 1;
+    }
+    auto start = juce::Time::getMillisecondCounterHiRes();
+    const auto clip = backend.clips().importAudio(track.value(), toPath(wav), daw::Beats{0.0});
+    std::cout << "importar: " << elapsed(start) << " ms" << std::endl;
+    if (!clip.ok()) {
+        std::cerr << "snapshot: " << clip.error().message << std::endl;
+        return 1;
+    }
+    FitView fit(backend);
+    fit.setBounds(0, 0, 1920, 1032);
+    fit.setVisible(true);
+    start = juce::Time::getMillisecondCounterHiRes();
+    fit.createComponentSnapshot(fit.getLocalBounds(), false);
+    std::cout << "primeira pintura: " << elapsed(start) << " ms" << std::endl;
+    start = juce::Time::getMillisecondCounterHiRes();
+    for (std::int64_t last = -1; backend.waveforms().revision() != last && elapsed(start) < 120000.0;) {
+        last = backend.waveforms().revision();
+        juce::Thread::sleep(500);
+    }
+    std::cout << "picos lidos em segundo plano: " << elapsed(start) << " ms" << std::endl;
+    start = juce::Time::getMillisecondCounterHiRes();
+    const auto image = fit.createComponentSnapshot(fit.getLocalBounds(), false);
+    std::cout << "repintura com a onda: " << elapsed(start) << " ms" << std::endl;
+    juce::FileOutputStream stream{outputDir.getChildFile("onda-longa.png")};
+    juce::PNGImageFormat png;
+    return stream.openedOk() && png.writeImageToStream(image, stream) ? 0 : 1;
+}
+
 int runSnapshot(const juce::File& outputDir, bool openAudio)
 {
     if (!outputDir.createDirectory().wasOk()) {
@@ -1325,6 +1361,11 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
         return 1;
     }
 
+    const auto longWav = juce::SystemStats::getEnvironmentVariable("DAW_SNAPSHOT_WAV", {});
+    if (longWav.isNotEmpty()) {
+        return measureLongAudio(backend, outputDir, juce::File(longWav));
+    }
+    TimelineView::designWaves = true;  // as cenas seguem o desenho do mockup
     if (fresh) {
         populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
     }

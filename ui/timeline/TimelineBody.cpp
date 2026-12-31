@@ -1009,6 +1009,32 @@ float TimelineBody::faderWidth(const TimelineView::RowPaint& row) const
     return std::min(kFaderW - (row.child ? kSpine : 0.0f), end - faderLeft(row));
 }
 
+// Onda real, só as colunas visíveis: o custo depende da tela, não da duração do arquivo.
+void TimelineBody::paintWave(juce::Graphics& g, Id clip, juce::Rectangle<float> area)
+{
+    const auto visible = area.getSmallestIntegerContainer().getIntersection(g.getClipBounds());
+    if (visible.isEmpty() || area.getWidth() <= 0.0f) {
+        return;
+    }
+    const double from = std::max(0.0, (visible.getX() - area.getX()) / static_cast<double>(area.getWidth()));
+    const double to = std::min(1.0, (visible.getRight() - area.getX()) / static_cast<double>(area.getWidth()));
+    const auto peaks = view_.backend().waveforms().peaks(clip, from, to, visible.getWidth());
+    if (!peaks) {
+        return;
+    }
+    const float mid = area.getCentreY();
+    const float half = area.getHeight() * 0.47f;  // o mesmo teto da onda do design
+    juce::RectangleList<float> columns;
+    float x = static_cast<float>(visible.getX());
+    for (const auto& peak : *peaks) {
+        const float top = mid - std::min(1.0f, peak.max) * half;
+        const float bottom = mid - std::max(-1.0f, peak.min) * half;
+        columns.addWithoutMerging({x, top, 1.0f, std::max(1.0f, bottom - top)});
+        x += 1.0f;
+    }
+    g.fillRectList(columns);
+}
+
 void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& clip, Id track, float top, float height,
                              float offsetBars, bool compact)
 {
@@ -1057,10 +1083,14 @@ void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& c
         g.setColour(clipInk);
         g.fillRect(x0 + 2.0f, boxTop + 20.2f, box.getWidth() - 4.0f, 1.0f);
         const juce::Rectangle<float> shapeArea{x0 + 2.0f, boxTop + 22.2f, box.getWidth() - 4.0f, boxH - 24.2f};
-        const auto transform = juce::AffineTransform::scale(shapeArea.getWidth() / clip.shape.width, shapeArea.getHeight() / 100.0f)
-                                   .translated(shapeArea.getX(), shapeArea.getY());
         g.setColour(clipInk);
-        g.fillPath(clip.shape.path, transform);
+        if (clip.audio) {
+            paintWave(g, clip.id, shapeArea);
+        } else if (clip.shape.width > 0.0f) {
+            const auto transform = juce::AffineTransform::scale(shapeArea.getWidth() / clip.shape.width, shapeArea.getHeight() / 100.0f)
+                                       .translated(shapeArea.getX(), shapeArea.getY());
+            g.fillPath(clip.shape.path, transform);
+        }
     }
     if (clip.selected) {
         g.setColour(token("selecao"));
