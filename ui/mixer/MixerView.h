@@ -33,6 +33,8 @@ public:
     {
         strips_.onInstrument = std::move(onInstrument);
     }
+    std::optional<Id> trackAt(juce::Point<int> at) const;  // coordenadas desta view
+    void setDropTrack(std::optional<Id> track) { strips_.setDropTrack(track); }
 
     void paint(juce::Graphics& g) override;
     void resized() override;

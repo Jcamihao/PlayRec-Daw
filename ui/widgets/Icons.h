@@ -8,7 +8,7 @@ enum class Icon {
     nav, bottomPanel, sidePanel, metronome, countIn, quantise, follow, play, stop, rec, loop,
     undo, redo, pen, keyboard, session, timeline, exportWav, chevron, check, warning, error,
     close, minimise, maximise,
-    search, collapse, expand, star, all, plug, instrument, effect, sample, clip, file
+    search, collapse, expand, star, starLine, all, plug, instrument, effect, timbre, sample, clip, file
 };
 
 void drawIcon(juce::Graphics& g, Icon icon, juce::Rectangle<float> area, juce::Colour colour);

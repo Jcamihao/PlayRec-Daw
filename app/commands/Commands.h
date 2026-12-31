@@ -22,6 +22,7 @@ class IStepClips;
 class ISampler;
 class IStems;
 class ITakes;
+class ITimbres;
 class ITracks;
 class ITransport;
 
@@ -47,5 +48,6 @@ void registerStemCommands(CommandRegistry& registry, IStems& stems);  // "stems 
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
 void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "fx ls|add|rm|on|off|mv|params|set"
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"
+void registerTimbreCommands(CommandRegistry& registry, ITimbres& timbres);  // "timbre ls|show|apply|save|..."
 void registerExportCommands(CommandRegistry& registry, IExporter& exporter);
 }  // namespace daw

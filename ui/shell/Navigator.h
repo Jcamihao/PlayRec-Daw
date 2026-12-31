@@ -25,6 +25,12 @@ public:
 
     void setLayout(bool open, bool narrow);  // narrow: sem rótulos das categorias (janela < 1600 px)
     void setWidth(int width);                // aberto: limitado a 240..460 px
+    static constexpr int kTimbresCategory = 4;  // "Timbres", depois de "Efeitos"
+    // Conteúdo próprio de uma categoria, abaixo do título. A faixa de busca e o rodapé continuam do navegador.
+    void setCategoryPanel(int category, juce::Component& panel);
+    void showCategory(int index);          // abre a categoria (como o clique nela; só para o snapshot)
+    void setSearchText(const juce::String& text);  // preenche ou limpa sem avisar onSearch
+    std::function<void(const juce::String&)> onSearch;  // cada mudança na busca
     int width() const { return width_; }
     int preferredWidth() const;
 
@@ -63,6 +69,7 @@ private:
     int item_ = -1;  // escolhido na lista
     int scroll_ = 0;
     bool dragging_ = false;
+    bool showingPanel() const;
     int railWidth() const;
     void beginEdgeDrag(int screenX);
     void dragEdge(int screenX);
@@ -76,6 +83,9 @@ private:
     int dragStartWidth_ = kWidth;
     std::vector<std::unique_ptr<Category>> categories_;
     KeyButton toggle_, addFolder_, scan_;
+    juce::TextEditor search_;
+    juce::Component* panel_ = nullptr;
+    int panelCategory_ = -1;
     std::unique_ptr<Edge> edge_;
 };
 }  // namespace daw::ui

@@ -46,6 +46,8 @@ IconSpec specOf(Icon icon)
         case Icon::plug: return {24, 1.7f, R"(<path d="M9 2.500V8M15 2.500V8M5.500 8h13v4a6.500 6.500 0 0 1-13 0zM12 18.500V22"/>)"};
         case Icon::instrument: return {24, 1.7f, R"(<path d="M2 6h20v12H2zM7 13v5M12 13v5M17 13v5"/><path d="M5.700 6h2.600v7H5.700zM10.700 6h2.600v7h-2.600zM15.700 6h2.600v7h-2.600z" fill="{C}" stroke="none"/>)"};
         case Icon::effect: return {24, 1.7f, R"(<path d="M2 12h4.500l3-7.500 4.500 15 3-7.500H22"/>)"};
+        case Icon::timbre: return {24, 1.7f, R"(<path d="M1.5 8h5v8h-5zM9.5 8h5v8h-5zM17.5 8h5v8h-5zM6.5 12h3M14.5 12h3"/>)"};
+        case Icon::starLine: return {16, 1.0f, R"(<path d="M8 1.5 10 6l4.8.5-3.6 3.2 1 4.8L8 12l-4.2 2.5 1-4.8L1.2 6.5 6 6z"/>)"};
         case Icon::sample: return {24, 1.7f, R"(<path d="M3 11v2M7.500 7.500v9M12 3.500v17M16.500 7.500v9M21 11v2"/>)"};
         case Icon::clip: return {24, 1.7f, R"(<path d="M3 5.500h18v13H3zM7 10h4.500M12.500 14h4.500"/>)"};
         case Icon::file: return {24, 1.7f, R"(<path d="M5 2.500h9.500L19.500 7.500v14H5zM14 2.500V8h5.500"/>)"};

@@ -21,6 +21,7 @@
 #include "core/ports/IStepClips.h"
 #include "core/ports/ITakes.h"
 #include "core/ports/ITracks.h"
+#include "core/ports/ITimbres.h"
 #include "core/ports/ITransport.h"
 #include "engine/EventLoop.h"
 #include <memory>
@@ -55,6 +56,7 @@ public:
     IAutomation& automation();
     IEffects& effects();
     IAudioSetup& audioSetup();
+    ITimbres& timbres();
 
 private:
     struct Impl;

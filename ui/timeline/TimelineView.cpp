@@ -262,6 +262,9 @@ void TimelineView::refresh()
                 }
                 clipsOf[track.id] = row.clips;
             }
+            if (const auto mark = timbreMarks_.find(track.id); mark != timbreMarks_.end() && mark->second.attached) {
+                row.timbre = mark->second;
+            }
             row.mode = modes_.count(track.id) ? modes_[track.id] : 1;
             row.selected = (selectedRow_ && *selectedRow_ == track.id) || marked_.count(track.id) > 0;
             if (const auto* load = instrumentLoad ? instrumentLoad(track.id) : nullptr) {
@@ -1705,6 +1708,12 @@ void TimelineView::showOverlay(std::unique_ptr<juce::Component> component, juce:
     added.toFront(false);
 }
 
+void TimelineView::setTimbreMarks(std::map<Id, TimbreMark> marks)
+{
+    timbreMarks_ = std::move(marks);
+    refresh();
+}
+
 void TimelineView::openMenu(Id row)
 {
     const int index = indexOfRow(row);
@@ -1837,7 +1846,10 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         }
         items.push_back({juce::String::fromUTF8("\xc3\x8d" "cone"), ">", true, true, [this, track] { openOverlay(Overlay::iconTrack, track); }});
         items.push_back({juce::String::fromUTF8("Automa\xc3\xa7\xc3\xa3o"), ">", true, true, [this, track] { openOverlay(Overlay::autoMenu, track); }});
+        items.push_back({juce::String::fromUTF8("Timbre"), ">", true, true, [this, track] { openOverlay(Overlay::timbreMenu, track); }});
         items.push_back({"Remover faixa", "Del", true, false, [this, track] { removeTrack(track); }});
+    } else if (kind == Overlay::timbreMenu) {
+        items = timbreMenuItems(target);
     } else if (kind == Overlay::autoMenu) {
         const auto track = target;
         x = static_cast<int>(headerX() + headerW_) - 107;  // sob o botão Automação da faixa
@@ -1916,6 +1928,61 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         });
     };
     showOverlay(std::move(menu), {x, rowY + dy});
+}
+
+std::vector<MenuPanel::Item> TimelineView::timbreMenuItems(Id track)
+{
+    std::vector<MenuPanel::Item> items;
+    const auto mark = timbreMarks_.count(track) ? timbreMarks_[track] : TimbreMark{};
+    const auto act = [this, track](TimbreAction action) {
+        return [this, track, action] {
+            if (onTimbreAction) {
+                onTimbreAction(track, action);
+            }
+        };
+    };
+    if (mark.attached) {
+        items.push_back({juce::String::fromUTF8("Salvar altera\xc3\xa7\xc3\xb5" "es"), "", mark.modified, false, act(TimbreAction::update)});
+        items.push_back({juce::String::fromUTF8("Salvar como novo\xe2\x80\xa6"), "", true, false, act(TimbreAction::saveNew)});
+        items.push_back({juce::String::fromUTF8("Voltar ao timbre salvo"), "", mark.modified, false, act(TimbreAction::revert)});
+        items.push_back({juce::String::fromUTF8("Escolher outro no navegador"), "", true, false, act(TimbreAction::choose)});
+        items.push_back({juce::String::fromUTF8("Tirar o timbre da faixa"), "", true, false, act(TimbreAction::detach)});
+    } else {
+        items.push_back({juce::String::fromUTF8("Salvar como timbre\xe2\x80\xa6"), "", !mark.empty, false, act(TimbreAction::saveNew)});
+        items.push_back({juce::String::fromUTF8("Escolher no navegador"), "", true, false, act(TimbreAction::choose)});
+    }
+    return items;
+}
+
+const TimelineView::TimbreMark* TimelineView::timbreMark(Id track) const
+{
+    const auto found = timbreMarks_.find(track);
+    return found == timbreMarks_.end() ? nullptr : &found->second;
+}
+
+std::optional<Id> TimelineView::trackAt(juce::Point<int> at) const
+{
+    if (!viewport_.getBounds().contains(at)) {
+        return std::nullopt;
+    }
+    const auto local = body_->getLocalPoint(this, at);
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+        const auto& row = rows_[i];
+        const float top = rowTop(i);
+        if (row.type == RowType::track && !row.removing && static_cast<float>(local.y) >= top
+            && static_cast<float>(local.y) < top + row.shown) {
+            return row.id;
+        }
+    }
+    return std::nullopt;
+}
+
+void TimelineView::setDropTrack(std::optional<Id> track)
+{
+    if (track != dropTrack_) {
+        dropTrack_ = track;
+        body_->repaint();
+    }
 }
 
 void TimelineView::openStemsDialog(Id clip)
@@ -2043,6 +2110,32 @@ void TimelineView::applyScene(Scene scene)
         case Scene::zoomOut:
             zoomView(1e9, 0.0);  // o limite do zoom out
             break;
+        case Scene::timbreMenu:  // applyScene zera a seleção: a faixa é a Guitarra, como no design
+            for (const auto& row : rows_) {
+                if (row.type == RowType::track && row.name == "Guitarra") {
+                    openOverlay(Overlay::timbreMenu, row.id);
+                    break;
+                }
+            }
+            break;
+        case Scene::timbreAlturas: {  // design TimbreAlturas: duas recolhidas, uma normal e a quarta alta
+            int order = 0;
+            for (const auto& row : rows_) {
+                if (row.type == RowType::track && order < 4) {
+                    modes_[row.id] = order < 2 ? 0 : order == 3 ? 2 : 1;
+                    ++order;
+                }
+            }
+            refresh();
+            anims_.clear();
+            stopTimer();
+            for (auto& row : rows_) {
+                row.shown = row.targetH;
+            }
+            resized();
+            repaint();
+            break;
+        }
         case Scene::trackMenu:
             if (firstTrack) {
                 openOverlay(Overlay::trackMenu, *firstTrack);

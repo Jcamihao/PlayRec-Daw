@@ -66,6 +66,14 @@ void MixerView::setEffectHandlers(std::function<void(Id)> onOpen,
     strips_.onShowEffects = std::move(onList);
 }
 
+std::optional<Id> MixerView::trackAt(juce::Point<int> at) const
+{
+    if (!viewport_.getBounds().contains(at)) {
+        return std::nullopt;
+    }
+    return strips_.trackAt(strips_.getLocalPoint(this, at));
+}
+
 void MixerView::paint(juce::Graphics& g)
 {
     g.fillAll(token("superficie"));

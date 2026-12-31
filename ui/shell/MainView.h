@@ -13,6 +13,9 @@
 #include "ui/shell/CentralView.h"
 #include "ui/shell/Navigator.h"
 #include "ui/shell/ThemePicker.h"
+#include "core/ports/IChangeListener.h"
+#include "ui/shell/timbres/TimbreDragGhost.h"
+#include "ui/shell/timbres/TimbresPanel.h"
 #include "ui/shell/TitleRow.h"
 #include "ui/transport/TransportBar.h"
 #include "ui/widgets/Banner.h"
@@ -23,6 +26,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace daw {
@@ -31,13 +35,14 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu,
-    instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed,
-    noticePlaced, noticeRemoved, noticeFailed, noticeAudio };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
-class MainView : public juce::Component, private juce::Timer, private juce::ChangeListener {
+class MainView : public juce::Component,
+                 private juce::Timer,
+                 private juce::ChangeListener,
+                 private IChangeListener {
 public:
     explicit MainView(Backend& backend);
     ~MainView() override;
@@ -109,7 +114,23 @@ private:
     DragTag dragTag_;
 
     void showModal(std::unique_ptr<juce::Component> component);
+    void projectChanged() override;  // marca os timbres para reler (nunca a cada quadro)
+    void syncTimbreTrack();
+    void applyTimbre(const std::string& id);
+    void applyTimbre(const std::string& id, Id track);
+    std::optional<Id> dropTrackAt(juce::Point<int> at);  // faixa sob o ponto (timeline, mixer ou Session)
+    void showDropTrack(std::optional<Id> track, juce::Point<int> at);
+    bool pointerOn(const juce::Component& component, juce::Point<int> at) const;
+    void dragTimbre(const std::string& id, const juce::String& name, juce::Point<int> at);
+    void endTimbreDrag();
+    void showTimbreMenu(Id track, juce::Component& source, juce::Rectangle<int> area);
+    void commitTimbre(const std::string& id, Id track);
+    void saveTimbre(const std::optional<std::pair<std::string, Id>>& then = std::nullopt);
+    void saveTimbreOf(Id track, const std::optional<std::pair<std::string, Id>>& then = std::nullopt);
+    void askDeleteTimbre(const std::string& id);
+    juce::String trackNameOf(Id track) const;
     void closeModal();
+    void applyTimbrePreview(Preview preview);  // cenas timbre-* do snapshot (navegador e diálogos)
 
     Backend& backend_;
     InstrumentController instrumentController_{backend_};
@@ -118,6 +139,11 @@ private:
     TitleRow title_;
     TransportBar bar_;
     Navigator navigator_;
+    bool timbresDirty_ = true;
+    TimbreDragGhost timbreGhost_;
+    std::optional<Id> dragTarget_;  // última faixa sob o arrasto, e a dica dela (preview só quando muda)
+    juce::String dragHint_;
+    std::unique_ptr<TimbresPanel> timbres_;  // categoria Timbres do navegador; depois do navegador (sai antes dele)
     CentralView central_{backend_};
     BottomPanel panel_{backend_, central_.timeline()};
     Banner statusBanner_{Banner::Kind::status};

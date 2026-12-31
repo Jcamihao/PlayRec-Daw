@@ -33,6 +33,9 @@ public:
     void closePopups();
     bool popupOpen() const { return popup_ != Popup::none || picker_ != nullptr; }
     bool handleKey(const juce::KeyPress& key);  // Esc fecha o menu; Del apaga o clipe do menu aberto
+    // Arrasto de timbre: coluna de faixa sob o ponto (fora da coluna de cenas) e o contorno de quem recebe.
+    std::optional<Id> trackAt(juce::Point<int> at) const;
+    void setDropTrack(std::optional<Id> track);
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
@@ -60,6 +63,7 @@ private:
     const Action* actionAt(juce::Point<float> at) const;
 
     session::SessionModel model_;
+    std::optional<Id> dropTrack_;
     juce::Rectangle<int> view_;
     std::vector<Action> actions_;
     Popup popup_ = Popup::none;

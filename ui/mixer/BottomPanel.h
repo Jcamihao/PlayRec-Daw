@@ -35,6 +35,10 @@ public:
         chain_.setInstrumentController(controller);
     }
     void refreshChain() { chain_.refresh(); }
+    // Arrasto de timbre sobre o mixer (canal de faixa) e a cadeia (menu e salvar do timbre).
+    std::optional<Id> trackAt(juce::Point<int> at) const;  // coordenadas deste painel
+    void setDropTrack(std::optional<Id> track) { mixer_.setDropTrack(track); }
+    ChainView& chain() { return chain_; }
     int preferredHeight() const { return open_ ? kTabsHeight + kMixerHeight : kTabsHeight; }
 
     std::function<void()> onToggle;

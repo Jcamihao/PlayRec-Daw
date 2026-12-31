@@ -80,6 +80,7 @@ add_library(daw_engine STATIC
     engine/StemRunner.cpp
     engine/TracktionStems.cpp
     engine/TracktionTracks.cpp
+    engine/TracktionTimbres.cpp
     engine/TracktionTransport.cpp
     engine/Takes.cpp
     engine/TracktionTakes.cpp)
@@ -114,6 +115,7 @@ add_executable(daw_console
     app/commands/samplers.cpp
     app/commands/stems.cpp
     app/commands/takes.cpp
+    app/commands/timbres.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine nam_core)
@@ -172,6 +174,8 @@ target_sources(PlayRecDAW PRIVATE
     ui/stems/StemsDialog.cpp
     ui/shell/MainView.cpp
     ui/shell/Navigator.cpp
+    ui/shell/timbres/TimbresPanel.cpp
+    ui/dialogs/timbres/TimbreDialogs.cpp
     ui/shell/ThemePicker.cpp
     ui/shell/TitleRow.cpp
     ui/theme/Fonts.cpp

@@ -199,6 +199,14 @@ void SessionView::resized()
     grid_.setView(scroll_.getViewArea());
 }
 
+std::optional<Id> SessionView::trackAt(juce::Point<int> at) const
+{
+    if (!scroll_.getBounds().contains(at)) {
+        return std::nullopt;
+    }
+    return grid_.trackAt(grid_.getLocalPoint(this, at));
+}
+
 void SessionView::addTrack(TrackKind kind)
 {
     if (!projectOpen_) {

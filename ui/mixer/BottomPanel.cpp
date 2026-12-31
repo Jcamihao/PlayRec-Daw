@@ -150,6 +150,14 @@ void BottomPanel::setTall(bool tall)
     mixer_.setTall(tall);
 }
 
+std::optional<Id> BottomPanel::trackAt(juce::Point<int> at) const
+{
+    if (!mixer_.isVisible() || !mixer_.getBounds().contains(at)) {
+        return std::nullopt;
+    }
+    return mixer_.trackAt(at - mixer_.getPosition());
+}
+
 void BottomPanel::showPlugins(bool plugins)
 {
     plugins_ = plugins;

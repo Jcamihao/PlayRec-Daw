@@ -21,6 +21,7 @@
 #include "engine/TracktionSession.h"
 #include "engine/TracktionStepClips.h"
 #include "engine/TracktionTakes.h"
+#include "engine/TracktionTimbres.h"
 #include "engine/TracktionTracks.h"
 #include "engine/TracktionTransport.h"
 
@@ -51,6 +52,7 @@ struct Backend::Impl {
     TracktionTakes takes{context};
     TracktionAutomation automation{context};
     TracktionEffects effects{context};
+    TracktionTimbres timbres{context};
 };
 
 Backend::Backend(bool openAudio) : impl_(std::make_unique<Impl>(openAudio)) {}
@@ -80,4 +82,5 @@ ITakes& Backend::takes() { return impl_->takes; }
 IAutomation& Backend::automation() { return impl_->automation; }
 IEffects& Backend::effects() { return impl_->effects; }
 IAudioSetup& Backend::audioSetup() { return impl_->audioSetup; }
+ITimbres& Backend::timbres() { return impl_->timbres; }
 }  // namespace daw
