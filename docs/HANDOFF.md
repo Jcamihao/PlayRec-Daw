@@ -7,6 +7,7 @@
 ### Branch de trabalho
 
 - Atual: `feat/telas-completas` (tipo feat, base `develop` em 90fdaf9, worktree `/home/caminhao/coding/myDAW-final`), enviada ao remoto. **Sem merge em `develop`**: falta o teste do dono.
+- Depois recebeu as telas base (`feat/base-topo`, `feat/base-navegador`, `feat/base-mixer`) e a rodada de fidelidade da tela inteira. Controles sem função e diferenças que sobraram: `docs/superpowers/notes/final.md`. Comparação lado a lado: `C:\Users\johnm\dev\daw-test\final\cmp\`.
 - Reúne, com `merge --no-ff` e nesta ordem: `feat/amp-nam`, `feat/instrumento-carga`, `feat/timbres` e `feat/telas-timeline`. `feat/telas-efeitos` já estava dentro delas.
 
 ### Como compilar e testar
@@ -15,15 +16,15 @@
 - Exe: `C:\Users\johnm\dev\myDAW-final\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`; console: `build\Release\daw_console.exe`.
 - Testes puros: cada `tests/*.cpp` com `g++ -std=c++20 -Wall -Wextra -Werror -pthread -I.` mais os `.cpp` sem JUCE dos headers incluídos (`chain_order_test` precisa de `ui/chain/ChainOrder.cpp`).
 - Console (Python do Windows, com `DAW_NO_AUDIO=1` e `DAW_TIMBRES_DIR` próprio): `C:\Users\johnm\dev\daw-test\final\console.bat`. `teste_edicao.py` roda do WSL, com `WSLENV=DAW_NO_AUDIO`.
-- Snapshot: `daw-test\final\snap.bat` (347 PNGs em `daw-test\final\snap`).
+- Snapshot: `daw-test\final\snap.bat` (cópia `final\snap-all.bat` roda tudo: 381 PNGs em `final\snap`; `snap.bat cmp- snap-cmp` gera só as cenas de comparação).
 
 ### Verificado
 
 - Build limpo em clone novo: EXIT=0. Depois das correções, build incremental: EXIT=0.
-- 29 testes C++: 0 falhas. `daw_amp_test`: ok.
+- 31 testes C++: 0 falhas. `daw_amp_test`: ok.
 - Console sem dispositivo: `teste_midi`, `teste_stems`, `teste_instrumento`, `teste_timbres` (com caso novo de Gate e Drum rack), `fx_redo_test` e os testes de stems: ok.
 - `teste_edicao.py`: com a pausa padrão (0,3 s) falhou uma vez em "undo do join" (limite já conhecido, ver "Atalhos e área de transferência"); duas execuções com `--pausa 1`: 0 falhas.
-- Snapshot: 347 imagens, conferidas por amostra, inclusive 1024x600. Não houve nova comparação tela a tela com os mockups depois da integração (cada bloco fez a sua).
+- Snapshot: 381 imagens, conferidas por amostra, inclusive 1024x600. Main, Session, Canais, projeto vazio e cadeia de plugins comparados lado a lado com os mockups.
 
 ### Corrigido na integração
 

@@ -23,6 +23,8 @@ Cada bloco depois do 1 começa com o Sonnet lendo o design e escrevendo `.superp
 
 Todos os blocos foram juntados em `feat/telas-completas` (enviada ao remoto, sem merge em `develop`), compilados e testados sem dispositivo de áudio. Falta o teste do dono; o roteiro está no `docs/HANDOFF.md`.
 
+Depois da integração: telas base juntadas e tela inteira aproximada do design (`docs/superpowers/notes/final.md`). Falta o teste do dono.
+
 ## Ponto de parada anterior (histórico)
 
 Feito e enviado, sem merge em `develop` e sem teste de mouse ou som:
