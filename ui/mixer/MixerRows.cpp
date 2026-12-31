@@ -49,6 +49,18 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
             channel.muted = track.mute;
             channel.solo = track.solo;
             channel.armed = track.armed;
+            channel.monitor = track.monitor;
+            channel.hasInput = hasInput;
+            channel.input = track.input ? juce::String::fromUTF8(track.input->c_str()) : juce::String{};
+            if (const auto selectedTarget = backend.automation().selected(track.id); selectedTarget.ok() && selectedTarget.value()) {
+                if (const auto targets = backend.automation().targets(track.id); targets.ok()) {
+                    for (const auto& info : targets.value()) {
+                        if (info.target == *selectedTarget.value()) {
+                            channel.automation = juce::String::fromUTF8(info.name.c_str());
+                        }
+                    }
+                }
+            }
             channel.selected = selected && *selected == track.id;
             channel.outOfSolo = anySolo && !track.solo && !(channel.group ? soloInside[track.id]
                                                                           : track.group && soloGroup[*track.group]);

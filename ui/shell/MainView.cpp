@@ -108,9 +108,11 @@ MainView::MainView(Backend& backend) : backend_(backend)
 
     central_.timeline().onStatus = [this](const daw::Status& status) { reportStatus(status); };
     panel_.onStatus = [this](const daw::Status& status) { reportStatus(status); };
-    panel_.onToggle = [this] { togglePanel(); };
-    panel_.onDevices = [this] { openDevices(); };
-    panel_.onFull = [this] { setMixerFull(!mixerFull_); };
+    // rodapé: cada botão abre a sua parte; no que já está aberto, recolhe o painel
+    footer_.onDevices = [this] { openDevices(); };
+    footer_.onFull = [this] { setMixerFull(!mixerFull_); };
+    footer_.onMixer = [this] { showPanelPart(false); };
+    footer_.onPlugins = [this] { showPanelPart(true); };
     panel_.onChanged = [this] { refresh(); };
     panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
     panel_.onOpenEffect = [this](Id effect) { openEffect(effect); };
@@ -238,6 +240,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     addAndMakeVisible(navigator_);
     addAndMakeVisible(central_);
     addAndMakeVisible(panel_);
+    addAndMakeVisible(footer_);
     addAndMakeVisible(errorBanner_);
     addChildComponent(toast_);
     addChildComponent(dragTag_);
@@ -409,6 +412,7 @@ void MainView::refresh()
     bar_.setMixerFull(mixerFull_);
     bar_.update(view_, timelineView_);
     panel_.refresh(view_.hasInput);
+    footer_.refresh({panel_.isOpen(), panel_.showsPlugins(), mixerFull_, sessionShown()});
     central_.setView(timelineView_ ? "Timeline" : "Session", view_.projectOpen);
 
     const bool showStatus = (forcedNoInput_ || !view_.hasInput) && !noInputDismissed_;
@@ -609,28 +613,29 @@ void MainView::resized()
     const int cap = std::max(Navigator::kMinWidth, std::min(Navigator::kMaxWidth, w - kCentreMin));
     navigator_.setWidth(std::clamp(navWidth_, Navigator::kMinWidth, cap));
     navigator_.setLayout(navigatorOpen());
-    navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
-    // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
-    // Session: o painel começa só nas abas, sem aba acesa (mockup)
-    panel_.setTabLit(!sessionShown() || sessionPanelOpen_);
+    navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top - FooterBar::kHeight);
+    footer_.setBounds(0, h - FooterBar::kHeight, w, FooterBar::kHeight);
+    // painel inferior e, sempre, o rodapé de 28 px; tela cheia do mixer troca a timeline por ele
     panel_.setOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
+    footer_.refresh({panel_.isOpen(), panel_.showsPlugins(), mixerFull_, sessionShown()});
     if (mixerFull_) {
         central_.timeline().closeOverlay();
         central_.setVisible(false);
         panel_.setTall(true);
-        panel_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top);
+        panel_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top - FooterBar::kHeight);
     } else {
         central_.setVisible(true);
         panel_.setTall(false);
-        const int panelHeight = panel_.preferredHeight();
-        central_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), h - top - panelHeight);
-        panel_.setBounds(navigator_.getRight(), h - panelHeight, w - navigator_.getRight(), panelHeight);
+        const int panelHeight = panel_.preferredHeight(h);
+        const int bottom = h - FooterBar::kHeight;
+        central_.setBounds(navigator_.getRight(), top, w - navigator_.getRight(), bottom - top - panelHeight);
+        panel_.setBounds(navigator_.getRight(), bottom - panelHeight, w - navigator_.getRight(), panelHeight);
     }
     bar_.setNavigatorOpen(navigatorOpen());
     bar_.update(view_, timelineView_);
     // acima do painel de baixo (mockup: 72 px na Timeline, 48 com o mixer em tela cheia)
     toast_.setBounds((w - Toast::kWidth) / 2,
-                     h - (mixerFull_ ? 48 : panel_.getHeight() + 44) - Toast::kHeight, Toast::kWidth, Toast::kHeight);
+                     h - (mixerFull_ ? 48 : panel_.getHeight() + 72) - Toast::kHeight, Toast::kWidth, Toast::kHeight);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
     themePicker_.setSize(ThemePicker::kWidth, themePicker_.preferredHeight());
     scrim_.setBounds(getLocalBounds());
@@ -803,6 +808,19 @@ void MainView::togglePanel()
     }
     bool& open = sessionShown() ? sessionPanelOpen_ : panelOpen_;
     open = !open;
+    resized();
+    refresh();
+}
+
+void MainView::showPanelPart(bool plugins)
+{
+    bool& open = sessionShown() ? sessionPanelOpen_ : panelOpen_;
+    const bool shown = open && !mixerFull_ && panel_.showsPlugins() == plugins;
+    if (mixerFull_) {
+        setMixerFull(false);
+    }
+    panel_.showPlugins(plugins);
+    open = !shown;
     resized();
     refresh();
 }
@@ -1292,7 +1310,7 @@ void MainView::applyPreview(Preview preview)
             if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {
                 // ancorado onde fica o espaço de efeito do primeiro canal (no snapshot o mixer ainda não foi pintado)
                 resized();
-                showEffectList(tracks.value().front().id, panel_, {12, BottomPanel::kTabsHeight + 34, 42, 22});
+                showEffectList(tracks.value().front().id, panel_, {12, 62, 42, 20});
             }
             break;
         case Preview::mixerFull: setMixerFull(true); break;

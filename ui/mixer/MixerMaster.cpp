@@ -23,6 +23,12 @@ void MixerMaster::setTall(bool tall)
     repaint();
 }
 
+void MixerMaster::setEffectBoxHeight(float height)
+{
+    fxH_ = height;
+    repaint();
+}
+
 void MixerMaster::paint(juce::Graphics& g)
 {
     hits_.clear();
@@ -30,8 +36,8 @@ void MixerMaster::paint(juce::Graphics& g)
         paintTall(g);
         return;
     }
-    // painel inferior: mesma medida dos canais (140 px); sem plugins, pan, M, S nem R
-    const auto area = getLocalBounds().toFloat();
+    // painel de baixo (mockup Mixer): 110 px; pico e volume à esquerda, medidor e régua à direita
+    auto area = getLocalBounds().toFloat();
     juce::Path path;
     path.addRoundedRectangle(area, 4.0f);
     g.setColour(token("controle"));
@@ -39,22 +45,24 @@ void MixerMaster::paint(juce::Graphics& g)
     g.saveState();
     g.reduceClipRegion(path);
 
-    const auto inner = area.reduced(4.0f, 6.0f);
-    const auto head = inner.withHeight(22.0f);
+    const auto head = area.removeFromTop(kHeaderH);
     g.setColour(token("texto"));
     g.fillRect(head);
-    drawText(g, "Master", head.reduced(6.0f, 0.0f), fonts::text(11.0f, 700), token("texto-inverso"), juce::Justification::centredLeft);
+    drawText(g, "Master", head.withTrimmedLeft(10.0f), fonts::text(12.0f, 700), token("texto-inverso"),
+             juce::Justification::centredLeft);
 
-    const float rightX = inner.getX() + 32.0f;  // coluna centralizada, igual à dos canais
-    const float rightW = 68.0f;
-    const float iy = inner.getY();
-    const juce::Rectangle<float> peak{rightX, iy + 28.0f, rightW, 18.0f};
-    drawPeakMini(g, peak, master_.peakDb);
+    auto body = area.reduced(8.0f, 5.0f);
+    auto scale = body.removeFromRight(29.0f);
+    body.removeFromRight(3.0f);
+    const auto meter = body.removeFromRight(21.0f);
+    body.removeFromRight(6.0f);
+    drawRulerMeter(g, meter, 10.0f, master_.levelDb, master_.peakDb);
+    drawRulerFader(g, scale, master_.gainDb, master_.id, hits_);
+    const auto peak = body.removeFromTop(20.0f);
+    drawPeakValue(g, peak, master_.peakDb, 99.0f);
     hits_.push_back({peak, MixAct::peak, master_.id, 0.0});
-    drawLevelMini(g, {rightX, iy + 50.0f, rightW, 18.0f}, master_.levelDb);
-    const auto fader = drawFaderZone(g, {rightX, iy + 74.0f, rightW, 158.0f}, master_.gainDb, master_.levelDb, master_.peakDb);
-    hits_.push_back({fader.expanded(6.0f, 0.0f), MixAct::fader, master_.id, master_.gainDb});
-    drawCompactVisor(g, {rightX, iy + 242.0f, rightW, 24.0f}, draw::dbLabel(master_.gainDb, true));
+    body.removeFromTop(3.0f);
+    drawVolume(g, body.removeFromTop(20.0f), master_.gainDb, 15.0f, true);
     g.restoreState();
 }
 
