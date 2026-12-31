@@ -1,3 +1,4 @@
+#include "core/PluginFolders.h"
 #include "ui/shell/MainView.h"
 
 #include "ui/fx/amp/AmpWindow.h"
@@ -277,10 +278,16 @@ MainView::MainView(Backend& backend) : backend_(backend)
     };
     navigator_.onScanPlugins = [this] {
         juce::MouseCursor::showWaitCursor();
-        if (const auto found = backend_.plugins().scan(); !found.ok()) {
-            reportStatus(daw::Error{found.error().message});
-        }
+        const auto found = backend_.plugins().scan(navigator_.data().userFolders());
         juce::MouseCursor::hideWaitCursor();
+        if (!found.ok()) {
+            reportStatus(daw::Error{found.error().message});
+            return;
+        }
+        const auto text = scanSummary(found.value().size(), navigator_.data().vst2Folders());
+        toast_.onAction = {};
+        toast_.show("Scan de plugins", juce::String::fromUTF8(text.c_str()), {}, {}, false);
+        resized();
     };
     navigator_.onPlaceInstrument = [this](const InstrumentChoice& choice) { placeInstrument(choice); };
     navigator_.onCreateTrack = [this](const InstrumentChoice& choice) { createInstrumentTrack(choice); };

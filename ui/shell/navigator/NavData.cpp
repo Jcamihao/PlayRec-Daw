@@ -1,5 +1,6 @@
 #include "ui/shell/navigator/NavData.h"
 
+#include "core/PluginFolders.h"
 #include "engine/Backend.h"
 #include "ui/fx/FxView.h"
 
@@ -78,6 +79,25 @@ juce::String dateOf(juce::Time time)
     return juce::String{time.getDayOfMonth()} + " " + months[time.getMonth()];
 }
 
+// Os .vst3 (arquivo ou pacote) da pasta e quantos .dll há nela. ponytail: relido a cada montagem da lista, com teto.
+void findPlugins(const juce::File& folder, juce::Array<juce::File>& vst3, int& dll, int depth = 0)
+{
+    for (const auto& item : folder.findChildFiles(juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles, false)) {
+        if (vst3.size() + dll >= 500) {
+            return;
+        }
+        if (item.hasFileExtension("vst3")) {
+            vst3.add(item);  // o pacote é uma folha: não entra nele
+        } else if (item.isDirectory()) {
+            if (depth < 4) {
+                findPlugins(item, vst3, dll, depth + 1);
+            }
+        } else if (item.hasFileExtension("dll")) {
+            ++dll;
+        }
+    }
+}
+
 void byName(std::vector<Row>& rows)
 {
     std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
@@ -137,6 +157,77 @@ void Data::removePlace(int index)
         settings_.places->erase(settings_.places->begin() + index);
     }
     save();
+}
+
+std::vector<std::filesystem::path> Data::userFolders() const
+{
+    std::vector<std::filesystem::path> out;
+    for (const auto& item : places_) {
+        if (item.name != "Biblioteca" && item.name != juce::String::fromUTF8("Gravações") && item.name != "Downloads") {
+            out.push_back(toPath(item.folder));
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> Data::vst2Folders() const
+{
+    std::vector<std::string> out;
+    for (const auto& path : userFolders()) {
+        const auto folder = fromPath(path);
+        juce::Array<juce::File> vst3;
+        int dll = 0;
+        findPlugins(folder, vst3, dll);
+        if (onlyVst2(vst3.size(), dll)) {
+            out.push_back(folder.getFileName().toStdString());
+        }
+    }
+    return out;
+}
+
+// Linhas dos plugins de uma pasta de Lugares: arrastáveis como as de Plugins VST (depois do scan).
+std::vector<Row> Data::pluginFileRows(const juce::File& folder, const std::string& query) const
+{
+    juce::Array<juce::File> vst3;
+    int dll = 0;
+    findPlugins(folder, vst3, dll);
+    vst3.sort();
+    std::vector<Row> out;
+    if (onlyVst2(vst3.size(), dll)) {
+        Row row;
+        row.kind = Row::Kind::group;
+        row.name = juce::String::fromUTF8("Só .dll (VST2): não suportado");
+        row.key = "vst2:" + folder.getFullPathName().toStdString();
+        out.push_back(std::move(row));
+        return out;
+    }
+    const auto known = backend_ != nullptr ? backend_->plugins().known() : std::vector<PluginDesc>{};
+    for (const auto& file : vst3) {
+        const auto name = file.getFileNameWithoutExtension();
+        if (!matches(name, query)) {
+            continue;
+        }
+        const auto found = std::find_if(known.begin(), known.end(), [&](const PluginDesc& plugin) {
+            return juce::File{utf(plugin.file)} == file || name.equalsIgnoreCase(utf(plugin.name));
+        });
+        Row row;
+        row.kind = Row::Kind::plugin;
+        row.name = name;
+        row.key = "vstfile:" + file.getFullPathName().toStdString();
+        row.icon = glyph::effect;
+        if (found == known.end()) {
+            row.meta = juce::String::fromUTF8("Não escaneado");
+            row.detail = juce::String::fromUTF8("Use Escanear plugins em Plugins VST.");
+        } else {
+            row.meta = "VST3";
+            row.detail = found->instrument ? "Instrumento, VST3" : "Efeito, VST3";
+            row.icon = found->instrument ? glyph::instrument : glyph::effect;
+            row.identifier = found->identifier;
+            row.choice = {found->instrument ? InstrumentSource::vst : InstrumentSource::none, found->identifier, found->name};
+        }
+        out.push_back(std::move(row));
+    }
+    return out;
 }
 
 library::Mark Data::mark(const std::string& key) const
@@ -427,7 +518,12 @@ std::vector<Row> Data::rows(const View& view)
         case samples: sampleRows(view, samplesRoot(), out); return out;
         case place:
             if (view.place >= 0 && view.place < static_cast<int>(places_.size())) {
-                sampleRows(view, scan(places_[static_cast<std::size_t>(view.place)].folder), out);
+                const auto& folder = places_[static_cast<std::size_t>(view.place)].folder;
+                sampleRows(view, scan(folder), out);
+                const auto plugins = pluginFileRows(folder, view.query);
+                out.insert(out.end(), plugins.begin(), plugins.end());
+                count_ += static_cast<int>(std::count_if(plugins.begin(), plugins.end(),
+                                                         [](const Row& r) { return r.kind == Row::Kind::plugin; }));
             }
             return out;
         case instruments:

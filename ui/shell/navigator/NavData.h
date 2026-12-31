@@ -7,6 +7,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <set>
@@ -69,6 +70,8 @@ public:
     library::Mark mark(const std::string& key) const;
     void setMark(const std::string& key, library::Mark value);
     void forgetScan() { folders_.clear(); }
+    std::vector<std::filesystem::path> userFolders() const;  // Lugares que o usuário adicionou
+    std::vector<std::string> vst2Folders() const;            // desses, os que só têm .dll
 
 private:
     const library::Folder& scan(const juce::File& folder);
@@ -80,6 +83,7 @@ private:
     std::vector<Row> effectRows() const;
     std::vector<Row> pluginRows(const View& view) const;
     std::vector<Row> clipRows() const;
+    std::vector<Row> pluginFileRows(const juce::File& folder, const std::string& query) const;
     std::vector<Row> projectRows() const;
 
     Backend* backend_ = nullptr;

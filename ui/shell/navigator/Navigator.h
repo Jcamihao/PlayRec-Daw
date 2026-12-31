@@ -28,6 +28,7 @@ public:
     ~Navigator() override;
 
     void connect(Backend& backend);  // de onde vêm plugins, clipes, projeto e a pré-escuta
+    const nav::Data& data() const { return data_; }  // pastas do usuário, para o scan de plugins
     void reload();                   // o projeto ou os plugins mudaram
     void syncTarget();               // a faixa escolhida mudou: o cartão diz o nome dela
 
