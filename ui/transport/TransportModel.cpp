@@ -2,6 +2,7 @@
 
 #include "engine/Backend.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace daw::ui {
@@ -53,6 +54,7 @@ TransportView readTransportView(Backend& backend)
     const auto device = backend.devices().status();
     view.sampleRate = device.sampleRate;
     view.hasInput = !device.input.empty();
+    view.cpu = std::clamp(device.cpu, 0.0, 1.0);
     return view;
 }
 

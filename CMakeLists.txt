@@ -178,6 +178,8 @@ target_sources(PlayRecDAW PRIVATE
     ui/dialogs/timbres/TimbreDialogs.cpp
     ui/shell/ThemePicker.cpp
     ui/shell/TitleRow.cpp
+    ui/shell/menubar/AppMenu.cpp
+    ui/shell/menubar/MainViewMenus.cpp
     ui/shortcuts/ShortcutsView.cpp
     ui/theme/Fonts.cpp
     ui/theme/Resources.cpp
@@ -199,7 +201,6 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/LcdField.cpp
     ui/widgets/MenuList.cpp
     ui/widgets/Scrim.cpp
-    ui/widgets/Segment.cpp
     ui/widgets/Text.cpp
     ui/widgets/Toast.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

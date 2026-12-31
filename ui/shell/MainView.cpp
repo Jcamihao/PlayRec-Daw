@@ -39,13 +39,11 @@ private:
 namespace {
 constexpr int kCentreMin = 480;  // o navegador aberto nunca come mais que isto da largura da janela
 constexpr int kTitleHeight = 24;
-constexpr int kBarHeight = 40;
+constexpr int kBarHeight = 32;
 constexpr int kCompactWidth = 1600;  // abaixo disto somem os rótulos longos (tokens.css)
 constexpr int kErrorWidth = 640;
 constexpr int kErrorHeight = 54;
 constexpr int kErrorBottom = 336;
-constexpr int kPopoverX = 150;
-constexpr int kPopoverY = 25;
 constexpr double kTapResetMs = 2000.0;
 constexpr size_t kTapHistory = 5;
 constexpr int kTickHz = 10;
@@ -65,24 +63,6 @@ bool isInside(juce::Component& area, const juce::Component* target)
     return target != nullptr && (target == &area || area.isParentOf(target));
 }
 
-MenuRow row(int id, const juce::String& label, const juce::String& detail = {}, bool enabled = true, bool primary = false)
-{
-    MenuRow item;
-    item.id = id;
-    item.label = label;
-    item.detail = detail;
-    item.enabled = enabled;
-    item.primary = primary;
-    return item;
-}
-
-MenuRow divider()
-{
-    MenuRow item;
-    item.divider = true;
-    return item;
-}
-
 constexpr int kSaveFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting;
 constexpr int kOpenFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
 }  // namespace
@@ -94,7 +74,12 @@ MainView::MainView(Backend& backend) : backend_(backend)
     ThemeStore::instance().addChangeListener(this);
     applyThemeColours();
 
-    title_.onMenu = [this] { toggleProjectMenu(); };
+    title_.onMenu = [this](int menu) { toggleMenu(menu); };
+    title_.onMenuHover = [this](int menu) {
+        if (openMenu_ >= 0 && openMenu_ != menu) {
+            openMenu(menu);
+        }
+    };
     title_.onMinimise = [this] {
         if (auto* window = dynamic_cast<juce::ResizableWindow*>(getTopLevelComponent())) {
             window->setMinimised(true);
@@ -241,7 +226,10 @@ MainView::MainView(Backend& backend) : backend_(backend)
         refresh();
         timbres_->refresh();
     };
-    projectMenu_.onPick = [this](int id) { onMenuPick(id); };
+    menu_.onPick = [this](std::function<void()> action) {
+        closePopovers();
+        action();
+    };
     themePicker_.onClose = [this] { closePopovers(); };
 
     addAndMakeVisible(title_);
@@ -259,10 +247,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
     navigator_.onDragInstrument = [this](const InstrumentChoice& choice, juce::Point<int> screen, bool released) {
         dragInstrument(choice, screen, released);
     };
-    addAndMakeVisible(projectMenu_);
+    addChildComponent(menu_);
     addAndMakeVisible(themePicker_);
     addAndMakeVisible(scrim_);
-    projectMenu_.setVisible(false);
     themePicker_.setVisible(false);
     scrim_.setVisible(false);
     statusBanner_.setVisible(false);
@@ -384,7 +371,6 @@ void MainView::refresh()
         }
     }
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
-    title_.setMenuOpen(projectMenuOpen_);
     bar_.setNavigatorOpen(navigatorOpen());
     bar_.setPanelOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
     bar_.setMixerFull(mixerFull_);
@@ -580,7 +566,6 @@ void MainView::resized()
     const int h = getHeight();
     title_.setBounds(0, 0, w, kTitleHeight);
     bar_.setBounds(0, kTitleHeight, w, kBarHeight);
-    bar_.setCompact(w < kCompactWidth);
 
     int top = kTitleHeight + kBarHeight;
     if (statusBanner_.isVisible()) {
@@ -614,8 +599,7 @@ void MainView::resized()
     toast_.setBounds((w - Toast::kWidth) / 2,
                      h - (mixerFull_ ? 48 : panel_.getHeight() + 44) - Toast::kHeight, Toast::kWidth, Toast::kHeight);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
-    projectMenu_.setTopLeftPosition(kPopoverX, kPopoverY);
-    themePicker_.setBounds(kPopoverX, kPopoverY, ThemePicker::kWidth, themePicker_.preferredHeight());
+    themePicker_.setSize(ThemePicker::kWidth, themePicker_.preferredHeight());
     scrim_.setBounds(getLocalBounds());
     if (modal_ != nullptr) {
         modal_->setBounds(juce::Rectangle<int>{modal_->getWidth(), modal_->getHeight()}.withCentre(getLocalBounds().getCentre()));
@@ -737,11 +721,11 @@ bool MainView::keyPressed(const juce::KeyPress& key)
 
 void MainView::mouseDown(const juce::MouseEvent& e)
 {
-    if (!projectMenuOpen_ && !themesOpen_) {
+    if (openMenu_ < 0 && !themesOpen_) {
         return;
     }
     const auto* target = e.eventComponent;
-    if (isInside(projectMenu_, target) || isInside(themePicker_, target) || isInside(title_, target)) {
+    if (isInside(menu_, target) || isInside(themePicker_, target) || isInside(title_, target)) {
         return;
     }
     closePopovers();
@@ -757,16 +741,7 @@ void MainView::handleAction(TransportBar::Action action)
         case TransportBar::Action::undo: reportStatus(backend_.history().undo()); break;
         case TransportBar::Action::redo: reportStatus(backend_.history().redo()); break;
         case TransportBar::Action::metronome: reportStatus(transport.setMetronome(!view_.metronome)); break;
-        case TransportBar::Action::countIn: {
-            CountIn next = CountIn::oneBar;
-            if (view_.countIn == CountIn::oneBar) {
-                next = CountIn::twoBars;
-            } else if (view_.countIn == CountIn::twoBars) {
-                next = CountIn::off;
-            }
-            reportStatus(transport.setCountIn(next));
-            break;
-        }
+        case TransportBar::Action::countIn: openCountInMenu(); break;
         case TransportBar::Action::loop:
             // Sem timeline ainda não há como marcar o trecho: loop vazio vira os 4 primeiros compassos.
             if (!view_.loop.enabled && view_.loop.to.value <= view_.loop.from.value) {
@@ -828,68 +803,6 @@ void MainView::tapTempo()
     if (const auto bpm = Bpm::from(60000.0 / average)) {
         reportStatus(backend_.transport().setTempo(*bpm));
     }
-}
-
-void MainView::toggleProjectMenu()
-{
-    if (projectMenuOpen_) {
-        closePopovers();
-    } else {
-        openProjectMenu();
-    }
-}
-
-void MainView::openProjectMenu()
-{
-    closePopovers();
-    projectMenuOpen_ = true;
-    projectMenu_.setRows({
-        row(1, "Novo projeto", "Ctrl+N"),
-        row(2, "Abrir projeto", "Ctrl+O"),
-        row(3, "Salvar", "Ctrl+S", view_.projectOpen, true),
-        divider(),
-        row(4, juce::String::fromUTF8("Áudio e MIDI")),
-        row(5, "Tema", ThemeStore::instance().current().name()),
-        row(6, juce::String::fromUTF8("Atalhos de teclado")),
-    });
-    projectMenu_.setTopLeftPosition(kPopoverX, kPopoverY);
-    projectMenu_.setVisible(true);
-    title_.setMenuOpen(true);
-    repaint();
-}
-
-void MainView::onMenuPick(int id)
-{
-    closePopovers();
-    switch (id) {
-        case 1: requestNew(); break;
-        case 2: requestOpen(); break;
-        case 3: saveProject(); break;
-        case 4: openDevices(); break;
-        case 5: openThemePicker(); break;
-        case 6: openShortcuts(); break;
-        default: break;
-    }
-}
-
-void MainView::openThemePicker()
-{
-    closePopovers();
-    themesOpen_ = true;
-    themePicker_.refresh();
-    themePicker_.setVisible(true);
-    title_.setMenuOpen(true);
-    repaint();
-}
-
-void MainView::closePopovers()
-{
-    projectMenuOpen_ = false;
-    themesOpen_ = false;
-    projectMenu_.setVisible(false);
-    themePicker_.setVisible(false);
-    title_.setMenuOpen(false);
-    repaint();
 }
 
 void MainView::requestNew()
@@ -1220,7 +1133,13 @@ void MainView::applyPreview(Preview preview)
         case Preview::sessionMenu: central_.session().applyPreview(SessionView::Preview::menu, 2, 2); break;
         case Preview::sessionColour: central_.session().applyPreview(SessionView::Preview::colour, 2, 2); break;
         case Preview::none: break;
-        case Preview::menu: openProjectMenu(); break;
+        case Preview::menu: {
+            openMenu(0);
+            auto rows = menuRows(0);
+            rows[2].highlighted = true;  // "Salvar" aceso, como no mockup
+            menu_.setRows(std::move(rows));
+            break;
+        }
         case Preview::unsaved: showUnsaved([] {}); break;
         case Preview::devices: openDevices(); break;
         case Preview::theme: openThemePicker(); break;

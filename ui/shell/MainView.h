@@ -11,6 +11,7 @@
 #include "ui/mixer/EffectsPopup.h"
 #include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
+#include "ui/shell/menubar/AppMenu.h"
 #include "ui/shell/Navigator.h"
 #include "ui/shell/ThemePicker.h"
 #include "core/ports/IChangeListener.h"
@@ -20,7 +21,6 @@
 #include "ui/shortcuts/ShortcutsView.h"
 #include "ui/transport/TransportBar.h"
 #include "ui/widgets/Banner.h"
-#include "ui/widgets/MenuList.h"
 #include "ui/widgets/Scrim.h"
 #include "ui/widgets/Toast.h"
 
@@ -89,9 +89,11 @@ private:
     bool sessionShown() const;
     bool navigatorOpen() const { return navigatorChoice_.value_or(!smallScreen_); }
 
-    void toggleProjectMenu();
-    void openProjectMenu();
-    void onMenuPick(int id);
+    // barra de menus (ui/shell/menubar/MainViewMenus.cpp)
+    std::vector<AppMenuRow> menuRows(int menu);
+    void toggleMenu(int menu);
+    void openMenu(int menu);
+    void openCountInMenu();
     void openThemePicker();
     void closePopovers();
 
@@ -151,7 +153,7 @@ private:
     BottomPanel panel_{backend_, central_.timeline()};
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};
-    MenuList projectMenu_;
+    AppMenu menu_;
     ThemePicker themePicker_;
     std::unique_ptr<FxGlue> effectWindow_;
     std::unique_ptr<InstrumentView> instrumentWindow_;  // Drum rack ou Sampler SFZ em janela
@@ -164,7 +166,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser_;
     TransportView view_;
     bool timelineView_ = true;
-    bool projectMenuOpen_ = false;
+    int openMenu_ = -1;
     bool themesOpen_ = false;
     bool forcedNoInput_ = false;
     bool noInputDismissed_ = false;

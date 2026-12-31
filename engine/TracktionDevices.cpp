@@ -62,6 +62,7 @@ DeviceStatus TracktionDevices::status() const
         status.input = toUtf8(setup.inputDeviceName);
     }
     status.sampleRate = device->getCurrentSampleRate();
+    status.cpu = context_.engine().getDeviceManager().getCpuUsage();
     return status;
 }
 
