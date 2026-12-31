@@ -18,6 +18,8 @@
 #include "ui/timeline/TimelinePopups.h"
 #include "ui/widgets/Notice.h"
 
+#include "core/Seek.h"
+
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -451,12 +453,20 @@ void TimelineView::refresh()
             }
         }
     }
-    extentBars_ = TimelineZoom::extentFor(lastEnd);
+    // seguindo além do fim do projeto (gravação), a vista não volta
+    extentBars_ = std::max(TimelineZoom::extentFor(lastEnd), rolling_ && follow_ ? scrollBars() + visibleBars() : 0.0);
     zoom_.clampScroll(extentBars_);
     lastEndBars_ = lastEnd;
     if (autoW_) {
         applyWidthFit();
     }
+    const auto transport = backend_.transport().state();
+    const bool rolling = transport.ok() && transport.value() != TransportState::stopped;
+    if (rolling && !rolling_) {
+        followHeld_ = false;  // novo play volta a seguir
+    }
+    rolling_ = rolling;
+    followCursor();
 
     juce::String state;
     state << getWidth() << ' ' << cursorBars_ << ' ' << (loopOn_ ? 1 : 0) << ' ' << loopFrom_ << ' ' << loopTo_ << ' '
@@ -917,8 +927,63 @@ void TimelineView::setHeaderWidth(float width, bool persist)
     repaint();
 }
 
+bool TimelineView::onRuler(juce::Point<float> at) const
+{
+    const bool bars = at.y >= kOverviewH && at.y < kOverviewH + kBarH;
+    const bool time = at.y >= static_cast<float>(getHeight()) - kTimeH;
+    return (bars || time) && at.x >= 0.0f && at.x < areaWidth();
+}
+
+// Clique ou arrasto na régua (a agulha vai junto), preso à grade; Alt ou Shift soltam.
+void TimelineView::seekAt(float x, const juce::ModifierKeys& mods)
+{
+    const float clamped = std::clamp(x, 0.0f, areaWidth());
+    const double grid = rulerGrid(areaWidth() / (visibleBars() * kBeatsPerBar));
+    const double beats = snapToGrid(barsAtX(clamped) * kBeatsPerBar, grid, mods.isAltDown() || mods.isShiftDown());
+    const auto status = backend_.transport().seek(Seconds{secondsAt(beats, bpm_)});
+    if (!status.ok()) {
+        report(status);
+        seeking_ = false;
+        return;
+    }
+    cursorBars_ = static_cast<float>(beats / kBeatsPerBar);
+    repaint();
+    body_->repaint();
+}
+
+void TimelineView::mouseMove(const juce::MouseEvent& e)
+{
+    setMouseCursor(onRuler(e.position) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+void TimelineView::setFollow(bool follow)
+{
+    follow_ = follow;
+    followHeld_ = false;
+    refresh();
+}
+
+void TimelineView::followCursor()
+{
+    if (!follow_ || followHeld_ || !rolling_ || seeking_ || ovDrag_ != OvDrag::none) {
+        return;
+    }
+    const double cursor = static_cast<double>(cursorBars_);
+    if (const auto scroll = followScroll(cursor, scrollBars(), visibleBars())) {
+        autoW_ = false;
+        extentBars_ = std::max(extentBars_, *scroll + visibleBars());  // gravando além do fim do projeto
+        zoom_.show(*scroll, visibleBars(), extentBars_);
+    }
+}
+
 void TimelineView::mouseDown(const juce::MouseEvent& e)
 {
+    if (onRuler(e.position)) {
+        closeOverlay();
+        seeking_ = true;
+        seekAt(e.position.x, e.mods);
+        return;
+    }
     if (addButton_.contains(e.position)) {
         addTrack(TrackKind::audio);
         return;
@@ -954,7 +1019,9 @@ void TimelineView::mouseDown(const juce::MouseEvent& e)
 
 void TimelineView::mouseDrag(const juce::MouseEvent& e)
 {
-    if (ovDrag_ != OvDrag::none) {
+    if (seeking_) {
+        seekAt(e.position.x, e.mods);
+    } else if (ovDrag_ != OvDrag::none) {
         dragOverview(e.position.x);
     } else if (masterDrag_ && masterOk_ && (masterCont_ || e.getDistanceFromDragStart() >= 3)) {
         // arrastar para cima aumenta: 0,2 dB por px
@@ -968,6 +1035,7 @@ void TimelineView::mouseDrag(const juce::MouseEvent& e)
 
 void TimelineView::mouseUp(const juce::MouseEvent&)
 {
+    seeking_ = false;
     ovDrag_ = OvDrag::none;
     masterDrag_ = false;
     masterCont_ = false;
@@ -986,6 +1054,7 @@ void TimelineView::mouseDoubleClick(const juce::MouseEvent& e)
 
 void TimelineView::beginOverview(float x)
 {
+    followHeld_ = true;
     const float area = areaWidth();
     const double extent = std::max(1.0, extentBars_);
     const float left = static_cast<float>(scrollBars() / extent * area);
@@ -1107,6 +1176,7 @@ void TimelineView::zoomByKey(double factor)
 
 void TimelineView::scrollView(double bars)
 {
+    followHeld_ = true;
     autoW_ = false;
     zoom_.scrollBy(bars, extentBars_);
     applyView();
@@ -1114,6 +1184,7 @@ void TimelineView::scrollView(double bars)
 
 void TimelineView::scrollEnd()
 {
+    followHeld_ = true;
     autoW_ = false;
     zoom_.scrollBy(extentBars_, extentBars_);  // a rolagem para no fim da extensão
     applyView();
@@ -1121,6 +1192,7 @@ void TimelineView::scrollEnd()
 
 void TimelineView::scrollStart()
 {
+    followHeld_ = true;
     autoW_ = false;
     zoom_.scrollBy(-extentBars_, extentBars_);  // Home: a rolagem para no início
     applyView();

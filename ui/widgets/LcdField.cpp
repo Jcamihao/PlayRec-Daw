@@ -3,6 +3,7 @@
 #include "ui/theme/ThemeStore.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace daw::ui {
 namespace {
@@ -107,9 +108,42 @@ void LcdField::paint(juce::Graphics& g)
     }
 }
 
+void LcdField::mouseDown(const juce::MouseEvent&)
+{
+    dragged_ = false;
+    dragSteps_ = 0;
+}
+
+void LcdField::mouseDrag(const juce::MouseEvent& e)
+{
+    if (!onNudge || dimmed_ || editor_ != nullptr) {
+        return;
+    }
+    const bool fine = e.mods.isShiftDown();
+    const int steps = -e.getDistanceFromDragStartY() / 4;  // um passo a cada 4 px
+    if (steps == dragSteps_ || (!dragged_ && std::abs(e.getDistanceFromDragStartY()) < 4)) {
+        return;
+    }
+    onNudge(steps - dragSteps_, fine, dragged_);
+    dragSteps_ = steps;
+    dragged_ = true;
+}
+
+void LcdField::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (!onNudge || dimmed_ || editor_ != nullptr || wheel.deltaY == 0.0f) {
+        juce::Component::mouseWheelMove(e, wheel);
+        return;
+    }
+    const auto now = juce::Time::getMillisecondCounter();
+    const bool continuing = now - lastWheel_ < 600;
+    lastWheel_ = now;
+    onNudge(wheel.deltaY > 0.0f ? 1 : -1, e.mods.isShiftDown(), continuing);
+}
+
 void LcdField::mouseUp(const juce::MouseEvent& e)
 {
-    if (!onEdit || dimmed_ || editor_ != nullptr || !getLocalBounds().contains(e.getPosition())) {
+    if (dragged_ || !onEdit || dimmed_ || editor_ != nullptr || !getLocalBounds().contains(e.getPosition())) {
         return;
     }
     editor_ = std::make_unique<juce::TextEditor>();
@@ -126,7 +160,7 @@ void LcdField::mouseUp(const juce::MouseEvent& e)
     editor_->setText(main_, false);
     editor_->onReturnKey = [this] { finishEdit(true); };
     editor_->onEscapeKey = [this] { finishEdit(false); };
-    editor_->onFocusLost = [this] { finishEdit(false); };
+    editor_->onFocusLost = [this] { finishEdit(true); };
     addAndMakeVisible(*editor_);
     editor_->setBounds(getLocalBounds());
     editor_->grabKeyboardFocus();
@@ -142,9 +176,11 @@ void LcdField::finishEdit(bool commit)
             return;
         }
         const auto text = safe->editor_->getText();
-        safe->editor_.reset();
+        // solta antes de destruir: o aviso de foco perdido não entra de novo
+        const auto editor = std::move(safe->editor_);
+        const bool hadFocus = editor->hasKeyboardFocus(true);
         safe->repaint();
-        if (auto* parent = safe->getParentComponent()) {
+        if (auto* parent = safe->getParentComponent(); parent != nullptr && hadFocus) {
             parent->grabKeyboardFocus();
         }
         if (commit && safe->onEdit) {

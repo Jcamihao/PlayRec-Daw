@@ -4,6 +4,7 @@
 #include "ui/theme/ThemeStore.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace daw::ui {
 namespace {
@@ -145,7 +146,7 @@ TransportBar::TransportBar()
     icon(timelineBtn_, Icon::timeline, 28, "Timeline (Tab)");
 
     // Sem motor ainda: não têm ação, mas a aparência é a do quadro principal do design.
-    for (auto* button : {&sideBtn_, &scaleBtn_, &followBtn_, &autoRecBtn_}) {
+    for (auto* button : {&sideBtn_, &scaleBtn_, &autoRecBtn_}) {
         button->setRole(Role::on);
     }
     for (auto* button : {&nudgeBackBtn_, &nudgeFwdBtn_, &keyNoteBtn_, &scaleKindBtn_}) {
@@ -172,6 +173,13 @@ TransportBar::TransportBar()
     wire(audioBtn_, Action::devices);
     wire(sessionBtn_, Action::session);
     wire(timelineBtn_, Action::timeline);
+    wire(followBtn_, Action::follow);
+    stopBtn_.addMouseListener(this, false);
+    bpm_.onNudge = [this](int steps, bool fine, bool continuing) {
+        if (onTempoNudge) {
+            onTempoNudge(steps, fine, continuing);
+        }
+    };
 
     bpm_.onEdit = [this](const juce::String& text) {
         if (onTempo) {
@@ -197,6 +205,13 @@ void TransportBar::wire(KeyButton& button, Action action)
     };
 }
 
+void TransportBar::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    if (e.eventComponent == &stopBtn_ && onAction) {
+        onAction(Action::rewind);
+    }
+}
+
 void TransportBar::update(const TransportView& view, bool timelineView)
 {
     lastView_ = view;
@@ -207,6 +222,7 @@ void TransportBar::update(const TransportView& view, bool timelineView)
     const auto lit = [](bool on) { return on ? Role::on : Role::dim; };
 
     navBtn_.setRole(lit(navigatorOpen_));
+    followBtn_.setRole(lit(follow_));
     bottomBtn_.setRole(mixerFull_ ? Role::disabled : lit(panelOpen_));
     tapBtn_.setRole(usable(Role::normal));
     bpm_.setMain(open && view.tempoKnown ? formatTempo(view.tempo) : "--,--", fonts::number(17.0f));
@@ -278,9 +294,6 @@ void TransportBar::relayout()
     const int positionWidth = roomy ? 88 : small ? 82 : 78;
     const int touch = roomy ? 30 : 26;
     cpu_.setWide(wide);
-    for (auto* child : getChildren()) {
-        child->setVisible(false);  // place() mostra só o que entra nesta largura
-    }
 
     const auto item = [](KeyButton& button) { return Item{&button, button.preferredWidth()}; };
     Cluster tempo{item(tapBtn_), {&bpm_, 54}};
@@ -329,5 +342,19 @@ void TransportBar::relayout()
     place(kEdge, left, spacing);
     place(kEdge + leftWidth + spacing, centre, spacing);
     place(w - kEdge - rightWidth, right, spacing);
+
+    // Esconde só o que ficou de fora: esconder tudo antes tirava o foco do visor de BPM a cada quadro.
+    for (auto* child : getChildren()) {
+        bool placed = false;
+        for (const auto* group : {&left, &centre, &std::as_const(right)}) {
+            for (const auto& cluster : *group) {
+                placed = placed || std::any_of(cluster.begin(), cluster.end(),
+                                               [child](const Item& it) { return it.component == child; });
+            }
+        }
+        if (!placed) {
+            child->setVisible(false);
+        }
+    }
 }
 }  // namespace daw::ui

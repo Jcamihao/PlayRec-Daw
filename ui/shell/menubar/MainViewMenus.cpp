@@ -63,7 +63,7 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                      when(open, act(recording ? TransportBar::Action::stop : TransportBar::Action::record)), recording},
                     {"Loop", {}, when(open && timelineView_, act(TransportBar::Action::loop)), view_.loop.enabled, true},
                     {utf8("Metrônomo"), {}, when(open, act(TransportBar::Action::metronome)), view_.metronome},
-                    {"Seguir cursor", {}, noEngine},
+                    {"Seguir cursor", {}, act(TransportBar::Action::follow), central_.timeline().follow()},
                     {utf8("Gravar automação"), {}, noEngine}};
         case 4: {
             const bool panel = sessionShown() ? sessionPanelOpen_ : panelOpen_;

@@ -141,6 +141,7 @@ public:
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override;
     void mouseDoubleClick(const juce::MouseEvent& e) override;
+    void mouseMove(const juce::MouseEvent& e) override;
 
     // Corpo e snapshot
     Backend& backend() { return backend_; }
@@ -197,6 +198,11 @@ public:
     bool autoHeight() const { return autoH_; }
     void toggleAutoWidth();
     void toggleAutoHeight();
+
+    // Seguir a agulha (ligado de fábrica): rolar à mão suspende até o próximo play ou clique no botão.
+    bool follow() const { return follow_; }
+    void setFollow(bool follow);
+    void showStart() { scrollStart(); }
 
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
     // instrumento da faixa: estado de carga, menu (ponto desta tela) e abrir a cadeia
@@ -286,6 +292,13 @@ private:
     void paintMaster(juce::Graphics& g);
     void paintTimeRuler(juce::Graphics& g);
     void beginOverview(float x);
+    bool onRuler(juce::Point<float> at) const;  // régua de compassos ou de tempo
+    void seekAt(float x, const juce::ModifierKeys& mods);
+    bool seeking_ = false;
+    bool follow_ = true;
+    bool followHeld_ = false;
+    bool rolling_ = false;  // tocando ou gravando no último refresh
+    void followCursor();
     void dragOverview(float x);
     OvDrag ovDrag_ = OvDrag::none;
     float ovStartX_ = 0.0f;

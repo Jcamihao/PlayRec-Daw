@@ -181,14 +181,14 @@ Result<Seconds> TracktionTransport::position() const
     });
 }
 
-Status TracktionTransport::setTempo(Bpm tempo)
+Status TracktionTransport::setTempo(Bpm tempo, bool continuing)
 {
-    return context_.withEdit([this, tempo](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this, tempo, continuing](tracktion::Edit& edit) -> Status {
         const auto idle = checkNotRecording(edit);
         if (!idle.ok()) {
             return idle;
         }
-        context_.beginChange(edit);
+        continuing ? context_.markChanged() : context_.beginChange(edit);
         edit.tempoSequence.getTempo(0)->setBpm(tempo.value());
         return success();
     });

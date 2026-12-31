@@ -165,6 +165,15 @@ MainView::MainView(Backend& backend) : backend_(backend)
         }
         refresh();
     };
+    // arrasto e roda no visor: 1 BPM por passo (Shift: 0,1), um passo de desfazer por gesto
+    bar_.onTempoNudge = [this](int steps, bool fine, bool continuing) {
+        const double step = fine ? 0.1 : 1.0;
+        const double value = std::clamp(std::round((view_.tempo + steps * step) / step) * step, 20.0, 300.0);
+        if (const auto bpm = Bpm::from(value)) {
+            reportStatus(backend_.transport().setTempo(*bpm, continuing));
+        }
+        refresh();
+    };
 
     statusBanner_.setMessage(kNoInputText);
     statusBanner_.setActionText("Escolher entrada");
@@ -410,6 +419,7 @@ void MainView::refresh()
     bar_.setNavigatorOpen(navigatorOpen());
     bar_.setPanelOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
     bar_.setMixerFull(mixerFull_);
+    bar_.setFollow(central_.timeline().follow());
     bar_.update(view_, timelineView_);
     panel_.refresh(view_.hasInput);
     footer_.refresh({panel_.isOpen(), panel_.showsPlugins(), mixerFull_, sessionShown()});
@@ -679,6 +689,10 @@ void MainView::openQuantiseMenu()
 
 bool MainView::keyPressed(const juce::KeyPress& key)
 {
+    // campo de texto focado: a tecla é dele (espaço e letras não disparam atalhos)
+    if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr) {
+        return false;
+    }
     // atalhos de teclado abertos: Esc fecha; o resto não chega ao app
     if (shortcuts_ != nullptr) {
         if (key == juce::KeyPress::escapeKey) {
@@ -763,6 +777,10 @@ bool MainView::keyPressed(const juce::KeyPress& key)
 
 void MainView::mouseDown(const juce::MouseEvent& e)
 {
+    // clique fora do visor de BPM confirma o que foi digitado
+    if (bar_.tempoEditing() && !bar_.isTempoField(e.eventComponent)) {
+        bar_.commitTempo();
+    }
     if (openMenu_ < 0 && !themesOpen_) {
         return;
     }
@@ -779,6 +797,11 @@ void MainView::handleAction(TransportBar::Action action)
     switch (action) {
         case TransportBar::Action::play: reportStatus(transport.play()); break;
         case TransportBar::Action::stop: reportStatus(transport.stop()); break;
+        case TransportBar::Action::rewind:  // duplo clique em Parar
+            reportStatus(transport.seek(Seconds{0.0}));
+            central_.timeline().showStart();
+            break;
+        case TransportBar::Action::follow: central_.timeline().setFollow(!central_.timeline().follow()); break;
         case TransportBar::Action::record: reportStatus(transport.record()); break;
         case TransportBar::Action::undo: reportStatus(backend_.history().undo()); break;
         case TransportBar::Action::redo: reportStatus(backend_.history().redo()); break;
