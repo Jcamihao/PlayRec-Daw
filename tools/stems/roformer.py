@@ -10,7 +10,10 @@ import urllib.request
 import numpy as np
 import torch
 
-import wav_io
+# O Python embeddable (instalado com o app) não põe a pasta do script no sys.path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import wav_io  # noqa: E402
 
 CKPT_NAME = "MelBandRoformer.ckpt"
 # revisão, tamanho e SHA-256 fixados (metadados do Hugging Face em 2026-12-30)

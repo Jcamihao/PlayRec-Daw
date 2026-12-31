@@ -36,7 +36,7 @@ private:
     EngineContext& context_;
     mutable std::mutex mutex_;
     StemStatus status_;
-    std::string python_ = "python";
+    std::string python_;  // vazio = o de stems/python ao lado do executável; sem ele, "python" do PATH
     std::string script_;  // vazio = procura tools/stems/separar_stems.py a partir do executável
     unsigned long long generation_ = 0;  // projeto da separação atual
     StemOptions options_;
