@@ -113,3 +113,53 @@ Branch `feat/timbres`. Feito: motor, porta, console e testes. Telas não feitas:
 - Ações no app rodando: Salvar como novo, Voltar, Tirar, Escolher outro (só código e build; a cena mostra só o menu).
 - Compacta (56 a 87 px) e clique real na linha: sem cena de snapshot, sem teste de interação.
 - Menu fecha ao clicar fora: comportamento do overlay genérico da timeline, não conferido.
+
+## Merge de origin/feat/telas-efeitos (para a T6)
+
+- `git merge --no-ff origin/feat/telas-efeitos`. Conflitos resolvidos mantendo os dois lados em `core/Effect.h`,
+  `core/ports/IEffects.h`, `ui/app/Snapshot.cpp`, `ui/fx/FxModel.h`, `ui/fx/FxView.{h,cpp}` e `ui/shell/MainView.h`.
+  Removido o ramo antigo `bandClick` no clique do `FxView`, substituído pelo do equalizador da outra branch.
+- `tests/chain_order_test.cpp` (veio do merge) só liga com `ui/chain/ChainOrder.cpp` na linha do g++. O laço
+  genérico do contrato o marca como FALHOU; compilado com o .cpp, passa.
+
+## Revisão de T3 e T4 (bugs corrigidos)
+
+- O refresh de 10 Hz chamava `onTrack` para cada faixa, lendo arquivos. Agora as marcas e a lista só são relidas
+  quando o projeto avisa mudança (`MainView` é `IChangeListener`).
+- A lista e o "Em uso em" do navegador ficavam velhos depois de mudanças no projeto. Mesma correção.
+- Aplicar bloqueado não aparecia: o botão fica apagado com o motivo.
+- O menu "..." do navegador e o menu do timbre fecham ao clicar fora (substitui a observação da T3).
+
+## T4 pendências
+
+- Dica na faixa compacta ou recolhida (`trackTip`). Cenas `timbre-alturas` e `timbre-minima*` (1024x600).
+- Faixa expandida: linha "Timbre" como mais um campo, abaixo de "Parâmetro".
+
+## T5 arrastar
+
+- Começa após 4 px, Esc cancela, fantasma com dica junto do mouse, contorno tracejado em quem recebe: timeline,
+  mixer (painel e tela cheia) e Session. Soltar usa o mesmo caminho do "Aplicar" (com o aviso de troca).
+- Cenas: `timbre-arrasta`, `-solta-mixer`, `-solta-cheio`, `-solta-session`, `-solta-nao`, `-mixer`, `-aplicado`.
+
+## T6 aba de plugins
+
+- Ícone (triângulo se falta plugin) com asterisco na tira da faixa, abre o menu do timbre. "Salvar como timbre"
+  abaixo de "+ Adicionar efeito", escondido com cadeia vazia ou timbre igual ao salvo. Cena `timbre-tira-menu`.
+
+## T7 temas
+
+- Cenas `timbre-marinho`, `-realeza`, `-royal` e `-espaco`. Nenhum ajuste de cor foi necessário.
+
+## Diferenças do design (T4 a T7)
+
+- Nos mockups o fantasma de `TimbreArrasta` aparece sobre o painel de plugins; a cena o põe sobre a faixa alvo.
+- Rótulo do canal no mixer: "Amp NAM" (design: "Amplificador").
+- Cabeçalho expandido: o timbre é um campo com seta, não a linha do design `Faixas`.
+- O navegador segue sem "Lugares" e com o rail de ícones já existente.
+- Os mockups `TimbreAlturas` e `TimbreMinima` renderizam offline com cabeçalho mínimo (só número e ícone); as cenas
+  usam o cabeçalho do app.
+
+## Não verificado (T4 a T7)
+
+- Arrasto, soltura e Esc com mouse de verdade; dica (tooltip); clique fora dos menus. Só build e cenas.
+- App aberto com áudio, som de timbre aplicado, VST3 na cadeia.
