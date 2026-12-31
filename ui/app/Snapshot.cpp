@@ -14,6 +14,8 @@
 #include "ui/fx/FxView.h"
 #include "ui/session/SessionView.h"
 #include "ui/shell/FitView.h"
+#include "ui/shell/MainView.h"
+#include "ui/timeline/TimelineView.h"
 #include "ui/theme/ThemeStore.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -134,6 +136,14 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-8", -1, 8});
     shots.push_back({"espaco", 1920, 1080, Preview::autoWH, "ajuste-wh-16", -1, 16});
     // Mixer: painel fechado, solo, tela cheia (MixerTela) em 1920x1080 e 1280x720
+    // comparação lado a lado com o mockup, no mesmo tamanho e com o mesmo projeto de exemplo
+    for (const auto& [preview, name] : std::vector<std::pair<Preview, juce::String>>{{Preview::none, "main"},
+             {Preview::session, "session"}, {Preview::mixerFull, "canais"}, {Preview::timelineEmpty, "vazio"},
+             {Preview::fxChain, "plugins"}}) {
+        const bool rail = preview == Preview::fxChain;  // o quadro EfCadeia tem o navegador recolhido
+        shots.push_back({"espaco", 1920, 1032, preview, "cmp-" + name, rail ? 0 : 1, 0, rail ? 0 : 320, 0,
+                         preview != Preview::timelineEmpty});
+    }
     // quadro principal do mockup (1920x1032) com níveis de exemplo no mixer: compara mixer e rodapé
     shots.push_back({"espaco", 1920, 1032, Preview::none, "base-principal", -1, 0, 0, 0, true});
     shots.push_back({"espaco", 1920, 1032, Preview::mixerFullEffects, "base-mixer-cheio", -1, 0, 0, 0, true});
@@ -377,7 +387,10 @@ bool writeSilence(const juce::File& file, double seconds, bool impulse = false)
 // Arquivo do mudo: a duração entra no nome, para dois clipes com o mesmo nome nunca dividirem um WAV de outro tamanho.
 juce::File silenceFile(const juce::File& media, const char* name, double seconds)
 {
-    return media.getChildFile(juce::String::fromUTF8(name) + "-" + juce::String(seconds, 1) + "s.wav");
+    // a duração vai na pasta: o nome do clipe na tela é o do arquivo
+    const auto folder = media.getChildFile(juce::String(seconds, 1) + "s");
+    folder.createDirectory();
+    return folder.getChildFile(juce::String::fromUTF8(name) + ".wav");
 }
 
 // Mudo do clipe: se o arquivo já existe (o exemplo voltando), não reescreve: o motor pode tê-lo aberto.
@@ -766,6 +779,114 @@ void populateSampleProject(Backend& backend, const juce::File& media)
         }
     }
     populateSessionSlots(backend, media);
+}
+
+// O que falta do projeto do mockup Main para comparar lado a lado (cenas cmp-*): Pad, Voz, Coro,
+// cadeias de efeito, ícones e a agulha em 13.3.1.
+void populateDesignProject(Backend& backend, const juce::File& media)
+{
+    addSessionTracks(backend, media);
+    bool found = false;
+    const auto pad = trackNamed(backend, "Pad", found);
+    if (found) {
+        backend.clips().addMidi(pad, daw::Beats{0.0}, daw::Beats{48.0});
+        backend.clips().addMidi(pad, daw::Beats{64.0}, daw::Beats{48.0});
+        if (const auto gain = daw::GainDb::from(-14.0)) {
+            backend.mixer().setGain(pad, *gain);
+        }
+    }
+    const auto clipAt = [&](const char* track, const char* name, double bar, double bars, double db, double pan) {
+        const auto id = trackNamed(backend, track, found);
+        if (!found) {
+            return;
+        }
+        const auto file = silenceFile(media, name, bars * 2.5);
+        if (ensureSilence(file, bars * 2.5)) {
+            backend.clips().importAudio(id, toPath(file), daw::Beats{(bar - 1.0) * 4.0});
+        }
+        if (const auto gain = daw::GainDb::from(db)) {
+            backend.mixer().setGain(id, *gain);
+        }
+        if (const auto value = daw::Pan::from(pan)) {
+            backend.mixer().setPan(id, *value);
+        }
+    };
+    clipAt("Voz", "Gravando", 9, 4, -4.0, 0.0);
+    clipAt("Coro", "coro_refr\xc3\xa3o", 21, 8, -12.0, -0.45);
+    const auto chain = [&](const char* track, std::initializer_list<EffectKind> kinds) {
+        const auto id = trackNamed(backend, track, found);
+        if (found) {
+            for (const auto kind : kinds) {
+                addEffectWithDefaults(backend, id, kind);
+            }
+        }
+    };
+    using K = EffectKind;
+    chain("Bateria", {K::compressor, K::eq3, K::drive, K::eq5});
+    chain("Baixo", {K::drive});
+    chain("Guitarra", {K::amp});
+    chain("Voz", {K::geq10, K::compressor, K::delay});
+    const std::pair<const char*, const char*> icons[] = {{"Bateria", "bateria"}, {"Baixo", "baixo"}, {"Teclado", "teclado"},
+        {"Guitarra", "guitarra"}, {"Pad", "sintetizador"}, {"Voz", "microfone-de-estudio"}, {"Coro", "coro"}};
+    for (const auto& [track, icon] : icons) {
+        const auto id = trackNamed(backend, track, found);
+        if (found) {
+            backend.tracks().setIcon(id, std::string{icon});
+        }
+    }
+    const std::pair<const char*, MonitorMode> monitors[] = {{"Teclado", MonitorMode::on}, {"Voz", MonitorMode::automatic}};
+    for (const auto& [track, mode] : monitors) {
+        const auto id = trackNamed(backend, track, found);
+        if (found) {
+            backend.tracks().setMonitor(id, mode);
+        }
+    }
+    backend.transport().seek(daw::Seconds{31.25});
+}
+
+// Estado de exemplo dos quadros do mockup: placa, transporte, zoom, níveis e clipe selecionado.
+void applyDesignDemo(Backend& backend, MainView& view, Preview preview)
+{
+    const bool empty = preview == Preview::timelineEmpty;
+    view.setDemoTransport(
+        [empty](TransportView& t) {
+            t.sampleRate = 48000.0;
+            t.hasInput = true;
+            t.cpu = empty ? 0.04 : 0.12;
+            if (!empty) {
+                t.state = TransportState::recording;
+                t.metronome = true;
+            }
+        },
+        "Behringer UMC2");
+    if (empty) {
+        backend.transport().setLoopEnabled(false);
+        backend.transport().seek(daw::Seconds{0.0});
+        return;
+    }
+    if (preview == Preview::fxChain) {  // quadro EfCadeia: a cadeia da faixa Voz
+        bool present = false;
+        const auto voz = trackNamed(backend, "Voz", present);
+        if (present) {
+            view.timeline().selectRow(voz, juce::ModifierKeys{});
+        }
+    }
+    view.timeline().setDemo(preview == Preview::none ? 20.0 : 32.0,
+                            {{"Bateria", {-3.0, -0.7}}, {"Baixo", {-6.0, -3.8}}, {"Teclado", {-9.0, -6.4}},
+                             {"Guitarra", {-10.0, -7.9}}, {"Pad", {-13.0, -10.8}}, {"Voz", {-4.0, -2.0}}, {"", {-3.0, -0.2}}});
+    if (preview == Preview::fxChain) {
+        return;
+    }
+    // o quadro principal mostra o segundo "Teclado A" (compasso 9) selecionado
+    bool found = false;
+    const auto teclado = trackNamed(backend, "Teclado", found);
+    if (const auto clips = backend.clips().list(); found && clips.ok()) {
+        for (const auto& clip : clips.value()) {
+            if (clip.track == teclado && clip.start.value == 32.0) {
+                view.timeline().selectClip(clip.id);
+            }
+        }
+    }
 }
 }  // namespace
 
@@ -1255,6 +1376,10 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
         if (shot.tracks > 0) {
             setTrackCount(backend, shot.tracks);
         }
+        const bool design = shot.name.startsWith("cmp-");
+        if (design && shot.preview != Preview::timelineEmpty) {
+            populateDesignProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        }
         FitView fit(backend);
         fit.setBounds(0, 0, shot.width, shot.height);
         fit.setVisible(true);
@@ -1268,10 +1393,16 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
             fit.view().setTimelineHeaderWidth(shot.headerWidth);
         }
         fit.view().session().setDemo(demoSession);
-        if (shot.name.startsWith("base-")) {
+        if (shot.name.startsWith("base-") || (design && shot.preview != Preview::timelineEmpty)) {
             fit.view().bottomPanel().setMixerDemo(demoMixer);
         }
+        if (design) {
+            applyDesignDemo(backend, fit.view(), shot.preview);
+        }
         fit.view().applyPreview(shot.preview);
+        if (design && shot.navigator == 1) {
+            fit.view().applyPreview(Preview::navSamples);
+        }
         const auto image = fit.createComponentSnapshot(fit.getLocalBounds(), false);
         const auto file = outputDir.getChildFile(shot.name + ".png");
         juce::FileOutputStream stream{file};
@@ -1282,6 +1413,9 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
             if (png.writeImageToStream(image, stream)) {
                 ++written;
             }
+        }
+        if (design) {
+            populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         if (shot.tracks > 0 || withEffects || shot.inst > 0 || shot.preview == Preview::timbreAlturas) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
