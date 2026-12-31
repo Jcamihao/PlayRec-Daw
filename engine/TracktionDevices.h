@@ -12,6 +12,7 @@ public:
 
     Result<std::vector<DeviceInfo>> list() const override;
     DeviceStatus status() const override;
+    std::vector<InputChannel> inputChannels() const override;
     Status selectOutput(const std::string& name) override;
     Status selectInput(const std::string& name) override;
     Status enableMidiInput(const std::string& name) override;

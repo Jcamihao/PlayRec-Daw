@@ -66,6 +66,11 @@ DeviceStatus TracktionDevices::status() const
     return status;
 }
 
+std::vector<InputChannel> TracktionDevices::inputChannels() const
+{
+    return inputChannelsOf(inputChannelNames(context_.engine()));
+}
+
 Status TracktionDevices::selectOutput(const std::string& name)
 {
     return selectAudioDevice(name, false);

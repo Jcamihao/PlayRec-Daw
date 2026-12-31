@@ -1776,17 +1776,24 @@ void TimelineView::openOverlay(Overlay kind, Id target)
                              report(backend_.tracks().setInput(track, std::nullopt));
                              refresh();
                          }});
-        if (const auto devices = backend_.devices().list(); devices.ok()) {
-            for (const auto& device : devices.value()) {
-                if (!device.input || device.midi != midi) {
-                    continue;
-                }
-                const auto name = device.name;
-                items.push_back({juce::String::fromUTF8(name.c_str()), "", true, false, [this, track, name] {
-                                     report(backend_.tracks().setInput(track, name));
-                                     refresh();
-                                 }});
+        // Faixa de áudio: os canais da placa aberta (relidos a cada abertura). MIDI: os aparelhos.
+        std::vector<std::pair<std::string, std::string>> choices;  // o que grava e o que aparece
+        if (!midi) {
+            for (const auto& channel : backend_.devices().inputChannels()) {
+                choices.emplace_back(channel.key, channel.label);
             }
+        } else if (const auto devices = backend_.devices().list(); devices.ok()) {
+            for (const auto& device : devices.value()) {
+                if (device.input && device.midi) {
+                    choices.emplace_back(device.name, device.name);
+                }
+            }
+        }
+        for (const auto& [name, label] : choices) {
+            items.push_back({juce::String::fromUTF8(label.c_str()), "", true, false, [this, track, name] {
+                                 report(backend_.tracks().setInput(track, name));
+                                 refresh();
+                             }});
         }
     } else {
         return;

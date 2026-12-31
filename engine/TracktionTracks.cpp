@@ -198,8 +198,30 @@ Status TracktionTracks::setInput(Id id, std::optional<std::string> device)
         if (track.isFolderTrack()) {
             return Error{"grupo não tem entrada; escolha em cada faixa"};
         }
-        if (device && !device->empty()) {
-            const auto names = inputDeviceNames(edit.engine, kindOf(track) == TrackKind::midi);
+        if (device && !device->empty() && kindOf(track) != TrackKind::midi) {
+            const auto channels = inputChannelNames(edit.engine);
+            const auto choice = parseInput(*device, channels);
+            if (!choice) {
+                std::string list;
+                for (const auto& channel : inputChannelsOf(channels)) {
+                    list += (list.empty() ? "" : " | ") + channel.label;
+                }
+                return Error{"entrada não encontrada: " + *device +
+                             (list.empty() ? std::string{" (nenhuma entrada disponível)"} : " (use: " + list + ")")};
+            }
+            for (auto* other : tracktion::getAudioTracks(edit)) {
+                const auto theirs = inputOf(*other);
+                if (other == &track || !theirs || kindOf(*other) == TrackKind::midi) {
+                    continue;
+                }
+                if (const auto used = parseInput(*theirs, channels); used && inputsClash(*choice, *used)) {
+                    return Error{"a faixa \"" + toUtf8(other->getName()) + "\" usa " + inputKey(*used) +
+                                 ": o mesmo par não pode ser mono e estéreo ao mesmo tempo"};
+                }
+            }
+            device = inputKey(*choice);
+        } else if (device && !device->empty()) {
+            const auto names = inputDeviceNames(edit.engine, true);
             const auto wanted = toJuceString(*device);
             const auto found = std::any_of(names.begin(), names.end(),
                                            [&wanted](const std::string& name) {
@@ -212,7 +234,7 @@ Status TracktionTracks::setInput(Id id, std::optional<std::string> device)
                 }
                 return Error{"entrada não encontrada: " + *device +
                              (list.empty() ? std::string{" (nenhuma entrada disponível)"}
-                                           : " (use uma das portas da entrada escolhida: " + list + ")")};
+                                           : " (use: " + list + ")")};
             }
         } else {
             device = std::nullopt;

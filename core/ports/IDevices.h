@@ -2,6 +2,7 @@
 
 #include "core/DeviceInfo.h"
 #include "core/DeviceStatus.h"
+#include "core/InputChannels.h"
 #include "core/Result.h"
 #include "core/Status.h"
 #include <string>
@@ -13,6 +14,8 @@ public:
     virtual ~IDevices() = default;
     virtual Result<std::vector<DeviceInfo>> list() const = 0;
     virtual DeviceStatus status() const = 0;  // não revarre as placas: barato para a tela
+    // Canais mono e pares que a placa aberta oferece a uma faixa de áudio; vazio sem entrada.
+    virtual std::vector<InputChannel> inputChannels() const = 0;
     virtual Status selectOutput(const std::string& name) = 0;
     virtual Status selectInput(const std::string& name) = 0;
     virtual Status enableMidiInput(const std::string& name) = 0;
