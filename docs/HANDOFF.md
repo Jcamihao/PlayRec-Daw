@@ -1,5 +1,11 @@
 # Handoff
 
+## Ponto de parada (2026-12-31, madrugada)
+
+- O dono abriu o app, aprovou seguir testando e vai testar no dia 31 tocando um instrumento real e com ASIO4ALL (problema de saída com ASIO4ALL relatado antes e ainda não investigado).
+- Corrigido após o primeiro teste: fader e caixa de dB do cabeçalho de faixa iam direto a +6 dB (4a3b9e0, 88c1c4d). Exe recompilado; confirmação do dono pendente.
+- Sem teste de mouse nem de som. Nada foi para develop.
+
 ## Integração das telas: feat/telas-completas (2026-12-30, noite)
 
 **Este bloco vale sobre os blocos "Branch atual", "Branch de trabalho" e "Ponto de retomada" mais abaixo.**
