@@ -1340,7 +1340,7 @@ void TimelineBody::mouseDrag(const juce::MouseEvent& e)
         if (row == nullptr) {
             return;
         }
-        const double position = std::clamp((static_cast<double>(e.position.x) - faderLeft(*row)) / faderWidth(*row), 0.0, 1.0);
+        const double position = std::clamp((static_cast<double>(e.position.x) - view_.headerX() - faderLeft(*row)) / faderWidth(*row), 0.0, 1.0);
         const double db = position <= 0.0 ? -100.0 : std::clamp(40.0 * std::log10(position) + 6.0, -100.0, 6.0);
         if (view_.setGain(dragRow_, db, dragMoved_)) {
             dragMoved_ = true;
