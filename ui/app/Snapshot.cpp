@@ -1166,8 +1166,7 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
                 ++written;
             }
         }
-        if (shot.tracks > 0 || withEffects || shot.inst > 0) {
-        if (shot.tracks > 0 || withEffects || shot.preview == Preview::timbreAlturas) {
+        if (shot.tracks > 0 || withEffects || shot.inst > 0 || shot.preview == Preview::timbreAlturas) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         if (shot.preview == Preview::timbreNavVazio) {
