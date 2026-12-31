@@ -1,5 +1,13 @@
 # Handoff
 
+## Canais de entrada por faixa e painel do driver (2026-12-31, tarde)
+
+- Feito (branch `feat/telas-completas`): cada faixa de áudio escolhe "Entrada N" (mono) ou o par "Entrada N+N+1" no seletor do cabeçalho; a lista vem dos canais abertos do driver (`core/InputChannels.h`, `IDevices::inputChannels`), com o nome que o driver informa entre parênteses, relida a cada abertura do menu. O projeto guarda a chave ("Entrada 2"); "Input 1" e "Input 1 + 2" antigos ainda são entendidos. Na janela "Áudio e MIDI": linha com os canais detectados e, com ASIO e painel próprio, o botão "Configurar driver" (`IAudioSetup::showControlPanel`, que reabre a placa depois).
+- Causa do problema: o menu do cabeçalho oferecia os nomes das placas, que o motor recusava como canal.
+- Como o Tracktion agrupa: cada par de canais é um dispositivo estéreo **ou** dois monos (`DeviceManager::setDeviceInChannelStereo`). O motor abre em par só os pares que alguma faixa pede. Limite: não dá para uma faixa usar "Entrada 1+2" e outra "Entrada 1" ao mesmo tempo (o app recusa com mensagem). O caminho alternativo (`describeWaveDevices`) permitiria a sobreposição, mas muda a leitura de arquivos mono no `AudioFileCache` e foi descartado.
+- Verificado: `tests/input_channels_test.cpp` e os demais testes; build Windows.
+- NÃO verificado: nenhum dispositivo de áudio foi aberto. Gravação de duas faixas, monitor por canal, par estéreo, troca de driver, painel do ASIO4ALL e o desenho da janela com o botão.
+
 ## Ponto de parada (2026-12-31, madrugada)
 
 - O dono abriu o app, aprovou seguir testando e vai testar no dia 31 tocando um instrumento real e com ASIO4ALL (problema de saída com ASIO4ALL relatado antes e ainda não investigado).

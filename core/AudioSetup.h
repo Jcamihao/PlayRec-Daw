@@ -79,5 +79,6 @@ struct AudioSetup {
     int outputLatencySamples = 0;
     std::vector<int> bufferSizes;     // tamanhos aceitos pela placa agora
     std::vector<double> sampleRates;  // taxas aceitas pela placa agora
+    bool hasControlPanel = false;     // o driver tem janela própria de configuração (ASIO)
 };
 }  // namespace daw

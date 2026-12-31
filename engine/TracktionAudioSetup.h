@@ -14,6 +14,7 @@ public:
     Status selectDriver(DriverKind kind) override;
     Status setBufferSize(int samples) override;
     Status setSampleRate(double hz) override;
+    Status showControlPanel() override;
 
 private:
     Status checkIdle();  // erro se há gravação em curso
