@@ -158,6 +158,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/fx/FxKnob.cpp
     ui/fx/FxView.cpp
     ui/dialogs/Dialogs.cpp
+    ui/footer/FooterBar.cpp
     ui/mixer/BottomPanel.cpp
     ui/mixer/EffectsPopup.cpp
     ui/mixer/MixerMaster.cpp

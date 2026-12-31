@@ -9,6 +9,7 @@
 #include "ui/instrument/InstrumentMenu.h"
 #include "ui/instrument/InstrumentViews.h"
 #include "ui/mixer/EffectsPopup.h"
+#include "ui/footer/FooterBar.h"
 #include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
 #include "ui/shell/Navigator.h"
@@ -52,6 +53,7 @@ public:
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
     void applyPreview(Preview preview);  // só para o snapshot
     SessionView& session() { return central_.session(); }  // só para o snapshot
+    BottomPanel& bottomPanel() { return panel_; }               // só para o snapshot
 
     void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
     void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
@@ -59,6 +61,7 @@ public:
     void setNavigatorWidth(int width, bool persist);
     void setTimelineHeaderWidth(int width);  // só para o snapshot: não grava
     void togglePanel();                  // painel inferior (mixer) aberto ou recolhido
+    void showPanelPart(bool plugins);  // botões Mixer e Plugins do rodapé
     void setMixerFull(bool full);        // mixer em tela cheia (aba Mixer)
     void openEffect(Id effect);          // janela flutuante de um efeito nativo
     void closeEffect();
@@ -149,6 +152,7 @@ private:
     std::unique_ptr<TimbresPanel> timbres_;  // categoria Timbres do navegador; depois do navegador (sai antes dele)
     CentralView central_{backend_};
     BottomPanel panel_{backend_, central_.timeline()};
+    FooterBar footer_{backend_, central_.timeline()};
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};
     MenuList projectMenu_;
@@ -170,7 +174,7 @@ private:
     bool noInputDismissed_ = false;
     bool smallScreen_ = false;
     int navWidth_ = Navigator::kWidth;  // largura pedida pelo usuário; a janela pode mostrar menos
-    bool sessionPanelOpen_ = false;  // Session nasce com o painel fechado (mockup): os canais estão na grade
+    bool sessionPanelOpen_ = true;  // mockup Session: o painel de baixo leva o Mixer
     bool panelOpen_ = true;
     bool mixerFull_ = false;  // tela cheia do mixer (mockup MixerTela): sem timeline
     std::optional<bool> navigatorChoice_;

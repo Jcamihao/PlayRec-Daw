@@ -14,11 +14,13 @@ class Backend;
 namespace daw::ui {
 class TimelineView;
 
-// Painel inferior (mockup Abas + Mixer): abas, placa em uso e recolher. Piano roll e Plugins chegam na fase 6.
+// Painel inferior (mockup Main): o Mixer ou a cadeia de plugins. As abas são os botões do rodapé (ui/footer).
 class BottomPanel : public juce::Component {
 public:
-    static constexpr int kTabsHeight = 38;
-    static constexpr int kMixerHeight = 278;
+    // alturas do mockup (painelh 395 ou 335 em janela baixa, menos o rodapé de 28)
+    static constexpr int kHeight = 367;
+    static constexpr int kLowHeight = 307;
+    static constexpr int kLowWindow = 900;
 
     // timeline: dona do estado de grupo recolhido e da seleção, que o mixer segue
     BottomPanel(Backend& backend, TimelineView& timeline);
@@ -26,7 +28,6 @@ public:
     void refresh(bool hasInput);
     void setOpen(bool open);
     bool isOpen() const { return open_; }
-    void setTabLit(bool lit) { tabLit_ = lit; repaint(); }
     void setTall(bool tall);
     void showPlugins(bool plugins);  // aba Plugins (cadeia de efeitos) no lugar do mixer
     void setInstrumentController(InstrumentController* controller)
@@ -39,13 +40,12 @@ public:
     std::optional<Id> trackAt(juce::Point<int> at) const;  // coordenadas deste painel
     void setDropTrack(std::optional<Id> track) { mixer_.setDropTrack(track); }
     ChainView& chain() { return chain_; }
-    int preferredHeight() const { return open_ ? kTabsHeight + kMixerHeight : kTabsHeight; }
+    bool showsPlugins() const { return plugins_; }
+    int preferredHeight(int windowHeight) const { return open_ ? (windowHeight < kLowWindow ? kLowHeight : kHeight) : 0; }
+    void setMixerDemo(std::function<void(MixerModel&)> demo) { demo_ = std::move(demo); }  // só para o snapshot
 
-    std::function<void()> onToggle;
-    std::function<void()> onFull;     // aba Mixer: tela cheia e volta
     std::function<void()> onChanged;  // o mixer escreveu no projeto ou recolheu um grupo
     std::function<void(TrackKind)> onAddTrack;
-    std::function<void()> onDevices;
     std::function<void(const daw::Status&)> onStatus;
 
     std::function<void(Id effect)> onOpenEffect;
@@ -56,7 +56,6 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
-    void mouseDown(const juce::MouseEvent& e) override;
 
 private:
     void fillInstruments(MixerModel& model) const;  // primeiro espaço das faixas MIDI
@@ -66,14 +65,8 @@ private:
     MixerView mixer_;
     ChainView chain_;
     bool plugins_ = false;
-    bool tall_ = false;
-    juce::Rectangle<float> pluginsTab_;
     bool open_ = true;
-    bool tabLit_ = true;
     bool hasInput_ = false;
-    juce::Rectangle<float> mixerTab_;
-    juce::String deviceName_;
-    juce::Rectangle<float> deviceArea_;
-    juce::Rectangle<float> arrowArea_;
+    std::function<void(MixerModel&)> demo_;
 };
 }  // namespace daw::ui
