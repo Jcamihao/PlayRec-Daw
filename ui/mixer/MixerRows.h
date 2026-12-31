@@ -39,6 +39,7 @@ struct ChannelModel {
     juce::String childNames;
     std::vector<juce::String> plugins;  // só nomes (porta de plugins); ausente termina em kMissing
     std::vector<EffectInfo> effects;    // efeitos nativos, na ordem do som (faixa e grupo)
+    juce::String instrument;            // faixa MIDI: primeiro espaço do canal; falha termina em kMissing
 };
 
 // Estado do mixer: canais na ordem da timeline (faixas de grupo recolhido somem) e o master.

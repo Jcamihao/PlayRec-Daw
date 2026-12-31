@@ -36,11 +36,21 @@ BottomPanel::BottomPanel(Backend& backend, TimelineView& timeline)
             onOpenEffect(effect);
         }
     };
+    chain_.onInstrumentMenu = [this](Id track, juce::Component& source, juce::Point<int> at) {
+        if (onInstrumentMenu) {
+            onInstrumentMenu(track, source, at);
+        }
+    };
     chain_.onAddMenu = [this](Id track, juce::Component& source) {
         if (onAddEffect) {
             onAddEffect(track, source, source.getLocalBounds().withHeight(0));
         }
     };
+    mixer_.setInstrumentHandler([this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+        if (onInstrumentMenu) {
+            onInstrumentMenu(track, source, area.getBottomLeft().translated(0, 3));
+        }
+    });
     mixer_.setEffectHandlers(
         [this](Id effect) {
             if (onOpenEffect) {
@@ -89,10 +99,38 @@ void BottomPanel::refresh(bool hasInput)
         chain_.refresh();
     }
     if (open_) {
-        mixer_.setModel(readMixer(backend_, hasInput, [this](Id group) { return timeline_.groupShut(group); },
-                                  timeline_.selectedRow()));
+        auto model = readMixer(backend_, hasInput, [this](Id group) { return timeline_.groupShut(group); },
+                               timeline_.selectedRow());
+        fillInstruments(model);
+        mixer_.setModel(model);
     }
     repaint();
+}
+
+void BottomPanel::fillInstruments(MixerModel& model) const
+{
+    for (auto& channel : model.channels) {
+        if (!channel.midi) {
+            continue;
+        }
+        const auto current = backend_.instruments().current(channel.id);
+        const auto name = juce::String::fromUTF8(current.name.c_str());
+        const auto* load = controller_ != nullptr ? controller_->loadOn(channel.id) : nullptr;
+        channel.instrument = load != nullptr ? juce::String::fromUTF8(load->failed ? "N\xc3\xa3o abriu" : "Carregando\xe2\x80\xa6") +
+                                                   (load->failed ? kMissing : "")
+                             : current.missing ? name + kMissing
+                                               : name;
+        if (current.source == InstrumentSource::vst) {
+            // o VST do instrumento não se repete entre os plugins
+            const auto plugins = backend_.plugins().list(channel.id);
+            for (std::size_t i = 0; plugins.ok() && i < plugins.value().size() && i < channel.plugins.size(); ++i) {
+                if (plugins.value()[i].id == current.id) {
+                    channel.plugins.erase(channel.plugins.begin() + static_cast<std::ptrdiff_t>(i));
+                    break;
+                }
+            }
+        }
+    }
 }
 
 void BottomPanel::setOpen(bool open)

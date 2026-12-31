@@ -8,6 +8,7 @@
 #include "engine/DawReverbPlugin.h"
 #include "engine/DrivePlugin.h"
 #include "engine/GatePlugin.h"
+#include "engine/InstrumentPlugin.h"
 #include "engine/PluginWindow.h"
 #include "engine/TracktionMonitor.h"
 
@@ -50,12 +51,17 @@ private:
 
 class DawEngineBehaviour : public tracktion::EngineBehaviour {
 public:
+    explicit DawEngineBehaviour(bool openAudio) : openAudio_(openAudio) {}
+    bool autoInitialiseDeviceManager() override { return openAudio_; }
     bool canScanPluginsOutOfProcess() override { return true; }
+
+private:
+    bool openAudio_;
 };
 }  // namespace
 
-EngineContext::EngineContext()
-    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
+EngineContext::EngineContext(bool openAudio)
+    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>(openAudio))
 {
     registerMonitorType(engine_.getPluginManager());
     registerBandEqTypes(engine_.getPluginManager());
@@ -66,6 +72,7 @@ EngineContext::EngineContext()
     engine_.getPluginManager().createBuiltInType<DrivePlugin>();
     engine_.getPluginManager().createBuiltInType<NamAmpPlugin>();
     engine_.getPluginManager().createBuiltInType<GatePlugin>();
+    engine_.getPluginManager().createBuiltInType<InstrumentPlugin>();
 }
 
 EngineContext::~EngineContext()

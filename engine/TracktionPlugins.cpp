@@ -110,8 +110,13 @@ Result<std::vector<PluginDesc>> TracktionPlugins::scan()
     scanFiles(context_.engine(), *format);
     logNewBlacklisted(blacklistedBefore, manager.knownPluginList.getBlacklistedFiles());
 
+    return known();
+}
+
+std::vector<PluginDesc> TracktionPlugins::known() const
+{
     std::vector<PluginDesc> plugins;
-    for (const auto& description : manager.knownPluginList.getTypes()) {
+    for (const auto& description : context_.engine().getPluginManager().knownPluginList.getTypes()) {
         if (description.pluginFormatName == vst3) {
             plugins.push_back({toUtf8(description.createIdentifierString()), toUtf8(description.name),
                                description.isInstrument});

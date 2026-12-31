@@ -9,6 +9,7 @@ class IDevices;
 class IGroups;
 class IExporter;
 class IHistory;
+class IInstruments;
 class IAudioSetup;
 class IAutomation;
 class IMixer;
@@ -41,6 +42,7 @@ void registerColourCommands(CommandRegistry& registry, ITracks& tracks, IClips& 
 void registerNoteCommands(CommandRegistry& registry, INotes& notes);
 void registerStepCommands(CommandRegistry& registry, IStepClips& steps);  // "step add|row|set|ls"
 void registerSamplerCommands(CommandRegistry& registry, ISampler& samplers);  // "sampler add|zone|rm|ls"
+void registerInstrumentCommands(CommandRegistry& registry, IInstruments& instruments);  // "inst add|pad|setpad|sfz|set|ls"
 void registerStemCommands(CommandRegistry& registry, IStems& stems);  // "stems sep|status|cancel|config"
 void registerPluginCommands(CommandRegistry& registry, IPlugins& plugins);
 void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "fx ls|add|rm|on|off|mv|params|set"

@@ -4,6 +4,10 @@
 #include "ui/dialogs/Dialogs.h"
 #include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
+#include "ui/instrument/DragTag.h"
+#include "ui/instrument/InstrumentController.h"
+#include "ui/instrument/InstrumentMenu.h"
+#include "ui/instrument/InstrumentViews.h"
 #include "ui/mixer/EffectsPopup.h"
 #include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
@@ -14,6 +18,7 @@
 #include "ui/widgets/Banner.h"
 #include "ui/widgets/MenuList.h"
 #include "ui/widgets/Scrim.h"
+#include "ui/widgets/Toast.h"
 
 #include <functional>
 #include <memory>
@@ -26,7 +31,9 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu,
+    instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed,
+    noticePlaced, noticeRemoved, noticeFailed, noticeAudio };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -52,6 +59,7 @@ public:
     // menu "Adicionar efeito" e lista de efeitos de um canal, numa camada sobre a tela
     void showAddEffect(Id track, juce::Component& source, juce::Rectangle<int> area);
     void showEffectList(Id track, juce::Component& source, juce::Rectangle<int> area);
+    void showInstrumentMenu(Id track, juce::Point<int> at, const juce::String& query = {});  // at: desta tela
     void closeOverlay();
 
     std::function<void()> onQuitAllowed;
@@ -93,11 +101,19 @@ private:
     void chooseExportPath();
     void startExport(const juce::File& file);
     void openDevices();
+    void applyInstrumentPreview(Preview preview);
+    void placeInstrument(const InstrumentChoice& choice);   // na faixa escolhida (ou numa nova)
+    void createInstrumentTrack(const InstrumentChoice& choice);
+    void dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released);
+    DropSpot instrumentSpot(juce::Point<int> at);           // at: desta tela
+    DragTag dragTag_;
 
     void showModal(std::unique_ptr<juce::Component> component);
     void closeModal();
 
     Backend& backend_;
+    InstrumentController instrumentController_{backend_};
+    Toast toast_;
     juce::LookAndFeel_V4 lookAndFeel_;
     TitleRow title_;
     TransportBar bar_;
@@ -109,6 +125,8 @@ private:
     MenuList projectMenu_;
     ThemePicker themePicker_;
     std::unique_ptr<FxGlue> effectWindow_;
+    std::unique_ptr<InstrumentView> instrumentWindow_;  // Drum rack ou Sampler SFZ em janela
+    bool openInstrument(Id instrument);
     std::unique_ptr<juce::Component> overlay_;  // menu ou lista de efeitos aberta
     Scrim scrim_;
     std::unique_ptr<juce::Component> modal_;

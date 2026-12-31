@@ -18,8 +18,11 @@ public:
     {
         const auto snapshotAt = commandLine.indexOf("--snapshot");
         if (snapshotAt >= 0) {
-            const auto folder = commandLine.substring(snapshotAt + 10).trim().unquoted();
-            setApplicationReturnValue(daw::ui::runSnapshot(juce::File{folder}));
+            // --sem-audio depois da pasta: nenhum dispositivo de áudio (as cenas saem com o aviso de sem entrada).
+            const auto rest = commandLine.substring(snapshotAt + 10);
+            const bool openAudio = !rest.contains("--sem-audio");
+            const auto folder = rest.replace("--sem-audio", "").trim().unquoted();
+            setApplicationReturnValue(daw::ui::runSnapshot(juce::File{folder}, openAudio));
             quit();
             return;
         }

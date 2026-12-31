@@ -264,6 +264,9 @@ void TimelineView::refresh()
             }
             row.mode = modes_.count(track.id) ? modes_[track.id] : 1;
             row.selected = (selectedRow_ && *selectedRow_ == track.id) || marked_.count(track.id) > 0;
+            if (const auto* load = instrumentLoad ? instrumentLoad(track.id) : nullptr) {
+                row.load = load->failed ? 2 : 1;
+            }
             rows.push_back(std::move(row));
         }
 
@@ -444,7 +447,7 @@ void TimelineView::refresh()
           << zoom_.visibleBars() << ' ' << zoom_.scrollBars();
     for (const auto& row : rows_) {
         state << '|' << static_cast<juce::int64>(row.id) << ' ' << row.name << ' ' << row.input << ' ' << (row.hasInput ? 1 : 0)
-              << (row.muted ? 1 : 0) << (row.solo ? 1 : 0) << (row.armed ? 1 : 0) << (row.selected ? 1 : 0)
+              << (row.muted ? 1 : 0) << row.load << (row.solo ? 1 : 0) << (row.armed ? 1 : 0) << (row.selected ? 1 : 0)
               << (row.shut ? 1 : 0) << (row.lastChild ? 1 : 0) << (row.child ? 1 : 0) << ' ' << row.mode << ' ' << row.number
               << ' ' << row.childCount << ' ' << row.shown << ' ' << row.gainDb << ' ' << row.pan << ' '
               << juce::roundToInt(row.level.levelDb * 10.0) << ' ' << juce::roundToInt(row.level.peakDb * 10.0) << ' '
@@ -1330,6 +1333,9 @@ void TimelineView::addTrack(TrackKind kind)
         selectedRow_ = added.value();
         selectedClip_.reset();
         marked_.clear();
+        if (kind == TrackKind::midi && onShowChain) {
+            onShowChain(added.value());  // nasce sem instrumento, com a aba Plugins aberta
+        }
     } else {
         report(Error{added.error().message});
     }
@@ -1387,6 +1393,29 @@ bool TimelineView::isInterestedInFileDrag(const juce::StringArray& files)
     return std::any_of(files.begin(), files.end(), [](const juce::String& name) {
         return juce::File{name}.hasFileExtension("wav;aif;aiff;flac;mp3;ogg");
     });
+}
+
+DropSpot TimelineView::dropSpotAt(juce::Point<int> at) const
+{
+    DropSpot spot;
+    spot.inside = viewport_.getBounds().contains(at);
+    if (!spot.inside) {
+        return spot;
+    }
+    const float inBody = static_cast<float>(at.y - viewport_.getY() + viewport_.getViewPositionY());
+    float top = 0.0f;
+    for (const auto& row : rows_) {
+        if (inBody >= top && inBody < top + row.shown && row.type == RowType::track) {
+            spot.track = row.id;
+            spot.midi = row.kind == TrackKind::midi;
+            spot.name = row.name.toStdString();
+            if (spot.midi) {
+                spot.current = backend_.instruments().current(row.id);
+            }
+        }
+        top += row.shown;
+    }
+    return spot;
 }
 
 void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
@@ -1793,6 +1822,14 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         const auto track = target;
         items.push_back({"Renomear", "F2", true, false, [this, track] { beginRename(track); }});
         items.push_back({row.mode == 0 ? "Altura normal" : "Recolher", "", true, false, [this, track] { toggleTrackCollapsed(track); }});
+        if (row.kind == TrackKind::midi) {
+            const juce::Point<int> at{x, rowY + 44};
+            items.push_back({"Instrumento", ">", true, false, [this, track, at] {
+                                 if (onInstrumentMenu) {
+                                     onInstrumentMenu(track, at);
+                                 }
+                             }});
+        }
         items.push_back({"Entrada: " + (row.hasInput ? row.input : juce::String::fromUTF8("Padrão")), "", true, true,
                          [this, track] { openOverlay(Overlay::inputMenu, track); }});
         if (row.child) {

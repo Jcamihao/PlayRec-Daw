@@ -80,7 +80,17 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
     const auto missing = std::find_if(ch.plugins.begin(), ch.plugins.end(),
                                       [](const juce::String& plugin) { return plugin.endsWith(kMissing); });
     const auto total = static_cast<int>(ch.effects.size() + ch.plugins.size());
-    if (missing != ch.plugins.end()) {
+    if (ch.instrument.isNotEmpty()) {
+        // faixa MIDI: o espaço é do instrumento; os efeitos viram "+N", que abre a lista
+        const juce::Rectangle<float> more{slot.getRight() - (total > 0 ? 16.0f : 0.0f), slot.getY(), total > 0 ? 16.0f : 0.0f, 22.0f};
+        const auto name = slot.withRight(more.getX());
+        drawSlot(g, name, ch.instrument, 3.0f);
+        hits_.push_back({name, MixAct::instrument, ch.id});
+        if (total > 0) {
+            drawEffectSlot(g, more, "+" + juce::String(total), true);
+            hits_.push_back({more, MixAct::effectList, ch.id});
+        }
+    } else if (missing != ch.plugins.end()) {
         drawSlot(g, slot, *missing, 3.0f);  // o aviso vem antes da lista
     } else if (total > 0) {
         const bool effect = !ch.effects.empty();
@@ -103,7 +113,7 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
         g.setColour(token("superficie"));
         g.fillRoundedRectangle(slot, 2.0f);
     }
-    if (!ch.effects.empty()) {
+    if (!ch.effects.empty() && ch.instrument.isEmpty()) {
         hits_.push_back({slot, MixAct::effectList, ch.id});
     }
     drawEffectSlot(g, add, "+", true);
@@ -146,6 +156,12 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
 
 void MixerStrips::onClick(const MixHit& hit)
 {
+    if (hit.act == MixAct::instrument) {
+        if (onInstrument) {
+            onInstrument(hit.row, *this, hit.area.getSmallestIntegerContainer());
+        }
+        return;
+    }
     if (hit.act == MixAct::peak) {
         resetPeaks(hit.row);
         return;

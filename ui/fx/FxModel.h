@@ -17,8 +17,7 @@
 // Lógica das telas de efeito, sem JUCE (testada em tests/fx_model_test.cpp).
 // Um efeito novo entra quase só como mais um FxSpec em fxSpecs().
 namespace daw::ui::fx {
-enum class Unit { db, ratio, ms, hz, percent, cutHz, q, tone, gate };  // tone: 0 a 10; gate: no mínimo = "Desligado"
-//  // q: fator Q do filtro, 2 casas, sem ":1"  // cutHz: corte de filtro, 20 Hz ou 20 kHz = "Desligado"
+enum class Unit { db, ratio, ms, hz, percent, cutHz, q, tone, gate, pan, semitones, cents };  // q: fator Q do filtro, 2 casas, sem ":1"  // cutHz: corte de filtro, 20 Hz ou 20 kHz = "Desligado"  // tone: 0 a 10; gate: no mínimo = "Desligado"
 // Como o valor mostrado vira o valor de IEffects.
 enum class Map { identity, dbToAmp, inverse, percent, dbToPercent };
 // Desenho grande da peça e da janela.
@@ -553,6 +552,9 @@ inline std::string format(Unit unit, double v, bool sign = false)
         case Unit::q: return decimal(v, 2);
         case Unit::tone: return decimal(v, 1);
         case Unit::gate: return v <= -79.5 ? "Desligado" : format(Unit::db, v);
+        case Unit::pan: return std::abs(v) < 0.5 ? std::string{"C"} : (v < 0 ? "E" : "D") + decimal(std::abs(v), 0);
+        case Unit::semitones: return (v >= 0.5 ? "+" : "") + decimal(v, 0) + " st";
+        case Unit::cents: return (v >= 0.5 ? "+" : "") + decimal(v, 0) + " ct";
         case Unit::cutHz:
             if (v <= 20.5 || v >= 19999.5) {
                 return "Desligado";
@@ -570,6 +572,16 @@ inline std::optional<double> parse(Unit unit, std::string text)
         text.replace(at, minus.size(), "-");
     }
     std::replace(text.begin(), text.end(), ',', '.');
+    double side = 1.0;  // pan digitado como "E18" ou "D25"; "C" = centro
+    if (unit == Unit::pan && !text.empty()) {
+        if (text == "C" || text == "c") {
+            return 0.0;
+        }
+        if (text[0] == 'E' || text[0] == 'e' || text[0] == 'D' || text[0] == 'd') {
+            side = (text[0] == 'E' || text[0] == 'e') ? -1.0 : 1.0;
+            text.erase(0, 1);
+        }
+    }
     char* end = nullptr;
     double value = std::strtod(text.c_str(), &end);
     if (end == text.c_str() || !std::isfinite(value)) {
@@ -581,7 +593,7 @@ inline std::optional<double> parse(Unit unit, std::string text)
     if (((unit == Unit::hz || unit == Unit::cutHz) && (*end == 'k' || *end == 'K')) || (unit == Unit::ms && *end == 's')) {
         value *= 1000.0;
     }
-    return value;
+    return value * side;
 }
 
 // Curva do compressor do motor: joelho duro e razão aplicada na amplitude (ver CompressorPlugin).

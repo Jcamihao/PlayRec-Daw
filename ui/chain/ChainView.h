@@ -3,6 +3,9 @@
 #include "core/Id.h"
 #include "core/Status.h"
 #include "ui/fx/FxView.h"
+#include "ui/instrument/InstrumentCard.h"
+#include "ui/instrument/InstrumentController.h"
+#include "ui/instrument/InstrumentView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -23,11 +26,14 @@ class ChainView : public juce::Component, private juce::Timer {
 public:
     ChainView(Backend& backend, TimelineView& timeline);
     void refresh();
+    void setInstrumentController(InstrumentController* controller) { controller_ = controller; }
 
     std::function<void(const daw::Status&)> onStatus;
     std::function<void()> onChanged;
     std::function<void(Id effect)> onOpen;
     std::function<void(Id track, juce::Component& button)> onAddMenu;  // "+ Adicionar efeito"
+    // menu de instrumento da faixa, ancorado no ponto "at" de source
+    std::function<void(Id track, juce::Component& source, juce::Point<int> at)> onInstrumentMenu;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -51,6 +57,13 @@ private:
     Id track_ = 0;
     bool hasTrack_ = false;
     int trackNumber_ = 0;
+    std::unique_ptr<InstrumentView> instrument_;  // sempre a primeira peça; fora de pieces_ (não se move)
+    int firstPieceX() const;
+    juce::Component* firstPiece() const;
+    std::unique_ptr<InstrumentCard> makeCard();  // sem instrumento, VST ou carga; nulo nas faixas de áudio
+    std::unique_ptr<InstrumentCard> card_;       // no lugar de instrument_
+    InstrumentController* controller_ = nullptr;
+    bool midi_ = false;
     juce::String trackName_;
     juce::Colour trackColour_;
     bool pieceDrag_ = false;  // há peça sendo arrastada

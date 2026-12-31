@@ -46,6 +46,7 @@ struct Shot {
     bool automate = false;  // dois parâmetros do efeito (fx) ganham curva de automação
     bool signal = false;    // a tela do efeito nasce com um sinal de exemplo (gate e amp)
     bool loading = false;   // o amp aparece carregando
+    int inst = 0;           // instrumento na única faixa (ver setInstrument)
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -186,6 +187,54 @@ std::vector<Shot> shotList()
             }
         }
     }
+    // Drum rack e Sampler SFZ: peça e janela em cada estado (ver setInstrument)
+    const char* const instruments[] = {"drum", "drum-vazio", "drum-ausente", "sfz", "sfz-vazio", "sfz-ausente", "sfz-invalido", "sfz-faltam"};
+    for (int state = 1; state <= 8; ++state) {
+        const juce::String name{instruments[state - 1]};
+        shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-cadeia", -1, 0, 0, 0, false, -1, 0, false, state});
+        shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-janela", -1, 0, 0, 0, false, -1, 0, false, state});
+    }
+    shots.push_back({"espaco", 1920, 1080, Preview::instrumentMenu, "instrumento-menu", -1, 0, 0, 0, false, -1, 0, false, 9});
+    shots.push_back({"espaco", 1024, 600, Preview::fxChain, "drum-cadeia-1024x600", -1, 0, 0, 0, false, -1, 0, false, 1});
+    shots.push_back({"royal", 1920, 1080, Preview::fxWindow, "sfz-janela-royal", -1, 0, 0, 0, false, -1, 0, false, 4});
+    // escolha de instrumento (mockups Ins*, MenuInstrumento) e carga de VST (Car*)
+    struct Scene {
+        Preview preview;
+        const char* name;
+        int inst;
+    };
+    const Scene scenes[] = {{Preview::fxChain, "ins-sem-instrumento", 10},
+                            {Preview::fxChain, "ins-vst", 11},
+                            {Preview::instrumentPick, "ins-menu", 4},
+                            {Preview::instrumentPick, "ins-menu-sem", 10},
+                            {Preview::instrumentPick, "ins-menu-vst", 11},
+                            {Preview::instrumentSearch, "ins-busca", 4},
+                            {Preview::instrumentNotFound, "ins-nada", 4},
+                            {Preview::instrumentLoading, "car-trocando", 4},
+                            {Preview::instrumentLoading, "car-primeiro", 10},
+                            {Preview::instrumentSlow, "car-demora", 4},
+                            {Preview::instrumentFailed, "car-falha", 10},
+                            {Preview::instrumentList, "ins-lista", 4},
+                            {Preview::instrumentDrag, "ins-arrasta", 4},
+                            {Preview::instrumentDragNew, "ins-arrasta-nova", 4},
+                            {Preview::instrumentMixerLoading, "car-mixer", 4},
+                            {Preview::instrumentMixerFailed, "car-mixer-falha", 10},
+                            {Preview::noticePlaced, "ins-trocado", 4},
+                            {Preview::noticeRemoved, "ins-tirado", 10},
+                            {Preview::noticeFailed, "car-falhou", 4},
+                            {Preview::noticeAudio, "ins-faixa-audio", 4}};
+    for (const auto& scene : scenes) {
+        shots.push_back({"espaco", 1920, 1080, scene.preview, scene.name, -1, 0, 0, 0, false, -1, 0, false, scene.inst});
+    }
+    for (const auto* theme : {"realeza", "marinho", "royal"}) {
+        shots.push_back({theme, 1920, 1080, Preview::instrumentPick, juce::String{"ins-menu-"} + theme, -1, 0, 0, 0, false, -1,
+                         0, false, 4});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::fxChain, "ins-sem-1024x600", -1, 0, 0, 0, false, -1, 0, false, 10});
+    shots.push_back({"espaco", 1024, 600, Preview::instrumentPick, "ins-menu-1024x600", -1, 0, 0, 0, false, -1, 0, false, 4});
+    shots.push_back({"espaco", 1024, 600, Preview::instrumentLoading, "car-1024x600", -1, 0, 0, 0, false, -1, 0, false, 4});
+    shots.push_back({"espaco", 1920, 1080, Preview::mixerFull, "ins-mixer", -1, 0, 0, 0, false, -1, 0, false, 4});
+    shots.push_back({"espaco", 1920, 1080, Preview::trackMenu, "ins-faixa-menu", -1, 0, 0, 0, false, -1, 0, false, 4});
     // Faixas: 1, 7 e 20, em 1024x600, 1920x1080 e 3840x2160 (no fim: o exemplo volta depois de cada cena)
     const std::vector<std::pair<int, int>> trackSizes{{1024, 600}, {1920, 1080}, {3840, 2160}};
     for (const int count : {1, 7, 20}) {
@@ -680,13 +729,147 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
     }
 }
 
-int runSnapshot(const juce::File& outputDir)
+// Som curto sintético (tom que cai + ruído) para os pads e o piano do snapshot.
+void writeHit(const juce::File& file, double seconds, double hz, double decay, int seed)
+{
+    const int frames = static_cast<int>(seconds * 44100.0);
+    juce::AudioBuffer<float> buffer{1, frames};
+    juce::Random random{seed};
+    for (int i = 0; i < frames; ++i) {
+        const double t = i / 44100.0;
+        const double tone = std::sin(juce::MathConstants<double>::twoPi * hz * t) * 0.6 + (random.nextDouble() - 0.5) * 0.8;
+        buffer.setSample(0, i, static_cast<float>(tone * std::exp(-t * decay)));
+    }
+    file.deleteFile();
+    auto stream = std::make_unique<juce::FileOutputStream>(file);
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatWriter> writer{stream->openedOk() ? wav.createWriterFor(stream.get(), 44100.0, 1, 16, {}, 0)
+                                                                       : nullptr};
+    if (writer != nullptr) {
+        stream.release();
+        writer->writeFromAudioSampleBuffer(buffer, 0, frames);
+    }
+}
+
+// Deixa uma só faixa MIDI com o instrumento no estado pedido: 1 drum rack cheio, 2 vazio, 3 sample ausente;
+// 4 Sampler SFZ tocável, 5 sem arquivo, 6 ausente, 7 inválido, 8 faltam amostras.
+void setInstrument(Backend& backend, int state, const juce::File& media)
+{
+    if (const auto tracks = backend.tracks().list(); tracks.ok()) {
+        for (const auto& track : tracks.value()) {
+            backend.tracks().remove(track.id);
+        }
+    }
+    const bool drum = state <= 3;
+    const auto track = backend.tracks().add(TrackKind::midi, drum ? "Bateria" : "Teclado");
+    if (!track.ok()) {
+        return;
+    }
+    if (state == 9) {  // faixa MIDI ainda sem instrumento
+        return;
+    }
+    if (state == 10 || state == 11) {  // sem instrumento (10) ou com um VST (11), com um efeito
+        addEffectWithDefaults(backend, track.value(), EffectKind::delay);
+        for (const auto& plugin : backend.plugins().known()) {
+            if (state == 11 && plugin.instrument) {
+                backend.instruments().choose(track.value(), {InstrumentSource::vst, plugin.identifier, plugin.name});
+                return;
+            }
+        }
+        return;
+    }
+    const auto added = backend.instruments().add(track.value(), drum ? InstrumentKind::drumRack : InstrumentKind::sfz);
+    if (!added.ok()) {
+        std::cerr << "snapshot: instrumento: " << added.error().message << std::endl;
+        return;
+    }
+    const auto id = added.value();
+    media.createDirectory();
+    if (drum && state != 2) {
+        struct Pad {
+            const char* name;
+            double volume, pan, tune, hz, decay;
+        };
+        const Pad pads[kDrumPads] = {{"bumbo_seco", 0, 0, 0, 55, 12}, {"aro_seco", -6, 0, 0, 800, 40},
+                                     {"caixa_madeira", -1.5, 0, 0, 180, 9}, {"palma_sala", -8, 12, 0, 900, 14},
+                                     {"caixa_fita", -4, 0, -2, 160, 8}, {"tom_grave", -5, 25, 0, 90, 5},
+                                     {"chimbal_fechado", -9, -18, 0, 6000, 45}, {"tom_medio", -5, 8, 0, 130, 6},
+                                     {"chimbal_pedal", -12, -18, 0, 5000, 50}, {"tom_agudo", -5, -14, 0, 190, 7},
+                                     {"chimbal_aberto", -10, -18, 0, 6500, 6}, {nullptr, 0, 0, 0, 0, 0},
+                                     {"prato_ataque", -7, -30, 0, 4000, 2}, {nullptr, 0, 0, 0, 0, 0},
+                                     {nullptr, 0, 0, 0, 0, 0}, {"prato_conducao", -9, 32, 0, 3000, 3}};
+        for (int i = 0; i < kDrumPads; ++i) {
+            const auto& pad = pads[i];
+            if (pad.name == nullptr) {
+                continue;
+            }
+            const auto file = media.getChildFile(juce::String{pad.name} + ".wav");
+            writeHit(file, 0.6, pad.hz, pad.decay, i + 1);
+            backend.instruments().setPadSample(id, i, toPath(file));
+            backend.instruments().setPad(id, i, "volume", pad.volume, true);
+            backend.instruments().setPad(id, i, "pan", pad.pan, true);
+            backend.instruments().setPad(id, i, "tune", pad.tune, true);
+        }
+        backend.instruments().setPad(id, 8, "mute", 1.0, true);
+        if (state == 3) {
+            const auto gone = media.getChildFile("sumiu.wav");
+            writeHit(gone, 0.2, 200, 20, 3);
+            backend.instruments().setPadSample(id, 2, toPath(gone));
+            backend.instruments().info(id);
+            gone.deleteFile();
+            backend.history().undo();  // troca e desfaz não apaga: aponta o pad para o arquivo que sumiu
+            backend.history().redo();
+        }
+    }
+    if (!drum && state != 5) {
+        const auto sfz = media.getChildFile(state == 7 ? "captura_velha.sfz" : "piano_sala.sfz");
+        if (state == 7) {
+            sfz.replaceWithText("isto nao e um sfz");
+        } else {
+            juce::String text;
+            for (int i = 0; i < 4; ++i) {
+                const int low = 21 + i * 22, high = i == 3 ? 108 : low + 21;
+                const auto name = "piano_" + juce::String{i} + ".wav";
+                writeHit(media.getChildFile(name), 1.0, 110.0 * (i + 1), 3.0, 40 + i);
+                if (state == 8 && i == 2) {
+                    text << "<region> sample=" << name << " lokey=65 hikey=72 pitch_keycenter=68\n";
+                    text << "<region> sample=falta.wav lokey=73 hikey=76 pitch_keycenter=74\n";
+                    text << "<region> sample=" << name << " lokey=77 hikey=86 pitch_keycenter=80\n";
+                    continue;
+                }
+                text << "<region> sample=" << name << " lokey=" << low << " hikey=" << high << " pitch_keycenter=" << (low + 10)
+                     << "\n";
+            }
+            sfz.replaceWithText(text);
+        }
+        backend.instruments().setSfz(id, toPath(sfz));
+        const std::pair<const char*, double> values[] = {{"attack", 4.0},  {"decay", 900.0}, {"sustain", 70.0},
+                                                         {"release", 420.0}, {"fine", -8.0},  {"volume", -4.0}};
+        for (const auto& [key, value] : values) {
+            backend.instruments().setValue(id, key, value, true);
+        }
+        if (state == 6) {
+            backend.instruments().info(id);
+            sfz.moveFileTo(media.getChildFile("piano_guardado.sfz"));
+            backend.instruments().setSfz(id, toPath(sfz));
+        }
+    }
+    for (int i = 0; i < 1000; ++i) {  // a carga é em outra thread
+        const auto info = backend.instruments().info(id);
+        if (!info.ok() || !info.value().busy) {
+            break;
+        }
+        juce::Thread::sleep(10);
+    }
+}
+
+int runSnapshot(const juce::File& outputDir, bool openAudio)
 {
     if (!outputDir.createDirectory().wasOk()) {
         std::cerr << juce::String::fromUTF8("snapshot: não consegui criar a pasta ") << outputDir.getFullPathName() << std::endl;
         return 1;
     }
-    Backend backend;
+    Backend backend{openAudio};
     const auto project = outputDir.getChildFile(juce::String::fromUTF8("Estrada à noite.tracktionedit"));
     const bool fresh = !project.existsAsFile();
     const auto opened = project.existsAsFile() ? backend.project().open(toPath(project))
@@ -730,6 +913,9 @@ int runSnapshot(const juce::File& outputDir)
         if (shot.ir > 0) {
             setIrState(backend, shot.ir, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
+        if (shot.inst > 0) {
+            setInstrument(backend, shot.inst, outputDir.getChildFile(juce::String::fromUTF8("midia")));
+        }
         if (shot.tracks > 0) {
             setTrackCount(backend, shot.tracks);
         }
@@ -758,7 +944,7 @@ int runSnapshot(const juce::File& outputDir)
                 ++written;
             }
         }
-        if (shot.tracks > 0 || withEffects) {
+        if (shot.tracks > 0 || withEffects || shot.inst > 0) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
     }

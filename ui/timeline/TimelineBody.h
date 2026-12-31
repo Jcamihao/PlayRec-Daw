@@ -34,7 +34,7 @@ private:
     enum class Act {
         icon, autoLane, autoPoint, autoTarget,
         mute, solo, arm, fader, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
-        emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle
+        emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle, loading
     };
     struct Hit {
         juce::Rectangle<float> area;

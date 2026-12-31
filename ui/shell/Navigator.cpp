@@ -13,6 +13,9 @@ constexpr int kWideRail = 86;
 constexpr int kContentHeaderHeight = 43;
 constexpr int kMarkHeight = 26;
 constexpr int kMessageLines = 19;  // altura de cada linha do texto do estado vazio
+constexpr int kInstruments = 2;    // índice da categoria
+constexpr int kItemHeight = 24;
+constexpr int kFooterHeight = 96;
 
 // Linhas do texto do estado vazio: com pouca largura (navegador de 240 px) o texto ganha linhas.
 int messageLinesFor(float textWidth, bool narrow)
@@ -180,8 +183,8 @@ void Navigator::setLayout(bool open, bool narrow)
     narrow_ = narrow;
     toggle_.setParts({KeyButton::Part::ofIcon(open ? Icon::collapse : Icon::expand, 12.0f)});
     toggle_.setTooltip(open ? "Recolher navegador (Ctrl+B)" : "Abrir navegador (Ctrl+B)");
-    addFolder_.setVisible(open);
-    scan_.setVisible(open);
+    addFolder_.setVisible(open && selected_ != kInstruments);
+    scan_.setVisible(open && selected_ != kInstruments);
     for (size_t i = 0; i < categories_.size(); ++i) {
         categories_[i]->setLook(static_cast<int>(i) == selected_, !open, open && !narrow);
     }
@@ -189,9 +192,146 @@ void Navigator::setLayout(bool open, bool narrow)
     repaint();
 }
 
+bool Navigator::listing() const
+{
+    return open_ && selected_ == kInstruments;
+}
+
+void Navigator::loadItems()
+{
+    const auto known = plugins ? plugins() : std::vector<PluginDesc>{};
+    items_.clear();
+    for (const auto& group : instrumentGroups(known, {})) {
+        items_.insert(items_.end(), group.items.begin(), group.items.end());
+    }
+    std::sort(items_.begin(), items_.end(), [](const auto& a, const auto& b) { return searchKey(a.name) < searchKey(b.name); });
+}
+
+void Navigator::showInstruments(int selectedItem)
+{
+    select(kInstruments);
+    item_ = selectedItem < static_cast<int>(items_.size()) ? selectedItem : -1;
+    repaint();
+}
+
+juce::Rectangle<int> Navigator::listArea() const
+{
+    const int top = kHeaderHeight + kContentHeaderHeight;
+    return {railWidth(), top, getWidth() - railWidth() - 1, getHeight() - top - (item_ >= 0 ? kFooterHeight : 0)};
+}
+
+juce::Rectangle<int> Navigator::createArea() const
+{
+    return {railWidth() + 10, getHeight() - 40, getWidth() - railWidth() - 21, 30};
+}
+
+int Navigator::itemAt(juce::Point<int> at) const
+{
+    if (!listing() || !listArea().contains(at)) {
+        return -1;
+    }
+    const int index = (at.y - listArea().getY() - 4 + scroll_) / kItemHeight;
+    return index >= 0 && index < static_cast<int>(items_.size()) ? index : -1;
+}
+
+void Navigator::mouseDown(const juce::MouseEvent& e)
+{
+    dragging_ = false;
+    if (const int index = itemAt(e.getPosition()); index >= 0) {
+        item_ = index;
+        repaint();
+    }
+}
+
+void Navigator::mouseDrag(const juce::MouseEvent& e)
+{
+    if (itemAt(e.getMouseDownPosition()) < 0 || item_ < 0 || (!dragging_ && e.getDistanceFromDragStart() < 6)) {
+        return;
+    }
+    dragging_ = true;
+    if (onDragInstrument) {
+        onDragInstrument(items_[static_cast<size_t>(item_)], e.getScreenPosition(), false);
+    }
+}
+
+void Navigator::mouseUp(const juce::MouseEvent& e)
+{
+    if (dragging_ && onDragInstrument) {
+        onDragInstrument(items_[static_cast<size_t>(item_)], e.getScreenPosition(), true);
+    } else if (listing() && item_ >= 0 && createArea().contains(e.getPosition()) && onCreateTrack) {
+        onCreateTrack(items_[static_cast<size_t>(item_)]);
+    }
+    dragging_ = false;
+}
+
+void Navigator::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    if (const int index = itemAt(e.getPosition()); index >= 0 && onPlaceInstrument) {
+        onPlaceInstrument(items_[static_cast<size_t>(index)]);
+    }
+}
+
+void Navigator::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    const int extra = static_cast<int>(items_.size()) * kItemHeight + 8 - listArea().getHeight();
+    scroll_ = std::clamp(scroll_ - juce::roundToInt(wheel.deltaY * 120.0f), 0, std::max(0, extra));
+    repaint();
+}
+
+void Navigator::paintInstruments(juce::Graphics& g)
+{
+    const auto list = listArea();
+    {
+        juce::Graphics::ScopedSaveState state{g};
+        g.reduceClipRegion(list);
+        for (size_t i = 0; i < items_.size(); ++i) {
+            const juce::Rectangle<int> row{list.getX() + 4, list.getY() + 4 + static_cast<int>(i) * kItemHeight - scroll_,
+                                           list.getWidth() - 4, kItemHeight};
+            if (static_cast<int>(i) == item_) {
+                g.setColour(token("controle-ativo"));
+                g.fillRect(row);
+            }
+            drawIcon(g, Icon::instrument, {static_cast<float>(row.getX() + 7), static_cast<float>(row.getY() + 6), 12.0f, 12.0f},
+                     token("texto"));
+            g.setColour(token("texto"));
+            g.setFont(fonts::text(12.0f, 500));
+            g.drawText(juce::String::fromUTF8(items_[i].name.c_str()), row.withTrimmedLeft(26).withTrimmedRight(6),
+                       juce::Justification::centredLeft, true);
+        }
+    }
+    if (item_ < 0) {
+        return;
+    }
+    const auto& chosen = items_[static_cast<size_t>(item_)];
+    const juce::Rectangle<int> footer{list.getX(), list.getBottom(), list.getWidth(), kFooterHeight};
+    g.setColour(token("superficie"));
+    g.fillRect(footer);
+    g.setColour(token("borda"));
+    g.fillRect(footer.withHeight(1));
+    g.setColour(token("texto"));
+    g.setFont(fonts::text(13.0f, 700));
+    g.drawText(juce::String::fromUTF8(chosen.name.c_str()), footer.reduced(10, 0).withTrimmedTop(10).withHeight(18),
+               juce::Justification::centredLeft, true);
+    g.setColour(token("texto-apoio"));
+    g.setFont(fonts::text(12.0f, 400));
+    g.drawText(juce::String::fromUTF8(instrumentType(chosen.source).c_str()), footer.reduced(10, 0).withTrimmedTop(30).withHeight(16),
+               juce::Justification::centredLeft, true);
+    const auto create = createArea().toFloat();
+    g.setColour(token("controle"));
+    g.fillRoundedRectangle(create, 2.0f);
+    g.setColour(token("texto"));
+    g.setFont(fonts::text(12.0f, 700));
+    g.drawText("Criar faixa com ele", create, juce::Justification::centred, false);
+}
+
 void Navigator::select(int index)
 {
     selected_ = index;
+    scroll_ = 0;
+    item_ = -1;
+    if (index == kInstruments) {
+        loadItems();
+    }
     if (!open_ && onToggle) {
         onToggle();  // categoria no trilho recolhido abre o painel nela
     } else {
@@ -269,6 +409,11 @@ void Navigator::paint(juce::Graphics& g)
     g.setColour(token("texto"));
     g.setFont(fonts::title(16.0f));
     g.drawText(kCategories[static_cast<size_t>(selected_)].name, header.withTrimmedLeft(10), juce::Justification::centredLeft, true);
+
+    if (listing()) {
+        paintInstruments(g);
+        return;
+    }
 
     // Estado vazio, acima dos botões que resized() posicionou.
     const auto text = content.reduced(20, 0).toFloat();

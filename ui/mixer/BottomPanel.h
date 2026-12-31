@@ -29,6 +29,12 @@ public:
     void setTabLit(bool lit) { tabLit_ = lit; repaint(); }
     void setTall(bool tall);
     void showPlugins(bool plugins);  // aba Plugins (cadeia de efeitos) no lugar do mixer
+    void setInstrumentController(InstrumentController* controller)
+    {
+        controller_ = controller;
+        chain_.setInstrumentController(controller);
+    }
+    void refreshChain() { chain_.refresh(); }
     int preferredHeight() const { return open_ ? kTabsHeight + kMixerHeight : kTabsHeight; }
 
     std::function<void()> onToggle;
@@ -39,6 +45,7 @@ public:
     std::function<void(const daw::Status&)> onStatus;
 
     std::function<void(Id effect)> onOpenEffect;
+    std::function<void(Id track, juce::Component& source, juce::Point<int> at)> onInstrumentMenu;
     // menu de inserir e lista de efeitos de um canal; area em coordenadas de source
     std::function<void(Id track, juce::Component& source, juce::Rectangle<int> area)> onAddEffect;
     std::function<void(Id track, juce::Component& source, juce::Rectangle<int> area)> onShowEffects;
@@ -48,6 +55,8 @@ public:
     void mouseDown(const juce::MouseEvent& e) override;
 
 private:
+    void fillInstruments(MixerModel& model) const;  // primeiro espaço das faixas MIDI
+    InstrumentController* controller_ = nullptr;
     Backend& backend_;
     TimelineView& timeline_;
     MixerView mixer_;

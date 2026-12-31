@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/InstrumentChoice.h"
 #include "ui/widgets/KeyButton.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -11,7 +12,7 @@
 namespace daw::ui {
 // Painel esquerdo (peça Navegador do mockup): aberto ou recolhido para o trilho de 44 px. A largura
 // aberta vai de 240 a 460 px (padrão 320) e a borda direita arrasta; duplo clique volta ao padrão.
-// Ainda sem conteúdo: listas no estado vazio e ações desabilitadas.
+// A categoria Instrumentos lista os instrumentos; as outras seguem no estado vazio.
 class Navigator : public juce::Component {
 public:
     static constexpr int kWidth = 320;      // padrão
@@ -32,14 +33,36 @@ public:
     std::function<void()> onResizeEnd;     // soltou a borda: gravar
     std::function<void()> onResetWidth;    // duplo clique na borda
 
+    // instrumentos (mockup InsArrasta): lidos de novo a cada vez que a categoria é aberta
+    std::function<std::vector<PluginDesc>()> plugins;
+    std::function<void(const InstrumentChoice&)> onPlaceInstrument;  // duplo clique ou "Criar faixa com ele"
+    std::function<void(const InstrumentChoice&)> onCreateTrack;
+    std::function<void(const InstrumentChoice&, juce::Point<int> screen, bool released)> onDragInstrument;
+    void showInstruments(int selectedItem = -1);  // abre a categoria (o snapshot também usa)
+
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 
 private:
     class Category;
     class Edge;
 
     void select(int index);
+    bool listing() const;  // categoria Instrumentos, com o painel aberto
+    void loadItems();
+    juce::Rectangle<int> listArea() const;
+    juce::Rectangle<int> createArea() const;  // "Criar faixa com ele"
+    int itemAt(juce::Point<int> at) const;
+    void paintInstruments(juce::Graphics& g);
+    std::vector<InstrumentChoice> items_;
+    int item_ = -1;  // escolhido na lista
+    int scroll_ = 0;
+    bool dragging_ = false;
     int railWidth() const;
     void beginEdgeDrag(int screenX);
     void dragEdge(int screenX);

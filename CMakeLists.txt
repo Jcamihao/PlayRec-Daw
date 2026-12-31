@@ -75,6 +75,8 @@ add_library(daw_engine STATIC
     engine/TracktionSession.cpp
     engine/TracktionStepClips.cpp
     engine/TracktionSamplers.cpp
+    engine/InstrumentPlugin.cpp
+    engine/TracktionInstruments.cpp
     engine/StemRunner.cpp
     engine/TracktionStems.cpp
     engine/TracktionTracks.cpp
@@ -101,6 +103,7 @@ add_executable(daw_console
     app/commands/groups.cpp
     app/commands/levels.cpp
     app/commands/export.cpp
+    app/commands/instruments.cpp
     app/commands/history.cpp
     app/commands/mixer.cpp
     app/commands/notes.cpp
@@ -139,6 +142,13 @@ target_sources(PlayRecDAW PRIVATE
     ui/chain/AddMenu.cpp
     ui/chain/ChainOrder.cpp
     ui/chain/ChainView.cpp
+    ui/drum/DrumView.cpp
+    ui/instrument/InstrumentCard.cpp
+    ui/instrument/InstrumentController.cpp
+    ui/instrument/InstrumentMenu.cpp
+    ui/instrument/InstrumentView.cpp
+    ui/instrument/InstrumentViews.cpp
+    ui/sampler/SamplerView.cpp
     ui/fx/FxEq.cpp
     ui/fx/FxGlue.cpp
     ui/fx/amp/AmpWindow.cpp
@@ -182,7 +192,8 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/MenuList.cpp
     ui/widgets/Scrim.cpp
     ui/widgets/Segment.cpp
-    ui/widgets/Text.cpp)
+    ui/widgets/Text.cpp
+    ui/widgets/Toast.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(PlayRecDAW PRIVATE daw_engine nam_core PlayRecDAWAssets juce::juce_gui_basics)
 set_target_properties(PlayRecDAW PROPERTIES OUTPUT_NAME "PlayRecDAW")

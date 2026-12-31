@@ -11,6 +11,7 @@ public:
     explicit TracktionPlugins(EngineContext& context) : context_(context) {}
 
     Result<std::vector<PluginDesc>> scan() override;
+    std::vector<PluginDesc> known() const override;
     Result<Id> load(Id track, const std::string& identifier) override;
     Status remove(Id plugin) override;
     Status showWindow(Id plugin) override;

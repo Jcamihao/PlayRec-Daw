@@ -2,6 +2,7 @@
 
 #include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
+#include "engine/InstrumentPlugin.h"
 #include "engine/MixerParameters.h"
 #include "engine/Slots.h"
 
@@ -109,6 +110,13 @@ Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& f
 
     updateAutomationStreams(edit);  // uma mudança de andamento há pouco ainda não chegou ao cache
     syncCabinets(edit);             // IR trocado por undo ou projeto aberto entra antes do render
+    for (auto* track : tracktion::getAllTracks(edit)) {
+        for (auto* plugin : track->pluginList) {
+            if (auto* instrument = dynamic_cast<InstrumentPlugin*>(plugin)) {
+                instrument->waitLoaded();  // amostras ainda na thread de carga sairiam mudas no arquivo
+            }
+        }
+    }
     context.takeWarning();
     // Roda na thread do loop de mensagens, via DawUIBehaviour::runTaskWithProgressBar.
     const auto rendered = tracktion::Renderer::renderToFile(task, parameters);

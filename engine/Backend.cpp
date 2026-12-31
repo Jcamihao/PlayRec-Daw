@@ -10,6 +10,7 @@
 #include "engine/TracktionExporter.h"
 #include "engine/TracktionGroups.h"
 #include "engine/TracktionHistory.h"
+#include "engine/TracktionInstruments.h"
 #include "engine/TracktionLevels.h"
 #include "engine/TracktionMixer.h"
 #include "engine/TracktionNotes.h"
@@ -25,6 +26,7 @@
 
 namespace daw {
 struct Backend::Impl {
+    explicit Impl(bool openAudio) : context{openAudio} {}
     EventLoop eventLoop;  // primeiro: inicializa o JUCE antes do motor
     EngineContext context;
     TracktionProject project{context};
@@ -41,6 +43,7 @@ struct Backend::Impl {
     TracktionNotes notes{context};
     TracktionStepClips stepClips{context};
     TracktionSamplers samplers{context};
+    TracktionInstruments instruments{context};
     TracktionStems stems{context};
     TracktionPlugins plugins{context};
     TracktionSession session{context};
@@ -50,7 +53,7 @@ struct Backend::Impl {
     TracktionEffects effects{context};
 };
 
-Backend::Backend() : impl_(std::make_unique<Impl>()) {}
+Backend::Backend(bool openAudio) : impl_(std::make_unique<Impl>(openAudio)) {}
 
 Backend::~Backend() = default;
 
@@ -68,6 +71,7 @@ IGroups& Backend::groups() { return impl_->groups; }
 INotes& Backend::notes() { return impl_->notes; }
 IStepClips& Backend::stepClips() { return impl_->stepClips; }
 ISampler& Backend::samplers() { return impl_->samplers; }
+IInstruments& Backend::instruments() { return impl_->instruments; }
 IStems& Backend::stems() { return impl_->stems; }
 IPlugins& Backend::plugins() { return impl_->plugins; }
 ISession& Backend::session() { return impl_->session; }

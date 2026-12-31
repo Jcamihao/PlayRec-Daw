@@ -3,6 +3,7 @@
 #include "ui/chain/ChainOrder.h"
 
 #include "engine/Backend.h"
+#include "ui/instrument/InstrumentViews.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
@@ -137,6 +138,17 @@ void ChainView::rebuild()
         }
     }
     std::string signature = std::to_string(track_) + tag.name.toStdString() + std::to_string(tag.fill.getARGB());
+    midi_ = tracks.ok() && std::any_of(tracks.value().begin(), tracks.value().end(), [this](const auto& info) {
+                return info.id == track_ && info.kind == TrackKind::midi;
+            });
+    const auto current = midi_ ? backend_.instruments().current(track_) : TrackInstrument{};
+    const auto* load = midi_ && controller_ != nullptr ? controller_->loadOn(track_) : nullptr;
+    // um VST abrindo toma o lugar do instrumento antigo, que segue tocando
+    const auto instrument = hasTrack_ && load == nullptr ? backend_.instruments().on(track_) : std::nullopt;
+    signature += "|i" + std::to_string(current.id) + current.name + (midi_ ? "m" : "");
+    if (load != nullptr) {
+        signature += "|l" + load->next.identifier + (load->failed ? "f" : load->slow(InstrumentController::now()) ? "s" : "c");
+    }
     for (const auto& effect : effects) {
         signature += "|" + std::to_string(effect.id) + (fx::specOf(effect.kind) ? "" : effect.enabled ? "+" : "-");
     }
@@ -153,6 +165,46 @@ void ChainView::rebuild()
         retired_.push_back(std::move(piece));
     }
     pieces_.clear();
+    if (instrument_) {
+        instrument_->setVisible(false);
+        retired_.push_back(std::move(instrument_));
+    }
+    if (card_) {
+        card_->setVisible(false);
+        retired_.push_back(std::move(card_));
+    }
+    if (!instrument) {
+        card_ = makeCard();
+        if (card_) {
+            content_.addAndMakeVisible(*card_);
+        }
+    }
+    if (instrument) {
+        instrument_ = makeInstrumentView(backend_, *instrument, false);
+        if (instrument_) {
+            instrument_->onStatus = [this](const daw::Status& status) {
+                if (onStatus) {
+                    onStatus(status);
+                }
+            };
+            instrument_->onChanged = [this] {
+                if (onChanged) {
+                    onChanged();
+                }
+            };
+            instrument_->onOpen = [this, id = *instrument] {
+                if (onOpen) {
+                    onOpen(id);
+                }
+            };
+            instrument_->onSwap = [this](juce::Point<int> at) {
+                if (onInstrumentMenu && instrument_) {
+                    onInstrumentMenu(track_, *instrument_, at);
+                }
+            };
+            content_.addAndMakeVisible(*instrument_);
+        }
+    }
     for (const auto& effect : effects) {
         std::unique_ptr<juce::Component> piece;
         if (const auto* spec = fx::specOf(effect.kind)) {
@@ -186,9 +238,57 @@ void ChainView::rebuild()
     repaint();
 }
 
+std::unique_ptr<InstrumentCard> ChainView::makeCard()
+{
+    if (!midi_ || controller_ == nullptr) {
+        return nullptr;
+    }
+    const auto current = backend_.instruments().current(track_);
+    const auto* load = controller_->loadOn(track_);
+    if (load == nullptr && current.source != InstrumentSource::none && current.source != InstrumentSource::vst) {
+        return nullptr;
+    }
+    const auto mode = load != nullptr                         ? InstrumentCard::Mode::load
+                      : current.source == InstrumentSource::vst ? InstrumentCard::Mode::vst
+                                                                : InstrumentCard::Mode::empty;
+    auto card = std::make_unique<InstrumentCard>(mode, current, load != nullptr ? *load : InstrumentLoad{},
+                                                 InstrumentController::now());
+    auto* const raw = card.get();
+    const Id track = track_;
+    card->onSwap = [this, track, raw](juce::Point<int> at) {
+        if (onInstrumentMenu) {
+            onInstrumentMenu(track, *raw, at);
+        }
+    };
+    card->onPick = [this, track](const InstrumentChoice& choice) { controller_->choose(track, choice); };
+    card->onCancel = [this, track] { controller_->cancel(track); };
+    card->onRetry = [this, track] { controller_->retry(track); };
+    card->onOpenWindow = [this, id = current.id] {
+        const auto status = backend_.plugins().showWindow(id);
+        if (onStatus) {
+            onStatus(status);
+        }
+    };
+    return card;
+}
+
+juce::Component* ChainView::firstPiece() const
+{
+    return instrument_ ? static_cast<juce::Component*>(instrument_.get()) : card_.get();
+}
+
+int ChainView::firstPieceX() const
+{
+    const int width = instrument_ ? instrument_->preferredWidth() : card_ ? card_->preferredWidth() : 0;
+    return width > 0 ? kLeft + width + kGap : kLeft;
+}
+
 void ChainView::layout()
 {
-    int x = kLeft;
+    if (auto* first = firstPiece()) {
+        first->setBounds(kLeft, 6, firstPieceX() - kLeft - kGap, InstrumentView::kCardHeight);
+    }
+    int x = firstPieceX();
     for (auto& piece : pieces_) {
         auto* view = dynamic_cast<FxView*>(piece.get());
         const int width = view != nullptr ? view->preferredWidth() : kStubW;
@@ -255,7 +355,7 @@ void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
             widths.push_back(widthOf(*other));
         }
         const int centre = at.x - pieceGrab_ + widthOf(piece) / 2;
-        const int to = chainorder::dropIndex(widths, kGap, kLeft, pieceFrom_, centre);
+        const int to = chainorder::dropIndex(widths, kGap, firstPieceX(), pieceFrom_, centre);
         if (to >= 0) {
             pieceTo_ = to;
             showRisk(to);
@@ -291,7 +391,7 @@ void ChainView::showRisk(int to)
     for (const auto& piece : pieces_) {
         widths.push_back(widthOf(*piece));
     }
-    const int x = chainorder::riskX(widths, kGap, kLeft, pieceFrom_, to);
+    const int x = chainorder::riskX(widths, kGap, firstPieceX(), pieceFrom_, to);
     if (x == -1) {  // nada muda
         risk_->setVisible(false);
         return;
