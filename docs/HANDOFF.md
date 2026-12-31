@@ -1,5 +1,20 @@
 # Handoff
 
+## Agulha, menus, BPM, editor de clipe e pastas de plugins (2026-12-31, fim do dia)
+
+Branch de trabalho: `feat/telas-completas` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono.
+
+- Transporte: a régua (compassos, tempo e puxador da agulha) posiciona a agulha com snap (Alt ou Shift sem snap); duplo clique em Parar volta ao início; "Seguir cursor" funciona na timeline e no editor de clipe (ligado por padrão, pagina; rolagem manual suspende até o próximo play); Shift+roda rola um passo a partir da posição atual; o BPM aceita digitação, arrasto e roda.
+- Botão direito em qualquer ponto do cabeçalho da faixa abre o menu; "Cor" e "Ícone" abrem a janela de cor. Mixer e Session não têm menu de faixa.
+- Editor de clipe (`ui/clip/ClipEditor`, `core/PianoRoll.h`): abre pelo botão "Clipe" do rodapé, duplo clique no clipe, "Abrir no editor", menu Exibir e "Abrir no piano roll" da Session. MIDI: criar (duplo clique ou lápis), mover, redimensionar, apagar (Del, botão direito, duplo clique), velocidade, transpor, oitava, metade/dobro, ligar, inverter, encaixar, variar e subida de velocidade, grade, tom e escala. Áudio: onda real, ganho, fades, loop, início/fim/tamanho, renomear (duplo clique no nome), cor, duplicar, mostrar o arquivo.
+- Sem motor (aparência do design, sem ação): aba Envelopes, "Seguir o andamento", Modo, BPM original, Transpor de áudio, "Tocar ao contrário", Compasso, Balanço, marcadores de warp e arrasto das pontas do loop na régua do editor.
+- Diferenças do design: "Só as usadas" começa desligado (para dar para criar notas em alturas novas). Desligar "Repetir o clipe" encurta o clipe para o tamanho de uma volta (comportamento do Tracktion).
+- Plugins: "Escanear plugins" olha também `C:\Program Files\VSTPlugins` e as pastas adicionadas em Lugares, mostra um aviso com o total e diz quando uma pasta só tem `.dll` (VST2, não suportado). O mesmo plugin em duas pastas aparece uma vez. A pasta de Lugares lista os `.vst3` (arrastáveis depois do scan). O scan continua síncrono (a janela espera).
+- Console: `clip info|nome|audio|loop|borda` (precisa de `untitled` ou `new` antes).
+- Verificado: 37 testes C++ (novos: `seek_test`, `piano_roll_test`, `plugin_folders_test`); build Windows; snapshot das cenas `clipe-*`; console sem áudio para informar, renomear, ganho/fades, desfazer, bordas e loop de clipe de áudio e MIDI.
+- NÃO verificado: nenhum clique, arrasto ou tecla no app aberto; nenhum som; nenhum scan de plugins (nem a listagem de `.vst3` na pasta de Lugares na tela).
+- O exe em uso pelo dono não é fechado: antes do build ele foi renomeado para `PlayRecDAW-anteriorN.exe` (pode apagar os antigos).
+
 ## VST3 na cadeia e janela própria (2026-12-31)
 
 - Causa: a aba Plugins listava só `effects().list()`, que filtrava os efeitos nativos; o VST de efeito carregava e ficava invisível, e nada abria a janela.
