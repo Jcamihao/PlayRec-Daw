@@ -262,6 +262,10 @@ void MixerStrips::onClick(const MixHit& hit)
         }
         return;
     }
+    if (hit.act == MixAct::input) {
+        chooseInput(hit);
+        return;
+    }
     if (hit.act == MixAct::peak) {
         resetPeaks(hit.row);
         return;
@@ -279,6 +283,31 @@ void MixerStrips::onClick(const MixHit& hit)
             break;
         default: break;
     }
+}
+
+// Canais da placa aberta, relidos a cada abertura.
+void MixerStrips::chooseInput(const MixHit& hit)
+{
+    juce::PopupMenu menu;
+    menu.addItem(1, juce::String::fromUTF8("Padr\xc3\xa3o"));
+    std::vector<std::string> keys;
+    for (const auto& channel : backend_.devices().inputChannels()) {
+        keys.push_back(channel.key);
+        menu.addItem(static_cast<int>(keys.size()) + 1, juce::String::fromUTF8(channel.label.c_str()));
+    }
+    const auto area = localAreaToGlobal(hit.area.getSmallestIntegerContainer());
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(area),
+                       [safe = juce::Component::SafePointer<MixerStrips>{this}, track = hit.row, keys](int result) {
+                           if (safe == nullptr || result <= 0 || result > static_cast<int>(keys.size()) + 1) {
+                               return;
+                           }
+                           std::optional<std::string> input;
+                           if (result > 1) {
+                               input = keys[static_cast<std::size_t>(result - 2)];
+                           }
+                           safe->report(safe->backend_.tracks().setInput(track, input));
+                           safe->changed();
+                       });
 }
 
 bool MixerStrips::setGain(const MixHit& hit, double db, bool continuing)

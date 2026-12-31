@@ -31,7 +31,7 @@ inline constexpr float kTallMasterW = 130.0f;
 inline constexpr float kFooterH = 30.0f;  // nome do canal na tela cheia
 
 // rulerFader: o triângulo da régua do painel de baixo; fader: a tampa da tela cheia
-enum class MixAct { mute, solo, arm, pan, fader, rulerFader, peak, group, addAudio, addMidi, effect, effectList, effectAdd, instrument, monitor };
+enum class MixAct { mute, solo, arm, pan, fader, rulerFader, peak, group, addAudio, addMidi, effect, effectList, effectAdd, instrument, monitor, input };
 
 struct MixHit {
     juce::Rectangle<float> area;

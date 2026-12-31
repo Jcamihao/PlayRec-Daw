@@ -27,6 +27,7 @@ protected:
     bool setPan(const MixHit& hit, double pan, bool continuing) override;
 
 private:
+    void chooseInput(const MixHit& hit);  // menu dos canais de entrada (tela cheia)
     void paintStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& channel);
     void paintRows(juce::Graphics& g, juce::Rectangle<float>& body, const ChannelModel& channel);
     void paintTall(juce::Graphics& g);  // tela cheia (mockup Canais), em MixerTela.cpp

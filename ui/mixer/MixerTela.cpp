@@ -219,6 +219,8 @@ void MixerStrips::paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area,
     drawText(g, entry, entryText, fonts::text(12.0f, 500), entryInk, juce::Justification::centredLeft);
     if (instrument) {
         hits_.push_back({rows.entry, MixAct::instrument, ch.id});
+    } else if (!ch.group) {
+        hits_.push_back({rows.entry, MixAct::input, ch.id});
     }
 
     if (!ch.group) {
