@@ -17,9 +17,46 @@ constexpr float kDotD = 7.0f;
 }  // namespace
 
 BottomPanel::BottomPanel(Backend& backend, TimelineView& timeline)
-    : backend_(backend), timeline_(timeline), mixer_(backend)
+    : backend_(backend), timeline_(timeline), mixer_(backend), chain_(backend, timeline)
 {
     addAndMakeVisible(mixer_);
+    addChildComponent(chain_);
+    chain_.onStatus = [this](const daw::Status& status) {
+        if (onStatus) {
+            onStatus(status);
+        }
+    };
+    chain_.onChanged = [this] {
+        if (onChanged) {
+            onChanged();
+        }
+    };
+    chain_.onOpen = [this](Id effect) {
+        if (onOpenEffect) {
+            onOpenEffect(effect);
+        }
+    };
+    chain_.onAddMenu = [this](Id track, juce::Component& source) {
+        if (onAddEffect) {
+            onAddEffect(track, source, source.getLocalBounds().withHeight(0));
+        }
+    };
+    mixer_.setEffectHandlers(
+        [this](Id effect) {
+            if (onOpenEffect) {
+                onOpenEffect(effect);
+            }
+        },
+        [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+            if (onAddEffect) {
+                onAddEffect(track, source, area);
+            }
+        },
+        [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+            if (onShowEffects) {
+                onShowEffects(track, source, area);
+            }
+        });
     mixer_.setHandlers(
         [this](const daw::Status& status) {
             if (onStatus) {
@@ -48,6 +85,9 @@ void BottomPanel::refresh(bool hasInput)
 {
     hasInput_ = hasInput;
     deviceName_ = juce::String::fromUTF8(backend_.devices().status().input.c_str());
+    if (open_ && plugins_) {
+        chain_.refresh();
+    }
     if (open_) {
         mixer_.setModel(readMixer(backend_, hasInput, [this](Id group) { return timeline_.groupShut(group); },
                                   timeline_.selectedRow()));
@@ -59,7 +99,8 @@ void BottomPanel::setOpen(bool open)
 {
     const bool opened = open && !open_;
     open_ = open;
-    mixer_.setVisible(open);
+    mixer_.setVisible(open && !plugins_);
+    chain_.setVisible(open && plugins_);
     if (opened) {
         refresh(hasInput_);
     }
@@ -67,7 +108,19 @@ void BottomPanel::setOpen(bool open)
 
 void BottomPanel::setTall(bool tall)
 {
+    tall_ = tall;
     mixer_.setTall(tall);
+}
+
+void BottomPanel::showPlugins(bool plugins)
+{
+    plugins_ = plugins;
+    mixer_.setVisible(open_ && !plugins);
+    chain_.setVisible(open_ && plugins);
+    if (open_) {
+        refresh(hasInput_);
+    }
+    repaint();
 }
 
 void BottomPanel::paint(juce::Graphics& g)
@@ -77,22 +130,22 @@ void BottomPanel::paint(juce::Graphics& g)
     g.setColour(token("borda"));
     g.fillRect(0.0f, 0.0f, area.getWidth(), 1.0f);
 
-    // abas: Mixer ativa; as outras desabilitadas até a fase 6
+    // abas: Mixer e Plugins; Piano roll desabilitada até a fase 6
     const auto tabFont = fonts::text(13.0f, 600);
     float x = 8.0f;
     const float mixerW = tabFont.getStringWidthFloat(juce::String{"Mixer"}) + 24.0f;
     mixerTab_ = {x, kTabY, mixerW, kTabH};
+    const float rollW = tabFont.getStringWidthFloat(juce::String{"Piano roll"}) + 24.0f;
+    const float pluginsW = tabFont.getStringWidthFloat(juce::String{"Plugins"}) + 24.0f;
+    pluginsTab_ = {x + mixerW + rollW + 8.0f, kTabY, pluginsW, kTabH};
     if (tabLit_) {
         g.setColour(token("controle-ativo"));
-        g.fillRoundedRectangle(mixerTab_, 3.0f);
+        g.fillRoundedRectangle(plugins_ ? pluginsTab_ : mixerTab_, 3.0f);
     }
-    drawText(g, "Mixer", {x, kTabY, mixerW, kTabH}, tabFont, token("texto"), juce::Justification::centred);
-    x += mixerW + 4.0f;
-    for (const char* name : {"Piano roll", "Plugins"}) {
-        const float tabW = tabFont.getStringWidthFloat(juce::String{name}) + 24.0f;
-        drawText(g, name, {x, kTabY, tabW, kTabH}, tabFont, token("texto-desabilitado"), juce::Justification::centred);
-        x += tabW + 4.0f;
-    }
+    drawText(g, "Mixer", mixerTab_, tabFont, token("texto"), juce::Justification::centred);
+    drawText(g, "Piano roll", {x + mixerW + 4.0f, kTabY, rollW, kTabH}, tabFont, token("texto-desabilitado"),
+             juce::Justification::centred);
+    drawText(g, "Plugins", pluginsTab_, tabFont, token("texto"), juce::Justification::centred);
 
     // à direita: placa em uso (abre Áudio e MIDI) e o botão de recolher
     arrowArea_ = {area.getRight() - 8.0f - kArrowW, kTabY, kArrowW, kTabH};
@@ -125,6 +178,7 @@ void BottomPanel::paint(juce::Graphics& g)
 void BottomPanel::resized()
 {
     mixer_.setBounds(0, kTabsHeight, getWidth(), getHeight() - kTabsHeight);
+    chain_.setBounds(mixer_.getBounds());
 }
 
 void BottomPanel::mouseDown(const juce::MouseEvent& e)
@@ -134,8 +188,18 @@ void BottomPanel::mouseDown(const juce::MouseEvent& e)
             onToggle();
         }
     } else if (mixerTab_.contains(e.position)) {
-        if (onFull) {
+        if (plugins_) {
+            showPlugins(false);
+        } else if (onFull) {
             onFull();
+        }
+    } else if (pluginsTab_.contains(e.position)) {
+        if (tall_ && onFull) {
+            onFull();  // sai da tela cheia do mixer
+        }
+        showPlugins(true);
+        if (!open_ && onToggle) {
+            onToggle();
         }
     } else if (deviceArea_.contains(e.position)) {
         if (onDevices) {

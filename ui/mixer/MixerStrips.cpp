@@ -32,6 +32,7 @@ void MixerStrips::paint(juce::Graphics& g)
     hits_.clear();
     if (tall_) {
         paintTall(g);
+        paintEffectDrag(g);
         return;
     }
     const auto area = getLocalBounds().toFloat();
@@ -47,6 +48,7 @@ void MixerStrips::paint(juce::Graphics& g)
         paintStrip(g, {x, 0.0f, stripW_, area.getHeight()}, channel);
         x += stripW_ + kStripGap;
     }
+    paintEffectDrag(g);
 }
 
 void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& ch)
@@ -72,18 +74,40 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
     const juce::String title = ch.group ? ch.name : juce::String(ch.number) + " " + ch.name;
     drawText(g, title, head.reduced(6.0f, 0.0f), fonts::text(11.0f, 700), ink, juce::Justification::centredLeft);
 
-    // esquerda: plugin (o primeiro), pan e M S R
-    const juce::Rectangle<float> slot{ix, iy + 28.0f, leftW, 22.0f};
-    if (ch.group) {
+    // esquerda: efeitos (o primeiro e quantos mais) com o botão de inserir, pan e M S R
+    const juce::Rectangle<float> slot{ix, iy + 28.0f, leftW - 18.0f, 22.0f};
+    const juce::Rectangle<float> add{slot.getRight() + 2.0f, slot.getY(), 16.0f, 22.0f};
+    const auto missing = std::find_if(ch.plugins.begin(), ch.plugins.end(),
+                                      [](const juce::String& plugin) { return plugin.endsWith(kMissing); });
+    const auto total = static_cast<int>(ch.effects.size() + ch.plugins.size());
+    if (missing != ch.plugins.end()) {
+        drawSlot(g, slot, *missing, 3.0f);  // o aviso vem antes da lista
+    } else if (total > 0) {
+        const bool effect = !ch.effects.empty();
+        const juce::String name = effect ? effectTitle(ch.effects.front()) : ch.plugins.front();
+        const juce::String more = total > 1 ? " +" + juce::String(total - 1) : juce::String{};
+        // o nome corta para "+N" caber sempre
+        drawEffectSlot(g, slot, juce::String{}, true);
+        auto text = slot.reduced(3.0f, 0.0f);
+        if (more.isNotEmpty()) {
+            drawText(g, more.trim(), text.removeFromRight(14.0f), fonts::text(10.0f, 600), token("texto-apoio"),
+                     juce::Justification::centredRight);
+        }
+        drawText(g, name, text, fonts::text(10.0f, 600),
+                 token(effect && !ch.effects.front().enabled ? "texto-desabilitado" : "texto"),
+                 juce::Justification::centredLeft);
+    } else if (ch.group) {
         drawText(g, juce::String(ch.childCount) + (ch.childCount == 1 ? " faixa" : " faixas"), slot.reduced(2.0f, 0.0f),
                  fonts::text(10.0f, 500), token("texto-apoio"), juce::Justification::centredLeft);
-    } else if (!ch.plugins.empty()) {
-        drawSlot(g, slot, ch.plugins.front(), 5.0f);
     } else {
         g.setColour(token("superficie"));
         g.fillRoundedRectangle(slot, 2.0f);
-        drawText(g, "+", slot, fonts::text(14.0f, 500), token("texto-desabilitado"), juce::Justification::centred);
     }
+    if (!ch.effects.empty()) {
+        hits_.push_back({slot, MixAct::effectList, ch.id});
+    }
+    drawEffectSlot(g, add, "+", true);
+    hits_.push_back({add, MixAct::effectAdd, ch.id});
     const juce::Rectangle<float> knob{ix, iy + 58.0f, 30.0f, 30.0f};
     drawPanKnob(g, knob, ch.pan, ch.muted ? token("faixa-muda") : ch.tint.fio);
     hits_.push_back({knob, MixAct::pan, ch.id, ch.pan});

@@ -1,7 +1,13 @@
 #include "engine/EngineContext.h"
 
 #include "engine/BandEqPlugin.h"
+#include "engine/CabinetPlugin.h"
+#include "engine/NamAmpPlugin.h"
+#include "engine/DawCompressorPlugin.h"
+#include "engine/DawDelayPlugin.h"
 #include "engine/DawReverbPlugin.h"
+#include "engine/DrivePlugin.h"
+#include "engine/GatePlugin.h"
 #include "engine/PluginWindow.h"
 #include "engine/TracktionMonitor.h"
 
@@ -54,6 +60,12 @@ EngineContext::EngineContext()
     registerMonitorType(engine_.getPluginManager());
     registerBandEqTypes(engine_.getPluginManager());
     engine_.getPluginManager().createBuiltInType<DawReverbPlugin>();
+    engine_.getPluginManager().createBuiltInType<DawCompressorPlugin>();
+    engine_.getPluginManager().createBuiltInType<DawDelayPlugin>();
+    engine_.getPluginManager().createBuiltInType<CabinetPlugin>();
+    engine_.getPluginManager().createBuiltInType<DrivePlugin>();
+    engine_.getPluginManager().createBuiltInType<NamAmpPlugin>();
+    engine_.getPluginManager().createBuiltInType<GatePlugin>();
 }
 
 EngineContext::~EngineContext()

@@ -33,7 +33,18 @@ add_library(daw_core INTERFACE)
 target_include_directories(daw_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(daw_core INTERFACE cxx_std_20)
 
+# NeuralAmpModelerCore (MIT) e o Eigen dele (MPL2). Biblioteca de objetos e ligada direto nos executáveis:
+# as arquiteturas se registram em objetos estáticos, que uma biblioteca estática descartaria.
+set(NAM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/NeuralAmpModelerCore)
+file(GLOB NAM_SOURCES CONFIGURE_DEPENDS ${NAM_DIR}/NAM/*.cpp ${NAM_DIR}/NAM/*/*.cpp ${NAM_DIR}/NAM/*/*/*.cpp)
+add_library(nam_core OBJECT ${NAM_SOURCES})
+target_include_directories(nam_core SYSTEM PUBLIC
+    ${NAM_DIR} ${NAM_DIR}/NAM ${NAM_DIR}/Dependencies/eigen ${NAM_DIR}/Dependencies/nlohmann)
+target_compile_definitions(nam_core PUBLIC NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST EIGEN_MPL2_ONLY NOMINMAX)
+
 add_library(daw_engine STATIC
+    engine/AmpModel.cpp
+    engine/NamAmpPlugin.cpp
     engine/Backend.cpp
     engine/EngineContext.cpp
     engine/EventLoop.cpp
@@ -48,6 +59,8 @@ add_library(daw_engine STATIC
     engine/TracktionClipboard.cpp
     engine/TracktionClips.cpp
     engine/BandEqPlugin.cpp
+    engine/CabinetPlugin.cpp
+    engine/DrivePlugin.cpp
     engine/TracktionDevices.cpp
     engine/TracktionEffects.cpp
     engine/TracktionExporter.cpp
@@ -68,7 +81,11 @@ add_library(daw_engine STATIC
     engine/TracktionTransport.cpp
     engine/Takes.cpp
     engine/TracktionTakes.cpp)
-target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine)
+target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine nam_core)
+
+# Teste do modelo .nam, sem dispositivo de áudio: daw_amp_test <pasta example_models do NAM>
+add_executable(daw_amp_test tests/nam/amp_model_test.cpp engine/AmpModel.cpp)
+target_link_libraries(daw_amp_test PRIVATE daw_core nam_core)
 
 add_executable(daw_console
     app/main.cpp
@@ -96,7 +113,7 @@ add_executable(daw_console
     app/commands/takes.cpp
     app/commands/tracks.cpp
     app/commands/transport.cpp)
-target_link_libraries(daw_console PRIVATE daw_engine)
+target_link_libraries(daw_console PRIVATE daw_engine nam_core)
 
 # Interface gráfica PlayRec DAW (ui/): camada de apresentação, só usa core/ e o Backend.
 juce_add_gui_app(PlayRecDAW
@@ -119,8 +136,18 @@ target_sources(PlayRecDAW PRIVATE
     ui/app/MainWindow.cpp
     ui/app/PlayRecApplication.cpp
     ui/app/Snapshot.cpp
+    ui/chain/AddMenu.cpp
+    ui/chain/ChainOrder.cpp
+    ui/chain/ChainView.cpp
+    ui/fx/FxEq.cpp
+    ui/fx/FxGlue.cpp
+    ui/fx/amp/AmpWindow.cpp
+    ui/fx/FxGraphs.cpp
+    ui/fx/FxKnob.cpp
+    ui/fx/FxView.cpp
     ui/dialogs/Dialogs.cpp
     ui/mixer/BottomPanel.cpp
+    ui/mixer/EffectsPopup.cpp
     ui/mixer/MixerMaster.cpp
     ui/mixer/MixerPaint.cpp
     ui/mixer/MixerRows.cpp
@@ -157,6 +184,6 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/Segment.cpp
     ui/widgets/Text.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(PlayRecDAW PRIVATE daw_engine PlayRecDAWAssets juce::juce_gui_basics)
+target_link_libraries(PlayRecDAW PRIVATE daw_engine nam_core PlayRecDAWAssets juce::juce_gui_basics)
 set_target_properties(PlayRecDAW PROPERTIES OUTPUT_NAME "PlayRecDAW")
 target_compile_options(PlayRecDAW PRIVATE "/utf-8")

@@ -1,5 +1,7 @@
 #include "ui/mixer/MixerPaint.h"
 
+#include "ui/fx/FxModel.h"
+
 #include "core/GainDb.h"
 #include "core/Pan.h"
 #include "engine/Backend.h"
@@ -187,6 +189,44 @@ void drawSlot(juce::Graphics& g, juce::Rectangle<float> area, const juce::String
              ink, juce::Justification::centredLeft);
 }
 
+juce::String effectTitle(const EffectInfo& effect)
+{
+    const auto* spec = fx::specOf(effect.kind);
+    return juce::String::fromUTF8(spec != nullptr ? spec->title : effect.name.c_str());
+}
+
+void drawEffectSlot(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, bool on)
+{
+    g.setColour(token("controle"));
+    g.fillRoundedRectangle(area, 2.0f);
+    drawText(g, label, area.reduced(4.0f, 0.0f), fonts::text(11.0f, 600), token(on ? "texto" : "texto-desabilitado"),
+             juce::Justification::centred);
+}
+
+void drawEffectChip(juce::Graphics& g, juce::Point<float> at, const juce::String& name)
+{
+    const auto font = fonts::text(11.0f, 700);
+    const juce::Rectangle<float> chip{at.x - 14.0f, at.y - 15.0f, font.getStringWidthFloat(name) + 38.0f, 30.0f};
+    g.setColour(token("controle-ativo"));
+    g.fillRoundedRectangle(chip, 2.0f);
+    g.setColour(token("texto"));
+    g.drawRoundedRectangle(chip.reduced(1.0f), 2.0f, 2.0f);
+    for (int column = 0; column < 2; ++column) {
+        for (int line = -1; line <= 1; ++line) {
+            g.fillEllipse(chip.getX() + 10.0f + static_cast<float>(column) * 4.0f,
+                          at.y + static_cast<float>(line) * 4.0f - 1.0f, 2.0f, 2.0f);
+        }
+    }
+    drawText(g, name, chip.withTrimmedLeft(26.0f), font, token("texto"), juce::Justification::centredLeft);
+}
+
+void MixerSurface::paintEffectDrag(juce::Graphics& g)
+{
+    if (dragging_ && dragMoved_ && drag_.act == MixAct::effect) {
+        drawEffectChip(g, pointer_, dragName_);
+    }
+}
+
 void drawKeyButton(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label, const char* fill,
                    bool pressed, const char* ink)
 {
@@ -268,7 +308,24 @@ void MixerSurface::mouseDown(const juce::MouseEvent& e)
         }
         return;
     }
-    if (hit.act == MixAct::fader || hit.act == MixAct::pan) {
+    if (hit.act == MixAct::effectAdd || hit.act == MixAct::effectList) {
+        const auto& handler = hit.act == MixAct::effectAdd ? onAddEffect : onShowEffects;
+        if (handler) {
+            handler(hit.row, *this, hit.area.getSmallestIntegerContainer());
+        }
+        return;
+    }
+    if (hit.act == MixAct::effect) {
+        const auto effects = backend_.effects().list(hit.row);
+        if (effects.ok()) {
+            for (const auto& info : effects.value()) {
+                if (info.id == hit.effect) {
+                    dragName_ = effectTitle(info);
+                }
+            }
+        }
+    }
+    if (hit.act == MixAct::fader || hit.act == MixAct::pan || hit.act == MixAct::effect) {
         dragging_ = true;
         dragMoved_ = false;
         drag_ = hit;
@@ -290,6 +347,10 @@ void MixerSurface::mouseDrag(const juce::MouseEvent& e)
             dragMoved_ = true;
             changed();
         }
+    } else if (drag_.act == MixAct::effect) {
+        dragMoved_ = dragMoved_ || e.getDistanceFromDragStart() > 4;
+        pointer_ = e.position;
+        repaint();
     } else if (drag_.act == MixAct::pan) {
         const double pan = std::clamp(drag_.value + (static_cast<double>(dragStartY_) - e.position.y) / 100.0, -1.0, 1.0);
         if (setPan(drag_, pan, dragMoved_)) {
@@ -299,9 +360,35 @@ void MixerSurface::mouseDrag(const juce::MouseEvent& e)
     }
 }
 
-void MixerSurface::mouseUp(const juce::MouseEvent&)
+void MixerSurface::mouseUp(const juce::MouseEvent& e)
 {
+    const bool effect = dragging_ && drag_.act == MixAct::effect;
     dragging_ = false;
+    if (!effect) {
+        return;
+    }
+    repaint();
+    if (!dragMoved_) {
+        if (onOpenEffect) {
+            onOpenEffect(drag_.effect);
+        }
+        return;
+    }
+    // destino: a linha de efeito do mesmo canal mais perto do mouse; fora do canal, nada muda
+    if (e.position.x < drag_.area.getX() || e.position.x > drag_.area.getRight()) {
+        return;
+    }
+    const MixHit* target = nullptr;
+    for (const auto& hit : hits_) {
+        if (hit.act == MixAct::effect && hit.row == drag_.row &&
+            (target == nullptr || std::abs(e.position.y - hit.area.getCentreY()) < std::abs(e.position.y - target->area.getCentreY()))) {
+            target = &hit;
+        }
+    }
+    if (target != nullptr && target->effect != drag_.effect) {
+        report(backend_.effects().move(drag_.effect, static_cast<int>(target->value)));
+        changed();
+    }
 }
 
 void MixerSurface::mouseDoubleClick(const juce::MouseEvent& e)
