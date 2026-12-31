@@ -17,6 +17,7 @@ protected:
     void onClick(const MixHit& hit) override;
     bool setGain(const MixHit& hit, double db, bool continuing) override;
     bool setPan(const MixHit& hit, double pan, bool continuing) override;
+    double defaultGainDb() const override { return kDefaultMasterDb; }
 
 private:
     void paintTall(juce::Graphics& g);  // tela cheia (mockup Canais), em MixerTela.cpp

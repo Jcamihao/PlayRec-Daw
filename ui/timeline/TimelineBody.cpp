@@ -1365,6 +1365,10 @@ void TimelineBody::mouseDrag(const juce::MouseEvent& e)
     if (!dragging_) {
         return;
     }
+    // O tremido do clique (e do duplo clique) não muda fader, dB nem pan.
+    if (!dragMoved_ && (dragAct_ == Act::fader || dragAct_ == Act::gain || dragAct_ == Act::pan) && e.getDistanceFromDragStart() < 3) {
+        return;
+    }
     if (dragAct_ == Act::fader) {
         const auto* row = rowOf(dragRow_);
         if (row == nullptr) {
@@ -1473,6 +1477,10 @@ void TimelineBody::mouseDoubleClick(const juce::MouseEvent& e)
         view_.removeSelectedAutoPoint();
     } else if (hit->act == Act::name) {
         view_.beginRename(hit->row);
+    } else if (hit->act == Act::fader || hit->act == Act::gain) {
+        view_.setGain(hit->row, 0.0, false);
+    } else if (hit->act == Act::pan) {
+        view_.setPan(hit->row, 0.0, false);
     } else if (hit->act == Act::peak) {
         view_.resetAllPeaks();
     }

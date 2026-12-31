@@ -956,7 +956,7 @@ void TimelineView::mouseDrag(const juce::MouseEvent& e)
 {
     if (ovDrag_ != OvDrag::none) {
         dragOverview(e.position.x);
-    } else if (masterDrag_ && masterOk_) {
+    } else if (masterDrag_ && masterOk_ && (masterCont_ || e.getDistanceFromDragStart() >= 3)) {
         // arrastar para cima aumenta: 0,2 dB por px
         const double db = std::clamp(masterStartDb_ + static_cast<double>(masterStartY_ - e.position.y) * 0.2, -100.0, 6.0);
         if (const auto gain = GainDb::from(db); gain && backend_.mixer().setMasterGain(*gain, masterCont_).ok()) {
@@ -971,6 +971,17 @@ void TimelineView::mouseUp(const juce::MouseEvent&)
     ovDrag_ = OvDrag::none;
     masterDrag_ = false;
     masterCont_ = false;
+}
+
+// Duplo clique na caixa de dB do master volta ao volume de projeto novo.
+void TimelineView::mouseDoubleClick(const juce::MouseEvent& e)
+{
+    if (masterOk_ && masterVol_.contains(e.position)) {
+        if (const auto gain = GainDb::from(kDefaultMasterDb)) {
+            report(backend_.mixer().setMasterGain(*gain));
+        }
+        refresh();
+    }
 }
 
 void TimelineView::beginOverview(float x)

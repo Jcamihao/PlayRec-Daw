@@ -1,5 +1,11 @@
 # Handoff
 
+## Duplo clique volta ao padrão (2026-12-31)
+
+- Novo: faders do mixer (canais e grupos 0 dB, master -3 dB), pan do mixer (C), fader, caixa de dB e pan do cabeçalho de faixa (0 dB, C), caixa de dB do master na timeline (-3 dB). Um passo de desfazer; arrastos agora só começam depois de 3 px, para o tremido do clique não mudar o valor.
+- Já existia: botões giratórios de efeitos, Drum rack, Sampler e Amp (`FxKnob`), pontos e bandas de EQ (ganho 0 dB) e largura da peça. No número do botão o clique continua abrindo a digitação.
+- A Session não tem fader nem pan próprios (usa o mixer de baixo). NÃO verificado com mouse.
+
 ## Onda real e travamento com áudio longo (2026-12-31)
 
 - Causa: a onda na timeline era desenhada por fórmula (`waveShape`), com cerca de 140 mil pontos num arquivo de 85 minutos, redesenhada inteira a cada repintura.

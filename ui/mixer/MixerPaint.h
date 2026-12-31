@@ -94,6 +94,7 @@ protected:
     virtual void onClick(const MixHit& hit) = 0;
     virtual bool setGain(const MixHit& hit, double db, bool continuing) = 0;
     virtual bool setPan(const MixHit& hit, double pan, bool continuing) = 0;
+    virtual double defaultGainDb() const { return 0.0; }  // para onde o duplo clique volta
     void resetPeaks(std::optional<Id> row);  // nullopt = todos (duplo clique)
     void report(const daw::Status& status);
     void changed();

@@ -405,7 +405,8 @@ void MixerSurface::mouseDown(const juce::MouseEvent& e)
 
 void MixerSurface::mouseDrag(const juce::MouseEvent& e)
 {
-    if (!dragging_) {
+    // O tremido do clique (e do duplo clique) não muda fader nem pan.
+    if (!dragging_ || (!dragMoved_ && e.getDistanceFromDragStart() < 3)) {
         return;
     }
     if (drag_.act == MixAct::fader || drag_.act == MixAct::rulerFader) {
@@ -462,10 +463,20 @@ void MixerSurface::mouseUp(const juce::MouseEvent& e)
 void MixerSurface::mouseDoubleClick(const juce::MouseEvent& e)
 {
     const MixHit* found = hitAt(e.position);
-    if (found != nullptr && found->act == MixAct::peak) {
-        resetPeaks(std::nullopt);
-        changed();
+    if (found == nullptr) {
+        return;
     }
+    const MixHit hit = *found;
+    if (hit.act == MixAct::peak) {
+        resetPeaks(std::nullopt);
+    } else if (hit.act == MixAct::fader || hit.act == MixAct::rulerFader) {
+        setGain(hit, defaultGainDb(), false);
+    } else if (hit.act == MixAct::pan) {
+        setPan(hit, 0.0, false);
+    } else {
+        return;
+    }
+    changed();
 }
 
 void MixerSurface::resetPeaks(std::optional<Id> row)
