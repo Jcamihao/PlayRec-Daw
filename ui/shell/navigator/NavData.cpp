@@ -480,12 +480,24 @@ std::vector<Row> Data::projectRows() const
     juce::Array<juce::File> folders{documents()};
     if (backend_ != nullptr && !backend_->project().isUntitled()) {
         if (const auto path = backend_->project().path(); path.ok()) {
-            folders.addIfNotAlreadyThere(fromPath(path.value()).getParentDirectory());
+            const auto file = fromPath(path.value());
+            auto folder = file.getParentDirectory();
+            if (folder.getFileName().equalsIgnoreCase(file.getFileNameWithoutExtension())) {
+                folder = folder.getParentDirectory();  // <Nome>/<Nome>.prc: os irmãos ficam um nível acima
+            }
+            folders.addIfNotAlreadyThere(folder);
         }
     }
     juce::Array<juce::File> files;
     for (const auto& folder : folders) {
-        files.addArray(folder.findChildFiles(juce::File::findFiles, false, "*.prc;*.tracktionedit"));
+        // A própria pasta e um nível abaixo, onde cada projeto tem a sua.
+        auto places = folder.findChildFiles(juce::File::findDirectories, false);
+        places.insert(0, folder);
+        for (const auto& place : places) {
+            for (const auto& file : place.findChildFiles(juce::File::findFiles, false, "*.prc;*.tracktionedit")) {
+                files.addIfNotAlreadyThere(file);
+            }
+        }
     }
     std::sort(files.begin(), files.end(), [](const juce::File& a, const juce::File& b) {
         return a.getLastModificationTime() > b.getLastModificationTime();

@@ -67,7 +67,8 @@ void UnsavedDialog::resized()
 
 // ---------- Exportando WAV ----------
 
-ExportDialog::ExportDialog(const juce::String& fileName) : fileName_(fileName), cancel_("Cancelar")
+ExportDialog::ExportDialog(const juce::String& fileName, const juce::String& title)
+    : fileName_(fileName), title_(title), cancel_("Cancelar")
 {
     cancel_.setTextPx(13.0f);
     cancel_.setPadding(16);
@@ -82,7 +83,7 @@ void ExportDialog::paint(juce::Graphics& g)
     paintPanel(g, *this);
     g.setColour(token("texto"));
     g.setFont(fonts::title(20.0f));
-    g.drawText("Exportando WAV", juce::Rectangle<float>{24.0f, 24.0f, 412.0f, 26.0f}, juce::Justification::centredLeft, false);
+    g.drawText(title_, juce::Rectangle<float>{24.0f, 24.0f, 412.0f, 26.0f}, juce::Justification::centredLeft, false);
     g.setColour(token("campo"));
     g.fillRoundedRectangle(juce::Rectangle<float>{24.0f, 66.0f, 412.0f, 8.0f}, 2.0f);
     g.setColour(token("texto-apoio"));

@@ -39,6 +39,7 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
             return {{"Novo projeto", "Ctrl+N", [this] { requestNew(); }},
                     {"Abrir projeto", "Ctrl+O", [this] { requestOpen(); }},
                     {"Salvar", "Ctrl+S", when(open, [this] { saveProject(); })},
+                    {"Salvar como", "Ctrl+Shift+S", when(open, [this] { saveProject({}, true); })},
                     {"Exportar WAV", {}, when(open, act(TransportBar::Action::exportWav)), false, true}};
         case 1:
             return {{"Desfazer", "Ctrl+Z", when(view_.canUndo, act(TransportBar::Action::undo))},

@@ -117,7 +117,8 @@ private:
     void requestOpen();
     void chooseOpenPath();
     // Sem título abre "salvar como" (assíncrono); "then" só roda se gravou.
-    void saveProject(std::function<void()> then = {});
+    void saveProject(std::function<void()> then = {}, bool saveAs = false);
+    void startSave(const juce::File& path, bool overwrite, std::function<void()> then);
     void runIfSaved(std::function<void()> action);
     void showUnsaved(std::function<void()> action);
     void chooseExportPath();

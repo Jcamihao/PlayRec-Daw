@@ -91,6 +91,7 @@ const std::vector<Section>& sections()
             {{"Ctrl", "N"}, "Novo projeto", ""},
             {{"Ctrl", "O"}, "Abre projeto", ""},
             {{"Ctrl", "S"}, "Salva", ""},
+            {{"Ctrl", "Shift", "S"}, "Salva como", "Copia o projeto inteiro para outra pasta."},
         }, {}, {}},
         {"Zoom e rolagem", Kind::keys, {
             {{"Ctrl", "="}, "Aproxima", "Em volta da marca, se ela estiver à vista. Senão, do meio da tela."},

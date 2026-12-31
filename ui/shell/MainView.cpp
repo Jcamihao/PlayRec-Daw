@@ -56,6 +56,12 @@ constexpr int kPaintBeforeExportMs = 100;
 const juce::String kNoInputText{juce::String::fromUTF8("Sem entrada de áudio. Conecte a interface ou escolha outra entrada.")};
 const juce::String kErrorPreview{juce::String::fromUTF8("Não deu para importar guitarra_take3.wav. O arquivo está corrompido.")};
 
+juce::File toFile(const std::filesystem::path& path)
+{
+    const auto utf8 = path.u8string();
+    return juce::File{juce::String::fromUTF8(reinterpret_cast<const char*>(utf8.data()), static_cast<int>(utf8.size()))};
+}
+
 std::filesystem::path toPath(const juce::File& file)
 {
     const auto utf8 = file.getFullPathName().toStdString();
@@ -793,7 +799,7 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         case 'B': setNavigatorOpen(!navigatorOpen()); return true;
         case 'F': setNavigatorOpen(true); navigator_.focusSearch(); return true;
         case 'O': requestOpen(); return true;
-        case 'S': saveProject(); return true;
+        case 'S': saveProject({}, modifiers.isShiftDown()); return true;
         case 'Z':
             if (modifiers.isShiftDown() ? view_.canRedo : view_.canUndo) {
                 handleAction(modifiers.isShiftDown() ? TransportBar::Action::redo : TransportBar::Action::undo);
@@ -994,32 +1000,66 @@ void MainView::openProjectFile(const juce::File& file)
     refresh();
 }
 
-void MainView::saveProject(std::function<void()> then)
+void MainView::saveProject(std::function<void()> then, bool saveAs)
 {
     if (!view_.projectOpen) {
         return;
     }
-    const auto finish = [this, then](const daw::Status& status) {
-        reportStatus(status);
-        refresh();
-        if (status.ok() && then) {
-            then();
-        }
-    };
-    if (!backend_.project().isUntitled()) {
-        finish(backend_.project().save());
+    const bool untitled = backend_.project().isUntitled();
+    if (!untitled && !saveAs) {
+        startSave({}, false, std::move(then));
         return;
     }
-    const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
-    chooser_ = std::make_unique<juce::FileChooser>("Salvar projeto", documents, "*.prc", true);
-    chooser_->launchAsync(kSaveFlags, [this, finish](const juce::FileChooser& chosen) {
+    // Documentos/PlayRec é onde o navegador procura projetos; num projeto já salvo, ao lado da pasta dele.
+    auto start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("PlayRec");
+    start.createDirectory();
+    if (const auto path = backend_.project().path(); !untitled && path.ok()) {
+        const auto file = toFile(path.value());
+        start = file.getParentDirectory();
+        if (start.getFileName().equalsIgnoreCase(file.getFileNameWithoutExtension())) {
+            start = start.getParentDirectory();
+        }
+    }
+    chooser_ = std::make_unique<juce::FileChooser>(saveAs ? "Salvar como" : "Salvar projeto", start, "*.prc", true);
+    chooser_->launchAsync(kSaveFlags, [this, then](const juce::FileChooser& chosen) {
         const auto picked = chosen.getResult();
         if (picked == juce::File{}) {
             return;
         }
         const auto file = picked.hasFileExtension(".prc") ? picked : picked.withFileExtension(".prc");
         // O diálogo do Windows só confirmou a substituição do nome digitado, não do nome com extensão.
-        finish(backend_.project().saveAs(toPath(file), file == picked));
+        startSave(file, file == picked, then);
+    });
+}
+
+// path vazio: salvar no arquivo atual. A cópia dos arquivos trava a tela: o aviso é desenhado antes.
+void MainView::startSave(const juce::File& path, bool overwrite, std::function<void()> then)
+{
+    showModal(std::make_unique<ExportDialog>(juce::String::fromUTF8("Copiando os arquivos para a pasta do projeto"),
+                                             "Salvando o projeto"));
+    juce::Timer::callAfterDelay(kPaintBeforeExportMs, [safe = juce::Component::SafePointer<MainView>{this}, path,
+                                                       overwrite, then] {
+        if (safe == nullptr) {
+            return;
+        }
+        juce::MouseCursor::showWaitCursor();
+        auto& project = safe->backend_.project();
+        const auto status = path == juce::File{} ? project.save() : project.saveAs(toPath(path), overwrite);
+        const auto missing = project.takeSaveWarnings();
+        juce::MouseCursor::hideWaitCursor();
+        safe->closeModal();
+        safe->reportStatus(status);
+        safe->refresh();
+        if (!missing.empty()) {
+            // Fica na tela: quem ia fechar ou trocar de projeto repete o comando depois de ler.
+            std::string text = "projeto salvo, mas ficaram fora da pasta: ";
+            for (std::size_t i = 0; i < missing.size(); ++i) {
+                text += (i == 0 ? "" : "; ") + missing[i];
+            }
+            safe->reportStatus(daw::Status{daw::Error{text}});
+        } else if (status.ok() && then) {
+            then();
+        }
     });
 }
 
@@ -1066,9 +1106,22 @@ void MainView::chooseExportPath()
     if (!view_.projectOpen) {
         return;
     }
-    chooser_ = std::make_unique<juce::FileChooser>("Exportar WAV", juce::File{}, "*.wav", true);
-    chooser_->launchAsync(kSaveFlags, [this](const juce::FileChooser& chosen) {
+    // Destino padrão: a pasta Exportações do projeto (sai de novo se nada for exportado nela).
+    juce::File start, created;
+    if (const auto folder = backend_.project().exportFolder(); folder.ok()) {
+        const auto exports = toFile(folder.value());
+        if (!exports.isDirectory() && exports.createDirectory().wasOk()) {
+            created = exports;
+        }
+        start = exports.getChildFile(view_.projectName + ".wav");
+    }
+    chooser_ = std::make_unique<juce::FileChooser>("Exportar WAV", start, "*.wav", true);
+    chooser_->launchAsync(kSaveFlags, [this, created](const juce::FileChooser& chosen) {
         auto file = chosen.getResult();
+        if (created != juce::File{} && !file.isAChildOf(created)
+            && created.getNumberOfChildFiles(juce::File::findFilesAndDirectories) == 0) {
+            created.deleteFile();  // criada há pouco e vazia
+        }
         if (file == juce::File{}) {
             return;
         }
