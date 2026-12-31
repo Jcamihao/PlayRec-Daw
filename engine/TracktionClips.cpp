@@ -142,7 +142,8 @@ Result<Id> TracktionClips::addMidi(Id trackId, Beats at, Beats length)
             return Error{"o clipe passa do limite do projeto (48 h)"};
         }
         context_.beginChange(edit);
-        const auto clip = track.value()->insertMIDIClip({start, end}, nullptr);
+        // o clipe nasce com o nome da faixa (o padrão do motor é em inglês)
+        const auto clip = track.value()->insertMIDIClip(track.value()->getName(), {start, end}, nullptr);
         return idOf(clip.get(), "não foi possível criar o clipe");
     });
 }

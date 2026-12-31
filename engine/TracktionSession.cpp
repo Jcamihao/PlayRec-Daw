@@ -155,6 +155,9 @@ Result<Id> TracktionSession::addMidiClip(Id trackId, int scene, Beats length)
         }
         context_.beginChange(edit);
         const auto clip = tracktion::insertMIDIClip(*slot.value(), {tracktion::TimePosition{}, end});
+        if (auto* track = clip != nullptr ? clip->getTrack() : nullptr) {
+            clip->setName(track->getName());  // o padrão do motor é em inglês
+        }
         return idOf(clip.get(), "não foi possível criar o clipe");
     });
 }
