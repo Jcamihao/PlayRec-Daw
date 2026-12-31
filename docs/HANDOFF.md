@@ -5,6 +5,8 @@
 - Causa: a aba Plugins listava só `effects().list()`, que filtrava os efeitos nativos; o VST de efeito carregava e ficava invisível, e nada abria a janela.
 - Feito: `EffectKind::vst` (só na lista, no mover, ligar/desligar e remover; `fx add` recusa); peça própria na cadeia (ligar, "Abrir janela", "Remover", duplo clique, arrasto para reordenar); aparece nos espaços de efeito do mixer (antes vinha da lista de plugins, que saiu do mixer e do rodapé para não contar em dobro). Inserir um VST (arrasto, duplo clique, menu de instrumento) abre a janela dele. Instrumento solto em faixa de áudio mostra o aviso que já existia para o menu.
 - Os mockups não têm peça VST na cadeia: o desenho dela segue a peça comum.
+- Verificado no console sem áudio (Surge XT Effects, TONEX e Surge XT da lista já conhecida, sem scan): carregam sem travar, aparecem em `fx ls` na ordem da cadeia, reordenam, desligam, removem com undo e voltam ao reabrir. Não verificado: peça e janelas na tela, arrasto com o mouse.
+- Build do app de 2026-12-31 gerado com tudo acima (`7ed6a14`).
 
 ## Duplo clique volta ao padrão (2026-12-31)
 
