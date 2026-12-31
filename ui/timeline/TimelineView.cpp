@@ -1610,10 +1610,13 @@ void TimelineView::showOverlay(std::unique_ptr<juce::Component> component, juce:
 {
     overlays_.push_back(std::move(component));
     auto& added = *overlays_.back();
-    // nunca sai da tela (janelas pequenas, linhas do fim)
-    added.setTopLeftPosition(juce::jlimit(0, std::max(0, getWidth() - added.getWidth()), at.x),
-                             juce::jlimit(0, std::max(0, getHeight() - added.getHeight()), at.y));
-    addAndMakeVisible(added);
+    // nunca sai da tela (janelas pequenas, linhas do fim); mais alto que a timeline (menu da faixa em 1024x600),
+    // passa para a janela inteira em vez de sair cortado
+    juce::Component* host = added.getHeight() > getHeight() ? getTopLevelComponent() : this;
+    const auto spot = host->getLocalPoint(this, at);
+    added.setTopLeftPosition(juce::jlimit(0, std::max(0, host->getWidth() - added.getWidth()), spot.x),
+                             juce::jlimit(0, std::max(0, host->getHeight() - added.getHeight()), spot.y));
+    host->addAndMakeVisible(added);
     added.toFront(false);
 }
 
