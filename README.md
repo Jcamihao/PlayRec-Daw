@@ -15,6 +15,7 @@ DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `Pla
 git clone https://github.com/<dono>/daw.git
 cd daw
 git submodule update --init
+git submodule update --init --recursive third_party/NeuralAmpModelerCore
 cmake -B build
 cmake --build build --config Release
 ```
@@ -28,6 +29,11 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | Novo, abrir, salvar |
 | `Ctrl+Z` / `Ctrl+Y` (ou `Ctrl+Shift+Z`) | Desfazer, refazer |
 | `Ctrl+B` | Recolhe ou abre o navegador |
+| `Ctrl+F` | Abre o navegador e põe o cursor na busca |
+| `Ctrl+A` | Seleciona tudo |
+| `Ctrl+D` | Duplica o clipe ou a faixa escolhida |
+| `F2` | Renomeia |
+| `Home` | Volta ao início |
 | `Ctrl+T` | Cria faixa de áudio vazia |
 | `Ctrl+Shift+T` | Cria faixa MIDI vazia |
 | Espaço | Tocar ou parar |
@@ -224,6 +230,14 @@ Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor),
 
 Na interface gráfica, a aba **Plugins** do painel de baixo mostra a cadeia da faixa selecionada. Hoje o **Compressor**, o **EQ 3** e o **EQ 5** têm peça e janela próprias (botão de janela ou duplo clique no cabeçalho); os demais efeitos aparecem como uma peça estreita com o nome. Arraste o botão giratório (Shift = fino), duplo clique volta ao padrão, clique no número para digitar (vírgula decimal). Cada gesto é um passo de desfazer.
 
+## Amp, instrumentos e timbres
+
+- **Amp NAM** (`fx add <faixa> amp`, `fx ir <id> modelo.nam`): carrega modelos `.nam`; a biblioteca da tela é `Documentos/PlayRec DAW/Modelos` (subpasta vira grupo). Sem modelo o som passa limpo. **Gate** é um efeito separado (`fx add <faixa> gate`).
+- **Instrumentos** (faixa MIDI): Drum rack, Sampler SFZ ou VST3, pelo menu da faixa, pela peça na aba Plugins ou pela categoria Instrumentos do navegador. Console: `inst escolher <faixa> drum|sfz|nenhum|vst [identificador]`, `inst atual`, `inst pad`, `inst sfz`, `inst set`.
+- **Timbres**: a cadeia inteira da faixa (instrumento, efeitos, ordem, ajustes e caminhos de arquivo) salva com nome em `Documentos/PlayRec DAW/Timbres` (`DAW_TIMBRES_DIR` troca a pasta). Na tela: categoria Timbres do navegador, menu "Timbre" da faixa e arrasto para a faixa. Console: `timbre ls|show|preview|apply|save|update|revert|detach|rename|fav|rm`.
+
+Antes de distribuir o app, incluir as licenças MIT (NeuralAmpModelerCore, nlohmann/json) e MPL2 (Eigen).
+
 ## Takes e comp
 
 - Toda gravação na timeline vira um take, nomeado "take N" (N cresce por faixa e nunca é reutilizado).
@@ -266,7 +280,7 @@ Um binário com ASIO só pode ser distribuído nos termos da GPLv3 (ou do acordo
 
 Build: o target `PlayRecDAW` sai em `build\Release\PlayRecDAW.exe` (ou `build\PlayRecDAW_artefacts\Release\`, conforme o gerador).
 
-Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta>` grava PNGs de cada tema em 1920x1080 e 1280x720 e dos diálogos, e sai com código 0.
+Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta> --sem-audio` grava os PNGs de todas as cenas (temas, tamanhos, diálogos e telas) e sai com código 0. `--sem-audio` (ou `DAW_NO_AUDIO=1`, que também vale no `daw_console`) não abre nenhum dispositivo. `DAW_SNAPSHOT_SOMENTE=<prefixo>` roda só parte das cenas (algumas dependem do estado deixado pelas anteriores) e `DAW_SNAPSHOT_NAM=<modelo.nam>` gera as cenas do amp com modelo.
 
 Temas: espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `espaco`.
 

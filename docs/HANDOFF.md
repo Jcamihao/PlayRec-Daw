@@ -1,5 +1,54 @@
 # Handoff
 
+## Integração das telas: feat/telas-completas (2026-12-30, noite)
+
+**Este bloco vale sobre os blocos "Branch atual", "Branch de trabalho" e "Ponto de retomada" mais abaixo.**
+
+### Branch de trabalho
+
+- Atual: `feat/telas-completas` (tipo feat, base `develop` em 90fdaf9, worktree `/home/caminhao/coding/myDAW-final`), enviada ao remoto. **Sem merge em `develop`**: falta o teste do dono.
+- Reúne, com `merge --no-ff` e nesta ordem: `feat/amp-nam`, `feat/instrumento-carga`, `feat/timbres` e `feat/telas-timeline`. `feat/telas-efeitos` já estava dentro delas.
+
+### Como compilar e testar
+
+- Clone Windows: `C:\Users\johnm\dev\myDAW-final`. Script: `C:\Users\johnm\dev\daw-test\build-final.bat` (ASIO ligado). `third_party` JUCE e Tracktion copiados de `myDAW-d2`; NeuralAmpModelerCore por `git submodule update --init --recursive`.
+- Exe: `C:\Users\johnm\dev\myDAW-final\build\PlayRecDAW_artefacts\Release\PlayRecDAW.exe`; console: `build\Release\daw_console.exe`.
+- Testes puros: cada `tests/*.cpp` com `g++ -std=c++20 -Wall -Wextra -Werror -pthread -I.` mais os `.cpp` sem JUCE dos headers incluídos (`chain_order_test` precisa de `ui/chain/ChainOrder.cpp`).
+- Console (Python do Windows, com `DAW_NO_AUDIO=1` e `DAW_TIMBRES_DIR` próprio): `C:\Users\johnm\dev\daw-test\final\console.bat`. `teste_edicao.py` roda do WSL, com `WSLENV=DAW_NO_AUDIO`.
+- Snapshot: `daw-test\final\snap.bat` (347 PNGs em `daw-test\final\snap`).
+
+### Verificado
+
+- Build limpo em clone novo: EXIT=0. Depois das correções, build incremental: EXIT=0.
+- 29 testes C++: 0 falhas. `daw_amp_test`: ok.
+- Console sem dispositivo: `teste_midi`, `teste_stems`, `teste_instrumento`, `teste_timbres` (com caso novo de Gate e Drum rack), `fx_redo_test` e os testes de stems: ok.
+- `teste_edicao.py`: com a pausa padrão (0,3 s) falhou uma vez em "undo do join" (limite já conhecido, ver "Atalhos e área de transferência"); duas execuções com `--pausa 1`: 0 falhas.
+- Snapshot: 347 imagens, conferidas por amostra, inclusive 1024x600. Não houve nova comparação tela a tela com os mockups depois da integração (cada bloco fez a sua).
+
+### Corrigido na integração
+
+- Menu da faixa único, com Instrumento (só MIDI) e Timbre somados ao menu de edição.
+- Timbre passa a guardar o Gate, o Drum rack e o Sampler SFZ (antes o instrumento próprio sumia e um timbre com Gate ficava ilegível).
+- Um só campo de busca no navegador; a busca filtra também a lista de instrumentos.
+- Linha do timbre não cobre mais o aviso de carga do instrumento.
+- Menu da faixa não sai cortado em 1024x600 (passa para a janela inteira).
+
+### NÃO verificado
+
+- Som real, ASIO, gravação, monitor ao vivo, VST3 pela tela, CPU e estalos com amp.
+- Mouse e teclado no app aberto: cliques, arrastos (timbre, instrumento, peça da cadeia, pontos do EQ), menus, atalhos, busca digitada, fechar menu ao clicar fora.
+- App aberto com janela (só snapshot e console).
+
+### Roteiro de teste manual (dono)
+
+1. Abrir o exe, criar faixa de áudio, importar um WAV e tocar.
+2. Aba Plugins: adicionar Amp NAM, carregar um `.nam`, mexer nos botões; adicionar Gate e EQ 8 (arrastar pontos) e reordenar a cadeia pelo cabeçalho.
+3. Salvar como timbre, aplicar em outra faixa, alterar, "Voltar ao timbre salvo", arrastar um timbre do navegador.
+4. Faixa MIDI: menu da faixa, Instrumento, Drum rack (soltar samples nos pads) e Sampler SFZ; trocar e desfazer.
+5. Botão direito em clipe, área vazia, faixa e grupo; Ctrl+C/X/V/D/E/J, Ctrl+Z; menu Atalhos.
+6. Ctrl+F e digitar na categoria Instrumentos e em Timbres.
+7. Salvar, fechar, reabrir e exportar WAV.
+
 Última atualização: 2026-12-30
 
 ## feat/telas-efeitos: D3 marcas de automação nos botões (2026-12-30)
