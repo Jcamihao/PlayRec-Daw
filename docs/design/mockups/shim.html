@@ -52,113 +52,44 @@ function str(v) {
   return String(v);
 }
 
-function renderTemplate(tpl, scopes) {
-  let text = tpl;
-  // sc-for: casa o </sc-for> de cada abertura por profundidade (listas aninhadas)
-  text = expandFor(text, scopes);
-  // sc-if (permite aninhamento por recorrência)
-  text = renderIf(text, scopes);
-  // dc-import
-  // dc-import fica para resolveImports (async); não apagar aqui
-  // {{expr}}
-  text = text.replace(/\{\{([^{}]*)\}\}/g, (_, e) => str(evalIn(e, scopes)));
-  // handlers React-ish
-  text = text.replace(/\son[A-Z]\w+="[^"]*"/g, '');
-  return text;
+const RE=/\{\{([^{}]*)\}\}/g, ONE=/^\{\{([^{}]*)\}\}$/;
+const BOOL=new Set(['disabled','checked','selected','hidden','readonly']);
+const interp=(t,scopes)=>t.replace(RE,(_,e)=>str(evalIn(e,scopes)));
+async function walk(node, scopes, dest) {
+  for (const ch of [...node.childNodes]) {
+    if (ch.nodeType === 3) { dest.appendChild(document.createTextNode(interp(ch.nodeValue, scopes))); continue; }
+    if (ch.nodeType !== 1) continue;
+    const tag = ch.localName, val = (n) => { const v = ch.getAttribute(n) || ''; const m = ONE.exec(v); return m ? evalIn(m[1], scopes) : interp(v, scopes); };
+    if (tag === 'sc-if') { const r = val('value'); if (r && r !== '') await walk(ch, scopes, dest); continue; }
+    if (tag === 'sc-for') { for (const it of (val('list') || [])) await walk(ch, [...scopes, { [ch.getAttribute('as')]: it }], dest); continue; }
+    if (tag === 'dc-import') {
+      const child = await loadBoard(ch.getAttribute('name'));
+      const props = {};
+      for (const [k, def] of Object.entries(child.props)) props[k] = def && def.default !== undefined ? def.default : '';
+      for (const at of [...ch.attributes]) if (at.name !== 'name' && !at.name.startsWith('hint')) props[at.name] = val(at.name);
+      await renderBoard(child, props, dest, scopes);
+      continue;
+    }
+    const el = document.createElementNS(ch.namespaceURI, tag);
+    for (const at of [...ch.attributes]) {
+      if (/^on/i.test(at.name) || at.name === 'ref') continue;
+      const m = ONE.exec(at.value);
+      if (m && BOOL.has(at.name) && !evalIn(m[1], scopes)) continue;
+      try { el.setAttribute(at.name, interp(at.value, scopes)); } catch (e) {}
+    }
+    dest.appendChild(el);
+    await walk(ch.content && ch.localName === 'template' ? ch.content : ch, scopes, el);
+  }
 }
-
-function expandFor(text, scopes) {
-  let out = '', pos = 0;
-  for (;;) {
-    const start = text.indexOf('<sc-for', pos);
-    if (start < 0) break;
-    const openEnd = text.indexOf('>', start);
-    const attrs = text.slice(start + 7, openEnd);
-    let depth = 1, i = openEnd + 1, close = -1;
-    while (depth > 0) {
-      const o = text.indexOf('<sc-for', i), c = text.indexOf('</sc-for>', i);
-      if (c < 0) break;
-      if (o >= 0 && o < c) { depth++; i = o + 7; }
-      else { depth--; i = c + 9; if (depth === 0) close = c; }
-    }
-    if (close < 0) { out += text.slice(pos, openEnd + 1); pos = openEnd + 1; continue; }
-    out += text.slice(pos, start);
-    const inner = text.slice(openEnd + 1, close);
-    const list = /list="\{\{([^}]*)\}\}"/.exec(attrs);
-    const as = /as="([^"]*)"/.exec(attrs);
-    if (list && as) {
-      const items = evalIn(list[1], scopes) || [];
-      for (const it of items) {
-        scopes.push({ [as[1]]: it });
-        out += renderTemplate(inner, scopes);
-        scopes.pop();
-      }
-    }
-    pos = close + 9;
+async function renderBoard(board, props, dest, scopes) {
+  if (board.make) {
+    const inst = new board.make(props);
+    scopes = [{ props, state: inst.state }, inst.renderVals() || {}];
   }
-  return out + text.slice(pos);
-}
-
-function renderIf(text, scopes) {
-  const re = /<sc-if\b([^>]*)>((?:(?!<\/?sc-if\b)[\s\S])*)<\/sc-if>/; // corpo sem sc-if aninhado
-  let guard = 0;
-  let m;
-  while ((m = re.exec(text)) && guard++ < 100) {
-    const attrs = m[1];
-    const v = /value="\{\{([^}]*)\}\}"/.exec(attrs);
-    let ok = false;
-    if (v) { const r = evalIn(v[1], scopes); ok = r !== false && r !== undefined && r !== null && r !== '' && r !== 0; }
-    text = text.slice(0, m.index) + (ok ? m[2] : '') + text.slice(m.index + m[0].length);
-  }
-  // sobram sc-if com corpo aninhado: desempacota de dentro para fora
-  const open = /<sc-if\b([^>]*)>/;
-  guard = 0;
-  while (open.test(text) && text.includes('</sc-if>') && guard++ < 100) {
-    // casa o ÚLTIMO sc-if (mais interno) com o próximo </sc-if>
-    const start = text.lastIndexOf('<sc-if');
-    if (start === -1) break;
-    const end = text.indexOf('</sc-if>', start);
-    if (end === -1) break;
-    const attrs = /<sc-if\b([^>]*)>/.exec(text.slice(start))[1];
-    const v = /value="\{\{([^}]*)\}\}"/.exec(attrs);
-    let ok = false;
-    if (v) { const r = evalIn(v[1], scopes); ok = r !== false && r !== undefined && r !== null && r !== '' && r !== 0; }
-    text = text.slice(0, start) + text.slice(start + (/<sc-if\b[^>]*>/.exec(text.slice(start))[0].length), end) + text.slice(end + 8);
-  }
-  return text;
-}
-
-async function resolveImports(text, scopes) {
-  // resolve dc-import de dentro para fora (aninhados não ocorrem, mas garantimos)
-  const re = /<dc-import\b([^>]*)>(?:\s*<\/dc-import>)?/;
-  let guard = 0;
-  while (re.test(text) && guard++ < 50) {
-    const m = re.exec(text);
-    const attrs = m[1];
-    const name = /name="([^"]*)"/.exec(attrs)[1];
-    const child = await loadBoard(name);
-    const props = {};
-    for (const [k, def] of Object.entries(child.props)) props[k] = def && def.default !== undefined ? def.default : '';
-    for (const a of attrs.matchAll(/(\w+)="([^"]*)"/g)) {
-      if (a[1] === 'name' || a[1].startsWith('hint')) continue;
-      const em = /^\{\{([^{}]*)\}\}$/.exec(a[2]);
-      props[a[1]] = em ? evalIn(em[1], scopes) : a[2];
-    }
-    let childHtml = '';
-    let childHead = child.helmetHtml;
-    if (child.make) {
-      const inst = new child.make(props);
-      const vals = inst.renderVals() || {};
-      const sc = [{ props, state: inst.state }, vals];
-      childHtml = renderTemplate(child.template, sc);
-      childHtml = await resolveImports(childHtml, sc);
-    } else {
-      childHtml = renderTemplate(child.template, scopes);
-      childHtml = await resolveImports(childHtml, scopes);
-    }
-    text = text.slice(0, m.index) + childHtml + text.slice(m.index + m[0].length);
-  }
-  return text;
+  const t = document.createElement('template');
+  // o parser HTML não entende <dc-import/> auto-fechado; os arquivos usam par
+  t.innerHTML = board.template;
+  await walk(t.content, scopes, dest);
 }
 
 async function boot() {
@@ -182,16 +113,8 @@ async function boot() {
   head.innerHTML = root.helmetHtml;
   while (head.firstElementChild) document.head.appendChild(head.firstElementChild);
 
-  let scopes = [{}], html = root.template;
-  if (root.make) {
-    const inst = new root.make(props);
-    const vals = inst.renderVals() || {};
-    scopes = [{ props, state: inst.state }, vals];
-  }
-  html = renderTemplate(html, scopes);
-  html = await resolveImports(html, scopes);
-  html = renderTemplate(html, scopes); // segunda passada p/ {{}} que apareceram dos imports
-  document.body.innerHTML = html;
+  document.body.innerHTML = '';
+  await renderBoard(root, props, document.body, [{}]);
   document.documentElement.style.height = '100%';
   document.body.style.height = '100%';
   // garante que o root .tema-* existe no body também (tokens no body p/ position:fixed)
