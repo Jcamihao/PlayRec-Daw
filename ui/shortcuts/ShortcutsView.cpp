@@ -100,8 +100,8 @@ const std::vector<Section>& sections()
             {{"H"}, "Ajusta a altura das faixas", "Todas na tela. De novo, volta."},
         }, {}, {}},
         {"Shift + roda", Kind::wheel, {}, {
-            {"Roda para baixo: vai para o fim do projeto", Dir::down, 0.5f, Dir::right},
-            {"Roda para cima: volta ao início", Dir::up, 0.12f, Dir::left},
+            {"Roda para baixo: avança para o fim", Dir::down, 0.45f, Dir::right},
+            {"Roda para cima: volta para o início", Dir::up, 0.2f, Dir::left},
         }, {}},
         {"W e H: botão e tecla", Kind::state, {}, {}, {
             {false, false, false, "Apagados", "Nenhum ajuste valendo. Tecla e botão funcionam."},

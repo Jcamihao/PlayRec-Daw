@@ -1152,11 +1152,8 @@ bool TimelineView::wheelZoomOrScroll(const juce::MouseEvent& e, const juce::Mous
         const double anchor = area > 0.0f ? std::clamp(static_cast<double>(e.position.x) / area, 0.0, 1.0) : 0.5;
         zoomView(up ? 1.0 / TimelineZoom::kWheelStep : TimelineZoom::kWheelStep, anchor);
     } else {
-        if (up) {
-            scrollView(-zoom_.scrollStep());
-        } else {
-            scrollEnd();  // pedido do dono: Shift+roda para baixo vai ao fim
-        }
+        // rola a partir de onde está: para baixo avança, para cima volta
+        scrollView(up ? -zoom_.scrollStep(along) : zoom_.scrollStep(along));
     }
     return true;
 }
@@ -1179,14 +1176,6 @@ void TimelineView::scrollView(double bars)
     followHeld_ = true;
     autoW_ = false;
     zoom_.scrollBy(bars, extentBars_);
-    applyView();
-}
-
-void TimelineView::scrollEnd()
-{
-    followHeld_ = true;
-    autoW_ = false;
-    zoom_.scrollBy(extentBars_, extentBars_);  // a rolagem para no fim da extensão
     applyView();
 }
 

@@ -324,7 +324,6 @@ private:
     void zoomByKey(double factor);                 // agulha visível fica parada; senão, o centro
     void scrollView(double bars);
     void applyView();
-    void scrollEnd();     // Shift+roda para baixo: vai ao fim
     void scrollStart();   // Home: vai ao início
     void applyWidthFit(); // W: vista do compasso 1 ao fim do último clipe
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
