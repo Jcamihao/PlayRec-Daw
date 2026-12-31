@@ -418,6 +418,14 @@ void SessionGrid::mouseDown(const juce::MouseEvent& e)
                 break;
             }
             case Act::menuDelete: deletePopupClip(); break;
+            case Act::menuEdit: {
+                const auto* clip = model_.clipAt(popupTrack_, popupScene_);
+                popup_ = Popup::none;
+                if (clip != nullptr && onOpenEditor) {
+                    onOpenEditor(clip->id);
+                }
+                break;
+            }
             case Act::swallow: return;
         }
         repaint();
@@ -715,7 +723,7 @@ void SessionGrid::paint(juce::Graphics& g)
                     std::optional<Act> act;
                 };
                 const auto* clip = model_.clipAt(popupTrack_, popupScene_);
-                std::vector<Row> rows{{"Abrir no piano roll", "", std::nullopt}, {"Cor", ">", Act::menuColour}};
+                std::vector<Row> rows{{"Abrir no piano roll", "", Act::menuEdit}, {"Cor", ">", Act::menuColour}};
                 if (clip != nullptr && clip->ownColour) {
                     rows.push_back({juce::String::fromUTF8("Voltar \xc3\xa0 cor da faixa"), "", Act::menuBack});
                 }

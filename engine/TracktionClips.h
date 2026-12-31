@@ -20,6 +20,11 @@ public:
     Status setColour(Id clip, std::optional<Colour> colour) override;
     Result<Id> consolidate(const std::vector<Id>& clips) override;
     Result<std::vector<ClipInfo>> list() const override;
+    Result<ClipDetail> detail(Id clip) const override;
+    Status rename(Id clip, const std::string& name) override;
+    Status setAudio(Id clip, double gainDb, double fadeInSeconds, double fadeOutSeconds) override;
+    Status setLooped(Id clip, bool looped) override;
+    Status trim(Id clip, Beats start, Beats length) override;
 
 private:
     EngineContext& context_;

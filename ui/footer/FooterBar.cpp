@@ -191,7 +191,7 @@ void FooterBar::paint(juce::Graphics& g)
     };
 
     const bool bottom = panel_.open && !panel_.full;
-    mixerArea_ = button("Mixer", panel_.full || (bottom && !panel_.plugins), false, 0.0f).first;
+    mixerArea_ = button("Mixer", panel_.full || (bottom && !panel_.plugins && !panel_.clip), false, 0.0f).first;
 
     // Plugins: a faixa mostrada e uma miniatura por item da cadeia
     const auto chipFont = fonts::text(11.0f, 700);
@@ -230,8 +230,9 @@ void FooterBar::paint(juce::Graphics& g)
         }
     }
 
-    // Clipe: o editor de notas ainda não existe, o botão só mostra o desenho do clipe
-    const auto clip = button("Clipe", false, false, wide ? 132.0f : 0.0f);
+    // Clipe: abre o editor; a prévia é o desenho do clipe escolhido
+    const auto clip = button("Clipe", bottom && panel_.clip, false, wide ? 132.0f : 0.0f);
+    clipArea_ = clip.first;
     if (wide) {
         const auto box = clip.second.withSizeKeepingCentre(132.0f, 16.0f);
         g.setColour(token("campo"));
@@ -281,6 +282,7 @@ void FooterBar::mouseDown(const juce::MouseEvent& e)
             action();
         }
     };
+    run(clipArea_, onClip);
     run(pluginsArea_, onPlugins);
     run(mixerArea_, onMixer);
     run(fullArea_, onFull);

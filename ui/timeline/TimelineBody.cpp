@@ -1479,7 +1479,10 @@ void TimelineBody::mouseDoubleClick(const juce::MouseEvent& e)
     if (hit == nullptr) {
         return;
     }
-    if (hit->act == Act::autoPoint && !pointCreated_) {  // duplo clique apaga (não o ponto que acabou de nascer)
+    if (hit->act == Act::clip && view_.onOpenEditor) {
+        dragging_ = false;
+        view_.onOpenEditor(hit->clip);
+    } else if (hit->act == Act::autoPoint && !pointCreated_) {  // duplo clique apaga (não o ponto que acabou de nascer)
         dragging_ = false;
         view_.removeSelectedAutoPoint();
     } else if (hit->act == Act::name) {

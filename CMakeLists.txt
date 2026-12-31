@@ -144,6 +144,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/app/PlayRecApplication.cpp
     ui/app/Snapshot.cpp
     ui/chain/AddMenu.cpp
+    ui/clip/ClipEditor.cpp
     ui/chain/ChainOrder.cpp
     ui/chain/ChainView.cpp
     ui/drum/DrumView.cpp

@@ -72,7 +72,7 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                     {"Mixer em tela cheia", "M", [this] { setMixerFull(!mixerFull_); }, mixerFull_},
                     {"Navegador", "Ctrl+B", act(TransportBar::Action::navigator), navigatorOpen(), true},
                     {"Painel de baixo", {}, act(TransportBar::Action::bottomPanel), !mixerFull_ && panel},
-                    {"Editor de clipe", {}, noEngine},
+                    {"Editor de clipe", {}, [this] { showClipPanel(); }, !mixerFull_ && panel && panel_.showsClip()},
                     {"Plugins da faixa", {}, when(!mixerFull_, [this] {
                          panel_.showPlugins(true);
                          resized();

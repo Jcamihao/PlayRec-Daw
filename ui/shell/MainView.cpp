@@ -113,6 +113,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
     footer_.onFull = [this] { setMixerFull(!mixerFull_); };
     footer_.onMixer = [this] { showPanelPart(false); };
     footer_.onPlugins = [this] { showPanelPart(true); };
+    footer_.onClip = [this] { showClipPanel(); };
+    central_.timeline().onOpenEditor = [this](Id clip) { openClipEditor(clip); };
+    central_.session().grid().onOpenEditor = [this](Id clip) { openClipEditor(clip); };
     panel_.onChanged = [this] { refresh(); };
     panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
     panel_.onOpenEffect = [this](Id effect) { openEffect(effect); };
@@ -422,7 +425,7 @@ void MainView::refresh()
     bar_.setFollow(central_.timeline().follow());
     bar_.update(view_, timelineView_);
     panel_.refresh(view_.hasInput);
-    footer_.refresh({panel_.isOpen(), panel_.showsPlugins(), mixerFull_, sessionShown()});
+    footer_.refresh({panel_.isOpen(), panel_.showsPlugins(), mixerFull_, sessionShown(), panel_.showsClip()});
     central_.setView(timelineView_ ? "Timeline" : "Session", view_.projectOpen);
 
     const bool showStatus = (forcedNoInput_ || !view_.hasInput) && !noInputDismissed_;
@@ -631,7 +634,7 @@ void MainView::resized()
     footer_.setBounds(0, h - FooterBar::kHeight, w, FooterBar::kHeight);
     // painel inferior e, sempre, o rodapé de 28 px; tela cheia do mixer troca a timeline por ele
     panel_.setOpen(sessionShown() ? sessionPanelOpen_ : panelOpen_);
-    footer_.refresh({panel_.isOpen(), panel_.showsPlugins(), mixerFull_, sessionShown()});
+    footer_.refresh({panel_.isOpen(), panel_.showsPlugins(), mixerFull_, sessionShown(), panel_.showsClip()});
     if (mixerFull_) {
         central_.timeline().closeOverlay();
         central_.setVisible(false);
@@ -740,6 +743,9 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         handleAction(view_.state == TransportState::recording ? TransportBar::Action::stop : TransportBar::Action::record);
         return true;
     }
+    if (!mixerFull_ && panel_.clipEditor().handleKey(key)) {
+        return true;
+    }
     // Del, F2, Ctrl+G: o foco fica na casca, a timeline só recebe por aqui (não com o mixer em tela cheia)
     if (!mixerFull_ && timeline.isVisible() && timeline.keyPressed(key)) {
         return true;
@@ -777,6 +783,8 @@ bool MainView::keyPressed(const juce::KeyPress& key)
 
 void MainView::mouseDown(const juce::MouseEvent& e)
 {
+    // Del e Ctrl+A são das notas só enquanto o último clique foi no editor de clipe
+    panel_.clipEditor().setActive(isInside(panel_.clipEditor(), e.eventComponent));
     // clique fora do visor de BPM confirma o que foi digitado
     if (bar_.tempoEditing() && !bar_.isTempoField(e.eventComponent)) {
         bar_.commitTempo();
@@ -842,13 +850,40 @@ void MainView::togglePanel()
 void MainView::showPanelPart(bool plugins)
 {
     bool& open = sessionShown() ? sessionPanelOpen_ : panelOpen_;
-    const bool shown = open && !mixerFull_ && panel_.showsPlugins() == plugins;
+    const bool shown = open && !mixerFull_ && !panel_.showsClip() && panel_.showsPlugins() == plugins;
     if (mixerFull_) {
         setMixerFull(false);
     }
     panel_.showPlugins(plugins);
     open = !shown;
     resized();
+    refresh();
+}
+
+// Botão "Clipe" do rodapé: abre o editor; já aberto, recolhe o painel.
+void MainView::showClipPanel()
+{
+    bool& open = sessionShown() ? sessionPanelOpen_ : panelOpen_;
+    const bool shown = open && !mixerFull_ && panel_.showsClip();
+    if (mixerFull_) {
+        setMixerFull(false);
+    }
+    panel_.showClip();
+    open = !shown;
+    resized();
+    refresh();
+}
+
+void MainView::openClipEditor(Id clip)
+{
+    bool& open = sessionShown() ? sessionPanelOpen_ : panelOpen_;
+    if (mixerFull_) {
+        setMixerFull(false);
+    }
+    panel_.showClip();
+    open = true;
+    resized();
+    panel_.clipEditor().open(clip);
     refresh();
 }
 
@@ -1314,6 +1349,31 @@ void MainView::closeShortcuts()
 void MainView::applyPreview(Preview preview)
 {
     switch (preview) {
+        case Preview::clipAudio:
+        case Preview::clipMidi: {
+            const bool midi = preview == Preview::clipMidi;
+            const auto clips = backend_.clips().list();
+            const auto first = clips.ok() ? clips.value() : std::vector<ClipInfo>{};
+            for (const auto& clip : first) {
+                const auto detail = backend_.clips().detail(clip.id);
+                if (clip.scene || !detail.ok() || detail.value().midi != midi) {
+                    continue;
+                }
+                if (midi && backend_.notes().list(clip.id).value().empty()) {
+                    const int pitches[] = {60, 63, 67, 68, 67, 63, 65, 70};
+                    for (int i = 0; i < 8; ++i) {
+                        auto note = roll::noteAt(i * 0.5, pitches[i], 0.5, false, clip.length.value, 70 + i * 6);
+                        backend_.notes().add(clip.id, note);
+                    }
+                }
+                central_.timeline().selectClip(clip.id);
+                openClipEditor(clip.id);
+                panel_.clipEditor().selectNote(3);
+                break;
+            }
+            break;
+        }
+        case Preview::clipEmpty: showClipPanel(); break;
         case Preview::shortcuts:
             openShortcuts();
             break;

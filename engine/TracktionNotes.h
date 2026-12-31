@@ -11,6 +11,8 @@ public:
 
     Result<Id> add(Id clip, const Note& note) override;
     Status update(Id clip, const Note& note) override;
+    Status removeMany(Id clip, const std::vector<Id>& notes) override;
+    Status transform(Id clip, const Change& change) override;
     Status remove(Id clip, Id note) override;
     Result<std::vector<Note>> list(Id clip) const override;
     Status quantise(Id clip, Beats grid, double strength) override;

@@ -26,6 +26,7 @@ public:
         bool plugins = false;
         bool full = false;
         bool session = false;
+        bool clip = false;
     };
 
     FooterBar(Backend& backend, TimelineView& timeline);
@@ -33,6 +34,7 @@ public:
     void refresh(const Panel& panel);
     void setDemoDevice(const juce::String& device) { demoDevice_ = device; }  // só para o snapshot
 
+    std::function<void()> onClip;
     std::function<void()> onPlugins;
     std::function<void()> onMixer;
     std::function<void()> onFull;
@@ -69,6 +71,6 @@ private:
     std::optional<Tint> trackTint_;
     std::vector<Mini> minis_;
     ClipDrawing clip_;
-    juce::Rectangle<float> deviceArea_, pluginsArea_, mixerArea_, fullArea_;
+    juce::Rectangle<float> deviceArea_, clipArea_, pluginsArea_, mixerArea_, fullArea_;
 };
 }  // namespace daw::ui

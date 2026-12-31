@@ -209,6 +209,7 @@ public:
     std::function<const InstrumentLoad*(Id track)> instrumentLoad;
     std::function<void(Id track, juce::Point<int> at)> onInstrumentMenu;
     std::function<void(Id track)> onShowChain;
+    std::function<void(Id clip)> onOpenEditor;  // duplo clique no clipe e "Abrir no editor"
 
     void setMute(Id track, bool muted);
     void setMonitor(Id track, MonitorMode mode);

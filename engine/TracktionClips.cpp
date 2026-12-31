@@ -353,4 +353,128 @@ Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
         return idOf(created.get(), "não foi possível criar o clipe consolidado");
     });
 }
+
+Result<ClipDetail> TracktionClips::detail(Id clipId) const
+{
+    return context_.withEdit([clipId](tracktion::Edit& edit) -> Result<ClipDetail> {
+        auto* clip = findClip(edit, clipId);
+        if (clip == nullptr) {
+            return Error{"clipe não encontrado"};
+        }
+        ClipDetail out;
+        out.midi = clip->isMidi();
+        out.looped = clip->isLooping();
+        if (auto* audio = dynamic_cast<tracktion::AudioClipBase*>(clip)) {
+            out.gainDb = audio->getGainDB();
+            out.fadeIn = audio->getFadeIn().inSeconds();
+            out.fadeOut = audio->getFadeOut().inSeconds();
+            const auto source = audio->getCurrentSourceFile();
+            out.file = toUtf8(source.getFullPathName());
+            const auto info = tracktion::AudioFile(edit.engine, source).getInfo();
+            out.sampleRate = static_cast<int>(info.sampleRate);
+            out.bits = info.bitsPerSample;
+            out.channels = info.numChannels;
+        }
+        return out;
+    });
+}
+
+Status TracktionClips::rename(Id clipId, const std::string& name)
+{
+    return context_.withEdit([this, clipId, &name](tracktion::Edit& edit) -> Status {
+        auto* clip = findClip(edit, clipId);
+        if (clip == nullptr) {
+            return Error{"clipe não encontrado"};
+        }
+        const auto text = toJuceString(name).trim().substring(0, 64);
+        if (text.isEmpty()) {
+            return Error{"o nome do clipe não pode ficar vazio"};
+        }
+        context_.beginChange(edit);
+        clip->setName(text);
+        return success();
+    });
+}
+
+Status TracktionClips::setAudio(Id clipId, double gainDb, double fadeInSeconds, double fadeOutSeconds)
+{
+    return context_.withEdit([this, clipId, gainDb, fadeInSeconds, fadeOutSeconds](tracktion::Edit& edit) -> Status {
+        auto* audio = dynamic_cast<tracktion::AudioClipBase*>(findClip(edit, clipId));
+        if (audio == nullptr) {
+            return Error{"clipe de áudio não encontrado"};
+        }
+        if (!std::isfinite(gainDb) || !std::isfinite(fadeInSeconds) || !std::isfinite(fadeOutSeconds)) {
+            return Error{"valor inválido"};
+        }
+        context_.beginChange(edit);
+        audio->setGainDB(static_cast<float>(gainDb));
+        audio->setFadeIn(tracktion::TimeDuration::fromSeconds(std::max(0.0, fadeInSeconds)));
+        audio->setFadeOut(tracktion::TimeDuration::fromSeconds(std::max(0.0, fadeOutSeconds)));
+        return success();
+    });
+}
+
+Status TracktionClips::setLooped(Id clipId, bool looped)
+{
+    return context_.withEdit([this, clipId, looped](tracktion::Edit& edit) -> Status {
+        auto* clip = findClip(edit, clipId);
+        if (clip == nullptr) {
+            return Error{"clipe não encontrado"};
+        }
+        if (clip->isLooping() == looped) {
+            return success();
+        }
+        context_.beginChange(edit);
+        if (!looped) {
+            clip->disableLooping();
+            return success();
+        }
+        // o trecho que o clipe toca hoje passa a ser a volta
+        const auto position = clip->getPosition();
+        if (clip->isMidi()) {
+            const auto length = toBeats(edit, position.time.getEnd()).value - toBeats(edit, position.time.getStart()).value;
+            const auto from = tracktion::BeatPosition::fromBeats(std::max(0.0, clip->getOffsetInBeats().inBeats()));
+            clip->setLoopRangeBeats({from, from + tracktion::BeatDuration::fromBeats(length)});
+        } else {
+            const auto from = tracktion::toPosition(position.offset);
+            clip->setLoopRange({from, from + position.time.getLength()});
+        }
+        return success();
+    });
+}
+
+Status TracktionClips::trim(Id clipId, Beats start, Beats length)
+{
+    return context_.withEdit([this, clipId, start, length](tracktion::Edit& edit) -> Status {
+        auto* clip = findClip(edit, clipId);
+        if (clip == nullptr) {
+            return Error{"clipe não encontrado"};
+        }
+        if (clip->getClipSlot() != nullptr) {
+            return Error{"clipe de slot não tem início e fim na timeline"};
+        }
+        if (!isValidPosition(start) || !isValidLength(length)) {
+            return Error{"início ou duração inválida"};
+        }
+        const auto from = toTime(edit, start);
+        auto to = toTime(edit, Beats{start.value + length.value});
+        if (!fitsInEdit(to)) {
+            return Error{"o clipe passa do limite do projeto (48 h)"};
+        }
+        context_.beginChange(edit);
+        if (from != clip->getPosition().time.getStart()) {
+            clip->setStart(from, true, false);  // o conteúdo fica onde está na timeline
+        }
+        // áudio sem loop não passa do fim do arquivo
+        if (auto* audio = dynamic_cast<tracktion::AudioClipBase*>(clip); audio != nullptr && !clip->isLooping()) {
+            const auto position = clip->getPosition();
+            const auto source = audio->getSourceLength();
+            if (source.inSeconds() > 0.0) {
+                to = std::min(to, position.time.getStart() + (source - position.offset));
+            }
+        }
+        clip->setEnd(to, true);
+        return success();
+    });
+}
 }  // namespace daw

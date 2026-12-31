@@ -39,6 +39,8 @@ public:
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    std::function<void(Id clip)> onOpenEditor;  // "Abrir no piano roll"
+
     void setView(juce::Rectangle<int> area) { view_ = area; }  // trecho visível do conteúdo (coordenadas do conteúdo)
 
 protected:
@@ -47,7 +49,7 @@ protected:
     bool setPan(const mixer::MixHit& hit, double pan, bool continuing) override;
 
 private:
-    enum class Act { slot, sceneLaunch, stopTrack, stopAll, midiDuration, midiCreate, midiCancel, menuColour, menuBack, menuDelete, swallow };
+    enum class Act { slot, sceneLaunch, stopTrack, stopAll, midiDuration, midiCreate, midiCancel, menuColour, menuBack, menuDelete, menuEdit, swallow };
     struct Action {
         juce::Rectangle<float> area;
         Act act;

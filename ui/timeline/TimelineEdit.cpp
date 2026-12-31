@@ -194,7 +194,11 @@ void TimelineView::runMenuAction(edit::Action action, Id target)
 {
     using edit::Action;
     switch (action) {
-        case Action::editor: break;
+        case Action::editor:
+            if (onOpenEditor) {
+                onOpenEditor(target);
+            }
+            break;
         case Action::copy: copySelection(); break;
         case Action::cut: cutSelection(); break;
         case Action::paste: pasteAtMark(); break;

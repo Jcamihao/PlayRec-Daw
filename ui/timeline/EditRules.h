@@ -91,7 +91,7 @@ inline std::vector<MenuItem> menuFor(const MenuContext& c)
 
     switch (c.kind) {
         case MenuCase::clip:
-            add(Action::editor, "Abrir no editor").enabled = false;  // o editor de clipe ainda não existe
+            add(Action::editor, "Abrir no editor");
             clipItems("clipe");
             break;
         case MenuCase::clips:

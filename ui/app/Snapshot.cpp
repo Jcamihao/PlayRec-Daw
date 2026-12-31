@@ -130,6 +130,16 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1024, 600, Preview::editClipsMin, "ed-clipes-1024x600", -1, 0, 0, 250});
     shots.push_back({"espaco", 1024, 600, Preview::editTracksMin, "ed-faixas-1024x600", -1, 0, 0, 250});
     shots.push_back({"espaco", 1024, 600, Preview::editMarkMin, "ed-marca-1024x600", -1, 0, 0, 250});
+    // editor de clipe (ClipeAudio, PianoRoll, ClipeMinima)
+    for (const auto& theme : {juce::String{"espaco"}, juce::String{"realeza"}}) {
+        shots.push_back({theme, 1920, 1080, Preview::clipAudio, "clipe-audio-" + theme});
+        shots.push_back({theme, 1920, 1080, Preview::clipMidi, "clipe-midi-" + theme});
+    }
+    shots.push_back({"espaco", 1440, 900, Preview::clipAudio, "clipe-audio-1440x900"});
+    shots.push_back({"espaco", 1440, 900, Preview::clipMidi, "clipe-midi-1440x900"});
+    shots.push_back({"espaco", 1024, 600, Preview::clipAudio, "clipe-audio-1024x600"});
+    shots.push_back({"espaco", 1024, 600, Preview::clipMidi, "clipe-midi-1024x600"});
+    shots.push_back({"espaco", 1440, 900, Preview::clipEmpty, "clipe-vazio"});
     // W e H (design AjusteW, AjusteH, AjusteMuitas): altura por quantidade de faixas (3 = três linhas, 8 = duas, 16 = uma)
     shots.push_back({"espaco", 1920, 1080, Preview::autoW, "ajuste-w"});
     shots.push_back({"espaco", 1920, 1080, Preview::autoH, "ajuste-h-3", -1, 3});

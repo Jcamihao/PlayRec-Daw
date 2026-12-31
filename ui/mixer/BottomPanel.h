@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/chain/ChainView.h"
+#include "ui/clip/ClipEditor.h"
 #include "ui/mixer/MixerView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -30,6 +31,9 @@ public:
     bool isOpen() const { return open_; }
     void setTall(bool tall);
     void showPlugins(bool plugins);  // aba Plugins (cadeia de efeitos) no lugar do mixer
+    void showClip();                 // aba Clipe (editor de clipe)
+    bool showsClip() const { return clipTab_; }
+    ClipEditor& clipEditor() { return clip_; }
     void setInstrumentController(InstrumentController* controller)
     {
         controller_ = controller;
@@ -69,6 +73,8 @@ private:
     TimelineView& timeline_;
     MixerView mixer_;
     ChainView chain_;
+    ClipEditor clip_;
+    bool clipTab_ = false;
     bool plugins_ = false;
     bool open_ = true;
     bool hasInput_ = false;

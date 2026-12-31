@@ -7,10 +7,21 @@
 namespace daw::ui {
 
 BottomPanel::BottomPanel(Backend& backend, TimelineView& timeline)
-    : backend_(backend), timeline_(timeline), mixer_(backend), chain_(backend, timeline)
+    : backend_(backend), timeline_(timeline), mixer_(backend), chain_(backend, timeline), clip_(backend, timeline)
 {
     addAndMakeVisible(mixer_);
     addChildComponent(chain_);
+    addChildComponent(clip_);
+    clip_.onStatus = [this](const daw::Status& status) {
+        if (onStatus) {
+            onStatus(status);
+        }
+    };
+    clip_.onChanged = [this] {
+        if (onChanged) {
+            onChanged();
+        }
+    };
     chain_.onStatus = [this](const daw::Status& status) {
         if (onStatus) {
             onStatus(status);
@@ -87,6 +98,9 @@ void BottomPanel::refresh(bool hasInput)
     if (open_ && plugins_) {
         chain_.refresh();
     }
+    if (open_ && clipTab_) {
+        clip_.refresh();
+    }
     if (open_) {
         auto model = readMixer(backend_, hasInput, [this](Id group) { return timeline_.groupShut(group); },
                                timeline_.selectedRow());
@@ -119,8 +133,9 @@ void BottomPanel::setOpen(bool open)
 {
     const bool opened = open && !open_;
     open_ = open;
-    mixer_.setVisible(open && !plugins_);
+    mixer_.setVisible(open && !plugins_ && !clipTab_);
     chain_.setVisible(open && plugins_);
+    clip_.setVisible(open && clipTab_);
     if (opened) {
         refresh(hasInput_);
     }
@@ -142,8 +157,23 @@ std::optional<Id> BottomPanel::trackAt(juce::Point<int> at) const
 void BottomPanel::showPlugins(bool plugins)
 {
     plugins_ = plugins;
+    clipTab_ = false;
     mixer_.setVisible(open_ && !plugins);
     chain_.setVisible(open_ && plugins);
+    clip_.setVisible(false);
+    if (open_) {
+        refresh(hasInput_);
+    }
+    repaint();
+}
+
+void BottomPanel::showClip()
+{
+    plugins_ = false;
+    clipTab_ = true;
+    mixer_.setVisible(false);
+    chain_.setVisible(false);
+    clip_.setVisible(open_);
     if (open_) {
         refresh(hasInput_);
     }
@@ -162,5 +192,6 @@ void BottomPanel::resized()
     // tela cheia: o mixer desenha as próprias bordas; no painel, sobra o fio de cima
     mixer_.setBounds(getLocalBounds().withTrimmedTop(1));
     chain_.setBounds(mixer_.getBounds());
+    clip_.setBounds(mixer_.getBounds());
 }
 }  // namespace daw::ui
