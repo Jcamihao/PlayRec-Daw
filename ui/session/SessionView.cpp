@@ -11,7 +11,7 @@
 namespace daw::ui {
 namespace {
 constexpr int kTopBarH = 44;
-constexpr int kRightCol = 156;      // coluna pinada (cenas e master) mais a folga
+constexpr int kRightCol = 146;      // coluna pinada (cenas e master) mais a folga
 constexpr int kWideWidth = 1440;    // abaixo disto a contagem de cenas some (classe larga do mockup)
 constexpr int kMaxScenes = 256;
 constexpr int kScrollBar = 8;

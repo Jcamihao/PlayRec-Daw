@@ -11,6 +11,7 @@ public:
     explicit MixerStrips(Backend& backend);
 
     void setChannels(std::vector<ChannelModel> channels);
+    int longestChain() const;  // maior número de linhas de efeito entre os canais
     void setGeometry(float stripW, bool tall);
     void paint(juce::Graphics& g) override;
     // Arrasto de timbre: canal de faixa (não grupo) sob o ponto e o contorno de quem recebe.
@@ -27,8 +28,9 @@ protected:
 
 private:
     void paintStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& channel);
+    void paintRows(juce::Graphics& g, juce::Rectangle<float>& body, const ChannelModel& channel);
     void paintTall(juce::Graphics& g);  // tela cheia (mockup Canais), em MixerTela.cpp
-    void paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& channel);
+    void paintTallStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& channel, float effectBoxHeight);
 
     std::vector<ChannelModel> channels_;
     float stripW_ = kBottomStripW;

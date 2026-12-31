@@ -2,6 +2,7 @@
 
 #include "core/Effect.h"
 #include "core/Id.h"
+#include "core/MonitorMode.h"
 #include "ui/widgets/Tint.h"
 
 #include <juce_core/juce_core.h>
@@ -26,6 +27,10 @@ struct ChannelModel {
     juce::String name;
     Tint tint;
     std::optional<std::string> icon;  // id do ícone (core/TrackIcon.h); nullopt = sem ícone
+    MonitorMode monitor = MonitorMode::off;
+    bool hasInput = false;   // há entrada de áudio aberta
+    juce::String input;      // entrada própria da faixa de áudio; vazia = padrão
+    juce::String automation;  // alvo mostrado na linha de automação; vazio = nenhum
     bool muted = false;
     bool solo = false;
     bool armed = false;

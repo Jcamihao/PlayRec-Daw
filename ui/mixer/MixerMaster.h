@@ -10,6 +10,7 @@ public:
 
     void setChannel(ChannelModel master);
     void setTall(bool tall);
+    void setEffectBoxHeight(float height);  // tela cheia: a mesma caixa dos canais
     void paint(juce::Graphics& g) override;
 
 protected:
@@ -22,5 +23,6 @@ private:
 
     ChannelModel master_;
     bool tall_ = false;
+    float fxH_ = 146.0f;
 };
 }  // namespace daw::ui::mixer
