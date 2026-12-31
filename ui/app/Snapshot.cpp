@@ -77,6 +77,12 @@ std::vector<Shot> shotList()
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
     }
+    // barra de menus e transporte: o quadro principal a 1920x1032 (área útil) e nas larguras em que a barra aperta
+    for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1920, 1032}, {1280, 720}, {1024, 600}}) {
+        const auto size = juce::String{width} + "x" + juce::String{height};
+        shots.push_back({"espaco", width, height, Preview::none, "topo-" + size, -1, 0, 0, 0, true});
+        shots.push_back({"espaco", width, height, Preview::menu, "topo-menu-" + size, -1, 0, 0, 0, true});
+    }
     // Cabeçalho da timeline nas três larguras do design (250 estreito, 480 largo; o padrão é a timeline acima).
     shots.push_back({"espaco", 1920, 1080, Preview::none, "cabecalho-250", -1, 0, 0, 250});
     shots.push_back({"espaco", 1920, 1080, Preview::none, "cabecalho-480", -1, 0, 0, 480});

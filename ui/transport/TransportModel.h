@@ -31,6 +31,7 @@ struct TransportView {
     bool canRedo = false;
     double sampleRate = 0.0;  // 0 = sem áudio
     bool hasInput = false;
+    double cpu = 0.0;  // carga do áudio, de 0 a 1
 };
 
 TransportView readTransportView(Backend& backend);

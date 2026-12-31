@@ -84,6 +84,14 @@ void LcdField::paint(juce::Graphics& g)
         const float baseline = (bounds.getHeight() + mainFont_.getAscent() - mainFont_.getDescent()) * 0.5f;
         juce::GlyphArrangement glyphs;
         float x = kPad;
+        if (rightPad_ >= 0.0f) {
+            float total = 0.0f;
+            for (int i = 0; i < main_.length(); ++i) {
+                const auto letter = main_.substring(i, i + 1);
+                total += (letter == "." ? dotFont_ : mainFont_).getStringWidthFloat(letter);
+            }
+            x = bounds.getWidth() - rightPad_ - total;
+        }
         for (int i = 0; i < main_.length(); ++i) {
             const auto letter = main_.substring(i, i + 1);
             const auto& font = letter == "." ? dotFont_ : mainFont_;
