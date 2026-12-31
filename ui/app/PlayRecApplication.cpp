@@ -1,4 +1,5 @@
 #include "engine/Backend.h"
+#include "engine/PluginScan.h"
 #include "ui/app/MainWindow.h"
 #include "ui/app/Snapshot.h"
 #include "ui/theme/ThemeStore.h"
@@ -16,6 +17,14 @@ public:
 
     void initialise(const juce::String& commandLine) override
     {
+        // O scan de plugins roda o próprio executável como filho: ele nunca sobe a DAW.
+        if (const auto worker = daw::startPluginScanWorker(commandLine.trim().toStdString());
+            worker != daw::ScanWorker::notRequested) {
+            if (worker == daw::ScanWorker::failed) {
+                quit();
+            }
+            return;
+        }
         const auto snapshotAt = commandLine.indexOf("--snapshot");
         if (snapshotAt >= 0) {
             // --sem-audio depois da pasta: nenhum dispositivo de áudio (as cenas saem com o aviso de sem entrada).

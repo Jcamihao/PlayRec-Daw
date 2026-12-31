@@ -3,9 +3,22 @@
 #include "engine/Conversions.h"
 
 namespace daw {
+namespace {
+constexpr const char* scanPrefix = "--PluginScan:";  // prefixo que o Tracktion passa ao filho
+}  // namespace
+
+ScanWorker startPluginScanWorker(const std::string& commandLine)
+{
+    if (!commandLine.starts_with(scanPrefix)) {
+        return ScanWorker::notRequested;
+    }
+    return tracktion::PluginManager::startChildProcessPluginScan(toJuceString(commandLine)) ? ScanWorker::connected
+                                                                                            : ScanWorker::failed;
+}
+
 bool runPluginScanWorker(const std::string& commandLine)
 {
-    if (!commandLine.starts_with("--PluginScan:")) {  // prefixo que o Tracktion passa ao filho
+    if (!commandLine.starts_with(scanPrefix)) {
         return false;
     }
     const juce::ScopedJuceInitialiser_GUI juceRuntime;
