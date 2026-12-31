@@ -3,6 +3,7 @@
 #include "core/Id.h"
 #include "core/Status.h"
 #include "ui/fx/FxView.h"
+#include "ui/widgets/KeyButton.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -23,11 +24,14 @@ class ChainView : public juce::Component, private juce::Timer {
 public:
     ChainView(Backend& backend, TimelineView& timeline);
     void refresh();
+    void openTimbreMenu();  // o mesmo que clicar no ícone da tira (snapshot)
 
     std::function<void(const daw::Status&)> onStatus;
     std::function<void()> onChanged;
     std::function<void(Id effect)> onOpen;
     std::function<void(Id track, juce::Component& button)> onAddMenu;  // "+ Adicionar efeito"
+    std::function<void(Id track, juce::Component& source, juce::Rectangle<int> area)> onTimbreMenu;  // ícone na tira
+    std::function<void(Id track)> onSaveTimbre;                        // "Salvar como timbre" no fim da cadeia
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -45,6 +49,8 @@ private:
     juce::Viewport viewport_;
     juce::Component content_;
     juce::TextButton add_;
+    KeyButton saveTimbre_{"Salvar como timbre"};
+    std::unique_ptr<juce::Component> timbreIcon_;  // botão na tira: ícone do timbre, asterisco se mudou
     std::vector<std::unique_ptr<juce::Component>> pieces_;
     std::vector<std::unique_ptr<juce::Component>> retired_;  // a peça pode estar chamando: morre no próximo tique
     std::string signature_;

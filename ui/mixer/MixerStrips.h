@@ -11,6 +11,9 @@ public:
     void setChannels(std::vector<ChannelModel> channels);
     void setGeometry(float stripW, bool tall);
     void paint(juce::Graphics& g) override;
+    // Arrasto de timbre: canal de faixa (não grupo) sob o ponto e o contorno de quem recebe.
+    std::optional<Id> trackAt(juce::Point<int> at) const;
+    void setDropTrack(std::optional<Id> track);
 
 protected:
     void onClick(const MixHit& hit) override;
@@ -25,5 +28,8 @@ private:
     std::vector<ChannelModel> channels_;
     float stripW_ = kBottomStripW;
     bool tall_ = false;
+    std::optional<Id> dropTrack_;
+    juce::Rectangle<float> stripArea(std::size_t index) const;
+    void paintDrop(juce::Graphics& g) const;
 };
 }  // namespace daw::ui::mixer

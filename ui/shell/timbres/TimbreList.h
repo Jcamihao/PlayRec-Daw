@@ -67,6 +67,27 @@ inline std::string pluginName(const TimbrePlugin& plugin)
     return plugin.kind;
 }
 
+// Dica junto do mouse ao arrastar um timbre. track vazio = o mouse não está sobre uma faixa.
+inline std::string dropHint(const std::string& track, bool midiTrack, bool instrument, bool replaces)
+{
+    if (track.empty()) {
+        return "Solte em cima de uma faixa";
+    }
+    if (instrument && !midiTrack) {
+        return track + " é de áudio: só entra em faixa MIDI";
+    }
+    return (replaces ? "Trocar a cadeia de " : "Aplicar em ") + track;
+}
+
+// Dica do timbre numa faixa (botão pequeno, faixa recolhida e tira da cadeia).
+inline std::string trackTip(const std::string& timbre, bool modified, bool missing)
+{
+    if (timbre.empty()) {
+        return "Timbre: nenhum. Salvar ou escolher";
+    }
+    return "Timbre: " + timbre + (modified ? ", alterado" : "") + (missing ? ", falta plugin" : "");
+}
+
 struct Group {
     std::string name;
     std::vector<TimbreInfo> shown;  // já filtrados, na ordem do motor (nome)

@@ -1,6 +1,8 @@
 #include "ui/timeline/TimelineBody.h"
 #include "ui/timeline/TrackIconArt.h"
+#include "ui/shell/timbres/TimbreList.h"
 #include "ui/timeline/timbres/TrackTimbreLine.h"
+#include "ui/widgets/DropOutline.h"
 
 #include "core/Beats.h"
 #include "core/GainDb.h"
@@ -150,6 +152,30 @@ void TimelineBody::paint(juce::Graphics& g)
     if (rowDrag_) {
         paintRowDrag(g, width);
     }
+    for (std::size_t index = 0; view_.dropTrack_ && index < rows.size(); ++index) {
+        if (rows[index].id == *view_.dropTrack_ && !rows[index].removing) {
+            paintDropOutline(g, {0.0f, view_.rowTop(index), width, rows[index].shown});
+        }
+    }
+}
+
+juce::String TimelineBody::getTooltip()
+{
+    const auto at = getMouseXYRelative().toFloat();
+    if (at.x < view_.headerX()) {
+        return {};
+    }
+    const auto& rows = view_.rows();
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        const auto& row = rows[index];
+        const float top = view_.rowTop(index);
+        if (row.timbre && !row.removing && at.y >= top && at.y < top + row.shown
+            && daw::ui::timbres::lineModeFor(row.shown, true) != daw::ui::timbres::LineMode::full) {
+            return juce::String::fromUTF8(daw::ui::timbres::trackTip(row.timbre->name.toStdString(), row.timbre->modified,
+                                                                     row.timbre->missing).c_str());
+        }
+    }
+    return {};
 }
 
 void TimelineBody::paintEmpty(juce::Graphics& g, float width)
@@ -554,6 +580,14 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
             const juce::Rectangle<float> parameter{x0 + 66.0f, top + 108.0f, right - x0 - 66.0f, 22.0f};
             field(parameter, row.autoTarget ? row.autoName : juce::String::fromUTF8("Sem automa\xc3\xa7\xc3\xa3o"), row.autoTarget ? text : apoio);
             hits_.push_back({parameter, Act::autoTarget, row.id, 0, -1});
+            // design Faixas: a faixa expandida também mostra a linha do timbre (aqui, como mais um campo)
+            if (row.timbre && height >= 160.0f) {
+                caption(top + 134.0f, "Timbre");
+                const juce::Rectangle<float> timbre{x0 + 66.0f, top + 134.0f, right - x0 - 66.0f, 22.0f};
+                const auto& mark = *row.timbre;
+                field(timbre, mark.name + (mark.modified ? " *" : "") + (mark.missing ? juce::String::fromUTF8(" (falta plugin)") : juce::String{}), text);
+                hits_.push_back({timbre, Act::timbre, row.id, 0});
+            }
         } else if (height >= 78.0f) {
             const float half = (right - x0 - 4.0f) * 0.5f;
             field({x0, top + 56.0f, half, 22.0f}, "Mixer", text);

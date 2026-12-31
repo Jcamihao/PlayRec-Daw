@@ -30,6 +30,7 @@ inline constexpr float kTallStripW = 120.0f;
 inline constexpr float kTallMasterW = 120.0f;
 inline constexpr float kTallMaxH = 560.0f;
 inline constexpr float kStripPad = 8.0f;     // margem antes do primeiro canal (tela cheia)
+inline constexpr float kCardTop = 8.0f;      // topo do cartão do canal (tela cheia; acima fica a barra do grupo)
 
 enum class MixAct { mute, solo, arm, pan, fader, peak, group, addAudio, addMidi, effect, effectList, effectAdd };
 

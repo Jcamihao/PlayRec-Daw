@@ -4,7 +4,9 @@
 
 #include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
+#include "ui/shell/timbres/TimbreList.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/widgets/Icons.h"
 #include "ui/timeline/TimelineDraw.h"
 #include "ui/timeline/TimelineView.h"
 
@@ -50,6 +52,38 @@ private:
     juce::String name_;
     bool on_;
 };
+// Botão do timbre na tira da faixa (design ListaPlugins): ícone, ou triângulo se falta plugin, e o asterisco.
+class TimbreKey : public juce::Component, public juce::SettableTooltipClient {
+public:
+    void set(juce::Colour ink, bool modified, bool missing, const juce::String& tip)
+    {
+        ink_ = ink;
+        modified_ = modified;
+        missing_ = missing;
+        setTooltip(tip);
+        repaint();
+    }
+    void paint(juce::Graphics& g) override
+    {
+        drawIcon(g, missing_ ? Icon::warning : Icon::timbre, {5.0f, 7.0f, 18.0f, 18.0f}, ink_);
+        if (modified_) {
+            draw::drawText(g, "*", juce::Rectangle<float>{0.0f, 28.0f, 28.0f, 14.0f}, fonts::text(15.0f, 700), ink_,
+                           juce::Justification::centred);
+        }
+    }
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        if (onClick && getLocalBounds().contains(e.getPosition())) {
+            onClick();
+        }
+    }
+    std::function<void()> onClick;
+
+private:
+    juce::Colour ink_;
+    bool modified_ = false;
+    bool missing_ = false;
+};
 }  // namespace
 
 TrackTag trackTagOf(Backend& backend, Id track)
@@ -94,6 +128,23 @@ ChainView::ChainView(Backend& backend, TimelineView& timeline) : backend_(backen
         }
     };
     content_.addChildComponent(add_);
+    saveTimbre_.setParts({KeyButton::Part::ofIcon(Icon::timbre, 14.0f), KeyButton::Part::ofText("Salvar como timbre")});
+    saveTimbre_.setTextPx(12.0f);
+    saveTimbre_.setPadding(12);
+    saveTimbre_.onClick = [this] {
+        if (onSaveTimbre) {
+            onSaveTimbre(track_);
+        }
+    };
+    content_.addChildComponent(saveTimbre_);
+    auto key = std::make_unique<TimbreKey>();
+    key->onClick = [this] {
+        if (onTimbreMenu) {
+            onTimbreMenu(track_, *timbreIcon_, timbreIcon_->getLocalBounds());
+        }
+    };
+    timbreIcon_ = std::move(key);
+    addChildComponent(*timbreIcon_);
     risk_ = std::make_unique<Risk>();
     content_.addChildComponent(*risk_);
     startTimerHz(10);
@@ -140,6 +191,12 @@ void ChainView::rebuild()
     for (const auto& effect : effects) {
         signature += "|" + std::to_string(effect.id) + (fx::specOf(effect.kind) ? "" : effect.enabled ? "+" : "-");
     }
+    // as marcas de timbre vêm da timeline (lidas pelo MainView quando o projeto muda, nunca aqui)
+    const auto* mark = hasTrack_ ? timeline_.timbreMark(track_) : nullptr;
+    if (mark != nullptr) {
+        signature += "|t" + mark->name.toStdString() + std::to_string(mark->attached) + std::to_string(mark->modified)
+                     + std::to_string(mark->missing) + std::to_string(mark->empty);
+    }
     if (signature == signature_) {
         return;
     }
@@ -182,6 +239,17 @@ void ChainView::rebuild()
         pieces_.push_back(std::move(piece));
     }
     add_.setVisible(hasTrack_);
+    const bool attached = mark != nullptr && mark->attached;
+    const bool chain = mark != nullptr && !mark->empty;
+    // como no design: salvar aparece se há cadeia e ela não é igual à do timbre; o ícone, se há cadeia ou timbre
+    saveTimbre_.setVisible(chain && !(attached && !mark->modified));
+    timbreIcon_->setVisible(hasTrack_ && (chain || attached));
+    if (mark != nullptr) {
+        const auto ink = token(draw::relativeLuminance(trackColour_) > 0.179 ? "cor-texto-escuro" : "cor-texto-claro");
+        static_cast<TimbreKey&>(*timbreIcon_).set(
+            ink, mark->modified, mark->missing,
+            juce::String::fromUTF8(timbres::trackTip(mark->name.toStdString(), mark->modified, mark->missing).c_str()));
+    }
     layout();
     repaint();
 }
@@ -196,6 +264,7 @@ void ChainView::layout()
         x += width + kGap;
     }
     add_.setBounds(x + 8, 6 + FxView::kCardHeight / 2 - 13, 150, 26);
+    saveTimbre_.setBounds(x + 8, add_.getBottom() + 6, 150, 26);
     content_.setSize(std::max(x + 170, viewport_.getWidth()), std::max(viewport_.getHeight() - 8, 0));
 }
 
@@ -220,6 +289,13 @@ void ChainView::paint(juce::Graphics& g)
     g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, centre.x, centre.y));
     draw::drawText(g, trackName_, juce::Rectangle<float>{100.0f, 20.0f}.withCentre(centre), fonts::text(12.0f, 700), ink,
                    juce::Justification::centred);
+}
+
+void ChainView::openTimbreMenu()
+{
+    if (timbreIcon_->isVisible()) {
+        static_cast<TimbreKey&>(*timbreIcon_).onClick();
+    }
 }
 
 void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
@@ -304,6 +380,7 @@ void ChainView::showRisk(int to)
 void ChainView::resized()
 {
     viewport_.setBounds(getLocalBounds().withTrimmedLeft(8 + kStripW));
+    timbreIcon_->setBounds(8, 6 + 30, kStripW, 44);
     layout();
 }
 

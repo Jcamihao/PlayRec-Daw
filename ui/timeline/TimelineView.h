@@ -25,6 +25,8 @@ namespace daw {
 class Backend;
 }
 
+#include "ui/timeline/TimelinePopups.h"
+
 namespace daw::ui {
 class TimelineBody;
 
@@ -106,12 +108,17 @@ public:
 
     enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu, timbreMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, timbreMenu };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, timbreMenu, timbreAlturas };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
 
     void refresh();  // relê as portas, recalcula alturas e repinta
+    const TimbreMark* timbreMark(Id track) const;  // nullptr = sem informação
+    std::vector<MenuPanel::Item> timbreMenuItems(Id track);  // menu "Timbre" (faixa e tira da cadeia)
+    // Arrasto de timbre: faixa (não grupo) sob o ponto, em coordenadas desta view, e o contorno de quem recebe.
+    std::optional<Id> trackAt(juce::Point<int> at) const;
+    void setDropTrack(std::optional<Id> track);
     void setTimbreMarks(std::map<Id, TimbreMark> marks);  // o MainView empurra os timbres das faixas no refresh
     std::function<void(Id, TimbreAction)> onTimbreAction;  // ações do menu "Timbre" (quem faz é o MainView)
     void paint(juce::Graphics& g) override;
@@ -303,6 +310,7 @@ private:
     std::unique_ptr<TimelineBody> body_;
     std::unique_ptr<HeaderEdge> edge_;
     std::map<Id, TimbreMark> timbreMarks_;
+    std::optional<Id> dropTrack_;
     float headerW_ = draw::kHeaderDefaultW;     // largura em uso (limitada pela janela)
     float headerPref_ = draw::kHeaderDefaultW;  // largura pedida pelo usuário
     float cursorBars_ = 0.0f;

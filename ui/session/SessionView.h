@@ -44,6 +44,7 @@ public:
     void setDemo(std::function<void(session::SessionModel&)> demo) { demo_ = std::move(demo); }
     void applyPreview(Preview preview, int trackIndex, int scene);
     SessionGrid& grid() { return grid_; }
+    std::optional<Id> trackAt(juce::Point<int> at) const;  // coordenadas desta view
 
     std::function<void(const daw::Status&)> onStatus;
 

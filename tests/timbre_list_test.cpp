@@ -101,6 +101,17 @@ int main()
     p.kind = "xyz";
     check(pluginName(p) == "xyz", "tipo desconhecido fica cru");
 
+    // Dica do arrasto (design Main: tbFant) e dica do timbre na faixa.
+    using daw::ui::timbres::dropHint;
+    using daw::ui::timbres::trackTip;
+    check(dropHint("", false, false, false) == "Solte em cima de uma faixa", "fora de faixa");
+    check(dropHint("Bateria", false, true, true) == "Bateria é de áudio: só entra em faixa MIDI", "instrumento em áudio");
+    check(dropHint("Guitarra", false, false, true) == "Trocar a cadeia de Guitarra", "faixa com plugins");
+    check(dropHint("Voz", false, false, false) == "Aplicar em Voz", "faixa vazia");
+    check(dropHint("Teclado", true, true, false) == "Aplicar em Teclado", "instrumento em MIDI");
+    check(trackTip("", false, false) == "Timbre: nenhum. Salvar ou escolher", "sem timbre");
+    check(trackTip("Base", true, true) == "Timbre: Base, alterado, falta plugin", "alterado e ausente");
+
     if (failures == 0) {
         std::cout << "timbre_list_test: ok\n";
     }

@@ -14,7 +14,6 @@ using draw::drawText;
 
 namespace {
 constexpr float kBarH = 5.0f;       // faixa colorida do grupo
-constexpr float kCardTop = 8.0f;
 constexpr float kHeadH = 48.0f;
 constexpr float kStatusH = 20.0f;
 constexpr float kGap = 7.0f;

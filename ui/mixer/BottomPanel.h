@@ -29,6 +29,10 @@ public:
     void setTabLit(bool lit) { tabLit_ = lit; repaint(); }
     void setTall(bool tall);
     void showPlugins(bool plugins);  // aba Plugins (cadeia de efeitos) no lugar do mixer
+    // Arrasto de timbre sobre o mixer (canal de faixa) e a cadeia (menu e salvar do timbre).
+    std::optional<Id> trackAt(juce::Point<int> at) const;  // coordenadas deste painel
+    void setDropTrack(std::optional<Id> track) { mixer_.setDropTrack(track); }
+    ChainView& chain() { return chain_; }
     int preferredHeight() const { return open_ ? kTabsHeight + kMixerHeight : kTabsHeight; }
 
     std::function<void()> onToggle;

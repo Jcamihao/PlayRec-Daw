@@ -17,6 +17,24 @@
 
 namespace daw::ui {
 namespace {
+// Camada do tamanho da janela com o menu dentro: clicar fora fecha.
+class MenuCatcher : public juce::Component {
+public:
+    explicit MenuCatcher(std::unique_ptr<MenuPanel> menu) : menu_(std::move(menu)) { addAndMakeVisible(*menu_); }
+    MenuPanel& menu() { return *menu_; }
+    void mouseDown(const juce::MouseEvent&) override
+    {
+        if (onDismiss) {
+            onDismiss();
+        }
+    }
+    std::function<void()> onDismiss;
+
+private:
+    std::unique_ptr<MenuPanel> menu_;
+};
+}  // namespace
+namespace {
 constexpr int kCentreMin = 480;  // o navegador aberto nunca come mais que isto da largura da janela
 constexpr int kTitleHeight = 24;
 constexpr int kBarHeight = 40;
@@ -152,6 +170,23 @@ MainView::MainView(Backend& backend) : backend_(backend)
     timbres_->onApply = [this](const std::string& id) { applyTimbre(id); };
     timbres_->onSave = [this] { saveTimbre(); };
     timbres_->onDelete = [this](const std::string& id) { askDeleteTimbre(id); };
+    timbres_->onDrag = [this](const std::string& id, const juce::String& name, juce::Point<int> screen) {
+        dragTimbre(id, name, getLocalPoint(nullptr, screen));
+    };
+    timbres_->onDrop = [this](const std::string& id, juce::Point<int> screen) {
+        const auto track = dropTrackAt(getLocalPoint(nullptr, screen));
+        endTimbreDrag();
+        if (track) {
+            applyTimbre(id, *track);
+        }
+    };
+    timbres_->onDragCancel = [this] { endTimbreDrag(); };
+    addChildComponent(timbreGhost_);
+    backend_.project().addListener(*this);
+    panel_.chain().onTimbreMenu = [this](Id track, juce::Component& source, juce::Rectangle<int> area) {
+        showTimbreMenu(track, source, area);
+    };
+    panel_.chain().onSaveTimbre = [this](Id track) { saveTimbreOf(track); };
     central_.timeline().onTimbreAction = [this](Id track, TimelineView::TimbreAction action) {
         auto& timbres = backend_.timbres();
         switch (action) {
@@ -194,6 +229,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
 MainView::~MainView()
 {
     stopTimer();
+    backend_.project().removeListener(*this);
     setLookAndFeel(nullptr);
     ThemeStore::instance().removeChangeListener(this);
 }
@@ -297,7 +333,11 @@ void MainView::refresh()
     view_ = readTransportView(backend_);
     if (timbres_) {
         syncTimbreTrack();
-        central_.timeline().setTimbreMarks(timelineTimbreMarks(backend_));
+        // ler timbre abre arquivos: só quando o motor avisa que o projeto (ou a biblioteca) mudou
+        if (std::exchange(timbresDirty_, false)) {
+            central_.timeline().setTimbreMarks(timelineTimbreMarks(backend_));
+            timbres_->refresh();
+        }
     }
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
     title_.setMenuOpen(projectMenuOpen_);
@@ -906,7 +946,9 @@ void MainView::applyPreview(Preview preview)
         case Preview::sessionMenu:
         case Preview::sessionColour:
         case Preview::sessionMany:
-        case Preview::sessionEmpty: timelineView_ = false; break;
+        case Preview::sessionEmpty:
+        case Preview::timbreSoltaSession:
+        case Preview::timbreSoltaNao: timelineView_ = false; break;
         default: break;
     }
     refresh();
@@ -997,7 +1039,18 @@ void MainView::applyPreview(Preview preview)
         case Preview::timbreFaixaAlterada:
         case Preview::timbreFaixaAusente:
         case Preview::timbreFaixaMenu:
-        case Preview::timbreMinimaTroca: applyTimbrePreview(preview); break;
+        case Preview::timbreMinimaTroca:
+        case Preview::timbreArrasta:
+        case Preview::timbreSoltaMixer:
+        case Preview::timbreSoltaCheio:
+        case Preview::timbreSoltaSession:
+        case Preview::timbreSoltaNao:
+        case Preview::timbreMixer:
+        case Preview::timbreAplicado:
+        case Preview::timbreTema:
+        case Preview::timbreAlturas:
+        case Preview::timbreMinima:
+        case Preview::timbreTiraMenu: applyTimbrePreview(preview); break;
     }
     resized();
 }
@@ -1041,15 +1094,129 @@ void MainView::syncTimbreTrack()
     timbres_->setTrack(selected, name);
 }
 
+void MainView::projectChanged()
+{
+    timbresDirty_ = true;
+}
+
+// O ponto está na parte visível do componente? (isVisible em vez de isShowing: o snapshot não tem janela)
+bool MainView::pointerOn(const juce::Component& component, juce::Point<int> at) const
+{
+    for (const auto* c = &component; c != nullptr && c != this; c = c->getParentComponent()) {
+        if (!c->isVisible()) {
+            return false;
+        }
+    }
+    return component.getLocalBounds().contains(component.getLocalPoint(this, at));
+}
+
+std::optional<Id> MainView::dropTrackAt(juce::Point<int> at)
+{
+    if (modal_ != nullptr) {
+        return std::nullopt;
+    }
+    auto& timeline = central_.timeline();
+    if (pointerOn(timeline, at)) {
+        return timeline.trackAt(timeline.getLocalPoint(this, at));
+    }
+    if (pointerOn(central_.session(), at)) {
+        return central_.session().trackAt(central_.session().getLocalPoint(this, at));
+    }
+    if (pointerOn(panel_, at)) {
+        return panel_.trackAt(panel_.getLocalPoint(this, at));
+    }
+    return std::nullopt;
+}
+
+// Contorno em quem recebe e a dica junto do mouse.
+void MainView::showDropTrack(std::optional<Id> track, juce::Point<int> at)
+{
+    auto& timeline = central_.timeline();
+    const bool onTimeline = pointerOn(timeline, at);
+    const bool onSession = pointerOn(central_.session(), at);
+    const bool onPanel = pointerOn(panel_, at);
+    timeline.setDropTrack(onTimeline ? track : std::nullopt);
+    central_.session().grid().setDropTrack(onSession ? track : std::nullopt);
+    panel_.setDropTrack(onPanel ? track : std::nullopt);
+}
+
+void MainView::dragTimbre(const std::string& id, const juce::String& name, juce::Point<int> at)
+{
+    const auto track = dropTrackAt(at);
+    bool accepts = false;
+    if (dragHint_.isEmpty() || track != dragTarget_) {
+        dragTarget_ = track;
+        std::string hint = timbres::dropHint({}, false, false, false);
+        std::optional<Id> outline;
+        if (track) {
+            bool midi = false;
+            if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+                for (const auto& info : tracks.value()) {
+                    midi = midi || (info.id == *track && info.kind == TrackKind::midi);
+                }
+            }
+            bool instrument = false;
+            for (const auto& timbre : backend_.timbres().list()) {
+                instrument = instrument || (timbre.id == id && timbre.instrument);
+            }
+            const auto plan = backend_.timbres().preview(id, *track);
+            const bool blocked = !plan.ok() || !plan.value().blocked.empty();
+            hint = timbres::dropHint(trackNameOf(*track).toStdString(), midi, instrument,
+                                     plan.ok() && !plan.value().leaving.empty());
+            if (blocked && !(instrument && !midi)) {
+                hint = plan.ok() ? plan.value().blocked : plan.error().message;
+            }
+            accepts = !blocked;
+        }
+        outline = accepts ? track : std::nullopt;
+        dragHint_ = juce::String::fromUTF8(hint.c_str());
+        showDropTrack(outline, at);
+    }
+    timbreGhost_.show(name, dragHint_, at);
+}
+
+void MainView::endTimbreDrag()
+{
+    timbreGhost_.setVisible(false);
+    showDropTrack(std::nullopt, {});
+    dragTarget_.reset();
+    dragHint_ = {};
+}
+
+// Menu "Timbre" aberto pela tira da cadeia (os mesmos itens do menu da faixa).
+void MainView::showTimbreMenu(Id track, juce::Component& source, juce::Rectangle<int> area)
+{
+    const auto at = getLocalArea(&source, area);
+    closeOverlay();
+    auto catcher = std::make_unique<MenuCatcher>(std::make_unique<MenuPanel>(central_.timeline().timbreMenuItems(track)));
+    catcher->onDismiss = [this] { closeOverlay(); };
+    auto* menu = &catcher->menu();
+    menu->onDone = [safe = juce::Component::SafePointer<MainView>{this}] {
+        juce::MessageManager::callAsync([safe] {
+            if (safe != nullptr) {
+                safe->closeOverlay();
+            }
+        });
+    };
+    addAndMakeVisible(*catcher);
+    catcher->setBounds(getLocalBounds());
+    menu->setTopLeftPosition(std::clamp(at.getRight() + 4, 0, std::max(0, getWidth() - menu->getWidth())),
+                             std::clamp(at.getY(), 0, std::max(0, getHeight() - menu->getHeight())));
+    overlay_ = std::move(catcher);
+}
+
 // Aplicar: o motor diz se bloqueia (faixa errada), se pergunta (cadeia com alterações ou vazia) ou se aplica direto.
 void MainView::applyTimbre(const std::string& id)
 {
-    const auto selected = central_.timeline().selectedTrack();
-    if (!selected) {
+    if (const auto selected = central_.timeline().selectedTrack()) {
+        applyTimbre(id, *selected);
+    } else {
         reportStatus(daw::Error{"Escolha uma faixa para aplicar o timbre."});
-        return;
     }
-    const Id track = *selected;
+}
+
+void MainView::applyTimbre(const std::string& id, Id track)
+{
     auto& timbres = backend_.timbres();
     const auto plan = timbres.preview(id, track);
     if (!plan.ok()) {
@@ -1180,6 +1347,19 @@ juce::String MainView::trackNameOf(Id track) const
 void MainView::applyTimbrePreview(Preview preview)
 {
     noInputDismissed_ = true;  // o mockup não mostra o aviso de entrada (o snapshot não tem dispositivo)
+    timbresDirty_ = true;      // sem laço de mensagens, o aviso de mudança do desfazer não chega
+    if (preview == Preview::timbreMinima) {
+        panelOpen_ = false;
+    }
+    if (preview == Preview::timbreArrasta || preview == Preview::timbreSoltaCheio || preview == Preview::timbreMixer
+        || preview == Preview::timbreAplicado || preview == Preview::timbreTema || preview == Preview::timbreAlturas
+        || preview == Preview::timbreTiraMenu) {
+        if (preview == Preview::timbreSoltaCheio || preview == Preview::timbreMixer) {
+            setMixerFull(true);
+        } else {
+            panel_.showPlugins(true);
+        }
+    }
     if (preview == Preview::timbreMinimaSalva || preview == Preview::timbreMinimaTroca) {
         panelOpen_ = false;  // Minima: painel inferior fechado, navegador recolhido (o snapshot recolhe)
         preview = preview == Preview::timbreMinimaSalva ? Preview::timbreSalvaIgual : Preview::timbreTroca;
@@ -1225,9 +1405,70 @@ void MainView::applyTimbrePreview(Preview preview)
         timbres_->selectNamed(selected);
         syncTimbreTrack();
     };
+    // arrasto: o ponteiro vai ao meio da faixa que recebe (procurada na tela, como o mouse faria)
+    const auto dragOver = [this, preview, &idNamed](const char* trackName, const char* timbre) {
+        const int top = preview == Preview::timbreSoltaMixer ? panel_.getY() : 60;  // no mixer: só o painel de baixo
+        juce::Rectangle<int> area;
+        const auto tracks = backend_.tracks().list();
+        if (!tracks.ok()) {
+            return;
+        }
+        for (const auto& track : tracks.value()) {
+            if (track.name != trackName) {
+                continue;
+            }
+            for (int y = top; y < getHeight(); y += 8) {
+                for (int x = navigator_.getRight(); x < getWidth(); x += 8) {
+                    if (dropTrackAt({x, y}) == track.id) {
+                        area = area.isEmpty() ? juce::Rectangle<int>{x, y, 1, 1} : area.getUnion({x, y, 1, 1});
+                    }
+                }
+            }
+        }
+        dragTimbre(idNamed(timbre), juce::String::fromUTF8(timbre), area.getCentre());
+    };
     switch (preview) {
         case Preview::timbreNavegador: showNav("Base de estrada", {}, false); break;
         case Preview::timbreNavBusca: showNav("Piano de palco", "pia", false); break;
+        case Preview::timbreArrasta:
+        case Preview::timbreSoltaMixer:
+        case Preview::timbreSoltaCheio:
+        case Preview::timbreSoltaSession:
+            showNav("Base de estrada", {}, false);
+            refresh();
+            resized();
+            dragOver("Guitarra", "Solo sujo");
+            break;
+        case Preview::timbreSoltaNao:
+            showNav("Base de estrada", {}, false);
+            refresh();
+            resized();
+            dragOver("Bateria", "Piano de palco");
+            break;
+        case Preview::timbreMixer:
+        case Preview::timbreTema:
+            showNav("Surf de mola", {}, false);
+            refresh();
+            break;
+        case Preview::timbreAplicado:
+            showNav("Base de estrada", {}, false);
+            refresh();
+            break;
+        case Preview::timbreTiraMenu:
+            showNav("Base de estrada", {}, false);
+            refresh();
+            resized();
+            panel_.chain().openTimbreMenu();
+            break;
+        case Preview::timbreAlturas:
+            showNav("Base de estrada", {}, false);
+            refresh();
+            central_.timeline().applyScene(TimelineView::Scene::timbreAlturas);
+            break;
+        case Preview::timbreMinima:
+            showNav("Base de estrada", {}, false);
+            refresh();
+            break;
         case Preview::timbreNavFavoritos: showNav("Base de estrada", {}, true); break;
         case Preview::timbreNavNada: showNav({}, "sanfona", false); break;
         case Preview::timbreNavVazio: showNav({}, {}, false); break;

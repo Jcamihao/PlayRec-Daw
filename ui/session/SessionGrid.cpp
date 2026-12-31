@@ -1,5 +1,7 @@
 #include "ui/session/SessionGrid.h"
 
+#include "ui/widgets/DropOutline.h"
+
 #include "core/Beats.h"
 #include "core/GainDb.h"
 #include "core/Pan.h"
@@ -244,6 +246,30 @@ bool SessionGrid::handleKey(const juce::KeyPress& key)
         return true;
     }
     return false;
+}
+
+std::optional<Id> SessionGrid::trackAt(juce::Point<int> at) const
+{
+    const auto layout = makeLayout(static_cast<int>(model_.tracks.size()), model_.scenes, view_);
+    const auto p = at.toFloat();
+    if (p.x >= layout.innerX - kGap) {
+        return std::nullopt;
+    }
+    for (std::size_t c = 0; c < model_.tracks.size(); ++c) {
+        const float x = layout.colX(static_cast<int>(c));
+        if (p.x >= x && p.x < x + layout.colW) {
+            return model_.tracks[c].id;
+        }
+    }
+    return std::nullopt;
+}
+
+void SessionGrid::setDropTrack(std::optional<Id> track)
+{
+    if (track != dropTrack_) {
+        dropTrack_ = track;
+        repaint();
+    }
 }
 
 void SessionGrid::deletePopupClip()
@@ -855,6 +881,13 @@ void SessionGrid::paint(juce::Graphics& g)
                     }
                 }
             }
+        }
+    }
+
+    // contorno de quem recebe o timbre arrastado: a coluna visível inteira
+    for (std::size_t c = 0; dropTrack_ && c < tracks.size(); ++c) {
+        if (tracks[c].id == *dropTrack_) {
+            paintDropOutline(g, {layout.colX(static_cast<int>(c)), shown.getY(), layout.colW, shown.getHeight()});
         }
     }
 }

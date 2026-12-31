@@ -126,13 +126,27 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::timbreFaixaAusente, "timbre-faixa-ausente"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreFaixaMenu, "timbre-faixa-menu"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreNavegador, "timbre-navegador-estreito", -1, 0, 240});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreArrasta, "timbre-arrasta"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreSoltaMixer, "timbre-solta-mixer"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreSoltaCheio, "timbre-solta-cheio"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreSoltaSession, "timbre-solta-session"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreSoltaNao, "timbre-solta-nao"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreMixer, "timbre-mixer"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreAplicado, "timbre-aplicado"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreTiraMenu, "timbre-tira-menu"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreTema, "timbre-espaco"});
+    shots.push_back({"marinho", 1920, 1080, Preview::timbreTema, "timbre-marinho"});
+    shots.push_back({"realeza", 1920, 1080, Preview::timbreTema, "timbre-realeza"});
+    shots.push_back({"royal", 1920, 1080, Preview::timbreTema, "timbre-royal"});
+    shots.push_back({"espaco", 1920, 1080, Preview::timbreAlturas, "timbre-alturas"});
+    shots.push_back({"espaco", 1024, 600, Preview::timbreMinima, "timbre-minima", -1, 0, 0, 250});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreSalva, "timbre-salva"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreSalvaIgual, "timbre-salva-igual"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreTroca, "timbre-troca"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreTrocaAusente, "timbre-troca-ausente"});
     shots.push_back({"espaco", 1920, 1080, Preview::timbreApaga, "timbre-apaga"});
-    shots.push_back({"espaco", 1920, 1080, Preview::timbreMinimaSalva, "timbre-minima-salva", 0, 0, 0, 250});
-    shots.push_back({"espaco", 1920, 1080, Preview::timbreMinimaTroca, "timbre-minima-troca", 0, 0, 0, 250});
+    shots.push_back({"espaco", 1024, 600, Preview::timbreMinimaSalva, "timbre-minima-salva", 0, 0, 0, 250});
+    shots.push_back({"espaco", 1024, 600, Preview::timbreMinimaTroca, "timbre-minima-troca", 0, 0, 0, 250});
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
@@ -387,6 +401,28 @@ void prepareTimbreScene(Backend& backend, Preview preview)
         case Preview::timbreMinimaSalva:
         case Preview::timbreFaixa: backend.timbres().apply(timbreIdNamed(backend, "Base de estrada"), guitarra); break;
         case Preview::timbreFaixaAusente: backend.timbres().apply(timbreIdNamed(backend, "Surf de mola"), guitarra); break;
+        case Preview::timbreArrasta:
+        case Preview::timbreSoltaMixer:
+        case Preview::timbreSoltaCheio:
+        case Preview::timbreSoltaSession:
+        case Preview::timbreSoltaNao: addAmp(); break;
+        case Preview::timbreAplicado:
+        case Preview::timbreTiraMenu: backend.timbres().apply(timbreIdNamed(backend, "Base de estrada"), guitarra); break;
+        case Preview::timbreMixer: backend.timbres().apply(timbreIdNamed(backend, "Surf de mola"), guitarra); break;
+        case Preview::timbreAlturas: {
+            const std::pair<const char*, const char*> on[] = {
+                {"Bateria", "Bateria de sala"}, {"Baixo", "Baixo redondo"}, {"Teclado", "Voz de frente"}, {"Guitarra", "Base de estrada"}};
+            for (const auto& [track, timbre] : on) {
+                bool present = false;
+                const auto id = trackNamed(backend, track, present);
+                if (present) {
+                    backend.timbres().apply(timbreIdNamed(backend, timbre), id);
+                }
+            }
+            break;
+        }
+        case Preview::timbreTema:
+        case Preview::timbreMinima:
         case Preview::timbreTroca:
         case Preview::timbreFaixaAlterada:
         case Preview::timbreFaixaMenu:
@@ -900,7 +936,7 @@ int runSnapshot(const juce::File& outputDir)
                 ++written;
             }
         }
-        if (shot.tracks > 0 || withEffects) {
+        if (shot.tracks > 0 || withEffects || shot.preview == Preview::timbreAlturas) {
             populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         }
         if (shot.preview == Preview::timbreNavVazio) {

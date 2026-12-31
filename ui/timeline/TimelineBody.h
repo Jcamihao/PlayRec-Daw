@@ -12,11 +12,12 @@
 namespace daw::ui {
 // Corpo da timeline (dentro da viewport): grade, linhas de faixa e de grupo, clipes e cursor.
 // Desenha e roteia o clique para as ações da TimelineView.
-class TimelineBody : public juce::Component {
+class TimelineBody : public juce::Component, public juce::TooltipClient {
 public:
     explicit TimelineBody(TimelineView& view);
 
     void paint(juce::Graphics& g) override;
+    juce::String getTooltip() override;  // timbre no botão pequeno e na faixa recolhida
     void mouseMove(const juce::MouseEvent& e) override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;

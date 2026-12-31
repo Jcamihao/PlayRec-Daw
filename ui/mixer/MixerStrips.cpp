@@ -6,6 +6,7 @@
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 #include "ui/timeline/TimelineDraw.h"
+#include "ui/widgets/DropOutline.h"
 
 #include <algorithm>
 
@@ -33,6 +34,7 @@ void MixerStrips::paint(juce::Graphics& g)
     if (tall_) {
         paintTall(g);
         paintEffectDrag(g);
+        paintDrop(g);
         return;
     }
     const auto area = getLocalBounds().toFloat();
@@ -49,6 +51,41 @@ void MixerStrips::paint(juce::Graphics& g)
         x += stripW_ + kStripGap;
     }
     paintEffectDrag(g);
+    paintDrop(g);
+}
+
+juce::Rectangle<float> MixerStrips::stripArea(std::size_t index) const
+{
+    const float x = (tall_ ? kStripPad : 0.0f) + static_cast<float>(index) * (stripW_ + kStripGap);
+    const float top = tall_ ? kCardTop : 0.0f;
+    return {x, top, stripW_, static_cast<float>(getHeight()) - top};
+}
+
+std::optional<Id> MixerStrips::trackAt(juce::Point<int> at) const
+{
+    for (std::size_t i = 0; i < channels_.size(); ++i) {
+        if (!channels_[i].group && stripArea(i).contains(at.toFloat())) {
+            return channels_[i].id;
+        }
+    }
+    return std::nullopt;
+}
+
+void MixerStrips::setDropTrack(std::optional<Id> track)
+{
+    if (track != dropTrack_) {
+        dropTrack_ = track;
+        repaint();
+    }
+}
+
+void MixerStrips::paintDrop(juce::Graphics& g) const
+{
+    for (std::size_t i = 0; dropTrack_ && i < channels_.size(); ++i) {
+        if (channels_[i].id == *dropTrack_) {
+            paintDropOutline(g, stripArea(i));
+        }
+    }
 }
 
 void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, const ChannelModel& ch)

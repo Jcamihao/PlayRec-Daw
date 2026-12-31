@@ -44,6 +44,12 @@ public:
     std::function<void(const std::string&)> onApply;   // "Aplicar em <faixa>", Enter, duplo clique, menu
     std::function<void(const std::string&)> onDelete;  // Del e menu
     std::function<void()> onChanged;                   // renomeou, favoritou ou apagou: quem mostra os timbres relê
+    // Arrastar uma linha (começa depois de 4 px). Posições de tela. onDragEnd(false) = Esc.
+    std::function<void(const std::string& id, const juce::String& name, juce::Point<int>)> onDrag;
+    std::function<void(const std::string& id, juce::Point<int>)> onDrop;
+    std::function<void()> onDragCancel;
+
+    void mouseDown(const juce::MouseEvent& e) override;  // ouvinte global: clique fora fecha o menu
 
 private:
     class Body;
@@ -71,6 +77,10 @@ private:
     void endRename(bool commit);
     bool applicable() const;            // há faixa e o timbre selecionado não é o que ela já usa sem mudança
     int bodyWidth() const;
+    void dragList(const juce::MouseEvent& e);
+    void releaseList(const juce::MouseEvent& e);
+    void cancelDrag();
+    void refreshBlocked();              // motivo de não poder aplicar o selecionado na faixa (preview)
 
     ITimbres& timbres_;
     std::vector<TimbreInfo> all_;
@@ -94,6 +104,9 @@ private:
     std::unique_ptr<MenuList> menu_;
     std::vector<std::unique_ptr<MenuList>> retired_;  // menus fechados: somem só na próxima abertura (não destruir dentro do próprio clique)
     std::string menuFor_;
+    std::string pressed_;   // linha onde o botão desceu ("" = nenhuma ou arrasto cancelado)
+    bool dragging_ = false;
+    std::string blocked_;   // vazio = pode aplicar
 
     KeyButton favourites_{"Favoritos"};
     KeyButton save_{"+ Salvar"};
