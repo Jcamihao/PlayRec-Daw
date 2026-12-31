@@ -926,7 +926,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     drawText(g, dbLabel(row.gainDb, false), db, fonts::number(16.0f, 500), token("visor-texto"), juce::Justification::centred);
     g.setColour(token("lampada"));
     g.fillRect(db.withTop(db.getBottom() - 2.0f).withWidth(db.getWidth() * static_cast<float>(std::clamp(heightOfDb(row.gainDb) / 100.0, 0.0, 1.0))));
-    hits_.push_back({db, Act::fader, row.id, 0});
+    hits_.push_back({db, Act::gain, row.id, 0});
     if (row.autoVol) {
         paintDiamond(g, db.getX() - 1.0f, db.getY() - 3.0f);
     }
@@ -1173,7 +1173,7 @@ void TimelineBody::mouseMove(const juce::MouseEvent& e)
 {
     const auto* hit = hitAt(e.position);
     const auto act = hit != nullptr ? hit->act : Act::name;
-    setMouseCursor(act == Act::resize      ? juce::MouseCursor::UpDownResizeCursor
+    setMouseCursor(act == Act::resize || act == Act::gain ? juce::MouseCursor::UpDownResizeCursor
                    : act == Act::autoLane  ? juce::MouseCursor::CopyingCursor
                    : act == Act::autoPoint ? juce::MouseCursor::DraggingHandCursor
                                            : juce::MouseCursor::NormalCursor);
@@ -1311,6 +1311,7 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
             }
             break;
         case Act::fader: begin(Act::fader, row->gainDb); break;
+        case Act::gain: begin(Act::gain, row->gainDb); break;
         case Act::pan: begin(Act::pan, row->pan); break;
         case Act::resize: begin(Act::resize, row->full); break;
         default: break;
@@ -1342,6 +1343,14 @@ void TimelineBody::mouseDrag(const juce::MouseEvent& e)
         const double position = std::clamp((static_cast<double>(e.position.x) - faderLeft(*row)) / faderWidth(*row), 0.0, 1.0);
         const double db = position <= 0.0 ? -100.0 : std::clamp(40.0 * std::log10(position) + 6.0, -100.0, 6.0);
         if (view_.setGain(dragRow_, db, dragMoved_)) {
+            dragMoved_ = true;
+        }
+    } else if (dragAct_ == Act::gain) {
+        // caixa de dB: arrasto relativo (cima/direita sobe), na curva do fader
+        const double delta = (e.position.x - dragStart_.x) + (dragStart_.y - e.position.y);
+        const double position = std::clamp(std::pow(10.0, (dragStartValue_ - 6.0) / 40.0) + delta / 150.0, 0.0, 1.0);
+        const double db = position <= 0.0 ? -100.0 : std::clamp(40.0 * std::log10(position) + 6.0, -100.0, 6.0);
+        if (delta != 0.0 && view_.setGain(dragRow_, db, dragMoved_)) {
             dragMoved_ = true;
         }
     } else if (dragAct_ == Act::pan) {

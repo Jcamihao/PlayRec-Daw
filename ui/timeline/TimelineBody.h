@@ -34,7 +34,7 @@ private:
     std::vector<std::vector<lane::Pixel>> lanes_;  // linhas desenhadas, para o clique valer só em cima
     enum class Act {
         icon, timbre, autoLane, autoPoint, autoTarget,
-        mute, solo, arm, fader, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
+        mute, solo, arm, fader, gain, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
         emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle, loading
     };
     struct Hit {
