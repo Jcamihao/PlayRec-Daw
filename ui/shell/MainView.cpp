@@ -241,7 +241,38 @@ MainView::MainView(Backend& backend) : backend_(backend)
     addAndMakeVisible(errorBanner_);
     addChildComponent(toast_);
     addChildComponent(dragTag_);
-    navigator_.plugins = [this] { return backend_.plugins().known(); };
+    navigator_.connect(backend_);
+    navigator_.targetName = [this] {
+        const auto selected = central_.timeline().selectedTrack();
+        return selected ? trackNameOf(*selected) : juce::String{};
+    };
+    navigator_.onInsert = [this](const nav::Row& row) {
+        const auto selected = central_.timeline().selectedTrack();
+        if (!selected) {
+            reportStatus(daw::Error{"Escolha uma faixa na timeline."});
+            return;
+        }
+        if (row.effect) {
+            reportStatus(addEffectWithDefaults(backend_, *selected, *row.effect));
+        } else if (const auto loaded = backend_.plugins().load(*selected, row.identifier); !loaded.ok()) {
+            reportStatus(daw::Error{loaded.error().message});
+        }
+        refresh();
+        panel_.refreshChain();
+    };
+    navigator_.onOpenProject = [this](const juce::File& file) {
+        runIfSaved([this, file] {
+            reportStatus(backend_.project().open(toPath(file)));
+            refresh();
+        });
+    };
+    navigator_.onScanPlugins = [this] {
+        juce::MouseCursor::showWaitCursor();
+        if (const auto found = backend_.plugins().scan(); !found.ok()) {
+            reportStatus(daw::Error{found.error().message});
+        }
+        juce::MouseCursor::hideWaitCursor();
+    };
     navigator_.onPlaceInstrument = [this](const InstrumentChoice& choice) { placeInstrument(choice); };
     navigator_.onCreateTrack = [this](const InstrumentChoice& choice) { createInstrumentTrack(choice); };
     navigator_.onDragInstrument = [this](const InstrumentChoice& choice, juce::Point<int> screen, bool released) {
@@ -364,10 +395,12 @@ void MainView::refresh()
     view_ = readTransportView(backend_);
     if (timbres_) {
         syncTimbreTrack();
+        navigator_.syncTarget();
         // ler timbre abre arquivos: só quando o motor avisa que o projeto (ou a biblioteca) mudou
         if (std::exchange(timbresDirty_, false)) {
             central_.timeline().setTimbreMarks(timelineTimbreMarks(backend_));
             timbres_->refresh();
+            navigator_.reload();
         }
     }
     title_.setProject(view_.projectName, view_.unsaved && view_.projectOpen);
@@ -575,7 +608,7 @@ void MainView::resized()
     // a janela pode ser menor que a largura pedida: o navegador encolhe sem perder a preferência
     const int cap = std::max(Navigator::kMinWidth, std::min(Navigator::kMaxWidth, w - kCentreMin));
     navigator_.setWidth(std::clamp(navWidth_, Navigator::kMinWidth, cap));
-    navigator_.setLayout(navigatorOpen(), w < kCompactWidth);
+    navigator_.setLayout(navigatorOpen());
     navigator_.setBounds(0, top, navigator_.preferredWidth(), h - top);
     // painel inferior: 38 px de abas e, aberto, 278 px de mixer; tela cheia do mixer troca a timeline por ele
     // Session: o painel começa só nas abas, sem aba acesa (mockup)
@@ -1031,6 +1064,40 @@ void MainView::dragInstrument(const InstrumentChoice& choice, juce::Point<int> s
     }  // faixa de áudio não aceita: a etiqueta já avisou
 }
 
+void MainView::applyNavigatorPreview(Preview preview)
+{
+    switch (preview) {
+        case Preview::navSamples: navigator_.showCategory(nav::samples); navigator_.selectNamed("bumbo_seco"); break;
+        case Preview::navLargura:
+            navigator_.showCategory(nav::samples);
+            navigator_.selectNamed("bumbo_seco");
+            navigator_.showResizeHandle();
+            break;
+        case Preview::navEstreito: navigator_.showCategory(nav::samples); navigator_.selectNamed("bumbo_seco"); break;
+        case Preview::navTodos: navigator_.showCategory(nav::all); navigator_.selectNamed("bumbo_seco"); break;
+        case Preview::navPlugins: navigator_.showCategory(nav::plugins); break;
+        case Preview::navInstrumentos: navigator_.showCategory(nav::instruments); navigator_.selectNamed("Drum rack"); break;
+        case Preview::navEfeitos:
+            if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {
+                central_.timeline().selectRow(tracks.value().back().id, juce::ModifierKeys{});  // o "Inserir em …" do design
+            }
+            navigator_.showCategory(nav::effects);
+            navigator_.syncTarget();
+            navigator_.selectNamed("Compressor");
+            break;
+        case Preview::navClipes: navigator_.showCategory(nav::clips); break;
+        case Preview::navProjetos: navigator_.showCategory(nav::projects); break;
+        case Preview::navLugar: navigator_.showPlace(0); break;
+        case Preview::navSemResultado:
+            navigator_.showCategory(nav::samples);
+            navigator_.setSearchText("sanfona");
+            break;
+        case Preview::navVazio: navigator_.showPlace(2); break;  // Downloads vazio no snapshot
+        case Preview::navMenu: navigator_.showCategory(nav::samples); navigator_.openMenuNamed("coro_aberto"); break;
+        default: break;
+    }
+}
+
 void MainView::applyInstrumentPreview(Preview preview)
 {
     const auto tracks = backend_.tracks().list();
@@ -1125,6 +1192,9 @@ void MainView::applyPreview(Preview preview)
         default: break;
     }
     refresh();
+    if (preview >= Preview::navSamples && preview <= Preview::navMenu) {
+        applyNavigatorPreview(preview);
+    }
     switch (preview) {
         case Preview::session:
         case Preview::sessionMany:

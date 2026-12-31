@@ -182,6 +182,22 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::timbreApaga, "timbre-apaga"});
     shots.push_back({"espaco", 1024, 600, Preview::timbreMinimaSalva, "timbre-minima-salva", 0, 0, 0, 250});
     shots.push_back({"espaco", 1024, 600, Preview::timbreMinimaTroca, "timbre-minima-troca", 0, 0, 0, 250});
+    // Navegador (mockups Navegador e Nav*), no quadro 1920x1032 do design
+    const std::vector<std::pair<Preview, juce::String>> navigatorShots{{Preview::navSamples, "samples"},
+        {Preview::navTodos, "todos"}, {Preview::navPlugins, "plugins"}, {Preview::navInstrumentos, "instrumentos"},
+        {Preview::navEfeitos, "efeitos"}, {Preview::navClipes, "clipes"}, {Preview::navProjetos, "projetos"},
+        {Preview::navLugar, "lugar"}, {Preview::navSemResultado, "sem-resultado"}, {Preview::navVazio, "vazio"},
+        {Preview::navMenu, "menu"}};
+    for (const auto& [preview, name] : navigatorShots) {
+        shots.push_back({"espaco", 1920, 1032, preview, "nav-" + name, 1, 0, 320});
+    }
+    shots.push_back({"espaco", 1920, 1032, Preview::navLargura, "nav-largura", 1, 0, 460});
+    shots.push_back({"espaco", 1920, 1032, Preview::navEstreito, "nav-estreito", 1, 0, 240});
+    shots.push_back({"espaco", 1920, 1032, Preview::none, "nav-recolhido", 0});
+    shots.push_back({"espaco", 1920, 1032, Preview::timbreNavegador, "nav-timbres", 1, 0, 320});
+    for (const auto& theme : {juce::String{"realeza"}, juce::String{"marinho"}, juce::String{"royal"}}) {
+        shots.push_back({theme, 1920, 1032, Preview::navSamples, "nav-tema-" + theme, 1, 0, 320});
+    }
     // Resoluções e escalas do Windows (tamanhos lógicos: 1920x1080 a 125/150/200% = 1536x864, 1280x720, 960x540).
     const std::vector<std::pair<int, int>> screens{{960, 540}, {1024, 600}, {1280, 720}, {1366, 768}, {1536, 864},
         {1600, 900}, {1920, 1080}, {2560, 1440}, {2560, 1080}, {3840, 2160}};
@@ -376,6 +392,15 @@ void ensureTimbreLibrary(const juce::File& outputDir)
     _putenv_s("DAW_TIMBRES_DIR", folder.getFullPathName().toRawUTF8());
 #else
     setenv("DAW_TIMBRES_DIR", folder.getFullPathName().toRawUTF8(), 1);
+#endif
+}
+
+void setEnvironment(const char* name, const juce::File& value)
+{
+#if JUCE_WINDOWS
+    _putenv_s(name, value.getFullPathName().toRawUTF8());
+#else
+    setenv(name, value.getFullPathName().toRawUTF8(), 1);
 #endif
 }
 
@@ -948,7 +973,7 @@ void prepareScene(Backend& backend, Preview preview, const juce::File& media)
             backend.tracks().setColour(track.id, value);
             // ícones: só nas cenas de ícone e na base (faixas com nome de instrumento do catálogo)
             std::optional<std::string> icon;
-            if (preview == Preview::iconTrack || preview == Preview::none || preview == Preview::heights) {
+            if (preview == Preview::iconTrack || preview == Preview::none || preview == Preview::heights || preview >= Preview::navSamples) {
                 if (track.name == "Bateria") {
                     icon = "bateria";
                 } else if (track.name == "Baixo") {
@@ -1107,6 +1132,43 @@ void setInstrument(Backend& backend, int state, const juce::File& media)
     }
 }
 
+// Biblioteca de samples, favoritos e marcadores do mockup Navegador, tudo dentro da pasta de saída.
+void seedNavigator(const juce::File& outputDir)
+{
+    const auto root = outputDir.getChildFile("biblioteca");
+    struct Seed {
+        const char* path;
+        double seconds;
+        int colour;
+        bool favourite;
+    };
+    const Seed seeds[] = {{"Bateria/Bumbos/bumbo_seco", 1, 20, false}, {"Bateria/Bumbos/bumbo_fundo", 1, 0, false},
+                          {"Bateria/Caixas/caixa_madeira", 1, 0, true}, {"Bateria/Pratos/prato_seco", 1, 0, false},
+                          {"Bateria/Loops/groove_96", 10, 20, false}, {"Ambientes/chuva_telhado", 42, 14, false},
+                          {"Ambientes/estalo_vinil", 12, 0, false}, {"Ambientes/ruido_fita", 30, 0, true},
+                          {"Vozes/coro_aberto", 8, 16, true}, {"Vozes/palma_sala", 1, 0, false}};
+    juce::String marks;
+    for (const auto& seed : seeds) {
+        const auto file = root.getChildFile(juce::String{seed.path} + ".wav");
+        file.getParentDirectory().createDirectory();
+        if (!file.existsAsFile()) {
+            writeHit(file, seed.seconds, 80.0, 6.0 / seed.seconds, 7);
+        }
+        if (seed.colour != 0 || seed.favourite) {
+            marks << "marca\t" << (seed.favourite ? "1" : "0") << "\t" << seed.colour << "\t" << file.getFullPathName() << "\n";
+        }
+    }
+    const auto settings = outputDir.getChildFile("navegador");
+    settings.createDirectory();
+    const auto downloads = outputDir.getChildFile("Downloads");
+    downloads.createDirectory();
+    marks << "lugares\nlugar\tBiblioteca\nlugar\t" << juce::String::fromUTF8("Gravações") << "\nlugar\t"
+          << downloads.getFullPathName() << "\n";
+    settings.getChildFile("navegador.txt").replaceWithText(marks, false, false, "\n");
+    setEnvironment("DAW_NAVIGATOR_DIR", settings);
+    setEnvironment("DAW_LIBRARY_DIR", root);
+}
+
 int runSnapshot(const juce::File& outputDir, bool openAudio)
 {
     if (!outputDir.createDirectory().wasOk()) {
@@ -1127,6 +1189,7 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
         populateSampleProject(backend, outputDir.getChildFile(juce::String::fromUTF8("midia")));
     }
     ensureTimbreLibrary(outputDir);
+    seedNavigator(outputDir);
     seedTimbres(backend, outputDir);
     const auto only = juce::SystemStats::getEnvironmentVariable("DAW_SNAPSHOT_SOMENTE", {});  // só as cenas com este prefixo
     int written = 0;

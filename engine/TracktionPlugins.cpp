@@ -119,7 +119,8 @@ std::vector<PluginDesc> TracktionPlugins::known() const
     for (const auto& description : context_.engine().getPluginManager().knownPluginList.getTypes()) {
         if (description.pluginFormatName == vst3) {
             plugins.push_back({toUtf8(description.createIdentifierString()), toUtf8(description.name),
-                               description.isInstrument});
+                               description.isInstrument, toUtf8(description.manufacturerName),
+                               toUtf8(description.category)});
         }
     }
     return plugins;
