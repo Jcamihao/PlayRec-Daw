@@ -196,7 +196,8 @@ void FooterBar::paint(juce::Graphics& g)
     // Plugins: a faixa mostrada e uma miniatura por item da cadeia
     const auto chipFont = fonts::text(11.0f, 700);
     const juce::String chip = trackNumber_.isEmpty() ? trackName_ : trackNumber_ + "  " + trackName_;
-    const float chipW = chipFont.getStringWidthFloat(chip) + 12.0f;
+    // nome longo (faixa criada a partir de um arquivo) sai com reticências; o botão não cresce com ele
+    const float chipW = std::min(chipFont.getStringWidthFloat(chip) + 12.0f, 132.0f);
     float minisW = 0.0f;
     for (const auto& mini : minis_) {
         minisW += (mini.instrument ? 46.0f : 34.0f) + 2.0f;
@@ -208,7 +209,7 @@ void FooterBar::paint(juce::Graphics& g)
     const auto chipBox = extra.removeFromLeft(chipW).withSizeKeepingCentre(chipW, 16.0f);
     g.setColour(trackTint_ ? trackTint_->bg : token("controle"));
     g.fillRoundedRectangle(chipBox, 2.0f);
-    drawText(g, chip, chipBox, chipFont, trackTint_ ? trackTint_->ink : token("texto-apoio"), juce::Justification::centred);
+    drawText(g, chip, chipBox.reduced(6.0f, 0.0f), chipFont, trackTint_ ? trackTint_->ink : token("texto-apoio"), juce::Justification::centred);
     if (wide) {
         extra.removeFromLeft(7.0f);
         for (const auto& mini : minis_) {
