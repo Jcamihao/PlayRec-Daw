@@ -153,7 +153,7 @@ void EngineContext::cleanDrafts(bool hadChanges)
     if (retired_.isDirectory()) {
         retired_.deleteRecursively();
     }
-    if (draft_.isDirectory() && (!hadChanges || draft_.getNumberOfChildFiles(juce::File::findFiles, "*.wav") == 0)) {
+    if (draft_.isDirectory() && (!hadChanges || draft_.findChildFiles(juce::File::findFiles, true, "*.wav").isEmpty())) {
         draft_.deleteRecursively();
     }
     retired_ = juce::File{};

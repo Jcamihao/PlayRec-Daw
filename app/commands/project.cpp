@@ -2,9 +2,19 @@
 #include "app/CommandRegistry.h"
 #include "app/commands/Commands.h"
 #include "core/ports/IProject.h"
+#include <iostream>
 
 namespace daw {
 namespace {
+// Salvo, mas sem os arquivos ausentes: listar.
+Status reportSave(IProject& project, Status status)
+{
+    for (const auto& path : project.takeSaveWarnings()) {
+        std::cout << "aviso: ficou fora da pasta do projeto: " << path << '\n';
+    }
+    return status;
+}
+
 using PathOperation = Status (IProject::*)(const std::filesystem::path&);
 using Operation = Status (IProject::*)();
 
@@ -41,12 +51,15 @@ void registerProjectCommands(CommandRegistry& registry, IProject& project)
 {
     addDiscardingCommand(registry, project, "new", " <arquivo>", pathHandler(project, "new", &IProject::create));
     addDiscardingCommand(registry, project, "open", " <arquivo>", pathHandler(project, "open", &IProject::open));
-    addSimpleCommand(registry, project, "save", &IProject::save);
+    registry.add("save", "save", [&project](const Arguments& args) {
+        return args.empty() ? reportSave(project, project.save()) : usageError("save");
+    });
     addDiscardingCommand(registry, project, "untitled", "", [&project](const Arguments& args) {
         return args.empty() ? project.createUntitled() : usageError("untitled");
     });
     registry.add("saveas", "saveas <arquivo>", [&project](const Arguments& args) {
-        return args.size() == 1 ? project.saveAs(toPath(args[0]), false) : usageError("saveas <arquivo>");
+        return args.size() == 1 ? reportSave(project, project.saveAs(toPath(args[0]), false))
+                                : usageError("saveas <arquivo>");
     });
     addDiscardingCommand(registry, project, "close", "", [&project](const Arguments& args) {
         return args.empty() ? project.close() : usageError("close");

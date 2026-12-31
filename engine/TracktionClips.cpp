@@ -1,5 +1,7 @@
 #include "engine/TracktionClips.h"
 
+#include "core/ProjectLayout.h"
+#include "engine/ProjectFiles.h"
 #include "engine/Clips.h"
 #include "engine/Colours.h"
 #include "engine/Slots.h"
@@ -330,7 +332,10 @@ Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
         if (marked.front()->isMidi()) {
             return joinMidi(context_, edit, *track, clips, {*first, *last});
         }
-        const auto folder = context_.file() != juce::File{} ? context_.file().getParentDirectory() : context_.draft();
+        auto folder = context_.file() != juce::File{} ? context_.file().getParentDirectory() : context_.draft();
+        if (folder != juce::File{} && isStructured(edit.state)) {
+            folder = projectSubfolder(folder, layout::kAudio);
+        }
         if (folder == juce::File{}) {
             return Error{"sem pasta para o arquivo consolidado"};
         }

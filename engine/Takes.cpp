@@ -1,5 +1,6 @@
 #include "engine/Takes.h"
 
+#include "engine/EngineContext.h"
 #include "engine/NoteIds.h"
 
 #include <algorithm>
@@ -267,6 +268,7 @@ Status placeTake(tracktion::Edit& edit, tracktion::AudioTrack& track, const juce
 
 void captureRecording(tracktion::Edit& edit, const std::vector<Id>& recorded)
 {
+    absolutizeReferences(edit);  // antes: clipe que sai daqui para o histórico já vai com caminho absoluto
     const std::set<Id> keep(recorded.begin(), recorded.end());
     for (auto* track : tracktion::getAudioTracks(edit)) {
         juce::Array<tracktion::Clip*> fresh;
@@ -292,5 +294,6 @@ void captureRecording(tracktion::Edit& edit, const std::vector<Id>& recorded)
             }
         }
     }
+    absolutizeReferences(edit);
 }
 }  // namespace daw

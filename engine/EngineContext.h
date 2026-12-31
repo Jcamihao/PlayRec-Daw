@@ -22,6 +22,8 @@ inline Status checkNotRecording(tracktion::Edit& edit)
 
 // Atualiza o monitor de entrada das faixas (engine/TracktionMonitor.cpp).
 void syncMonitors(tracktion::Edit& edit);
+// Referências a arquivo sempre absolutas na memória (engine/ProjectFiles.h).
+void absolutizeReferences(tracktion::Edit& edit);
 
 // Dono do motor e do Edit atual, compartilhado pelos adaptadores.
 class EngineContext : private juce::ChangeListener {
@@ -43,6 +45,7 @@ public:
         auto result = operation(*edit_);
         // Toda mudança de projeto passa por beginChange; leituras (níveis, transporte) não custam nada aqui.
         if (edit_ != nullptr && changeSerial_ != serial) {
+            absolutizeReferences(*edit_);  // o Tracktion insere clipes com caminho relativo
             syncMonitors(*edit_);
         }
         return result;
@@ -68,6 +71,7 @@ public:
     void setDraft(juce::File folder) { draft_ = std::move(folder); }
     // O rascunho já foi copiado para o projeto salvo: apaga quando o Edit fechar.
     void retireDraft();
+    juce::File retiredDraft() const { return retired_; }
 
     // Último aviso do motor desde a chamada anterior (vazio se não houve).
     std::string takeWarning();

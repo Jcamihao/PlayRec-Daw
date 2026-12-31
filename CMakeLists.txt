@@ -53,6 +53,7 @@ add_library(daw_engine STATIC
     engine/NoteIds.cpp
     engine/PluginScan.cpp
     engine/PluginWindow.cpp
+    engine/ProjectFiles.cpp
     engine/RecordingInputs.cpp
     engine/TracktionAudioSetup.cpp
     engine/TracktionAutomation.cpp
