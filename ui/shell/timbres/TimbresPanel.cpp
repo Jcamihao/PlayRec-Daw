@@ -9,10 +9,12 @@
 
 namespace daw::ui {
 namespace {
-constexpr int kBand = 34;          // "Nome ▲" e a contagem (a faixa do navegador começa em 48 px)
+constexpr int kBand = 66;          // cabeçalho: "Nome ▲" com a contagem e os botões (a faixa começa em 48 px)
+constexpr int kTitleTop = 6;
+constexpr int kTitleHeight = 22;
 constexpr int kButtonsTop = 34;    // Favoritos e + Salvar
-constexpr int kButtonHeight = 22;
-constexpr int kListTop = 65;
+constexpr int kButtonHeight = 24;
+constexpr int kListTop = 70;
 constexpr int kGroupHeight = 26;
 constexpr int kRowHeight = 26;
 constexpr int kIndent = 22;        // nome do timbre; a seta do grupo fica em x 10
@@ -321,7 +323,7 @@ void TimbresPanel::resized()
     const int saveWidth = 74;
     const int favWidth = 84;
     save_.setBounds(w - 8 - saveWidth, kButtonsTop, saveWidth, kButtonHeight);
-    favourites_.setBounds(save_.getX() - 6 - favWidth, kButtonsTop, favWidth, kButtonHeight);
+    favourites_.setBounds(8, kButtonsTop, favWidth, kButtonHeight);
     viewport_.setBounds(0, kListTop, w, std::max(0, h - kListTop - chainHeight_));
     const int top = h - chainHeight_;
     menuButton_.setBounds(w - 8 - 26, top + 9, 26, 24);
@@ -392,16 +394,13 @@ void TimbresPanel::paintHeader(juce::Graphics& g) const
     g.fillRect(0, kBand - 1, w, 1);
     g.setColour(token("texto"));
     g.setFont(fonts::text(12.0f, 600));
-    g.drawText("Nome", juce::Rectangle<int>{10, 0, 60, kBand}, juce::Justification::centredLeft, false);
+    g.drawText("Nome", juce::Rectangle<int>{8, kTitleTop, 60, kTitleHeight}, juce::Justification::centredLeft, false);
     juce::Path arrow;
-    arrow.startNewSubPath(56.0f, 15.0f);
-    arrow.lineTo(62.0f, 15.0f);
-    arrow.lineTo(59.0f, 11.0f);
-    arrow.closeSubPath();
+    arrow.addTriangle(52.0f, 14.0f, 56.0f, 20.0f, 48.0f, 20.0f);
     g.setColour(token("texto-apoio"));
     g.fillPath(arrow);
     g.setFont(fonts::text(12.0f, 500));
-    g.drawText(juce::String{shownCount_}, juce::Rectangle<int>{w - 40, 0, 32, kBand}, juce::Justification::centredRight, false);
+    g.drawText(juce::String{shownCount_}, juce::Rectangle<int>{w - 40, kTitleTop, 32, kTitleHeight}, juce::Justification::centredRight, false);
 }
 
 void TimbresPanel::paintChain(juce::Graphics& g) const

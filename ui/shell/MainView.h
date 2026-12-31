@@ -11,7 +11,7 @@
 #include "ui/mixer/EffectsPopup.h"
 #include "ui/mixer/BottomPanel.h"
 #include "ui/shell/CentralView.h"
-#include "ui/shell/Navigator.h"
+#include "ui/shell/navigator/Navigator.h"
 #include "ui/shell/ThemePicker.h"
 #include "core/ports/IChangeListener.h"
 #include "ui/shell/timbres/TimbreDragGhost.h"
@@ -36,7 +36,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin };
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -108,6 +108,7 @@ private:
     void startExport(const juce::File& file);
     void openDevices();
     void applyInstrumentPreview(Preview preview);
+    void applyNavigatorPreview(Preview preview);
     void placeInstrument(const InstrumentChoice& choice);   // na faixa escolhida (ou numa nova)
     void createInstrumentTrack(const InstrumentChoice& choice);
     void dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released);

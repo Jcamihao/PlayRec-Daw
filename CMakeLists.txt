@@ -71,6 +71,7 @@ add_library(daw_engine STATIC
     engine/TracktionMonitor.cpp
     engine/TracktionNotes.cpp
     engine/TracktionPlugins.cpp
+    engine/TracktionPreview.cpp
     engine/TracktionProject.cpp
     engine/TracktionSession.cpp
     engine/TracktionStepClips.cpp
@@ -173,7 +174,11 @@ target_sources(PlayRecDAW PRIVATE
     ui/stems/StemsBar.cpp
     ui/stems/StemsDialog.cpp
     ui/shell/MainView.cpp
-    ui/shell/Navigator.cpp
+    ui/shell/navigator/NavContent.cpp
+    ui/shell/navigator/NavData.cpp
+    ui/shell/navigator/NavFooter.cpp
+    ui/shell/navigator/NavRail.cpp
+    ui/shell/navigator/Navigator.cpp
     ui/shell/timbres/TimbresPanel.cpp
     ui/dialogs/timbres/TimbreDialogs.cpp
     ui/shell/ThemePicker.cpp

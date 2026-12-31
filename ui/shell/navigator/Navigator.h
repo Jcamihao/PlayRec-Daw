@@ -1,18 +1,22 @@
 #pragma once
 
 #include "core/InstrumentChoice.h"
+#include "ui/shell/navigator/NavContent.h"
+#include "ui/shell/navigator/NavData.h"
+#include "ui/shell/navigator/NavFooter.h"
+#include "ui/shell/navigator/NavRail.h"
 #include "ui/widgets/KeyButton.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
 #include <memory>
-#include <vector>
+#include <optional>
 
 namespace daw::ui {
-// Painel esquerdo (peça Navegador do mockup): aberto ou recolhido para o trilho de 44 px. A largura
-// aberta vai de 240 a 460 px (padrão 320) e a borda direita arrasta; duplo clique volta ao padrão.
-// A categoria Instrumentos lista os instrumentos; as outras seguem no estado vazio.
+// Painel esquerdo (peça Navegador do mockup): busca e recolher no topo, a coluna Coleções/Categorias/Lugares,
+// o painel da categoria e a pré-escuta. De 240 a 460 px (padrão 320); abaixo de 280 a coluna fica só com ícones.
+// Recolhido vira o trilho de 44 px.
 class Navigator : public juce::Component {
 public:
     static constexpr int kWidth = 320;      // padrão
@@ -23,12 +27,21 @@ public:
     Navigator();
     ~Navigator() override;
 
-    void setLayout(bool open, bool narrow);  // narrow: sem rótulos das categorias (janela < 1600 px)
-    void setWidth(int width);                // aberto: limitado a 240..460 px
-    static constexpr int kTimbresCategory = 4;  // "Timbres", depois de "Efeitos"
-    // Conteúdo próprio de uma categoria, abaixo do título. A faixa de busca e o rodapé continuam do navegador.
+    void connect(Backend& backend);  // de onde vêm plugins, clipes, projeto e a pré-escuta
+    void reload();                   // o projeto ou os plugins mudaram
+    void syncTarget();               // a faixa escolhida mudou: o cartão diz o nome dela
+
+    void setLayout(bool open);
+    void setWidth(int width);  // aberto: limitado a 240..460 px
+    static constexpr int kTimbresCategory = nav::timbres;
+    // Conteúdo próprio de uma categoria. A faixa de busca continua do navegador.
     void setCategoryPanel(int category, juce::Component& panel);
-    void showCategory(int index);          // abre a categoria (como o clique nela; só para o snapshot)
+    void showCategory(int index);          // abre a categoria (como o clique nela)
+    void showPlace(int index);
+    void showInstruments(int selectedItem = -1);
+    void selectNamed(const juce::String& name);  // linha da lista (snapshot)
+    void openMenuNamed(const juce::String& name);  // menu de botão direito (snapshot)
+    void showResizeHandle();                      // alça puxada com a largura (snapshot)
     void setSearchText(const juce::String& text);  // preenche ou limpa sem avisar onSearch
     std::function<void(const juce::String&)> onSearch;  // cada mudança na busca
     int width() const { return width_; }
@@ -39,54 +52,56 @@ public:
     std::function<void()> onResizeEnd;     // soltou a borda: gravar
     std::function<void()> onResetWidth;    // duplo clique na borda
 
-    // instrumentos (mockup InsArrasta): lidos de novo a cada vez que a categoria é aberta
-    std::function<std::vector<PluginDesc>()> plugins;
-    std::function<void(const InstrumentChoice&)> onPlaceInstrument;  // duplo clique ou "Criar faixa com ele"
-    std::function<void(const InstrumentChoice&)> onCreateTrack;
+    std::function<void(const InstrumentChoice&)> onPlaceInstrument;  // duplo clique
+    std::function<void(const InstrumentChoice&)> onCreateTrack;      // "Criar faixa com ele"
     std::function<void(const InstrumentChoice&, juce::Point<int> screen, bool released)> onDragInstrument;
-    void showInstruments(int selectedItem = -1);  // abre a categoria (o snapshot também usa)
+    // Faixa escolhida (nome); vazio = nenhuma. onInsert põe o efeito ou o plugin da linha nela.
+    std::function<juce::String()> targetName;
+    std::function<void(const nav::Row&)> onInsert;
+    std::function<void(const juce::File&)> onOpenProject;
+    std::function<void()> onScanPlugins;
 
     void paint(juce::Graphics& g) override;
+    void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
-    void mouseDown(const juce::MouseEvent& e) override;
-    void mouseDrag(const juce::MouseEvent& e) override;
-    void mouseUp(const juce::MouseEvent& e) override;
-    void mouseDoubleClick(const juce::MouseEvent& e) override;
-    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
     void focusSearch();  // Ctrl+F: abre o navegador e põe o cursor na busca
 
 private:
-    class Category;
     class Edge;
+    class Menu;
 
-    void select(int index);
-    bool listing() const;  // categoria Instrumentos, com o painel aberto
-    void loadItems();
-    juce::Rectangle<int> listArea() const;
-    juce::Rectangle<int> createArea() const;  // "Criar faixa com ele"
-    int itemAt(juce::Point<int> at) const;
-    void paintInstruments(juce::Graphics& g);
-    std::vector<InstrumentChoice> items_;
-    int item_ = -1;  // escolhido na lista
-    int scroll_ = 0;
-    bool dragging_ = false;
+    void select(int category);
+    void rebuild();  // coluna, linhas e rodapé a partir do estado
     bool showingPanel() const;
+    bool narrow() const { return width_ < 280; }
     int railWidth() const;
+    void pick(int index);
+    void activate(int index);
+    void card(int index);
+    void openMenu(int index, juce::Point<int> at);
+    void closeMenu();
+    void chooseFolder();
     void beginEdgeDrag(int screenX);
     void dragEdge(int screenX);
     void endEdgeDrag();
 
     bool open_ = true;
-    bool narrow_ = false;
     int width_ = kWidth;
-    int selected_ = 0;
+    nav::View view_;
+    juce::String target_;
+    nav::Data data_;
     int dragFromX_ = 0;
     int dragStartWidth_ = kWidth;
-    std::vector<std::unique_ptr<Category>> categories_;
-    KeyButton toggle_, addFolder_, scan_;
+    bool dragging_ = false;  // borda puxada
+    nav::Rail rail_;
+    nav::Content content_;
+    nav::Footer footer_;
+    KeyButton toggle_;
     juce::TextEditor search_;
     juce::Component* panel_ = nullptr;
     int panelCategory_ = -1;
     std::unique_ptr<Edge> edge_;
+    std::unique_ptr<Menu> menu_;
+    std::unique_ptr<juce::FileChooser> chooser_;
 };
 }  // namespace daw::ui

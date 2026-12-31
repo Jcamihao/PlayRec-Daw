@@ -15,6 +15,7 @@
 #include "engine/TracktionMixer.h"
 #include "engine/TracktionNotes.h"
 #include "engine/TracktionPlugins.h"
+#include "engine/TracktionPreview.h"
 #include "engine/TracktionProject.h"
 #include "engine/TracktionSamplers.h"
 #include "engine/TracktionStems.h"
@@ -47,6 +48,7 @@ struct Backend::Impl {
     TracktionInstruments instruments{context};
     TracktionStems stems{context};
     TracktionPlugins plugins{context};
+    TracktionPreview preview{context};
     TracktionSession session{context};
     TracktionExporter exporter{context};
     TracktionTakes takes{context};
@@ -76,6 +78,7 @@ ISampler& Backend::samplers() { return impl_->samplers; }
 IInstruments& Backend::instruments() { return impl_->instruments; }
 IStems& Backend::stems() { return impl_->stems; }
 IPlugins& Backend::plugins() { return impl_->plugins; }
+IPreview& Backend::preview() { return impl_->preview; }
 ISession& Backend::session() { return impl_->session; }
 IExporter& Backend::exporter() { return impl_->exporter; }
 ITakes& Backend::takes() { return impl_->takes; }

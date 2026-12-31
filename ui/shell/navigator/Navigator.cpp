@@ -1,102 +1,29 @@
-#include "ui/shell/Navigator.h"
+#include "ui/shell/navigator/Navigator.h"
 
+#include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
 #include <algorithm>
-#include <array>
 
 namespace daw::ui {
 namespace {
 constexpr int kHeaderHeight = 48;
-constexpr int kWideRail = 86;
-constexpr int kContentHeaderHeight = 43;
-constexpr int kMarkHeight = 26;
-constexpr int kMessageLines = 19;  // altura de cada linha do texto do estado vazio
-constexpr int kInstruments = 2;    // índice da categoria
-constexpr int kItemHeight = 24;
-constexpr int kFooterHeight = 96;
 
-// Linhas do texto do estado vazio: com pouca largura (navegador de 240 px) o texto ganha linhas.
-int messageLinesFor(float textWidth, bool narrow)
+juce::String utf(const char* value)
 {
-    return textWidth < 200.0f ? 4 : narrow ? 3 : 2;
+    return juce::String::fromUTF8(value);
 }
-
-struct CategorySpec {
-    const char* name;
-    Icon icon;
-};
-
-constexpr std::array<CategorySpec, 8> kCategories{{{"Todos", Icon::all}, {"Plugins VST", Icon::plug},
-    {"Instrumentos", Icon::instrument}, {"Efeitos", Icon::effect}, {"Timbres", Icon::timbre}, {"Samples", Icon::sample},
-    {"Clipes", Icon::clip}, {"Projetos", Icon::file}}};
 }  // namespace
 
-class Navigator::Category : public juce::Button {
-public:
-    Category(const juce::String& name, Icon icon) : juce::Button(name), icon_(icon) { setWantsKeyboardFocus(false); }
-
-    void setLook(bool selected, bool collapsed, bool labelled)
-    {
-        selected_ = selected;
-        collapsed_ = collapsed;
-        labelled_ = labelled;
-        setTooltip(labelled ? juce::String{} : getName());
-        repaint();
-    }
-
-    void paintButton(juce::Graphics& g, bool isMouseOver, bool) override
-    {
-        const auto bounds = getLocalBounds().toFloat();
-        const bool filled = selected_ && !collapsed_;
-        if (filled || isMouseOver) {
-            g.setColour(token(filled ? "ligado" : "controle-hover"));
-            g.fillRoundedRectangle(bounds, 1.0f);
-        }
-        if (selected_) {
-            g.setColour(token("lampada"));
-            g.fillRect(bounds.withWidth(3.0f));
-        }
-        const auto colour = token(filled ? "ligado-texto" : selected_ ? "texto" : "texto-apoio");
-        const float iconY = labelled_ ? 6.5f : (bounds.getHeight() - 18.0f) * 0.5f;
-        drawIcon(g, icon_, {(bounds.getWidth() - 18.0f) * 0.5f, iconY, 18.0f, 18.0f}, colour);
-        if (labelled_) {
-            g.setColour(colour);
-            g.setFont(fonts::text(11.0f, 600));
-            g.drawText(getName(), bounds.withTrimmedTop(29.0f).withHeight(14.0f), juce::Justification::centred, false);
-        }
-    }
-
-private:
-    Icon icon_;
-    bool selected_ = false;
-    bool collapsed_ = false;
-    bool labelled_ = true;
-};
-
-// Faixa invisível na borda direita: cursor de redimensionar, arrasto muda a largura, duplo clique volta ao padrão.
+// Faixa na borda direita: cursor de redimensionar, arrasto muda a largura, duplo clique volta ao padrão.
 class Navigator::Edge : public juce::Component {
 public:
-    explicit Edge(Navigator& owner) : owner_(owner)
-    {
-        setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
-    }
+    explicit Edge(Navigator& owner) : owner_(owner) { setMouseCursor(juce::MouseCursor::LeftRightResizeCursor); }
 
-    void mouseDown(const juce::MouseEvent& e) override
-    {
-        owner_.beginEdgeDrag(e.getScreenX());
-    }
-
-    void mouseDrag(const juce::MouseEvent& e) override
-    {
-        owner_.dragEdge(e.getScreenX());
-    }
-
-    void mouseUp(const juce::MouseEvent&) override
-    {
-        owner_.endEdgeDrag();
-    }
+    void mouseDown(const juce::MouseEvent& e) override { owner_.beginEdgeDrag(e.getScreenX()); }
+    void mouseDrag(const juce::MouseEvent& e) override { owner_.dragEdge(e.getScreenX()); }
+    void mouseUp(const juce::MouseEvent&) override { owner_.endEdgeDrag(); }
 
     void mouseDoubleClick(const juce::MouseEvent&) override
     {
@@ -109,14 +36,82 @@ private:
     Navigator& owner_;
 };
 
-Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("Adicionar pasta"), scan_("Escanear plugins")
-{
-    for (size_t i = 0; i < kCategories.size(); ++i) {
-        auto button = std::make_unique<Category>(kCategories[i].name, kCategories[i].icon);
-        button->onClick = [this, index = static_cast<int>(i)] { select(index); };
-        addAndMakeVisible(*button);
-        categories_.push_back(std::move(button));
+// Menu de botão direito (mockup NavMenu): 216 px, linhas de 32, marcadores com cor. Cobre o navegador; clique fora fecha.
+class Navigator::Menu : public juce::Component {
+public:
+    struct Item {
+        juce::String label;
+        int height = 32;
+        int colour = 0;  // quadrado da cor
+        bool checked = false;
+        std::function<void()> action;  // vazio: título
+    };
+
+    Menu(std::vector<Item> items, juce::Point<int> at, std::function<void()> done)
+        : items_(std::move(items)), at_(at), done_(std::move(done))
+    {
     }
+
+    juce::Rectangle<int> panel() const
+    {
+        int height = 14;
+        for (const auto& item : items_) {
+            height += item.height + 2;
+        }
+        return {std::clamp(at_.x, 4, std::max(4, getWidth() - 216 - 4)),
+                std::clamp(at_.y, 4, std::max(4, getHeight() - height - 4)), 216, height - 2};
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto area = panel();
+        g.setColour(token("superficie-2"));
+        g.fillRoundedRectangle(area.toFloat(), 4.0f);
+        g.setColour(token("borda"));
+        g.drawRoundedRectangle(area.toFloat().reduced(0.5f), 4.0f, 1.0f);
+        int y = area.getY() + 6;
+        for (const auto& item : items_) {
+            juce::Rectangle<int> row{area.getX() + 6, y, area.getWidth() - 12, item.height};
+            const bool title = !item.action;
+            auto inner = row.reduced(10, 0);
+            if (item.colour != 0) {
+                g.setColour(token("paleta-" + juce::String{item.colour}));
+                g.fillRect(inner.getX(), row.getCentreY() - 5, 11, 11);
+                inner.removeFromLeft(20);
+            }
+            nav::text(g, item.label, inner, title ? 12.0f : 13.0f, title ? 600 : 400,
+                      token(title ? "texto-apoio" : "texto"));
+            if (item.checked) {
+                drawIcon(g, Icon::check, {static_cast<float>(row.getRight() - 22), static_cast<float>(row.getCentreY() - 6), 12.0f, 12.0f},
+                         token("texto"));
+            }
+            y += item.height + 2;
+        }
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        int y = panel().getY() + 6;
+        for (const auto& item : items_) {
+            if (item.action && juce::Rectangle<int>{panel().getX(), y, panel().getWidth(), item.height}.contains(e.getPosition())) {
+                const auto action = item.action;
+                action();
+                break;
+            }
+            y += item.height + 2;
+        }
+        done_();
+    }
+
+private:
+    std::vector<Item> items_;
+    juce::Point<int> at_;
+    std::function<void()> done_;
+};
+
+Navigator::Navigator() : toggle_("Recolher ou abrir o navegador")
+{
+    toggle_.setWantsKeyboardFocus(false);
     toggle_.onClick = [this] {
         if (onToggle) {
             onToggle();
@@ -130,31 +125,93 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
     search_.setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
     search_.setColour(juce::TextEditor::textColourId, token("texto"));
     search_.setBorder(juce::BorderSize<int>{0, 0, 0, 0});
+    search_.setIndents(0, 0);
+    search_.setJustification(juce::Justification::centredLeft);
     search_.onTextChange = [this] {
-        if (selected_ == kInstruments) {  // a mesma busca filtra a lista de instrumentos
-            item_ = -1;
-            scroll_ = 0;
-            loadItems();
-            repaint();
-        }
+        view_.query = search_.getText().toStdString();
+        rebuild();
         if (onSearch) {
             onSearch(search_.getText());
         }
     };
     addAndMakeVisible(search_);
+
+    rail_.onCategory = [this](int category) { select(category); };
+    rail_.onCollection = [this](int colour) {
+        view_.colour = colour;
+        select(nav::collection);
+    };
+    rail_.onPlace = [this](int index) { showPlace(index); };
+    rail_.onRemovePlace = [this](int index) {
+        if (view_.category == nav::place) {
+            view_.category = nav::samples;
+        }
+        data_.removePlace(index);
+        rebuild();
+    };
+    rail_.onAddPlace = [this] { chooseFolder(); };
+    content_.onPick = [this](int index) { pick(index); };
+    content_.onDouble = [this](int index) { activate(index); };
+    content_.onMenu = [this](int index, juce::Point<int> at) { openMenu(index, getLocalPoint(&content_, at)); };
+    content_.onDrag = [this](int index, juce::Point<int> screen, bool released) {
+        const auto& row = content_.rows()[static_cast<std::size_t>(index)];
+        if (onDragInstrument && (row.kind == nav::Row::Kind::instrument || row.choice.source == InstrumentSource::vst)) {
+            onDragInstrument(row.choice, screen, released);
+        }
+    };
+    content_.onCard = [this](int index) { card(index); };
+    content_.onTag = [this](const std::string& tag) {
+        if (view_.tags.erase(tag) == 0) {
+            view_.tags.insert(tag);
+        }
+        rebuild();
+    };
+    content_.onClear = [this] {
+        view_.tags.clear();
+        setSearchText({});
+        if (onSearch) {
+            onSearch({});
+        }
+    };
+    content_.onGroupBy = [this](bool maker) {
+        view_.byMaker = maker;
+        rebuild();
+    };
+    content_.onScan = [this] {
+        if (onScanPlugins) {
+            onScanPlugins();
+        }
+        rebuild();
+    };
+    content_.onAddPlace = [this] { chooseFolder(); };
+    addAndMakeVisible(rail_);
+    addChildComponent(content_);
+    addChildComponent(footer_);
     edge_ = std::make_unique<Edge>(*this);
     addAndMakeVisible(*edge_);
-    for (auto* button : {&addFolder_, &scan_}) {
-        button->setParts({KeyButton::Part::ofText(button->getName())});
-        button->setPadding(14);
-        button->setTextPx(13.0f);
-        button->setRole(KeyButton::Role::disabled);
-        addAndMakeVisible(*button);
-    }
-    setLayout(true, false);
+    setLayout(true);
 }
 
 Navigator::~Navigator() = default;
+
+void Navigator::connect(Backend& backend)
+{
+    data_.connect(backend);
+    footer_.setPreview(backend.preview());
+    rebuild();
+}
+
+void Navigator::reload()
+{
+    rebuild();
+}
+
+void Navigator::syncTarget()
+{
+    if (targetName && targetName() != target_) {
+        rebuild();
+    }
+}
 
 void Navigator::focusSearch()
 {
@@ -172,7 +229,11 @@ void Navigator::setWidth(int width)
 {
     const int clamped = std::clamp(width, kMinWidth, kMaxWidth);
     if (clamped != width_) {
+        const bool was = narrow();
         width_ = clamped;
+        if (was != narrow()) {
+            rebuild();
+        }
         resized();
         repaint();
     }
@@ -182,6 +243,8 @@ void Navigator::beginEdgeDrag(int screenX)
 {
     dragFromX_ = screenX;
     dragStartWidth_ = width_;
+    dragging_ = true;
+    repaint();
 }
 
 void Navigator::dragEdge(int screenX)
@@ -193,161 +256,39 @@ void Navigator::dragEdge(int screenX)
 
 void Navigator::endEdgeDrag()
 {
+    dragging_ = false;
+    repaint();
     if (onResizeEnd) {
         onResizeEnd();
     }
 }
 
-int Navigator::railWidth() const
+void Navigator::showResizeHandle()
 {
-    return !open_ || narrow_ ? kRailWidth : kWideRail;
+    dragging_ = true;
+    repaint();
 }
 
-void Navigator::setLayout(bool open, bool narrow)
+int Navigator::railWidth() const
 {
+    return !open_ || narrow() ? kRailWidth : 128;
+}
+
+void Navigator::setLayout(bool open)
+{
+    const bool changed = open != open_;
     open_ = open;
-    narrow_ = narrow;
     toggle_.setParts({KeyButton::Part::ofIcon(open ? Icon::collapse : Icon::expand, 12.0f)});
     toggle_.setTooltip(open ? "Recolher navegador (Ctrl+B)" : "Abrir navegador (Ctrl+B)");
-    addFolder_.setVisible(open && selected_ != kInstruments);
-    scan_.setVisible(open && selected_ != kInstruments);
-    for (size_t i = 0; i < categories_.size(); ++i) {
-        categories_[i]->setLook(static_cast<int>(i) == selected_, !open, open && !narrow);
+    if (!open) {
+        footer_.stop();
+        closeMenu();
+    }
+    if (changed) {
+        rebuild();
     }
     resized();
     repaint();
-}
-
-bool Navigator::listing() const
-{
-    return open_ && selected_ == kInstruments;
-}
-
-void Navigator::loadItems()
-{
-    const auto known = plugins ? plugins() : std::vector<PluginDesc>{};
-    items_.clear();
-    for (const auto& group : instrumentGroups(known, search_.getText().toStdString())) {
-        items_.insert(items_.end(), group.items.begin(), group.items.end());
-    }
-    std::sort(items_.begin(), items_.end(), [](const auto& a, const auto& b) { return searchKey(a.name) < searchKey(b.name); });
-}
-
-void Navigator::showInstruments(int selectedItem)
-{
-    select(kInstruments);
-    item_ = selectedItem < static_cast<int>(items_.size()) ? selectedItem : -1;
-    repaint();
-}
-
-juce::Rectangle<int> Navigator::listArea() const
-{
-    const int top = kHeaderHeight + kContentHeaderHeight;
-    return {railWidth(), top, getWidth() - railWidth() - 1, getHeight() - top - (item_ >= 0 ? kFooterHeight : 0)};
-}
-
-juce::Rectangle<int> Navigator::createArea() const
-{
-    return {railWidth() + 10, getHeight() - 40, getWidth() - railWidth() - 21, 30};
-}
-
-int Navigator::itemAt(juce::Point<int> at) const
-{
-    if (!listing() || !listArea().contains(at)) {
-        return -1;
-    }
-    const int index = (at.y - listArea().getY() - 4 + scroll_) / kItemHeight;
-    return index >= 0 && index < static_cast<int>(items_.size()) ? index : -1;
-}
-
-void Navigator::mouseDown(const juce::MouseEvent& e)
-{
-    dragging_ = false;
-    if (const int index = itemAt(e.getPosition()); index >= 0) {
-        item_ = index;
-        repaint();
-    }
-}
-
-void Navigator::mouseDrag(const juce::MouseEvent& e)
-{
-    if (itemAt(e.getMouseDownPosition()) < 0 || item_ < 0 || (!dragging_ && e.getDistanceFromDragStart() < 6)) {
-        return;
-    }
-    dragging_ = true;
-    if (onDragInstrument) {
-        onDragInstrument(items_[static_cast<size_t>(item_)], e.getScreenPosition(), false);
-    }
-}
-
-void Navigator::mouseUp(const juce::MouseEvent& e)
-{
-    if (dragging_ && onDragInstrument) {
-        onDragInstrument(items_[static_cast<size_t>(item_)], e.getScreenPosition(), true);
-    } else if (listing() && item_ >= 0 && createArea().contains(e.getPosition()) && onCreateTrack) {
-        onCreateTrack(items_[static_cast<size_t>(item_)]);
-    }
-    dragging_ = false;
-}
-
-void Navigator::mouseDoubleClick(const juce::MouseEvent& e)
-{
-    if (const int index = itemAt(e.getPosition()); index >= 0 && onPlaceInstrument) {
-        onPlaceInstrument(items_[static_cast<size_t>(index)]);
-    }
-}
-
-void Navigator::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
-{
-    const int extra = static_cast<int>(items_.size()) * kItemHeight + 8 - listArea().getHeight();
-    scroll_ = std::clamp(scroll_ - juce::roundToInt(wheel.deltaY * 120.0f), 0, std::max(0, extra));
-    repaint();
-}
-
-void Navigator::paintInstruments(juce::Graphics& g)
-{
-    const auto list = listArea();
-    {
-        juce::Graphics::ScopedSaveState state{g};
-        g.reduceClipRegion(list);
-        for (size_t i = 0; i < items_.size(); ++i) {
-            const juce::Rectangle<int> row{list.getX() + 4, list.getY() + 4 + static_cast<int>(i) * kItemHeight - scroll_,
-                                           list.getWidth() - 4, kItemHeight};
-            if (static_cast<int>(i) == item_) {
-                g.setColour(token("controle-ativo"));
-                g.fillRect(row);
-            }
-            drawIcon(g, Icon::instrument, {static_cast<float>(row.getX() + 7), static_cast<float>(row.getY() + 6), 12.0f, 12.0f},
-                     token("texto"));
-            g.setColour(token("texto"));
-            g.setFont(fonts::text(12.0f, 500));
-            g.drawText(juce::String::fromUTF8(items_[i].name.c_str()), row.withTrimmedLeft(26).withTrimmedRight(6),
-                       juce::Justification::centredLeft, true);
-        }
-    }
-    if (item_ < 0) {
-        return;
-    }
-    const auto& chosen = items_[static_cast<size_t>(item_)];
-    const juce::Rectangle<int> footer{list.getX(), list.getBottom(), list.getWidth(), kFooterHeight};
-    g.setColour(token("superficie"));
-    g.fillRect(footer);
-    g.setColour(token("borda"));
-    g.fillRect(footer.withHeight(1));
-    g.setColour(token("texto"));
-    g.setFont(fonts::text(13.0f, 700));
-    g.drawText(juce::String::fromUTF8(chosen.name.c_str()), footer.reduced(10, 0).withTrimmedTop(10).withHeight(18),
-               juce::Justification::centredLeft, true);
-    g.setColour(token("texto-apoio"));
-    g.setFont(fonts::text(12.0f, 400));
-    g.drawText(juce::String::fromUTF8(instrumentType(chosen.source).c_str()), footer.reduced(10, 0).withTrimmedTop(30).withHeight(16),
-               juce::Justification::centredLeft, true);
-    const auto create = createArea().toFloat();
-    g.setColour(token("controle"));
-    g.fillRoundedRectangle(create, 2.0f);
-    g.setColour(token("texto"));
-    g.setFont(fonts::text(12.0f, 700));
-    g.drawText("Criar faixa com ele", create, juce::Justification::centred, false);
 }
 
 void Navigator::setCategoryPanel(int category, juce::Component& panel)
@@ -361,15 +302,13 @@ void Navigator::setCategoryPanel(int category, juce::Component& panel)
 void Navigator::setSearchText(const juce::String& text)
 {
     search_.setText(text, juce::dontSendNotification);
-    if (selected_ == kInstruments) {
-        loadItems();
-        repaint();
-    }
+    view_.query = text.toStdString();
+    rebuild();
 }
 
 bool Navigator::showingPanel() const
 {
-    return open_ && panel_ != nullptr && selected_ == panelCategory_;
+    return open_ && panel_ != nullptr && view_.category == panelCategory_;
 }
 
 void Navigator::showCategory(int index)
@@ -377,144 +316,252 @@ void Navigator::showCategory(int index)
     select(index);
 }
 
-void Navigator::select(int index)
+void Navigator::showPlace(int index)
 {
-    selected_ = index;
-    scroll_ = 0;
-    item_ = -1;
-    if (index == kInstruments) {
-        loadItems();
+    view_.place = index;
+    select(nav::place);
+}
+
+void Navigator::showInstruments(int selectedItem)
+{
+    select(nav::instruments);
+    content_.select(selectedItem);
+}
+
+void Navigator::selectNamed(const juce::String& name)
+{
+    const auto& rows = content_.rows();
+    for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+        const auto& row = rows[static_cast<std::size_t>(i)];
+        if (row.name == name) {
+            content_.select(i);
+            if (row.kind == nav::Row::Kind::sample) {
+                footer_.setFile(row.file, false);
+            }
+            return;
+        }
     }
-    search_.setTextToShowWhenEmpty(index == kTimbresCategory ? "Buscar timbre" : "Buscar", token("texto-apoio"));
+}
+
+void Navigator::openMenuNamed(const juce::String& name)
+{
+    selectNamed(name);
+    if (content_.selected() >= 0) {
+        openMenu(content_.selected(), {96, 480});
+    }
+}
+
+void Navigator::select(int category)
+{
+    view_.category = category;
+    closeMenu();
+    content_.select(-1);
+    search_.setTextToShowWhenEmpty(category == kTimbresCategory ? "Buscar timbre" : "Buscar", token("texto-apoio"));
+    search_.repaint();
+    rebuild();
     if (!open_ && onToggle) {
         onToggle();  // categoria no trilho recolhido abre o painel nela
     } else {
-        setLayout(open_, narrow_);
+        resized();
+        repaint();
     }
+}
+
+void Navigator::rebuild()
+{
+    static const char* const names[] = {"Todos", "Plugins VST", "Instrumentos", "Efeitos", "Timbres", "Samples", "Clipes",
+                                        "Projetos"};
+    nav::Rail::State rail;
+    rail.category = view_.category;
+    rail.colour = view_.colour;
+    rail.place = view_.place;
+    rail.collapsed = !open_;
+    rail.labelled = open_ && !narrow();
+    for (const auto& place : data_.places()) {
+        rail.places.add(place.name);
+    }
+    rail_.setState(std::move(rail));
+
+    nav::Content::Model model;
+    if (open_ && view_.category != kTimbresCategory) {
+        model.rows = data_.rows(view_);
+        model.count = juce::String{data_.count()};
+    }
+    model.narrow = narrow();
+    const bool tree = view_.category == nav::samples || view_.category == nav::place;
+    model.tags = view_.category == nav::samples && !narrow();
+    model.groups = view_.category == nav::plugins;
+    model.byMaker = view_.byMaker;
+    model.activeTags = view_.tags;
+    model.query = view_.query;
+    target_ = targetName ? targetName() : juce::String{};
+    model.target = target_;
+    // Larga: a coluna é "Nome"; estreita: o nome da categoria, que a coluna de ícones não mostra.
+    model.column = "Nome";
+    if (view_.category == nav::place && view_.place < static_cast<int>(data_.places().size())) {
+        model.column = data_.places()[static_cast<std::size_t>(view_.place)].name;
+    } else if (narrow() && view_.category < static_cast<int>(std::size(names))) {
+        model.column = utf(names[view_.category]);
+    }
+    const bool hasSamples = tree || view_.category == nav::all || view_.category == nav::collection;
+    content_.setModel(std::move(model));
+    footer_.setWide(width_ >= 360);
+    const bool footer = open_ && hasSamples && !content_.rows().empty();
+    if (!footer) {
+        footer_.stop();
+    }
+    footer_.setVisible(footer);
+    resized();
+}
+
+void Navigator::pick(int index)
+{
+    const auto row = content_.rows()[static_cast<std::size_t>(index)];
+    if (row.expandable) {
+        if (view_.closed.erase(row.key) == 0) {
+            view_.closed.insert(row.key);
+        }
+        rebuild();
+        return;
+    }
+    content_.select(index);
+    if (row.kind == nav::Row::Kind::sample) {
+        footer_.setFile(row.file, true);
+    }
+}
+
+void Navigator::activate(int index)
+{
+    const auto row = content_.rows()[static_cast<std::size_t>(index)];
+    if (row.kind == nav::Row::Kind::instrument && onPlaceInstrument) {
+        onPlaceInstrument(row.choice);
+    } else if (row.kind == nav::Row::Kind::project && onOpenProject) {
+        onOpenProject(row.file);
+    } else if ((row.kind == nav::Row::Kind::effect || row.kind == nav::Row::Kind::plugin) && !row.expandable) {
+        card(index);
+    }
+}
+
+void Navigator::card(int index)
+{
+    const auto row = content_.rows()[static_cast<std::size_t>(index)];
+    if (row.kind == nav::Row::Kind::instrument || row.choice.source == InstrumentSource::vst) {
+        if (onCreateTrack) {
+            onCreateTrack(row.choice);
+        }
+    } else if (row.kind == nav::Row::Kind::project) {
+        if (onOpenProject) {
+            onOpenProject(row.file);
+        }
+    } else if (onInsert) {
+        onInsert(row);
+    }
+}
+
+void Navigator::openMenu(int index, juce::Point<int> at)
+{
+    const auto row = content_.rows()[static_cast<std::size_t>(index)];
+    content_.select(index);
+    const auto change = [this, key = row.key](const library::Mark& mark) {
+        data_.setMark(key, mark);
+        rebuild();
+    };
+    std::vector<Menu::Item> items;
+    if (row.kind == nav::Row::Kind::sample) {
+        items.push_back({"Ouvir", 32, 0, false, [this, file = row.file] { footer_.setFile(file, true); }});
+    }
+    items.push_back({row.mark.favourite ? "Tirar dos favoritos" : utf("Pôr nos favoritos"), 32, 0, false,
+                     [change, mark = row.mark] { change({!mark.favourite, mark.colour}); }});
+    items.push_back({"Marcadores", 24, 0, false, {}});
+    for (const auto& [name, colour] : {std::pair{"Peso", 20}, std::pair{"Clima", 14}, std::pair{"Vozes", 16}}) {
+        items.push_back({name, 32, colour, row.mark.colour == colour,
+                         [change, mark = row.mark, value = colour] { change({mark.favourite, mark.colour == value ? 0 : value}); }});
+    }
+    if (row.file != juce::File{}) {
+        items.push_back({"Mostrar na pasta", 32, 0, false, [file = row.file] { file.revealToUser(); }});
+    }
+    menu_ = std::make_unique<Menu>(std::move(items), at, [this] {
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<Navigator>{this}] {
+            if (safe != nullptr) {
+                safe->closeMenu();
+            }
+        });
+    });
+    menu_->setBounds(getLocalBounds());
+    addAndMakeVisible(*menu_);
+}
+
+void Navigator::closeMenu()
+{
+    menu_.reset();
+}
+
+void Navigator::chooseFolder()
+{
+    chooser_ = std::make_unique<juce::FileChooser>("Adicionar pasta de samples", juce::File{}, juce::String{}, true);
+    chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                          [this](const juce::FileChooser& chosen) {
+                              const auto folder = chosen.getResult();
+                              if (folder.isDirectory()) {
+                                  data_.addPlace(folder);
+                                  showPlace(static_cast<int>(data_.places().size()) - 1);
+                              }
+                          });
 }
 
 void Navigator::paint(juce::Graphics& g)
 {
-    const int w = getWidth();
-    const int rail = railWidth();
     g.fillAll(token("superficie"));
-
     if (open_) {
-        const auto field = juce::Rectangle<float>{8.0f, 8.0f, static_cast<float>(w - 8 - 8 - 28 - 6), 32.0f};
+        const auto field = juce::Rectangle<float>{7.5f, 8.0f, static_cast<float>(getWidth() - 1) - 15.0f - 34.0f, 32.0f};
         g.setColour(token("campo"));
         g.fillRoundedRectangle(field, 2.0f);
-        g.setColour(token("borda"));
+        g.setColour(token(view_.query.empty() ? "borda" : "selecao"));
         g.drawRoundedRectangle(field.reduced(0.5f), 2.0f, 1.0f);
         drawIcon(g, Icon::search, {field.getX() + 10.0f, field.getY() + 9.0f, 14.0f, 14.0f}, token("texto-apoio"));
     }
-
     g.setColour(token("borda"));
-    g.fillRect(0, kHeaderHeight - 1, w, 1);
-    g.fillRect(w - 1, 0, 1, getHeight());
+    g.fillRect(0, kHeaderHeight - 1, getWidth(), 1);
+    g.fillRect(getWidth() - 1, 0, 1, getHeight());
+}
 
-    // Marcadores (ainda sem suporte no motor: só desenhados, como no mockup).
-    int y = categories_.back()->getBottom() + 2;
-    g.fillRect(8, y + 6, rail - 16, 1);
-    y += 15;
-    const bool labelled = open_ && !narrow_;
-    const std::array<std::pair<const char*, const char*>, 5> marks{
-        {{"Favoritos", ""}, {"Peso", "paleta-20"}, {"Clima", "paleta-14"}, {"Vozes", "paleta-16"}, {"Novo", "+"}}};
-    for (const auto& [name, mark] : marks) {
-        const float x = labelled ? 9.0f : (static_cast<float>(rail) - 11.0f) * 0.5f;
-        const auto box = juce::Rectangle<float>{x, static_cast<float>(y) + 7.5f, 11.0f, 11.0f};
-        const juce::String kind{mark};
-        const bool isNew = kind == "+";
-        if (kind.isEmpty()) {
-            drawIcon(g, Icon::star, box.expanded(0.5f), token("texto"));
-        } else if (isNew) {
-            g.setColour(token("texto-apoio"));
-            g.setFont(fonts::text(15.0f, 500));
-            g.drawText("+", box.expanded(2.0f), juce::Justification::centred, false);
-        } else {
-            g.setColour(token(kind));
-            g.fillRect(box);
-        }
-        if (labelled) {
-            g.setColour(token(isNew ? "texto-apoio" : "texto"));
-            g.setFont(fonts::text(11.0f, 500));
-            g.drawText(name, juce::Rectangle<int>{26, y, rail - 30, kMarkHeight}, juce::Justification::centredLeft, true);
-        }
-        y += kMarkHeight + 2;
-    }
-
-    if (!open_) {
+void Navigator::paintOverChildren(juce::Graphics& g)
+{
+    if (!open_ || !dragging_) {
         return;
     }
-
-    g.setColour(token("borda"));
-    g.fillRect(rail - 1, kHeaderHeight, 1, getHeight() - kHeaderHeight);
-
-    auto content = juce::Rectangle<int>{rail, kHeaderHeight, w - rail - 1, getHeight() - kHeaderHeight};
-    g.setColour(token("fundo"));
-    g.fillRect(content);
-    if (showingPanel()) {
-        return;  // o conteúdo da categoria desenha o próprio cabeçalho e o corpo
-    }
-    auto header = content.removeFromTop(kContentHeaderHeight);
-    g.setColour(token("superficie"));
-    g.fillRect(header);
-    g.setColour(token("borda"));
-    g.fillRect(header.removeFromBottom(1));
-    g.setColour(token("texto"));
-    g.setFont(fonts::title(16.0f));
-    g.drawText(kCategories[static_cast<size_t>(selected_)].name, header.withTrimmedLeft(10), juce::Justification::centredLeft, true);
-
-    if (listing()) {
-        paintInstruments(g);
-        return;
-    }
-
-    // Estado vazio, acima dos botões que resized() posicionou.
-    const auto text = content.reduced(20, 0).toFloat();
-    const int messageHeight = kMessageLines * messageLinesFor(text.getWidth(), narrow_);
-    const float top = static_cast<float>(addFolder_.getY() - 16 - messageHeight - 10 - 20);
-    g.setColour(token("texto"));
-    g.setFont(fonts::title(text.getWidth() < 200.0f ? 15.0f : 18.0f));
-    g.drawFittedText("Nada por aqui ainda", text.withY(top).withHeight(20.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
-    juce::AttributedString message;
-    message.setJustification(juce::Justification::centredTop);
-    const auto font = fonts::text(13.0f, 400);
-    message.setLineSpacing(font.getHeightInPoints() * 1.45f - font.getHeight());
-    message.append("Adicione uma pasta de samples ou procure seus plugins VST3.", font, token("texto-apoio"));
-    message.draw(g, text.withY(top + 30.0f).withHeight(static_cast<float>(messageHeight) + 4.0f));
+    g.setColour(token("lampada"));
+    g.fillRect(getWidth() - 3, 0, 3, getHeight());
+    const auto label = juce::String{width_} + " px";
+    const int width = nav::textWidth(label, 12.0f, 700) + 18;
+    const juce::Rectangle<int> tip{getWidth() - 12 - width, 60, width, 24};
+    nav::box(g, tip.toFloat(), "destaque");
+    nav::text(g, label, tip, 12.0f, 700, token("destaque-texto"), juce::Justification::centred);
 }
 
 void Navigator::resized()
 {
     const int w = getWidth();
+    const int h = getHeight();
     const int rail = railWidth();
-    const bool labelled = open_ && !narrow_;
-    edge_->setBounds(w - 6, 0, 6, getHeight());
+    edge_->setBounds(w - 7, 0, 7, h);
     edge_->setVisible(open_);
-    const int fieldWidth = w - 8 - 8 - 28 - 6;
-    search_.setBounds(open_ ? juce::Rectangle<int>{40, 11, std::max(0, fieldWidth - 36), 26} : juce::Rectangle<int>{});
+    const int field = w - 1 - 15 - 34;
+    search_.setBounds(open_ ? juce::Rectangle<int>{40, 10, std::max(0, field - 40), 28} : juce::Rectangle<int>{});
     search_.setVisible(open_);
+    toggle_.setBounds(open_ ? juce::Rectangle<int>{w - 1 - 8 - 28, 8, 28, 32} : juce::Rectangle<int>{(w - 29) / 2, 8, 28, 32});
+    rail_.setBounds(0, kHeaderHeight, rail, std::max(0, h - kHeaderHeight));
+    const juce::Rectangle<int> panel{rail, kHeaderHeight, std::max(0, w - rail - 1), std::max(0, h - kHeaderHeight)};
+    const int footer = footer_.isVisible() ? nav::Footer::kHeight : 0;
+    content_.setBounds(panel.withTrimmedBottom(footer));
+    content_.setVisible(open_ && !showingPanel());
+    footer_.setBounds(panel.getX(), panel.getBottom() - footer, panel.getWidth(), footer);
     if (panel_ != nullptr) {
-        panel_->setBounds(rail, kHeaderHeight, std::max(0, w - rail - 1), std::max(0, getHeight() - kHeaderHeight));
+        panel_->setBounds(panel);
         panel_->setVisible(showingPanel());
     }
-    toggle_.setBounds(open_ ? juce::Rectangle<int>{w - 36, 8, 28, 32} : juce::Rectangle<int>{(w - 32) / 2, 8, 32, 32});
-    const int categoryHeight = labelled ? 48 : 38;
-    int y = kHeaderHeight + 6;
-    for (const auto& category : categories_) {
-        category->setBounds(4, y, rail - 9, categoryHeight);
-        y += categoryHeight + 2;
-    }
-    // Bloco centrado: título, texto e dois botões (vãos de 10 px; 6 px a mais antes do primeiro).
-    const int contentWidth = w - rail - 1;
-    const int messageHeight = kMessageLines * messageLinesFor(static_cast<float>(contentWidth - 40), narrow_);
-    const int block = 20 + 10 + messageHeight + 16 + 34 + 10 + 34;
-    const int areaTop = kHeaderHeight + kContentHeaderHeight;
-    int buttonY = areaTop + (getHeight() - areaTop - block) / 2 + 20 + 10 + messageHeight + 16;
-    for (auto* button : {&addFolder_, &scan_}) {
-        const int width = std::min(button->preferredWidth(), contentWidth - 16);
-        button->setBounds(rail + (contentWidth - width) / 2, buttonY, width, 34);
-        buttonY += 44;
+    if (menu_ != nullptr) {
+        menu_->setBounds(getLocalBounds());
     }
 }
 }  // namespace daw::ui

@@ -13,6 +13,7 @@
 #include "core/ports/IMixer.h"
 #include "core/ports/INotes.h"
 #include "core/ports/IPlugins.h"
+#include "core/ports/IPreview.h"
 #include "core/ports/IProject.h"
 #include "core/ports/ISampler.h"
 #include "core/ports/IInstruments.h"
@@ -50,6 +51,7 @@ public:
     IInstruments& instruments();
     IStems& stems();
     IPlugins& plugins();
+    IPreview& preview();  // pré-escuta do navegador
     ISession& session();
     IExporter& exporter();
     ITakes& takes();
