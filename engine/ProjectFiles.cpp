@@ -235,7 +235,9 @@ Status collectFiles(const juce::ValueTree& state, const juce::File& root, const 
 {
     if (mirror.isDirectory()) {
         for (const auto& source : mirror.findChildFiles(juce::File::findFiles, true)) {
-            if (source.hasFileExtension("tracktionedit;parcial")) {
+            // Separação de stems em andamento (_entrada.wav) se muda sozinha para o projeto quando terminar.
+            if (source.hasFileExtension("tracktionedit;parcial")
+                || source.getSiblingFile("_entrada.wav").existsAsFile()) {
                 continue;
             }
             const auto copied = copyOnce(source, root.getChildFile(source.getRelativePathFrom(mirror)), out);

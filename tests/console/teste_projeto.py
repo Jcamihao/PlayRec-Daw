@@ -59,6 +59,8 @@ sample("outra/voz.wav", 880)  # mesmo nome, outro conteúdo
 sample("origem/bumbo.wav", 110)
 sample("origem/kit/amostras/nota.wav", 330)
 sample("origem/comum.wav", 550)
+sample("origem/caixa.wav", 660, 2000)  # IR do gabinete
+sample("origem/zona.wav", 220)
 with open(f"{here}/origem/kit/piano.sfz", "w", encoding="utf-8") as f:
     f.write("<region> sample=amostras/nota.wav lokey=48 hikey=60 pitch_keycenter=60\n"
             "<region> sample=../comum.wav lokey=61 hikey=72 pitch_keycenter=60\n")
@@ -77,8 +79,18 @@ def export(path):
     return path
 
 
+def audio_of(path):
+    """Só as amostras: o cabeçalho do WAV exportado leva a data."""
+    with open(path, "rb") as f:
+        data = f.read()
+    at = 12
+    while data[at:at + 4] != b"data":
+        at += 8 + struct.unpack("<I", data[at + 4:at + 8])[0]
+    return data[at + 8:]
+
+
 def clip_count(track):
-    return len([line for line in run(f"clip ls {track}") if line.strip()])
+    return len([line for line in run("clip ls") if f" faixa {track} " in line])
 
 
 run("untitled!")
@@ -95,6 +107,13 @@ drum = last(f"inst add {kit} drum")
 run(f'inst pad {drum} 0 "{work}/origem/bumbo.wav"')
 clip = last(f"clip midi {kit} 0 2")
 run(f"note add {clip} 36 1 1 100")
+cabinet = last(f"fx add {audio} ir")
+run(f'fx ir {cabinet} "{work}/origem/caixa.wav"')
+other = last("track add midi sampler")
+zone = last(f"sampler add {other}")
+run(f'sampler zone {zone} "{work}/origem/zona.wav" 40 60 80')
+clip = last(f"clip midi {other} 0 2")
+run(f"note add {clip} 60 0 1 100")
 before = export(f"{work}/antes.wav")
 
 # salvar como: cria <Nome>/<Nome>.prc
@@ -103,14 +122,14 @@ project = f"{here}/destino/Canção"
 files = tree(project)
 check("cria a pasta com o nome e o .prc dentro", "Canção.prc" in files)
 check("não cria pastas vazias nem repete arquivo",
-      files == ["Canção.prc", "Samples/bumbo.wav", "Samples/piano/comum.wav", "Samples/piano/kit/amostras/nota.wav",
-                "Samples/piano/kit/piano.sfz", "Áudio/voz.wav"]
+      files == ["Canção.prc", "Modelos/caixa.wav", "Samples/bumbo.wav", "Samples/piano/comum.wav",
+                "Samples/piano/kit/amostras/nota.wav", "Samples/piano/kit/piano.sfz", "Samples/zona.wav", "Áudio/voz.wav"]
       or print(files))
 text = open(f"{project}/Canção.prc", encoding="utf-8").read()
 check("o .prc só tem caminhos relativos", "origem/voz" not in text.replace("\\", "/") and base not in text)
 
 saved = export(f"{work}/salvo.wav")
-check("salvo soa igual ao rascunho", digest(f"{here}/salvo.wav") == digest(f"{here}/antes.wav"))
+check("salvo soa igual ao rascunho", audio_of(f"{here}/salvo.wav") == audio_of(f"{here}/antes.wav"))
 
 # importar depois de salvo; mesmo nome com outro conteúdo ganha sufixo
 run(f'clip import {audio} "{work}/outra/voz.wav" 8')
@@ -148,16 +167,18 @@ run("undo")
 check("undo depois do salvar como", clip_count(audio) == 2)
 run("redo")
 run("save")
-run("close!")
+console.close()  # solta os arquivos (o Windows não deixa mover pasta com arquivo aberto)
 
 # mover e renomear a pasta, sem os arquivos de origem
 shutil.move(copy, f"{here}/movido")
 os.rename(f"{here}/origem", f"{here}/origem-fora")
 os.rename(f"{here}/outra", f"{here}/outra-fora")
+console = Console(exe, args=["--sem-audio"])
+run = console.run
 run(f'open "{work}/movido/Cópia.prc"')
 check("reabre movido com os três clipes", clip_count(audio) == 3)
 after = export(f"{work}/movido/depois.wav")
-check("exporta igual depois de mover", digest(f"{here}/movido/depois.wav") == digest(f"{here}/cheio.wav"))
+check("exporta igual depois de mover", audio_of(f"{here}/movido/depois.wav") == audio_of(f"{here}/cheio.wav"))
 
 # arquivo ausente: salva, avisa e não perde o resto
 os.remove(f"{here}/movido/depois.wav")
@@ -166,14 +187,26 @@ output = run(f'saveas "{work}/destino/Falta.prc"')
 check("lista o arquivo ausente", any("bumbo.wav" in line for line in output))
 
 # falha no meio (uma pasta não pode ser criada): nada muda
-os.makedirs(f"{here}/quebrado/Quebrado")
-open(f"{here}/quebrado/Quebrado/Áudio", "w").close()
-_, line = run(f'saveas "{work}/quebrado/Quebrado.prc"', status=True, must=False)
+os.makedirs(f"{here}/falha/Quebrado")
+open(f"{here}/falha/Quebrado/Áudio", "w").close()
+_, line = run(f'saveas "{work}/falha/Quebrado.prc"', status=True, must=False)
 check("falha na cópia vira erro", line.startswith("erro:"))
-check("falha não deixa .prc nem cópias", tree(f"{here}/quebrado/Quebrado") == ["Áudio"]
-      or print(tree(f"{here}/quebrado/Quebrado")))
+check("falha não deixa .prc nem cópias", tree(f"{here}/falha/Quebrado") == ["Áudio"]
+      or print(tree(f"{here}/falha/Quebrado")))
 run("save")  # o projeto anterior continua sendo o atual
 check("o projeto anterior continua", "Falta.prc" in tree(f"{here}/destino/Falta"))
+
+# projeto antigo (.tracktionedit solto) continua abrindo e, no salvar como, passa à estrutura nova
+os.makedirs(f"{here}/antigo")
+run(f'new! "{work}/antigo/velho.tracktionedit"')
+track = last("track add audio a")
+run(f'clip import {track} "{work}/origem-fora/voz.wav" 0')
+run("save")
+check("salvar projeto antigo não cria pastas", tree(f"{here}/antigo") == ["velho.tracktionedit"])
+run(f'open! "{work}/antigo/velho.tracktionedit"')
+check("projeto antigo reabre", clip_count(track) == 1)
+run(f'saveas "{work}/antigo/Novo.prc"')
+check("salvar como converte o antigo", tree(f"{here}/antigo/Novo") == ["Novo.prc", "Áudio/voz.wav"])
 
 check("originais intactos", all(digest(f"{here}/{name.replace('origem/', 'origem-fora/').replace('outra/', 'outra-fora/')}") == value
                                 for name, value in originals.items()))
