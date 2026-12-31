@@ -93,6 +93,7 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1920, 1080, Preview::autoLane, "auto-250", -1, 0, 0, 250});
     shots.push_back({"espaco", 1920, 1080, Preview::autoLaneTall, "auto-expandida"});
     shots.push_back({"espaco", 1920, 1080, Preview::trackMenu, "faixa-menu"});
+    shots.push_back({"espaco", 1024, 600, Preview::trackMenu, "faixa-menu-1024x600"});
     shots.push_back({"espaco", 1920, 1080, Preview::none, "icones-linhas"});
     shots.push_back({"espaco", 1920, 1080, Preview::heights, "alturas"});
     shots.push_back({"espaco", 1920, 1080, Preview::selection, "selecao"});

@@ -131,6 +131,12 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
     search_.setColour(juce::TextEditor::textColourId, token("texto"));
     search_.setBorder(juce::BorderSize<int>{0, 0, 0, 0});
     search_.onTextChange = [this] {
+        if (selected_ == kInstruments) {  // a mesma busca filtra a lista de instrumentos
+            item_ = -1;
+            scroll_ = 0;
+            loadItems();
+            repaint();
+        }
         if (onSearch) {
             onSearch(search_.getText());
         }
@@ -221,7 +227,7 @@ void Navigator::loadItems()
 {
     const auto known = plugins ? plugins() : std::vector<PluginDesc>{};
     items_.clear();
-    for (const auto& group : instrumentGroups(known, {})) {
+    for (const auto& group : instrumentGroups(known, search_.getText().toStdString())) {
         items_.insert(items_.end(), group.items.begin(), group.items.end());
     }
     std::sort(items_.begin(), items_.end(), [](const auto& a, const auto& b) { return searchKey(a.name) < searchKey(b.name); });
@@ -355,6 +361,10 @@ void Navigator::setCategoryPanel(int category, juce::Component& panel)
 void Navigator::setSearchText(const juce::String& text)
 {
     search_.setText(text, juce::dontSendNotification);
+    if (selected_ == kInstruments) {
+        loadItems();
+        repaint();
+    }
 }
 
 bool Navigator::showingPanel() const

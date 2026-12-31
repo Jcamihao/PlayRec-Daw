@@ -772,14 +772,15 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     hits_.push_back({menuButton, Act::menu, row.id, 0});
 
     // timbre da faixa: linha com o nome (altura 88 ou mais) ou botão pequeno (56 a 87); clique abre o menu "Timbre"
-    if (row.timbre) {
+    // com o aviso de carga do instrumento, a linha do timbre desce; sem altura para as duas, espera a carga
+    if (row.timbre && !(loadLine && height < 110.0f)) {
         static const std::string kTimbreBody = "<path d=\"M1.5 8h5v8h-5zM9.5 8h5v8h-5zM17.5 8h5v8h-5zM6.5 12h3M14.5 12h3\"/>";
         static const std::string kMissingBody = "<path d=\"M12 3.5 21.5 20.5H2.5zM12 10v4.5M12 17.3v0\"/>";
         const auto& mark = *row.timbre;
         const auto mode = daw::ui::timbres::lineModeFor(height, true);
         const std::string& body = mark.missing ? kMissingBody : kTimbreBody;
         if (mode == daw::ui::timbres::LineMode::full) {
-            const juce::Rectangle<float> line{shift + 4.0f, top + 34.0f, blockW - 8.0f, 22.0f};
+            const juce::Rectangle<float> line{shift + 4.0f, top + (loadLine ? 50.0f : 34.0f), blockW - 8.0f, 22.0f};
             drawSvg(g, {line.getX() + 2.0f, line.getY() + 4.0f, 14.0f, 14.0f}, 24.0f, 24.0f, kStroke + strokeWidth(2.0f), body, ink);
             const float starW = mark.modified ? 10.0f : 0.0f;
             drawText(g, mark.name, {line.getX() + 20.0f, line.getY(), line.getWidth() - 20.0f - starW, line.getHeight()},
