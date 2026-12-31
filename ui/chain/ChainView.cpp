@@ -78,6 +78,85 @@ private:
     juce::String name_;
     bool on_;
 };
+constexpr int kVstW = 150;
+
+// Peça de um VST3 de efeito: liga/desliga, abrir a janela do plugin (botão ou duplo clique), remover e
+// arrastar pelo cabeçalho. Os botões do som ficam na janela do próprio plugin.
+class VstPiece : public juce::Component {
+public:
+    VstPiece(juce::String name, bool on) : name_(std::move(name)), on_(on) {}
+    std::function<void()> onToggle, onOpen, onRemove;
+    std::function<void(int phase, juce::Point<int> at)> onPieceDrag;
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat();
+        g.setColour(token("visor"));
+        g.fillRect(area);
+        g.setColour(token("controle-ativo"));
+        g.drawRect(area, 1.0f);
+        g.fillRect(area.withTrimmedTop(kHeader).withHeight(1.0f));
+        g.setColour(token(on_ ? "lampada" : "texto-apoio"));
+        const juce::Rectangle<float> dot{8.0f, 7.5f, 12.0f, 12.0f};
+        on_ ? g.fillEllipse(dot) : g.drawEllipse(dot.reduced(0.5f), 1.5f);
+        draw::drawText(g, name_, {26.0f, 0.0f, area.getWidth() - 30.0f, kHeader}, fonts::text(13.0f, 700), token("texto"),
+                       juce::Justification::centredLeft);
+        draw::drawText(g, on_ ? "VST3" : "VST3, desligado", {0.0f, 60.0f, area.getWidth(), 16.0f}, fonts::text(12.0f, 400),
+                       token("texto-apoio"), juce::Justification::centred);
+        for (const auto& [box, label] : {std::pair{openBox(), "Abrir janela"}, std::pair{removeBox(), "Remover"}}) {
+            g.setColour(token("controle"));
+            g.fillRoundedRectangle(box, 2.0f);
+            draw::drawText(g, label, box, fonts::text(12.0f, 600), token("texto"), juce::Justification::centred);
+        }
+    }
+    void mouseDown(const juce::MouseEvent&) override { moving_ = false; }
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        if (e.getMouseDownY() >= kHeader || (!moving_ && e.getDistanceFromDragStart() < 4) || !onPieceDrag) {
+            return;
+        }
+        if (!moving_) {
+            moving_ = true;
+            onPieceDrag(0, getParentComponent()->getLocalPoint(this, e.getMouseDownPosition()));
+        }
+        onPieceDrag(1, getParentComponent()->getLocalPoint(this, e.getPosition()));
+    }
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        if (moving_) {
+            moving_ = false;
+            onPieceDrag(2, {});
+            return;
+        }
+        if (e.getNumberOfClicks() > 1) {
+            return;  // o duplo clique é tratado à parte
+        }
+        const auto p = e.position;
+        if (p.x < 24.0f && p.y < kHeader) {
+            onToggle();
+        } else if (openBox().contains(p)) {
+            onOpen();
+        } else if (removeBox().contains(p)) {
+            onRemove();
+        }
+    }
+    void mouseDoubleClick(const juce::MouseEvent& e) override
+    {
+        if (!removeBox().contains(e.position) && !openBox().contains(e.position) && e.position.x >= 24.0f) {
+            onOpen();
+        }
+    }
+
+private:
+    static constexpr float kHeader = 27.0f;
+    juce::Rectangle<float> openBox() const { return {12.0f, 96.0f, static_cast<float>(getWidth()) - 24.0f, 26.0f}; }
+    juce::Rectangle<float> removeBox() const { return {12.0f, 130.0f, static_cast<float>(getWidth()) - 24.0f, 26.0f}; }
+
+    juce::String name_;
+    bool on_;
+    bool moving_ = false;
+};
+
 // Botão do timbre na tira da faixa (design ListaPlugins): ícone, ou triângulo se falta plugin, e o asterisco.
 class TimbreKey : public juce::Component, public juce::SettableTooltipClient {
 public:
@@ -334,9 +413,31 @@ void ChainView::rebuild()
             view->onPieceDrag = [this, id = effect.id](int phase, juce::Point<int> at) { pieceDrag(id, phase, at); };
             view->setExtraWidth(extraWidth_.count(effect.id) > 0 ? extraWidth_[effect.id] : 0);
             piece = std::move(view);
+        } else if (effect.kind == EffectKind::vst) {
+            auto vst = std::make_unique<VstPiece>(juce::String::fromUTF8(effect.name.c_str()), effect.enabled);
+            // o projeto muda dentro do clique: a peça antiga só morre no próximo tique (retired_)
+            const auto done = [this](const daw::Status& status) {
+                if (onStatus) {
+                    onStatus(status);
+                }
+                rebuild();
+                if (onChanged) {
+                    onChanged();
+                }
+            };
+            vst->onToggle = [this, done, id = effect.id, on = effect.enabled] { done(backend_.effects().setEnabled(id, !on)); };
+            vst->onRemove = [this, done, id = effect.id] { done(backend_.effects().remove(id)); };
+            vst->onOpen = [this, id = effect.id] {
+                if (onOpen) {
+                    onOpen(id);
+                }
+            };
+            vst->onPieceDrag = [this, id = effect.id](int phase, juce::Point<int> at) { pieceDrag(id, phase, at); };
+            piece = std::move(vst);
         } else {
             piece = std::make_unique<Stub>(juce::String::fromUTF8(effect.name.c_str()), effect.enabled);
         }
+        piece->setComponentID(juce::String{static_cast<juce::int64>(effect.id)});
         content_.addAndMakeVisible(*piece);
         pieces_.push_back(std::move(piece));
         auto handle = std::make_unique<WidthHandle>();
@@ -432,7 +533,9 @@ void ChainView::layout()
     int x = firstPieceX();
     for (std::size_t i = 0; i < pieces_.size(); ++i) {
         auto* view = dynamic_cast<FxView*>(pieces_[i].get());
-        const int width = view != nullptr ? view->preferredWidth() : kStubW;
+        const int width = view != nullptr                                  ? view->preferredWidth()
+                          : dynamic_cast<VstPiece*>(pieces_[i].get()) != nullptr ? kVstW
+                                                                                 : kStubW;
         pieces_[i]->setBounds(x, 6, width, FxView::kCardHeight);
         // mais estreita que o design: a peça inteira diminui na mesma proporção, sem deformar os botões
         float scale = 1.0f;
@@ -493,8 +596,7 @@ void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
     if (phase == 0) {
         pieceFrom_ = -1;
         for (std::size_t i = 0; i < pieces_.size(); ++i) {
-            const auto* view = dynamic_cast<const FxView*>(pieces_[i].get());
-            if (view != nullptr && view->effect() == effect) {
+            if (pieces_[i]->getComponentID() == juce::String{static_cast<juce::int64>(effect)}) {
                 pieceFrom_ = static_cast<int>(i);
             }
         }

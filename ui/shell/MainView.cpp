@@ -465,6 +465,10 @@ void MainView::openEffect(Id effect)
         }
         for (const auto& info : effects.value()) {
             const auto* spec = fx::specOf(info.kind);
+            if (info.id == effect && info.kind == EffectKind::vst) {
+                reportStatus(backend_.plugins().showWindow(effect));  // a tela é a do próprio plugin
+                return;
+            }
             if (info.id != effect || spec == nullptr) {
                 continue;
             }
@@ -1099,7 +1103,9 @@ void MainView::dragInstrument(const InstrumentChoice& choice, juce::Point<int> s
     } else if (spot.midi) {
         instrumentController_.choose(*spot.track, choice);
         showChainFor(*spot.track);
-    }  // faixa de áudio não aceita: a etiqueta já avisou
+    } else {
+        instrumentController_.choose(*spot.track, choice);  // faixa de áudio: recusa com aviso e oferece a saída
+    }
 }
 
 std::optional<Id> MainView::chainTrackAt(juce::Point<int> at)
@@ -1116,6 +1122,10 @@ void MainView::insertRow(Id track, const nav::Row& row)
         reportStatus(addEffectWithDefaults(backend_, track, *row.effect));
     } else if (const auto loaded = backend_.plugins().load(track, row.identifier); !loaded.ok()) {
         reportStatus(daw::Error{loaded.error().message});
+    } else {
+        showChainFor(track);
+        reportStatus(backend_.plugins().showWindow(loaded.value()));
+        return;
     }
     showChainFor(track);
 }

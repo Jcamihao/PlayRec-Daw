@@ -1,5 +1,11 @@
 # Handoff
 
+## VST3 na cadeia e janela própria (2026-12-31)
+
+- Causa: a aba Plugins listava só `effects().list()`, que filtrava os efeitos nativos; o VST de efeito carregava e ficava invisível, e nada abria a janela.
+- Feito: `EffectKind::vst` (só na lista, no mover, ligar/desligar e remover; `fx add` recusa); peça própria na cadeia (ligar, "Abrir janela", "Remover", duplo clique, arrasto para reordenar); aparece nos espaços de efeito do mixer (antes vinha da lista de plugins, que saiu do mixer e do rodapé para não contar em dobro). Inserir um VST (arrasto, duplo clique, menu de instrumento) abre a janela dele. Instrumento solto em faixa de áudio mostra o aviso que já existia para o menu.
+- Os mockups não têm peça VST na cadeia: o desenho dela segue a peça comum.
+
 ## Duplo clique volta ao padrão (2026-12-31)
 
 - Novo: faders do mixer (canais e grupos 0 dB, master -3 dB), pan do mixer (C), fader, caixa de dB e pan do cabeçalho de faixa (0 dB, C), caixa de dB do master na timeline (-3 dB). Um passo de desfazer; arrastos agora só começam depois de 3 px, para o tremido do clique não mudar o valor.

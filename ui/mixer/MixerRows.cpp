@@ -80,11 +80,6 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
                 channel.number = ++number;
                 const int defaultIndex = (channel.number - 1) % 8 + 1;
                 channel.tint = track.colour ? tintOfHex(track.colour->hex()) : tintOfToken("faixa", defaultIndex);
-                if (const auto plugins = backend.plugins().list(track.id); plugins.ok()) {
-                    for (const auto& plugin : plugins.value()) {
-                        channel.plugins.push_back(juce::String::fromUTF8(plugin.name.c_str()));
-                    }
-                }
             }
             if (auto effects = backend.effects().list(track.id); effects.ok()) {
                 channel.effects = effects.value();

@@ -86,13 +86,7 @@ void FooterBar::readSelection()
     int plugins = 0;
     if (const auto effects = backend_.effects().list(track->id); effects.ok()) {
         for (std::size_t i = 0; i < effects.value().size(); ++i, ++plugins) {
-            minis_.push_back({});
-        }
-    }
-    if (const auto loaded = backend_.plugins().list(track->id); loaded.ok()) {
-        for (const auto& plugin : loaded.value()) {
-            minis_.push_back({false, juce::String::fromUTF8(plugin.name.c_str()).endsWith(kMissing)});
-            ++plugins;
+            minis_.push_back({false, juce::String::fromUTF8(effects.value()[i].name.c_str()).endsWith(kMissing)});
         }
     }
     minis_.resize(std::min<std::size_t>(minis_.size(), 6));

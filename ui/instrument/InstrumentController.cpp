@@ -98,6 +98,12 @@ void InstrumentController::apply(Id track, const InstrumentChoice& choice)
     if (status.ok()) {
         loads_.erase(track);
         notify(choice.source == InstrumentSource::none ? noticeRemoved(name) : noticePlaced(choice.name, name, previous));
+        if (choice.source == InstrumentSource::vst) {  // abre a tela do próprio plugin
+            const auto window = backend_.plugins().showWindow(backend_.instruments().current(track).id);
+            if (!window.ok() && onError) {
+                onError(window.error().message);
+            }
+        }
     } else if (choice.source != InstrumentSource::vst) {
         if (onError) {
             onError(status.error().message);

@@ -112,16 +112,6 @@ void BottomPanel::fillInstruments(MixerModel& model) const
                                                    (load->failed ? kMissing : "")
                              : current.missing ? name + kMissing
                                                : name;
-        if (current.source == InstrumentSource::vst) {
-            // o VST do instrumento não se repete entre os plugins
-            const auto plugins = backend_.plugins().list(channel.id);
-            for (std::size_t i = 0; plugins.ok() && i < plugins.value().size() && i < channel.plugins.size(); ++i) {
-                if (plugins.value()[i].id == current.id) {
-                    channel.plugins.erase(channel.plugins.begin() + static_cast<std::ptrdiff_t>(i));
-                    break;
-                }
-            }
-        }
     }
 }
 

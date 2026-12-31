@@ -19,6 +19,15 @@ namespace {
 constexpr int minDelayMs = 1;
 constexpr int maxDelayMs = 2000;
 
+// Efeito da cadeia: interno ou VST3 de efeito (instrumento VST tem peça própria).
+std::optional<EffectKind> chainKind(const tracktion::Plugin& plugin)
+{
+    if (const auto* external = dynamic_cast<const tracktion::ExternalPlugin*>(&plugin)) {
+        return external->desc.isInstrument ? std::nullopt : std::optional{EffectKind::vst};
+    }
+    return kindOfPlugin(plugin);
+}
+
 struct EffectRef {
     tracktion::Track* track = nullptr;
     tracktion::Plugin* plugin = nullptr;
@@ -31,7 +40,7 @@ EffectRef findEffect(tracktion::Edit& edit, Id id)
             continue;  // fixas (tempo, master...) não expõem efeitos
         }
         for (auto* plugin : track->pluginList) {
-            if (kindOfPlugin(*plugin) && plugin->itemID.getRawID() == id) {
+            if (chainKind(*plugin) && plugin->itemID.getRawID() == id) {
                 return {track, plugin};
             }
         }
@@ -153,6 +162,9 @@ Result<Id> TracktionEffects::add(Id trackId, EffectKind kind)
         if (track == nullptr) {
             return Error{"faixa não encontrada"};
         }
+        if (kind == EffectKind::vst) {
+            return Error{"VST3 entra pela lista de plugins"};
+        }
         if (!track->pluginList.canInsertPlugin()) {
             return Error{"limite de plugins da faixa atingido"};
         }
@@ -192,9 +204,9 @@ Status TracktionEffects::move(Id id, int index)
         if (ref.plugin == nullptr) {
             return Error{"efeito não encontrado"};
         }
-        std::vector<tracktion::Plugin*> others;  // outros efeitos internos da faixa, na ordem da cadeia
+        std::vector<tracktion::Plugin*> others;  // outros efeitos da faixa, na ordem da cadeia
         for (auto* plugin : ref.track->pluginList) {
-            if (kindOfPlugin(*plugin) && plugin != ref.plugin) {
+            if (chainKind(*plugin) && plugin != ref.plugin) {
                 others.push_back(plugin);
             }
         }
@@ -246,8 +258,11 @@ Result<std::vector<EffectInfo>> TracktionEffects::list(Id trackId) const
         }
         std::vector<EffectInfo> effects;
         for (auto* plugin : track->pluginList) {
-            if (const auto kind = kindOfPlugin(*plugin)) {
-                effects.push_back({plugin->itemID.getRawID(), *kind, toUtf8(plugin->getName()), plugin->isEnabled()});
+            if (const auto kind = chainKind(*plugin)) {
+                const auto* external = dynamic_cast<tracktion::ExternalPlugin*>(plugin);
+                const bool missing = external != nullptr && external->getAudioPluginInstance() == nullptr;
+                effects.push_back({plugin->itemID.getRawID(), *kind,
+                                   toUtf8(plugin->getName()) + (missing ? " (ausente)" : ""), plugin->isEnabled()});
             }
         }
         return effects;
@@ -261,7 +276,10 @@ Result<std::vector<EffectParamInfo>> TracktionEffects::params(Id id) const
         if (ref.plugin == nullptr) {
             return Error{"efeito não encontrado"};
         }
-        const auto kind = *kindOfPlugin(*ref.plugin);
+        const auto kind = *chainKind(*ref.plugin);
+        if (kind == EffectKind::vst) {
+            return std::vector<EffectParamInfo>{};  // os botões do VST ficam na janela dele
+        }
         std::vector<EffectParamInfo> params;
         double wetMin = 0.0, wetMax = 0.0;  // curva do wet-level do reverb, para a mistura
         bool wetAutomated = false;
