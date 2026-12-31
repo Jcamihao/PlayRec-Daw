@@ -1,5 +1,19 @@
 # Handoff
 
+## Instalador (Inno Setup) (2026-12-31)
+
+Branch de trabalho: `feat/telas-completas` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono.
+
+- Gerar: `tools\installer\build-setup.bat` no clone Windows (`-SemBuild` usa o exe já compilado por `build-final.bat`). Sai em `build\installer\PlayRecDAW-Setup-<versão>.exe`. Precisa do Inno Setup 6 (instalado por usuário via `winget install -e --id JRSoftware.InnoSetup --scope user`). Para ASIO num build novo: variável `DAW_ASIO_SDK_DIR`.
+- Assinatura: `tools\installer\assinar.ps1`, com `PLAYREC_CERT_THUMBPRINT` ou `PLAYREC_CERT_PFX` + `PLAYREC_CERT_PASSWORD` no ambiente. Sem certificado gera sem assinar e avisa.
+- Telas: pasta de instalação, pasta dos projetos, stems (desmarcado; NVIDIA ou processador, detectado por `nvcuda.dll`), tarefas (.prc, área de trabalho, Menu Iniciar), resumo, fim (abrir o app; link do ASIO4ALL).
+- Stems instalados em `<app>\stems` (Python 3.12.10 embeddable, bibliotecas fixadas em `requisitos-{cpu,cuda}.txt` com hash, modelos). Instalar ou reparar depois: atalho no Menu Iniciar. O app usa `<app>\stems\python` se existir; senão o `python` do PATH (desenvolvimento).
+- Pasta dos projetos: `<app>\pasta-projetos.txt`, gravado só quando difere de `Documentos\PlayRec DAW` (novo padrão). O navegador continua listando `Documentos\PlayRec`.
+- Corrigido junto: o app com janela não tratava o processo filho do scan de plugins (abriria outra DAW).
+- Verificado: build Windows e do Setup; provisionamento variante CPU numa pasta temporária (hashes, pip), download e conferência dos dois modelos demucs, separação real com `htdemucs_6s` pelo Python instalado; `--PluginScan:` inválido encerra sem janela.
+- NÃO verificado: o Setup.exe nunca foi executado (telas, registro, atalhos, elevação, desinstalação, VC runtime); variante CUDA (só URLs e hashes do índice); download do motor de voz e separação `roformer_hybrid`; scan de plugins real no app; diálogos de salvar/abrir com a pasta nova; assinatura com certificado.
+- Antes de distribuir: ver `tools/installer/AVISOS-DE-TERCEIROS.txt` (JUCE, Tracktion, SoundTouch, ASIO SDK, pesos do demucs, licença do próprio app).
+
 ## Projeto salvo em pasta própria (2026-12-31, noite)
 
 Branch de trabalho: `feat/telas-completas` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono.
