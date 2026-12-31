@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/GainDb.h"
 #include "ui/mixer/MixerPaint.h"
 
 namespace daw::ui::mixer {
