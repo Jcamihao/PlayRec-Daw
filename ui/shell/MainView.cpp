@@ -1,5 +1,6 @@
 #include "core/PluginFolders.h"
 #include "ui/shell/MainView.h"
+#include "ui/shell/ProjectsFolder.h"
 
 #include "ui/fx/amp/AmpWindow.h"
 
@@ -984,7 +985,8 @@ void MainView::requestOpen()
 
 void MainView::chooseOpenPath()
 {
-    chooser_ = std::make_unique<juce::FileChooser>("Abrir projeto", juce::File{}, kProjectWildcard, true);
+    const auto start = projectsFolder().isDirectory() ? projectsFolder() : legacyProjectsFolder();
+    chooser_ = std::make_unique<juce::FileChooser>("Abrir projeto", start, kProjectWildcard, true);
     chooser_->launchAsync(kOpenFlags, [this](const juce::FileChooser& chosen) {
         const auto file = chosen.getResult();
         if (file == juce::File{}) {
@@ -1010,9 +1012,12 @@ void MainView::saveProject(std::function<void()> then, bool saveAs)
         startSave({}, false, std::move(then));
         return;
     }
-    // Documentos/PlayRec é onde o navegador procura projetos; num projeto já salvo, ao lado da pasta dele.
-    auto start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("PlayRec");
-    start.createDirectory();
+    // A pasta de projetos (a do instalador); num projeto já salvo, ao lado da pasta dele.
+    auto start = projectsFolder();
+    if (!start.createDirectory()) {  // unidade removida, sem permissão
+        start = defaultProjectsFolder();
+        start.createDirectory();
+    }
     if (const auto path = backend_.project().path(); !untitled && path.ok()) {
         const auto file = toFile(path.value());
         start = file.getParentDirectory();

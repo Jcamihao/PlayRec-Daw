@@ -3,6 +3,7 @@
 #include "core/PluginFolders.h"
 #include "engine/Backend.h"
 #include "ui/fx/FxView.h"
+#include "ui/shell/ProjectsFolder.h"
 
 #include <algorithm>
 
@@ -474,10 +475,12 @@ std::vector<Row> Data::clipRows() const
     return out;
 }
 
-// Os projetos (.prc e .tracktionedit) ao lado do projeto aberto e em Documentos/PlayRec.
+// Os projetos (.prc e .tracktionedit) ao lado do projeto aberto, na pasta de projetos e nas pastas padrão anteriores.
 std::vector<Row> Data::projectRows() const
 {
-    juce::Array<juce::File> folders{documents()};
+    juce::Array<juce::File> folders{projectsFolder()};
+    folders.addIfNotAlreadyThere(defaultProjectsFolder());
+    folders.addIfNotAlreadyThere(legacyProjectsFolder());
     if (backend_ != nullptr && !backend_->project().isUntitled()) {
         if (const auto path = backend_->project().path(); path.ok()) {
             const auto file = fromPath(path.value());
