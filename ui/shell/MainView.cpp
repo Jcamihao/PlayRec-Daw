@@ -1353,7 +1353,10 @@ void MainView::applyPreview(Preview preview)
         case Preview::clipMidi: {
             const bool midi = preview == Preview::clipMidi;
             const auto clips = backend_.clips().list();
-            const auto first = clips.ok() ? clips.value() : std::vector<ClipInfo>{};
+            auto first = clips.ok() ? clips.value() : std::vector<ClipInfo>{};
+            if (!midi) {
+                std::reverse(first.begin(), first.end());
+            }
             for (const auto& clip : first) {
                 const auto detail = backend_.clips().detail(clip.id);
                 if (clip.scene || !detail.ok() || detail.value().midi != midi) {

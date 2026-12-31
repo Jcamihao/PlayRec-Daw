@@ -622,7 +622,7 @@ void ClipEditor::paintWave(juce::Graphics& g, juce::Rectangle<float> box)
     const auto fade = [&](Act handle, Act number, double now, bool in) {
         const double value = drag_ == number && fieldPreview_ ? *fieldPreview_ : now;
         const double beats = std::min(1.0, value / seconds) * total;
-        const float x = box.getX() + at.xOf(in ? beats : total - beats);
+        const float x = std::clamp(box.getX() + at.xOf(in ? beats : total - beats), box.getX() + 6.0f, box.getRight() - 6.0f);
         const float corner = box.getX() + at.xOf(in ? 0.0 : total);
         const float y = box.getY() + box.getHeight() * 0.06f + 3.0f;
         g.setColour(token("texto"));

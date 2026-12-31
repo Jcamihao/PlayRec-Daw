@@ -634,6 +634,36 @@ void populateSessionSlots(Backend& backend, const juce::File& media)
     }
 }
 
+// Faixa com um clipe que tem sinal (os do exemplo são mudos): é o que o editor de áudio abre.
+void addSignalClip(Backend& backend, const juce::File& outputDir)
+{
+    bool found = false;
+    trackNamed(backend, "Voz take", found);
+    if (found) {
+        return;
+    }
+    const auto file = outputDir.getChildFile("voz_take.wav");
+    constexpr double kRate = 8000.0;
+    juce::AudioBuffer<float> buffer{1, static_cast<int>(kRate * 10.0)};
+    for (int i = 0; i < buffer.getNumSamples(); ++i) {
+        const double t = i / kRate;
+        const double burst = std::exp(-std::fmod(t, 0.625) * 5.0);
+        buffer.setSample(0, i, static_cast<float>(std::sin(juce::MathConstants<double>::twoPi * 180.0 * t) * 0.8 * burst));
+    }
+    auto stream = std::make_unique<juce::FileOutputStream>(file);
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatWriter> writer{format.createWriterFor(stream.get(), kRate, 1, 16, {}, 0)};
+    if (writer == nullptr) {
+        return;
+    }
+    stream.release();
+    writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
+    writer.reset();
+    if (const auto track = backend.tracks().add(daw::TrackKind::audio, "Voz take"); track.ok()) {
+        backend.clips().importAudio(track.value(), toPath(file), daw::Beats{0.0});
+    }
+}
+
 bool isSessionPreview(Preview preview)
 {
     return preview == Preview::session || preview == Preview::sessionMidi || preview == Preview::sessionMenu ||
@@ -1399,6 +1429,9 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
         }
         prepareScene(backend, shot.preview, outputDir.getChildFile(juce::String::fromUTF8("midia")));
         prepareTimbreScene(backend, shot.preview);
+        if (shot.preview == Preview::clipAudio) {
+            addSignalClip(backend, outputDir);
+        }
         const bool withEffects = shot.preview == Preview::effectList || shot.preview == Preview::mixerFullEffects;
         if (withEffects) {
             addSampleEffects(backend);
@@ -1451,6 +1484,13 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
             applyDesignDemo(backend, fit.view(), shot.preview);
         }
         fit.view().applyPreview(shot.preview);
+        if (shot.preview == Preview::clipAudio) {  // os picos são lidos em segundo plano
+            fit.createComponentSnapshot(fit.getLocalBounds(), false);
+            for (std::int64_t last = -1; backend.waveforms().revision() != last;) {
+                last = backend.waveforms().revision();
+                juce::Thread::sleep(200);
+            }
+        }
         if (design && shot.navigator == 1) {
             fit.view().applyPreview(Preview::navSamples);
         }
