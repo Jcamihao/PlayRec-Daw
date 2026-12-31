@@ -26,6 +26,16 @@ MixerView::~MixerView()
     viewport_.setViewedComponent(nullptr, false);
 }
 
+void MixerView::setLevels(const std::vector<LevelInfo>& levels, Id master)
+{
+    strips_.setLevels(levels);
+    for (const auto& level : levels) {
+        if (level.track == master) {
+            master_.setLevel(level);
+        }
+    }
+}
+
 void MixerView::setModel(const MixerModel& model)
 {
     strips_.setChannels(model.channels);

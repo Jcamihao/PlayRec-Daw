@@ -32,6 +32,7 @@ private:
         double read() const;
         mutable double cachedDb = -100.0;
         mutable juce::uint32 readAt = 0;
+        mutable double shownDb = -100.0;  // sobe na hora, desce aos poucos (balística do medidor)
 
         juce::WeakReference<tracktion::LevelMeasurer> measurer;
         std::unique_ptr<tracktion::LevelMeasurer::Client> client;

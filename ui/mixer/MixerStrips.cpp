@@ -34,6 +34,24 @@ void MixerStrips::setChannels(std::vector<ChannelModel> channels)
     repaint();
 }
 
+void MixerStrips::setLevels(const std::vector<LevelInfo>& levels)
+{
+    bool changed = false;
+    for (auto& channel : channels_) {
+        for (const auto& level : levels) {
+            if (level.track == channel.id && channel.levelDb
+                && (*channel.levelDb != level.level.value() || channel.peakDb != level.peak.value())) {
+                channel.levelDb = level.level.value();
+                channel.peakDb = level.peak.value();
+                changed = true;
+            }
+        }
+    }
+    if (changed) {
+        repaint();
+    }
+}
+
 int MixerStrips::longestChain() const
 {
     int longest = 0;

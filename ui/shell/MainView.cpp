@@ -310,6 +310,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
 MainView::~MainView()
 {
     stopTimer();
+    meterTimer_.stopTimer();
     backend_.project().removeListener(*this);
     setLookAndFeel(nullptr);
     ThemeStore::instance().removeChangeListener(this);
@@ -318,6 +319,7 @@ MainView::~MainView()
 void MainView::start()
 {
     startTimerHz(kTickHz);
+    meterTimer_.startTimerHz(30);
     newProject();  // o app sempre abre com um projeto vazio
     grabKeyboardFocus();
 }
@@ -374,6 +376,13 @@ void MainView::setNavigatorWidth(int width, bool persist)
 void MainView::setTimelineHeaderWidth(int width)
 {
     central_.timeline().setHeaderWidth(static_cast<float>(width), false);
+}
+
+void MainView::updateMeters()
+{
+    const auto levels = backend_.levels().levels();
+    central_.timeline().updateLevels(levels);
+    panel_.updateLevels(levels, backend_.levels().masterId());
 }
 
 void MainView::timerCallback()

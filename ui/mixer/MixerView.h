@@ -18,6 +18,7 @@ public:
     ~MixerView() override;
 
     void setModel(const MixerModel& model);
+    void setLevels(const std::vector<LevelInfo>& levels, Id master);
     void setTall(bool tall);
     // chamado uma vez, pelo dono: erros, releitura após escrita, seta de grupo e botões do mixer vazio
     void setHandlers(std::function<void(const daw::Status&)> onStatus, std::function<void()> onChanged,

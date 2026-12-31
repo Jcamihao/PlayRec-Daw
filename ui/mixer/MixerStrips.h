@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/LevelInfo.h"
 #include "ui/mixer/MixerPaint.h"
 
 #include <functional>
@@ -11,6 +12,7 @@ public:
     explicit MixerStrips(Backend& backend);
 
     void setChannels(std::vector<ChannelModel> channels);
+    void setLevels(const std::vector<LevelInfo>& levels);  // só os medidores, sem reler o projeto
     int longestChain() const;  // maior número de linhas de efeito entre os canais
     void setGeometry(float stripW, bool tall);
     void paint(juce::Graphics& g) override;

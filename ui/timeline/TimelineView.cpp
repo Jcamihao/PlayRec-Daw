@@ -1527,6 +1527,31 @@ void TimelineView::resetPeak(Id track)
     refresh();
 }
 
+void TimelineView::updateLevels(const std::vector<LevelInfo>& levels)
+{
+    bool changed = false;
+    const auto apply = [&changed](auto& shown, const LevelInfo& level) {
+        if (shown.levelDb != level.level.value() || shown.peakDb != level.peak.value()) {
+            shown.levelDb = level.level.value();
+            shown.peakDb = level.peak.value();
+            changed = true;
+        }
+    };
+    for (const auto& level : levels) {
+        if (level.track == masterId_) {
+            apply(masterLevel_, level);
+        }
+        for (auto& row : rows_) {
+            if (row.id == level.track) {
+                apply(row.level, level);
+            }
+        }
+    }
+    if (changed) {  // os medidores ficam todos na coluna de cabeçalhos
+        repaint(getLocalBounds().withTrimmedLeft(juce::roundToInt(headerX())));
+    }
+}
+
 void TimelineView::resetAllPeaks()
 {
     for (const auto& level : backend_.levels().levels()) {

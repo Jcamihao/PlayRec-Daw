@@ -129,6 +129,7 @@ private:
     void dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released);
     void dragEffect(const nav::Row& row, juce::Point<int> screen, bool released);
     void insertRow(Id track, const nav::Row& row);  // efeito nativo ou plugin no fim da cadeia
+    void updateMeters();
     void showChainFor(Id track);                    // seleciona a faixa e abre a aba Plugins
     std::optional<Id> chainTrackAt(juce::Point<int> at);  // o ponto está na aba Plugins
     DropSpot instrumentSpot(juce::Point<int> at);           // at: desta tela
@@ -169,6 +170,8 @@ private:
     std::unique_ptr<TimbresPanel> timbres_;  // categoria Timbres do navegador; depois do navegador (sai antes dele)
     CentralView central_{backend_};
     BottomPanel panel_{backend_, central_.timeline()};
+    // medidores a 30 Hz; o resto da tela segue no tique de 10 Hz
+    juce::TimedCallback meterTimer_{[this] { updateMeters(); }};
     FooterBar footer_{backend_, central_.timeline()};
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};

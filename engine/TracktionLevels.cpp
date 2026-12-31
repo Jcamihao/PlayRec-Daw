@@ -7,7 +7,8 @@
 namespace daw {
 namespace {
 constexpr double kSilence = -100.0;
-constexpr juce::uint32 kReadWindowMs = 40;  // menor que o tick da interface (100 ms)
+constexpr juce::uint32 kReadWindowMs = 20;  // menor que o tick dos medidores (33 ms)
+constexpr double kFallDbPerSecond = 36.0;
 
 double clampDb(double db)
 {
@@ -48,7 +49,9 @@ double TracktionLevels::Channel::levelDb() const
 {
     const auto now = juce::Time::getMillisecondCounter();
     if (readAt == 0 || now - readAt >= kReadWindowMs) {
-        cachedDb = read();
+        const double fall = readAt == 0 ? 200.0 : kFallDbPerSecond * (now - readAt) / 1000.0;
+        shownDb = std::max(read(), std::max(kSilence, shownDb - fall));
+        cachedDb = shownDb;
         readAt = now;
     }
     return cachedDb;

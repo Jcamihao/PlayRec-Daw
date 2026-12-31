@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/LevelInfo.h"
 #include "ui/stems/StemsBar.h"
 
 #include "ui/timeline/EditRules.h"
@@ -219,6 +220,7 @@ public:
     bool setPan(Id track, double pan, bool continuing);
     void resetPeak(Id track);
     void resetAllPeaks();
+    void updateLevels(const std::vector<LevelInfo>& levels);  // só os medidores, a 30 Hz
     void resizeTrack(Id track, float height);
     void moveToGroup(Id track, std::optional<Id> group);
     void openMenu(Id row);  // menu da faixa, do grupo ou da seleção

@@ -17,6 +17,15 @@ void MixerMaster::setChannel(ChannelModel master)
     repaint();
 }
 
+void MixerMaster::setLevel(const LevelInfo& level)
+{
+    if (master_.levelDb && (*master_.levelDb != level.level.value() || master_.peakDb != level.peak.value())) {
+        master_.levelDb = level.level.value();
+        master_.peakDb = level.peak.value();
+        repaint();
+    }
+}
+
 void MixerMaster::setTall(bool tall)
 {
     tall_ = tall;

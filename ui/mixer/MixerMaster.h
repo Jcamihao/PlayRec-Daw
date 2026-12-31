@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/GainDb.h"
+#include "core/LevelInfo.h"
 #include "ui/mixer/MixerPaint.h"
 
 namespace daw::ui::mixer {
@@ -10,6 +11,7 @@ public:
     explicit MixerMaster(Backend& backend);
 
     void setChannel(ChannelModel master);
+    void setLevel(const LevelInfo& level);
     void setTall(bool tall);
     void setEffectBoxHeight(float height);  // tela cheia: a mesma caixa dos canais
     void paint(juce::Graphics& g) override;

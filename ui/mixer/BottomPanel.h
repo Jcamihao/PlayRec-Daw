@@ -40,6 +40,12 @@ public:
         chain_.setInstrumentController(controller);
     }
     void refreshChain() { chain_.refresh(); }
+    void updateLevels(const std::vector<LevelInfo>& levels, Id master)
+    {
+        if (mixer_.isShowing()) {
+            mixer_.setLevels(levels, master);
+        }
+    }
     // Arrasto de timbre sobre o mixer (canal de faixa) e a cadeia (menu e salvar do timbre).
     std::optional<Id> trackAt(juce::Point<int> at) const;  // coordenadas deste painel
     void setDropTrack(std::optional<Id> track) { mixer_.setDropTrack(track); }
