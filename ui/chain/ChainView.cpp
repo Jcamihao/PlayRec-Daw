@@ -116,13 +116,29 @@ TrackTag trackTagOf(Backend& backend, Id track)
     return tag;
 }
 
+void ChainView::DropZone::paint(juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat().reduced(0.5f);
+    juce::Path outline;
+    outline.addRoundedRectangle(area, 3.0f);
+    const float dashes[] = {3.0f, 3.0f};
+    juce::Path dashed;
+    juce::PathStrokeType{1.0f}.createDashedStroke(dashed, outline, dashes, 2);
+    g.setColour(token("controle-ativo"));
+    g.fillPath(dashed);
+    draw::drawText(g, "Solte um plugin aqui", area.withTrimmedTop(72.0f).withHeight(16.0f), fonts::text(12.0f),
+                   token("texto-apoio"), juce::Justification::centred);
+}
+
 ChainView::ChainView(Backend& backend, TimelineView& timeline) : backend_(backend), timeline_(timeline)
 {
     viewport_.setViewedComponent(&content_, false);
-    viewport_.setScrollBarsShown(false, true);
+    viewport_.setScrollBarsShown(false, false, false, true);  // sem barra, como no design: rola com a roda
     viewport_.setScrollBarThickness(8);
     addAndMakeVisible(viewport_);
-    add_.setButtonText("+ Adicionar efeito");
+    zone_.setInterceptsMouseClicks(false, false);
+    content_.addChildComponent(zone_);
+    add_.setButtonText("+ Inserir plugin");
     add_.onClick = [this] {
         if (onAddMenu) {
             onAddMenu(track_, add_);
@@ -291,6 +307,7 @@ void ChainView::rebuild()
         pieces_.push_back(std::move(piece));
     }
     add_.setVisible(hasTrack_);
+    zone_.setVisible(hasTrack_);
     const bool attached = mark != nullptr && mark->attached;
     const bool chain = mark != nullptr && !mark->empty;
     // como no design: salvar aparece se há cadeia e ela não é igual à do timbre; o ícone, se há cadeia ou timbre
@@ -363,9 +380,11 @@ void ChainView::layout()
         piece->setBounds(x, 6, width, FxView::kCardHeight);
         x += width + kGap;
     }
-    add_.setBounds(x + 8, 6 + FxView::kCardHeight / 2 - 13, 150, 26);
-    saveTimbre_.setBounds(x + 8, add_.getBottom() + 6, 150, 26);
-    content_.setSize(std::max(x + 170, viewport_.getWidth()), std::max(viewport_.getHeight() - 8, 0));
+    content_.setSize(std::max(x + 230, viewport_.getWidth()), std::max(viewport_.getHeight(), 0));
+    // fim da cadeia (mockup ListaPlugins): área tracejada até a borda, com o botão no meio
+    zone_.setBounds(x, 6, content_.getWidth() - x - 8, FxView::kCardHeight);
+    add_.setBounds(zone_.getBounds().getCentreX() - 55, 6 + 99, 110, 26);
+    saveTimbre_.setBounds(zone_.getBounds().getCentreX() - 75, add_.getBottom() + 8, 150, 26);
 }
 
 void ChainView::paint(juce::Graphics& g)

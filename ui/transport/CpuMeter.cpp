@@ -28,7 +28,8 @@ void CpuMeter::setLoad(double load)
 int CpuMeter::boxWidth() const
 {
     const float label = wide_ ? fonts::text(12.0f, 400).getStringWidthFloat("CPU") + kGap : 0.0f;
-    const float value = std::max(kValueWidth, fonts::number(17.0f).getStringWidthFloat(juce::String{percent_} + "%"));
+    // + 2: sem folga o drawText corta o "%"
+    const float value = std::max(kValueWidth, std::ceil(fonts::number(17.0f).getStringWidthFloat(juce::String{percent_} + "%")) + 2.0f);
     return juce::roundToInt(2.0f * kPad + label + value + kGap + 10.0f);
 }
 

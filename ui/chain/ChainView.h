@@ -54,6 +54,10 @@ private:
     TimelineView& timeline_;
     juce::Viewport viewport_;
     juce::Component content_;
+    struct DropZone : juce::Component {
+        void paint(juce::Graphics& g) override;
+    };
+    DropZone zone_;
     juce::TextButton add_;
     KeyButton saveTimbre_{"Salvar como timbre"};
     std::unique_ptr<juce::Component> timbreIcon_;  // botão na tira: ícone do timbre, asterisco se mudou

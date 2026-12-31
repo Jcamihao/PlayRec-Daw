@@ -126,7 +126,7 @@ private:
 TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::make_unique<TimelineBody>(*this))
 {
     viewport_.setViewedComponent(body_.get(), false);
-    viewport_.setScrollBarsShown(true, false);
+    viewport_.setScrollBarsShown(false, false, true, false);  // sem barra, como no design: rola com a roda
     addAndMakeVisible(viewport_);
     headerPref_ = std::clamp(static_cast<float>(ThemeStore::instance().layoutWidth("cabecalho-largura", draw::kHeaderDefaultW)), draw::kHeaderMinW,
                              draw::kHeaderMaxW);
@@ -220,6 +220,9 @@ void TimelineView::refresh()
                     row.level.levelDb = level.level.value();
                     row.level.peakDb = level.peak.value();
                 }
+            }
+            if (const auto demo = demoLevels_.find(row.name); demo != demoLevels_.end()) {
+                row.level = demo->second;
             }
             if (track.kind == TrackKind::group) {
                 row.type = RowType::group;
@@ -415,6 +418,12 @@ void TimelineView::refresh()
     }
     if (const auto tempo = backend_.transport().tempo(); tempo.ok()) {
         bpm_ = tempo.value().value();
+    }
+    if (const auto demo = demoLevels_.find({}); demo != demoLevels_.end()) {
+        masterLevel_ = demo->second;
+    }
+    if (demoBars_ > 0.0) {
+        zoom_.show(0.0, demoBars_, demoBars_ + TimelineZoom::kDefaultBars);
     }
 
     cursorBars_ = 0.0f;
@@ -682,7 +691,12 @@ void TimelineView::paint(juce::Graphics& g)
         const float w = buttonFont.getStringWidthFloat(text) + 18.0f;
         const juce::Rectangle<float> area{x, 13.0f, w, 24.0f};
         (label[0] == '+' ? addButton_ : importButton_) = area;
-        drawKey(g, area, token("superficie-2"));
+        if (label[0] == '+') {  // mockup: "+ Faixa" é cheio, "Importar áudio" tem fio
+            g.setColour(token("superficie-2"));
+            g.fillRoundedRectangle(area, 3.0f);
+        } else {
+            drawKey(g, area, token("superficie-2"));
+        }
         drawText(g, text, area, buttonFont, token("texto"), juce::Justification::centred);
         x += w + 8.0f;
     }
@@ -694,7 +708,12 @@ void TimelineView::paint(juce::Graphics& g)
     for (const bool isW : {true, false}) {
         const bool on = isW ? autoW_ : autoH_;
         const auto area = isW ? wButton_ : hButton_;
-        drawKey(g, area, token(on ? "destaque" : "superficie-2"), on, 2.0f);
+        if (on) {
+            drawKey(g, area, token("destaque"), on, 2.0f);
+        } else {
+            g.setColour(token("superficie-2"));
+            g.fillRoundedRectangle(area, 2.0f);
+        }
         drawText(g, juce::String{isW ? "W" : "H"}, area, fonts::text(12.0f, 700), token(on ? "texto-inverso" : "texto"),
                  juce::Justification::centred);
     }
@@ -745,6 +764,8 @@ void TimelineView::paintBarRuler(juce::Graphics& g)
     g.saveState();
     g.reduceClipRegion(juce::Rectangle<int>{0, static_cast<int>(kOverviewH), juce::roundToInt(area), static_cast<int>(kBarH)});
     g.addTransform(juce::AffineTransform::translation(0.0f, kOverviewH));
+    g.setColour(token("superficie"));
+    g.fillRect(0.0f, 0.0f, area, kBarH);
     if (loopOn_) {
         const float x0 = xOfBars(loopFrom_);
         const float x1 = xOfBars(loopTo_);
@@ -835,7 +856,7 @@ void TimelineView::paintTimeRuler(juce::Graphics& g)
     int step = 1;
     for (const int candidate : {1, 2, 5, 10, 15, 30, 60, 120, 300, 600}) {
         step = candidate;
-        if (candidate * pxPerSec >= 120.0) {
+        if (candidate * pxPerSec >= 140.0) {  // mockup: 10 s quando 5 s dariam menos que isso
             break;
         }
     }

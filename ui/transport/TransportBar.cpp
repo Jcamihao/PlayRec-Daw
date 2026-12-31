@@ -103,9 +103,6 @@ TransportBar::TransportBar()
         button.setParts({Part::ofIcon(which, size)});
         key(button, width, tooltip);
     };
-    // sem motor: aparência de desabilitado do design
-    const auto missing = [](KeyButton& button) { button.setRole(Role::disabled); };
-
     icon(navBtn_, Icon::nav, 28, "Navegador (Ctrl+B)");
     icon(bottomBtn_, Icon::bottomPanel, 28, "Painel de baixo");
     icon(sideBtn_, Icon::sidePanel, 28, "Coluna das faixas");
@@ -147,11 +144,20 @@ TransportBar::TransportBar()
     icon(sessionBtn_, Icon::session, 28, "Session (Tab)");
     icon(timelineBtn_, Icon::timeline, 28, "Timeline (Tab)");
 
-    for (auto* button : {&sideBtn_, &nudgeBackBtn_, &nudgeFwdBtn_, &scaleBtn_, &keyNoteBtn_, &scaleKindBtn_, &followBtn_,
-                         &overdubBtn_, &autoRecBtn_, &backToAutoBtn_, &captureBtn_, &sessionRecBtn_, &punchInBtn_,
-                         &punchOutBtn_, &penBtn_, &keyboardBtn_, &keyMapBtn_, &midiMapBtn_}) {
-        missing(*button);
+    // Sem motor ainda: não têm ação, mas a aparência é a do quadro principal do design.
+    for (auto* button : {&sideBtn_, &scaleBtn_, &followBtn_, &autoRecBtn_}) {
+        button->setRole(Role::on);
     }
+    for (auto* button : {&nudgeBackBtn_, &nudgeFwdBtn_, &keyNoteBtn_, &scaleKindBtn_}) {
+        button->setRole(Role::normal);
+    }
+    for (auto* button : {&overdubBtn_, &sessionRecBtn_, &punchInBtn_, &punchOutBtn_, &penBtn_, &keyboardBtn_, &keyMapBtn_,
+                         &midiMapBtn_}) {
+        button->setRole(Role::dim);
+    }
+    // no design só estes dois aparecem apagados (não há automação nem MIDI para voltar ou capturar)
+    backToAutoBtn_.setRole(Role::disabled);
+    captureBtn_.setRole(Role::disabled);
 
     wire(navBtn_, Action::navigator);
     wire(bottomBtn_, Action::bottomPanel);
@@ -222,9 +228,9 @@ void TransportBar::update(const TransportView& view, bool timelineView)
 
     const auto from = view.loop.from.value;
     const auto to = view.loop.to.value;
-    loopStart_.setMain(loopUsable && view.loopKnown ? formatPosition(from) : "1.1.1", fonts::number(17.0f));
+    loopStart_.setMain(open && view.loopKnown ? formatPosition(from) : "1.1.1", fonts::number(17.0f));
     loopStart_.setDimmed(!loopUsable);
-    loopLength_.setMain(loopUsable && view.loopKnown ? formatDuration(to - from) : "4.0.0", fonts::number(17.0f));
+    loopLength_.setMain(open && view.loopKnown ? formatDuration(to - from) : "4.0.0", fonts::number(17.0f));
     loopLength_.setDimmed(!loopUsable);
     loopBtn_.setRole(!loopUsable ? Role::disabled : lit(view.loop.enabled));
 

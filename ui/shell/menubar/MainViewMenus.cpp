@@ -19,6 +19,7 @@ constexpr int kOptionsMenu = 6;
 std::vector<AppMenuRow> MainView::menuRows(int menu)
 {
     const bool open = view_.projectOpen;
+    const std::function<void()> noEngine = [] {};  // sem motor ainda: aparência normal do design, sem ação
     const auto when = [](bool enabled, std::function<void()> action) {
         return enabled ? std::move(action) : std::function<void()>{};
     };
@@ -62,8 +63,8 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                      when(open, act(recording ? TransportBar::Action::stop : TransportBar::Action::record)), recording},
                     {"Loop", {}, when(open && timelineView_, act(TransportBar::Action::loop)), view_.loop.enabled, true},
                     {utf8("Metrônomo"), {}, when(open, act(TransportBar::Action::metronome)), view_.metronome},
-                    {"Seguir cursor", {}, {}},
-                    {utf8("Gravar automação"), {}, {}}};
+                    {"Seguir cursor", {}, noEngine},
+                    {utf8("Gravar automação"), {}, noEngine}};
         case 4: {
             const bool panel = sessionShown() ? sessionPanelOpen_ : panelOpen_;
             return {{"Session", "Tab", act(TransportBar::Action::session), sessionShown()},
@@ -71,13 +72,13 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                     {"Mixer em tela cheia", "M", [this] { setMixerFull(!mixerFull_); }, mixerFull_},
                     {"Navegador", "Ctrl+B", act(TransportBar::Action::navigator), navigatorOpen(), true},
                     {"Painel de baixo", {}, act(TransportBar::Action::bottomPanel), !mixerFull_ && panel},
-                    {"Editor de clipe", {}, {}},
+                    {"Editor de clipe", {}, noEngine},
                     {"Plugins da faixa", {}, when(!mixerFull_, [this] {
                          panel_.showPlugins(true);
                          resized();
                          refresh();
                      })},
-                    {"Coluna das faixas", {}, {}, true},
+                    {"Coluna das faixas", {}, noEngine, true},
                     {"Aproximar", "Ctrl+=", press('=', ctrl), false, true},
                     {"Afastar", utf8("Ctrl+−"), press('-', ctrl)},
                     {"Ajustar largura", "W", press('W', 0, 'w')},
@@ -106,13 +107,13 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                          store.setAnimationsEnabled(!store.animationsEnabled());
                      },
                      themes.animationsEnabled()},
-                    {"Tom do projeto", "C menor", {}, false, true},
-                    {"Teclado como MIDI", {}, {}},
-                    {"Mapear teclas", {}, {}},
-                    {"Mapear controles MIDI", {}, {}}};
+                    {"Tom do projeto", "C menor", noEngine, false, true},
+                    {"Teclado como MIDI", {}, noEngine},
+                    {"Mapear teclas", {}, noEngine},
+                    {"Mapear controles MIDI", {}, noEngine}};
         }
         default:
-            return {{"Atalhos de teclado", {}, [this] { openShortcuts(); }}, {"Sobre o PlayRec DAW", {}, {}}};
+            return {{"Atalhos de teclado", {}, [this] { openShortcuts(); }}, {"Sobre o PlayRec DAW", {}, noEngine}};
     }
 }
 

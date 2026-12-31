@@ -31,6 +31,7 @@ public:
     FooterBar(Backend& backend, TimelineView& timeline);
 
     void refresh(const Panel& panel);
+    void setDemoDevice(const juce::String& device) { demoDevice_ = device; }  // só para o snapshot
 
     std::function<void()> onPlugins;
     std::function<void()> onMixer;
@@ -62,6 +63,7 @@ private:
     juce::String title_;
     std::vector<Field> fields_;
     juce::String device_;
+    juce::String demoDevice_;
     juce::String trackNumber_;
     juce::String trackName_;
     std::optional<Tint> trackTint_;

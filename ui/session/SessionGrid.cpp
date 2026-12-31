@@ -79,10 +79,10 @@ const char* const kWait = "M4 3v10l8.5-5z";
 const char* const kBars = "M2.5 6v4M6.2 3v10M9.8 5v6M13.5 2v12";
 const char* const kStop = "M3 3h10v10H3z";
 const char* const kDot = "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z";
-const char* const kWarn = "M8 2 14.5 13.5h-13zM8 6.5v3.2M8 11.6v0";
+const char* const kWarn = "M8 2 14.5 13.5h-13zM8 6.5v3.2M8 11.6v.01";
 const char* const kImport = "M8 2v8M4.5 6.8 8 10.2l3.5-3.4M2.5 13.5h11";
 const char* const kPlus = "M8 3v10M3 8h10";
-const char* const kWave = "M2 8v0M5 5v6M8 2.5v11M11 5v6M14 8v0";
+const char* const kWave = "M2 8v.01M5 5v6M8 2.5v11M11 5v6M14 8v.01";
 
 enum class Glyph { play, wait, bars, stop, dot, warn, import, plus, wave };
 

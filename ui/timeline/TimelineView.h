@@ -179,6 +179,12 @@ public:
     double barsAtX(float x) const;         // compasso sob x (x na tela)
     double barsPerPixel() const;           // compassos por px na área de clipes
     double visibleBars() const { return zoom_.visibleBars(); }
+    // só para o snapshot: compassos na vista e níveis de exemplo por nome de faixa ("" = master)
+    void setDemo(double bars, std::map<juce::String, LevelPaint> levels)
+    {
+        demoBars_ = bars;
+        demoLevels_ = std::move(levels);
+    }
     double scrollBars() const { return zoom_.scrollBars(); }
     // Ctrl (zoom) ou Shift (rolagem) com a roda: true se consumiu o evento; campo de texto fica com a roda
     bool wheelZoomOrScroll(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
@@ -283,6 +289,8 @@ private:
     bool masterOk_ = false;
     double masterDb_ = -100.0;
     LevelPaint masterLevel_;
+    double demoBars_ = 0.0;  // 0 = sem exemplo
+    std::map<juce::String, LevelPaint> demoLevels_;
     Id masterId_ = 0;
     double bpm_ = 120.0;
     bool masterDrag_ = false;

@@ -41,7 +41,12 @@ public:
     void setDropTrack(std::optional<Id> track) { mixer_.setDropTrack(track); }
     ChainView& chain() { return chain_; }
     bool showsPlugins() const { return plugins_; }
-    int preferredHeight(int windowHeight) const { return open_ ? (windowHeight < kLowWindow ? kLowHeight : kHeight) : 0; }
+    static constexpr int kChainHeight = 241;  // aba Plugins (mockup: plugh 269 menos o rodapé)
+    int preferredHeight(int windowHeight) const
+    {
+        const int mixer = windowHeight < kLowWindow ? kLowHeight : kHeight;
+        return open_ ? (plugins_ ? kChainHeight : mixer) : 0;
+    }
     void setMixerDemo(std::function<void(MixerModel&)> demo) { demo_ = std::move(demo); }  // só para o snapshot
 
     std::function<void()> onChanged;  // o mixer escreveu no projeto ou recolheu um grupo

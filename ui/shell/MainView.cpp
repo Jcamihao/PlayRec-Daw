@@ -396,6 +396,9 @@ std::map<Id, TimelineView::TimbreMark> timelineTimbreMarks(Backend& backend)
 void MainView::refresh()
 {
     view_ = readTransportView(backend_);
+    if (demoTransport_) {
+        demoTransport_(view_);
+    }
     if (timbres_) {
         syncTimbreTrack();
         navigator_.syncTarget();
@@ -1271,7 +1274,7 @@ void MainView::applyPreview(Preview preview)
         case Preview::autoWH: central_.timeline().applyScene(TimelineView::Scene::autoWH); break;
         case Preview::timelineEmpty: break;  // o snapshot tira as faixas antes
         case Preview::panelClosed: panelOpen_ = false; break;
-        case Preview::fxChain: panel_.showPlugins(true); break;
+        case Preview::fxChain: panel_.showPlugins(true); resized(); break;
         case Preview::instrumentMenu:
             panel_.showPlugins(true);
             if (const auto tracks = backend_.tracks().list(); tracks.ok() && !tracks.value().empty()) {

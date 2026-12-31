@@ -10,7 +10,7 @@ namespace daw::ui {
 struct AppMenuRow {
     juce::String label;
     juce::String detail;           // atalho ou valor, à direita
-    std::function<void()> action;  // vazio: desabilitada
+    std::function<void()> action;  // vazio: desabilitada (fora de contexto)
     bool checked = false;
     bool gapBefore = false;        // separador do design: 8 px de respiro, sem linha
     bool highlighted = false;      // só o snapshot (mockup: "Salvar" aceso)

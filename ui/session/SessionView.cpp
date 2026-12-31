@@ -14,7 +14,6 @@ constexpr int kTopBarH = 44;
 constexpr int kRightCol = 146;      // coluna pinada (cenas e master) mais a folga
 constexpr int kWideWidth = 1440;    // abaixo disto a contagem de cenas some (classe larga do mockup)
 constexpr int kMaxScenes = 256;
-constexpr int kScrollBar = 8;
 
 juce::String trackName(TrackKind kind, int count)
 {
@@ -103,8 +102,7 @@ SessionView::SessionView(Backend& backend)
     addScene_.onClick = [this] { addScene(); };
 
     scroll_.setViewedComponent(&grid_, false);
-    scroll_.setScrollBarsShown(true, true);
-    scroll_.setScrollBarThickness(kScrollBar);
+    scroll_.setScrollBarsShown(false, false, true, true);  // sem barra, como no design: rola com a roda
     addAndMakeVisible(scroll_);
     scroll_.onMoved = [this] {
         grid_.setView(scroll_.getViewArea());
@@ -173,15 +171,8 @@ void SessionView::refresh()
 
 void SessionView::layoutContent()
 {
-    // a barra de rolagem tira espaço do trecho visível
-    int w = scroll_.getWidth();
-    int h = scroll_.getHeight();
-    if (grid_.contentSize(w, h).y > h) {
-        w -= kScrollBar;
-    }
-    if (grid_.contentSize(w, h).x > w) {
-        h -= kScrollBar;
-    }
+    const int w = scroll_.getWidth();
+    const int h = scroll_.getHeight();
     const auto size = grid_.contentSize(w, h);
     grid_.setSize(std::max(size.x, w), std::max(size.y, h));
 }
@@ -273,7 +264,7 @@ void SessionView::paint(juce::Graphics& g)
     g.fillRoundedRectangle(badge, 3.0f);
     badge.reduce(11.0f, 0.0f);
     draw::drawSvg(g, badge.removeFromLeft(14.0f).withSizeKeepingCentre(14.0f, 14.0f), 14.0f, 14.0f,
-                  std::string{draw::kStroke} + draw::strokeWidth(1.6f), "<path d=\"M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v0\"/>", token("aviso"));
+                  std::string{draw::kStroke} + draw::strokeWidth(1.6f), "<path d=\"M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v.01\"/>", token("aviso"));
     badge.removeFromLeft(8.0f);
     g.setFont(font);
     g.setColour(token("texto"));

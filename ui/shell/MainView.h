@@ -53,6 +53,13 @@ public:
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
     void applyPreview(Preview preview);  // só para o snapshot
     SessionView& session() { return central_.session(); }  // só para o snapshot
+    TimelineView& timeline() { return central_.timeline(); }  // só para o snapshot
+    // estado de placa e transporte de exemplo (sem dispositivo aberto); só para o snapshot
+    void setDemoTransport(std::function<void(TransportView&)> demo, const juce::String& device)
+    {
+        demoTransport_ = std::move(demo);
+        footer_.setDemoDevice(device);
+    }
     BottomPanel& bottomPanel() { return panel_; }               // só para o snapshot
 
     void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
@@ -170,6 +177,7 @@ private:
     std::vector<std::unique_ptr<juce::Component>> retired_;  // destruídos no próximo tique (não dentro do próprio clique)
     std::unique_ptr<juce::FileChooser> chooser_;
     TransportView view_;
+    std::function<void(TransportView&)> demoTransport_;
     bool timelineView_ = true;
     int openMenu_ = -1;
     bool themesOpen_ = false;

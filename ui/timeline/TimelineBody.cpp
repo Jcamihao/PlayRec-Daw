@@ -26,7 +26,7 @@ namespace {
 const char* kChevronDown = "<path d=\"M3 5.5 8 10.5 13 5.5\"/>";
 const char* kChevronRight = "<path d=\"M5.5 3 10.5 8 5.5 13\"/>";
 const char* kFolder = "<path d=\"M1.5 2h5l1.5 2h6.5v7h-13z\"/>";
-const char* kAudioIcon = "<path d=\"M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0\"/>";
+const char* kAudioIcon = "<path d=\"M1.5 6v.01M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v.01\"/>";
 const char* kCheckMark = "<path d=\"M2.5 6.3 5 8.8l4.7-5.3\"/>";  // sinal de marcado (design Faixas)
 const char* kSmallChevron = "<path d=\"M2 3.5 5 6.5 8 3.5\"/>";
 constexpr float kAutoPoints = 56.0f;  // abaixo disto a linha aparece sem pontos nem etiqueta (design)
@@ -185,15 +185,22 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
     const auto font = fonts::text(13.0f, 600);
     struct Button {
         const char* label;
+        const char* shortcut;  // "" = sem selo
         bool primary;
         juce::Rectangle<float>* slot;
         Act act;
     };
-    const std::array<Button, 3> buttons{{{"Faixa de \xc3\xa1udio", true, &emptyFaixa_, Act::emptyFaixa},
-                                         {"Faixa MIDI", false, &emptyMidi_, Act::emptyMidi},
-                                         {"Importar \xc3\xa1udio", false, &emptyImport_, Act::emptyImport}}};
-    const auto widthOf = [&font](const Button& button) {
-        return std::ceil(font.getStringWidthFloat(juce::String::fromUTF8(button.label))) + 32.0f;
+    const std::array<Button, 3> buttons{{{"Faixa de \xc3\xa1udio", "Ctrl+T", true, &emptyFaixa_, Act::emptyFaixa},
+                                         {"Faixa MIDI", "Ctrl+Shift+T", false, &emptyMidi_, Act::emptyMidi},
+                                         {"Importar \xc3\xa1udio", "", false, &emptyImport_, Act::emptyImport}}};
+    const auto keyFont = fonts::number(14.0f);
+    const auto badgeOf = [&keyFont](const Button& button) {
+        return button.shortcut[0] == '\0' ? 0.0f : std::ceil(keyFont.getStringWidthFloat(button.shortcut)) + 12.0f;
+    };
+    const auto widthOf = [&font, &badgeOf](const Button& button) {
+        const float badge = badgeOf(button);
+        return std::ceil(font.getStringWidthFloat(juce::String::fromUTF8(button.label))) + 32.0f +
+               (badge > 0.0f ? badge + 10.0f : 0.0f);
     };
     float total = 16.0f;  // duas folgas de 8
     for (const auto& button : buttons) {
@@ -215,8 +222,15 @@ void TimelineBody::paintEmpty(juce::Graphics& g, float width)
         const juce::Rectangle<float> area{x, cardY + 97.0f, widthOf(button), 36.0f};
         *button.slot = area;
         drawKey(g, area, button.primary ? token("destaque") : token("controle"), false, 4.0f);
-        drawText(g, juce::String::fromUTF8(button.label), area, font, button.primary ? token("destaque-texto") : token("texto"),
-                 juce::Justification::centred);
+        auto label = area.reduced(16.0f, 0.0f);
+        if (const float badge = badgeOf(button); badge > 0.0f) {
+            const auto key = label.removeFromRight(badge).withSizeKeepingCentre(badge, 18.0f);
+            g.setColour(token("fundo"));
+            g.fillRoundedRectangle(key, 2.0f);
+            drawText(g, button.shortcut, key, keyFont, token("texto-apoio"), juce::Justification::centred);
+        }
+        drawText(g, juce::String::fromUTF8(button.label), label, font, button.primary ? token("destaque-texto") : token("texto"),
+                 juce::Justification::centredLeft);
         hits_.push_back({area, button.act, 0, 0});
         x += area.getWidth() + 8.0f;
     }
@@ -768,14 +782,14 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
                 row.kind == TrackKind::midi ? kMidiIcon : kAudioIcon, ink);
     }
     const juce::Rectangle<float> menuButton{shift + blockW - 29.0f, rowB, 24.0f, 18.0f};
-    drawSvg(g, {menuButton.getX() + 5.0f, rowB + 7.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, text);
+    drawSvg(g, {menuButton.getX() + 5.0f, rowB + 7.0f, 14.0f, 4.0f}, 14.0f, 4.0f, "fill=\"currentColor\"", kDots, ink);
     hits_.push_back({menuButton, Act::menu, row.id, 0});
 
     // timbre da faixa: linha com o nome (altura 88 ou mais) ou botão pequeno (56 a 87); clique abre o menu "Timbre"
     // com o aviso de carga do instrumento, a linha do timbre desce; sem altura para as duas, espera a carga
     if (row.timbre && !(loadLine && height < 110.0f)) {
         static const std::string kTimbreBody = "<path d=\"M1.5 8h5v8h-5zM9.5 8h5v8h-5zM17.5 8h5v8h-5zM6.5 12h3M14.5 12h3\"/>";
-        static const std::string kMissingBody = "<path d=\"M12 3.5 21.5 20.5H2.5zM12 10v4.5M12 17.3v0\"/>";
+        static const std::string kMissingBody = "<path d=\"M12 3.5 21.5 20.5H2.5zM12 10v4.5M12 17.3v.01\"/>";
         const auto& mark = *row.timbre;
         const auto mode = daw::ui::timbres::lineModeFor(height, true);
         const std::string& body = mark.missing ? kMissingBody : kTimbreBody;
@@ -949,6 +963,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
         g.fillRoundedRectangle(pill, 10.0f);
         g.setColour(borda);
         g.drawRoundedRectangle(pill.reduced(0.5f), 10.0f, 1.0f);
+        drawText(g, dbLabel(row.level.peakDb), pill, fonts::number(15.0f, 500), token("visor-texto"), juce::Justification::centred);
     } else if (lines == 3) {
         const juce::Rectangle<float> autoButton{numX0, y3, colX - 9.0f - numX0, 20.0f};
         const auto autoInk = row.autoTarget ? token("ligado-texto") : apoio;
@@ -968,6 +983,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
         g.fillRoundedRectangle(pill, 10.0f);
         g.setColour(borda);
         g.drawRoundedRectangle(pill.reduced(0.5f), 10.0f, 1.0f);
+        drawText(g, dbLabel(row.level.peakDb), pill, fonts::number(15.0f, 500), token("visor-texto"), juce::Justification::centred);
     }
 
     // medidor: duas colunas à direita; clique no topo zera o pico

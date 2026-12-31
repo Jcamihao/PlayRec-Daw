@@ -24,7 +24,7 @@ FooterBar::FooterBar(Backend& backend, TimelineView& timeline) : backend_(backen
 void FooterBar::refresh(const Panel& panel)
 {
     panel_ = panel;
-    device_ = juce::String::fromUTF8(backend_.devices().status().input.c_str());
+    device_ = demoDevice_.isNotEmpty() ? demoDevice_ : juce::String::fromUTF8(backend_.devices().status().input.c_str());
     readSelection();
     repaint();
 }

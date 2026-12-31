@@ -620,7 +620,7 @@ bool FxView::fileClick(juce::Point<float> p)
 // Ícone do arquivo: onda (carregado), triângulo (não encontrado) ou círculo com "!" (inválido).
 void FxView::paintFileIcon(juce::Graphics& g, juce::Point<float> at) const
 {
-    const char* path = "M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0";
+    const char* path = "M1.5 6v.01M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v.01";
     const char* colour = "texto";
     if (irState_ == fx::IrState::missing) {
         path = "M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v.2";

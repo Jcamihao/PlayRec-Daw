@@ -201,7 +201,7 @@ void MixerStrips::paintStrip(juce::Graphics& g, juce::Rectangle<float> area, con
 // Linhas de efeito: o que a altura deixa; a última mostra "+N" (abre a lista) e o "+" de inserir.
 void MixerStrips::paintRows(juce::Graphics& g, juce::Rectangle<float>& body, const ChannelModel& ch)
 {
-    const int rows = effectRows(static_cast<double>(getHeight()) + 1.0, longestChain());
+    const int rows = effectRows(static_cast<double>(getHeight()) + 13.0, longestChain());  // + 13: a faixa tem 13 px a menos que o painel
     auto list = body.removeFromTop(static_cast<float>(rows) * (kRowH + kRowGap) - kRowGap);
     const auto next = [&list] {
         const auto row = list.removeFromTop(kRowH);

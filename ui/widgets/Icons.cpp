@@ -23,7 +23,7 @@ IconSpec specOf(Icon icon)
         case Icon::rec: return {16, 1.6f, R"(<circle cx="8" cy="8" r="6" fill="{C}" stroke="none"/>)"};
         case Icon::loop: return {16, 1.6f, R"(<path d="M11 1.5 13.5 4 11 6.5M13.5 4H5a3 3 0 0 0-3 3v1M5 14.5 2.5 12 5 9.5M2.5 12H11a3 3 0 0 0 3-3V8"/>)"};
         case Icon::pen: return {14, 1.5f, R"(<path d="M2 12l.7-3L9.5 2.2l2.3 2.3L5 11.3z"/>)"};
-        case Icon::keyboard: return {16, 1.6f, R"(<path d="M1.5 4h13v8.5h-13zM4.5 6.8v0M7 6.8v0M9.5 6.8v0M12 6.8v0M5 9.8h6"/>)"};
+        case Icon::keyboard: return {16, 1.6f, R"(<path d="M1.5 4h13v8.5h-13zM4.5 6.8v.01M7 6.8v.01M9.5 6.8v.01M12 6.8v.01M5 9.8h6"/>)"};
         case Icon::session: return {16, 0.0f, R"(<path d="M2.3 2.5h2.4v4H2.3zM2.3 9.5h2.4v4H2.3zM6.8 2.5h2.4v4H6.8zM6.8 9.5h2.4v4H6.8zM11.3 2.5h2.4v4h-2.4zM11.3 9.5h2.4v4h-2.4z" fill="{C}" stroke="none"/>)"};
         case Icon::nudgeBack: return {16, 1.6f, R"(<path d="M12 3 7 8l5 5M4 3v10"/>)"};
         case Icon::nudgeForward: return {16, 1.6f, R"(<path d="M4 3l5 5-5 5M12 3v10"/>)"};
@@ -38,8 +38,8 @@ IconSpec specOf(Icon icon)
         case Icon::timeline: return {16, 1.6f, R"(<path d="M2 3.5h7M6 8h8M3 12.5h5"/>)"};
         case Icon::chevron: return {10, 1.6f, R"(<path d="M2 3.5 5 6.5 8 3.5"/>)"};
         case Icon::check: return {12, 2.0f, R"(<path d="m2.5 6.3 2.5 2.5 4.7-5.3"/>)"};
-        case Icon::warning: return {14, 1.6f, R"(<path d="M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v0"/>)"};
-        case Icon::error: return {16, 1.7f, R"(<path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.8v4M8 11.3v0"/>)"};
+        case Icon::warning: return {14, 1.6f, R"(<path d="M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v.01"/>)"};
+        case Icon::error: return {16, 1.7f, R"(<path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.8v4M8 11.3v.01"/>)"};
         case Icon::close: return {10, 1.6f, R"(<path d="M2 2 8 8M8 2 2 8"/>)"};
         case Icon::minimise: return {10, 1.3f, R"(<path d="M1 5h8"/>)"};
         case Icon::maximise: return {10, 1.3f, R"(<path d="M1.5 1.5h7v7h-7z"/>)"};
