@@ -124,6 +124,10 @@ private:
     void placeInstrument(const InstrumentChoice& choice);   // na faixa escolhida (ou numa nova)
     void createInstrumentTrack(const InstrumentChoice& choice);
     void dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released);
+    void dragEffect(const nav::Row& row, juce::Point<int> screen, bool released);
+    void insertRow(Id track, const nav::Row& row);  // efeito nativo ou plugin no fim da cadeia
+    void showChainFor(Id track);                    // seleciona a faixa e abre a aba Plugins
+    std::optional<Id> chainTrackAt(juce::Point<int> at);  // o ponto está na aba Plugins
     DropSpot instrumentSpot(juce::Point<int> at);           // at: desta tela
     DragTag dragTag_;
 

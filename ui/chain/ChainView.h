@@ -27,6 +27,7 @@ class ChainView : public juce::Component, private juce::Timer {
 public:
     ChainView(Backend& backend, TimelineView& timeline);
     void refresh();
+    std::optional<Id> track() const { return hasTrack_ ? std::optional<Id>{track_} : std::nullopt; }  // faixa da cadeia
     void setInstrumentController(InstrumentController* controller) { controller_ = controller; }
     void openTimbreMenu();  // o mesmo que clicar no ícone da tira (snapshot)
 

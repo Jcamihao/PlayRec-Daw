@@ -56,6 +56,8 @@ public:
     std::function<void(const InstrumentChoice&)> onCreateTrack;      // "Criar faixa com ele"
     std::function<void(const InstrumentChoice&, juce::Point<int> screen, bool released)> onDragInstrument;
     // Faixa escolhida (nome); vazio = nenhuma. onInsert põe o efeito ou o plugin da linha nela.
+    // Efeito ou plugin de efeito arrastado da lista.
+    std::function<void(const nav::Row&, juce::Point<int> screen, bool released)> onDragEffect;
     std::function<juce::String()> targetName;
     std::function<void(const nav::Row&)> onInsert;
     std::function<void(const juce::File&)> onOpenProject;

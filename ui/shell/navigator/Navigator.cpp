@@ -157,6 +157,9 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador")
         const auto& row = content_.rows()[static_cast<std::size_t>(index)];
         if (onDragInstrument && (row.kind == nav::Row::Kind::instrument || row.choice.source == InstrumentSource::vst)) {
             onDragInstrument(row.choice, screen, released);
+        } else if (onDragEffect && !row.expandable
+                   && (row.kind == nav::Row::Kind::effect || row.kind == nav::Row::Kind::plugin)) {
+            onDragEffect(row, screen, released);
         }
     };
     content_.onCard = [this](int index) { card(index); };

@@ -255,13 +255,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
             reportStatus(daw::Error{"Escolha uma faixa na timeline."});
             return;
         }
-        if (row.effect) {
-            reportStatus(addEffectWithDefaults(backend_, *selected, *row.effect));
-        } else if (const auto loaded = backend_.plugins().load(*selected, row.identifier); !loaded.ok()) {
-            reportStatus(daw::Error{loaded.error().message});
-        }
-        refresh();
-        panel_.refreshChain();
+        insertRow(*selected, row);
     };
     navigator_.onOpenProject = [this](const juce::File& file) {
         runIfSaved([this, file] {
@@ -280,6 +274,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
     navigator_.onCreateTrack = [this](const InstrumentChoice& choice) { createInstrumentTrack(choice); };
     navigator_.onDragInstrument = [this](const InstrumentChoice& choice, juce::Point<int> screen, bool released) {
         dragInstrument(choice, screen, released);
+    };
+    navigator_.onDragEffect = [this](const nav::Row& row, juce::Point<int> screen, bool released) {
+        dragEffect(row, screen, released);
     };
     addChildComponent(menu_);
     addAndMakeVisible(themePicker_);
@@ -1069,7 +1066,26 @@ DropSpot MainView::instrumentSpot(juce::Point<int> at)
 void MainView::dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released)
 {
     const auto at = getLocalPoint(nullptr, screen);
-    const auto spot = instrumentSpot(at);
+    // sobre a aba Plugins, o instrumento vai para a faixa da cadeia
+    auto spot = instrumentSpot(at);
+    auto chain = chainTrackAt(at);
+    if (!chain && !pointerOn(central_.timeline(), at)) {
+        chain = dropTrackAt(at);  // coluna da Session ou canal do mixer
+    }
+    if (chain) {
+        bool midi = false;
+        if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+            for (const auto& info : tracks.value()) {
+                midi = midi || (info.id == *chain && info.kind == TrackKind::midi);
+            }
+        }
+        spot = {};
+        spot.inside = true;
+        spot.track = *chain;
+        spot.midi = midi;
+        spot.name = std::string{trackNameOf(*chain).toRawUTF8()};
+        spot.current = midi ? backend_.instruments().current(*chain) : TrackInstrument{};
+    }
     if (!released) {
         dragTag_.show(juce::String::fromUTF8(choice.name.c_str()), juce::String::fromUTF8(dropHint(choice, spot).c_str()), at);
         return;
@@ -1082,7 +1098,73 @@ void MainView::dragInstrument(const InstrumentChoice& choice, juce::Point<int> s
         createInstrumentTrack(choice);
     } else if (spot.midi) {
         instrumentController_.choose(*spot.track, choice);
+        showChainFor(*spot.track);
     }  // faixa de áudio não aceita: a etiqueta já avisou
+}
+
+std::optional<Id> MainView::chainTrackAt(juce::Point<int> at)
+{
+    if (!panel_.isOpen() || !panel_.showsPlugins() || !panel_.getBounds().contains(at)) {
+        return std::nullopt;
+    }
+    return panel_.chain().track();
+}
+
+void MainView::insertRow(Id track, const nav::Row& row)
+{
+    if (row.effect) {
+        reportStatus(addEffectWithDefaults(backend_, track, *row.effect));
+    } else if (const auto loaded = backend_.plugins().load(track, row.identifier); !loaded.ok()) {
+        reportStatus(daw::Error{loaded.error().message});
+    }
+    showChainFor(track);
+}
+
+void MainView::showChainFor(Id track)
+{
+    central_.timeline().refresh();
+    central_.timeline().selectRow(track, {});
+    if (mixerFull_) {
+        setMixerFull(false);
+    }
+    (sessionShown() ? sessionPanelOpen_ : panelOpen_) = true;
+    panel_.showPlugins(true);
+    resized();
+    refresh();
+    panel_.refreshChain();
+}
+
+void MainView::dragEffect(const nav::Row& row, juce::Point<int> screen, bool released)
+{
+    const auto at = getLocalPoint(nullptr, screen);
+    // aba Plugins, faixa da timeline, coluna da Session ou canal do mixer
+    auto track = chainTrackAt(at);
+    if (!track) {
+        track = dropTrackAt(at);
+    }
+    const auto spot = instrumentSpot(at);
+    const bool empty = !track && spot.inside && !spot.track;  // espaço vazio da timeline
+    if (!released) {
+        showDropTrack(track, at);
+        dragTag_.show(row.name, track ? juce::String{"Inserir em "} + trackNameOf(*track)
+                                : empty ? juce::String{"Criar uma faixa"} : juce::String{"Solte numa faixa"}, at);
+        return;
+    }
+    showDropTrack(std::nullopt, at);
+    dragTag_.setVisible(false);
+    if (empty) {
+        const auto tracks = backend_.tracks().list();
+        const auto name = "Track " + std::to_string(tracks.ok() ? tracks.value().size() + 1 : 1);
+        const auto added = backend_.tracks().add(TrackKind::audio, name);
+        if (!added.ok()) {
+            reportStatus(daw::Error{added.error().message});
+            return;
+        }
+        track = added.value();
+    }
+    if (track) {
+        insertRow(*track, row);
+    }
 }
 
 void MainView::applyNavigatorPreview(Preview preview)
