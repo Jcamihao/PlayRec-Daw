@@ -44,9 +44,9 @@ struct Shot {
     int fx = -1;         // índice em fx::fxSpecs(): a primeira faixa fica só com este efeito
     int ir = 0;          // gabinete: 1 com arquivo, 2 arquivo sumido, 3 arquivo inválido
     bool automate = false;  // dois parâmetros do efeito (fx) ganham curva de automação
+    int inst = 0;           // instrumento na única faixa (ver setInstrument)
     bool signal = false;    // a tela do efeito nasce com um sinal de exemplo (gate e amp)
     bool loading = false;   // o amp aparece carregando
-    int inst = 0;           // instrumento na única faixa (ver setInstrument)
 };
 
 std::filesystem::path toPath(const juce::File& file)
@@ -165,12 +165,12 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", 1024, 600, Preview::fxWindow, name + "-janela-1024x600", -1, 0, 0, 0, false, i});
         const auto automatable = fx::fxSpecs()[static_cast<std::size_t>(i)].kind;
         if (automatable == EffectKind::amp) {
-            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-carregando-janela", -1, 0, 0, 0, false, i, 0, false, false, true});
-            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-carregando-cadeia", -1, 0, 0, 0, false, i, 0, false, false, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-carregando-janela", -1, 0, 0, 0, false, i, 0, false, 0, false, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-carregando-cadeia", -1, 0, 0, 0, false, i, 0, false, 0, false, true});
         }
         if (automatable == EffectKind::gate || automatable == EffectKind::amp) {
-            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-sinal-janela", -1, 0, 0, 0, false, i, 0, false, true});
-            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-sinal-cadeia", -1, 0, 0, 0, false, i, 0, false, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-sinal-janela", -1, 0, 0, 0, false, i, 0, false, 0, true});
+            shots.push_back({"espaco", 1920, 1080, Preview::fxChain, name + "-sinal-cadeia", -1, 0, 0, 0, false, i, 0, false, 0, true});
         }
         if (automatable == EffectKind::reverb || automatable == EffectKind::delay || automatable == EffectKind::eq8) {
             shots.push_back({"espaco", 1920, 1080, Preview::fxWindow, name + "-automacao-janela", -1, 0, 0, 0, false, i, 0, true});
