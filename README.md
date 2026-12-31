@@ -180,7 +180,7 @@ As posições são em tempos e acompanham mudanças de andamento. Os pontos são
 
 ## Efeitos
 
-Cada faixa ou grupo tem uma cadeia de efeitos internos do motor (sem VST), antes do fader. Efeito novo entra no fim da cadeia. O master não tem efeitos ainda.
+Cada faixa ou grupo tem uma cadeia de efeitos (internos do motor e VST3 de efeito), antes do fader. VST3 entra com `plugin load` e aparece como `vst` em `fx ls`. Efeito novo entra no fim da cadeia. O master não tem efeitos ainda.
 
 | Comando | Efeito |
 |---|---|
