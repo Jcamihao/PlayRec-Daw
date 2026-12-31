@@ -1219,6 +1219,17 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         pointCreated_ = false;
     }
     view_.dropAutoPoint();  // o Delete só apaga o ponto enquanto ele for o último clicado
+    // botão direito em qualquer ponto do cabeçalho (faixa ou grupo) abre o menu dela
+    if (e.mods.isPopupMenu() && e.position.x >= view_.headerX()) {
+        for (std::size_t index = 0; index < view_.rows().size(); ++index) {
+            const auto& row = view_.rows()[index];
+            const float top = view_.rowTop(index);
+            if (!row.removing && e.position.y >= top && e.position.y < top + row.shown) {
+                view_.openMenu(row.id);
+                return;
+            }
+        }
+    }
     const auto* hit = hitAt(e.position, e.mods.isPopupMenu());
     if (hit == nullptr) {
         // vazio de uma faixa: marca o ponto
@@ -1334,11 +1345,7 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
         }
         case Act::name:
             view_.selectRow(id, e.mods);
-            if (e.mods.isPopupMenu()) {
-                view_.openMenu(id);
-            } else {
-                begin(Act::name, 0.0);
-            }
+            begin(Act::name, 0.0);
             break;
         case Act::fader: begin(Act::fader, row->gainDb); break;
         case Act::gain: begin(Act::gain, row->gainDb); break;

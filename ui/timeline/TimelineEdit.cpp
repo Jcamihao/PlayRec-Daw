@@ -172,7 +172,8 @@ void TimelineView::openContextMenu(edit::MenuCase kind, Id target, juce::Point<i
     for (const auto& item : edit::menuFor(context)) {
         const auto action = item.action;
         items.push_back({utf8(item.label), utf8(item.shortcut), utf8(item.note), item.enabled, item.separated,
-                         item.shortcut == ">", [this, action, target] { runMenuAction(action, target); }});
+                         item.shortcut == ">" && action != edit::Action::colour && action != edit::Action::icon,  // a janela substitui o menu
+                         [this, action, target] { runMenuAction(action, target); }});
     }
     auto menu = std::make_unique<ContextMenu>(title, context.recording ? utf8(edit::kRecordingBanner) : juce::String{},
                                               std::move(items));
