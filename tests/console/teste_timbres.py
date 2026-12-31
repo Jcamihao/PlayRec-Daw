@@ -180,6 +180,19 @@ check(not header(midi).endswith("alterado"), "com instrumento mantido não é al
 run("undo")
 check(chain(midi) == chain(keys), "undo com instrumento")
 
+# Gate e instrumento próprio (Drum rack) vão e voltam no timbre
+kit = last_id(run("track add midi Kit"))
+run(f"inst escolher {kit} drum")
+run(f"fx add {kit} gate")
+rack = last_id(run(f'timbre save {kit} "Kit com gate" Outros'))
+check(any(l.endswith(" instrumento") and '"Kit com gate"' in l for l in run("timbre ls")), "ls: drum rack com gate")
+check([l.split()[0] for l in chain(kit)] == ["drum", "gate"], f"cadeia drum+gate: {chain(kit)}")
+target = last_id(run("track add midi Kit2"))
+run(f"timbre apply {rack} {target}")
+check(chain(target) == chain(kit), f"aplicar drum+gate: {chain(target)}")
+run("undo")
+check(chain(target) == [], f"undo drum+gate: {chain(target)}")
+
 # arquivos inválidos ficam de fora
 count = len([l for l in run("timbre ls") if not l.startswith(" ")])
 for name, text in (("0" * 32, "lixo"), ("1" * 32, "<TIMBRE version='1' name='x' group='Outros'/>"),

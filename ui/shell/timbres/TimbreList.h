@@ -55,7 +55,8 @@ inline std::string pluginName(const TimbrePlugin& plugin)
     static const std::pair<const char*, const char*> names[] = {
         {"eq", "EQ"}, {"comp", "Compressor"}, {"reverb", "Reverb"}, {"delay", "Delay"}, {"eq3", "EQ 3"}, {"eq5", "EQ 5"},
         {"eq8", "EQ 8"}, {"geq10", "EQ gráfico"}, {"geq15", "EQ gráfico 15"}, {"geq31", "EQ gráfico 31"},
-        {"ir", "Gabinete IR"}, {"drive", "Overdrive"}, {"amp", "Amplificador"}, {"sampler", "Sampler"}};
+        {"ir", "Gabinete IR"}, {"drive", "Overdrive"}, {"amp", "Amplificador"}, {"gate", "Gate"},
+        {"drum", "Drum rack"}, {"sfz", "Sampler SFZ"}, {"sampler", "Sampler"}};
     if (plugin.kind == "vst") {
         return plugin.name;
     }

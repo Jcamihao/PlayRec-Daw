@@ -15,7 +15,7 @@ inline constexpr std::size_t kMaxTimbreName = 60;  // em bytes UTF-8
 
 struct TimbrePlugin {
     std::string name;
-    std::string kind;  // nome de effectKindName, "vst" ou "sampler"
+    std::string kind;  // nome de effectKindName, "vst", "sampler", "drum" ou "sfz"
     bool enabled = true;
     bool instrument = false;
     bool missing = false;     // plugin não instalado: o lugar fica guardado e o som passa direto

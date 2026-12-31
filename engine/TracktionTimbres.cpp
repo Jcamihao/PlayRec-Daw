@@ -2,6 +2,7 @@
 
 #include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
+#include "engine/InstrumentPlugin.h"
 #include "engine/Tracks.h"
 
 #include <algorithm>
@@ -33,15 +34,18 @@ juce::File folder()
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("PlayRec DAW/Timbres");
 }
 
-// Plugins que formam a cadeia: efeitos internos, sampler e VST3 (monitor, volume e medidor ficam de fora).
+// Plugins que formam a cadeia: efeitos internos, instrumentos (Drum rack, Sampler SFZ e sampler) e VST3
+// (monitor, volume e medidor ficam de fora).
 bool isChainPlugin(const tracktion::Plugin& plugin)
 {
-    return isAutomatableEffect(plugin) || dynamic_cast<const tracktion::SamplerPlugin*>(&plugin) != nullptr;
+    return isAutomatableEffect(plugin) || dynamic_cast<const tracktion::SamplerPlugin*>(&plugin) != nullptr
+           || dynamic_cast<const InstrumentPlugin*>(&plugin) != nullptr;
 }
 
 bool isInstrument(tracktion::Plugin& plugin)
 {
-    if (dynamic_cast<tracktion::SamplerPlugin*>(&plugin) != nullptr) {
+    if (dynamic_cast<tracktion::SamplerPlugin*>(&plugin) != nullptr
+        || dynamic_cast<InstrumentPlugin*>(&plugin) != nullptr) {
         return true;
     }
     auto* external = dynamic_cast<tracktion::ExternalPlugin*>(&plugin);
@@ -84,15 +88,19 @@ juce::String typeName(const juce::ValueTree& plugin)
     return plugin[tracktion::IDs::type].toString();
 }
 
-std::string kindName(const juce::String& type)
+std::string kindName(const juce::ValueTree& plugin)
 {
+    const auto type = typeName(plugin);
+    if (type == InstrumentPlugin::xmlTypeName) {
+        return static_cast<int>(plugin.getProperty("inst_kind", 0)) == 1 ? "sfz" : "drum";
+    }
     if (type == tracktion::ExternalPlugin::xmlTypeName) {
         return "vst";
     }
     if (type == tracktion::SamplerPlugin::xmlTypeName) {
         return "sampler";
     }
-    for (int i = 0; i <= static_cast<int>(EffectKind::amp); ++i) {
+    for (int i = 0; i <= static_cast<int>(EffectKind::gate); ++i) {
         const auto kind = static_cast<EffectKind>(i);
         if (type == typeOf(kind)) {
             return effectKindName(kind);
@@ -103,7 +111,12 @@ std::string kindName(const juce::String& type)
 
 std::string missingFileOf(const juce::ValueTree& plugin)
 {
-    juce::StringArray paths{plugin["ir_path"].toString(), plugin["nam_path"].toString()};
+    juce::StringArray paths{plugin["ir_path"].toString(), plugin["nam_path"].toString(), plugin["inst_sfz"].toString()};
+    if (typeName(plugin) == InstrumentPlugin::xmlTypeName) {
+        for (const auto& pad : plugin) {
+            paths.add(pad["file"].toString());
+        }
+    }
     if (typeName(plugin) == tracktion::SamplerPlugin::xmlTypeName) {
         for (const auto& sound : plugin) {
             paths.add(sound["source"].toString());
@@ -121,7 +134,7 @@ TimbrePlugin describe(const juce::ValueTree& state)
 {
     TimbrePlugin plugin;
     plugin.name = toUtf8(state[savedNameProperty].toString());
-    plugin.kind = kindName(typeName(state));
+    plugin.kind = kindName(state);
     plugin.enabled = state.getProperty(tracktion::IDs::enabled, true);
     plugin.instrument = state[savedInstrumentProperty];
     const auto file = state[tracktion::IDs::filename].toString();
@@ -208,7 +221,7 @@ std::optional<Stored> readTimbre(const juce::File& file)
     stored.info.favorite = tree[favoriteProperty];
     for (const auto& child : tree) {
         if (!child.hasType(tracktion::IDs::PLUGIN) || !child.hasProperty(tracktion::IDs::id)
-            || kindName(typeName(child)).empty()) {
+            || kindName(child).empty()) {
             return std::nullopt;
         }
         stored.info.plugins.push_back(describe(child));
