@@ -1,0 +1,28 @@
+﻿PlayRec DAW: componentes de terceiros
+
+Incluídos no programa
+- JUCE: AGPLv3 ou licença comercial (JUCE.md)
+- Tracktion Engine: GPLv3 ou licença comercial (tracktion_engine.md)
+- SoundTouch (dentro do Tracktion Engine, ligado estaticamente): LGPL 2.1
+- VST3 SDK (dentro do JUCE): Steinberg
+- ASIO SDK (Steinberg), quando compilado com ASIO. ASIO é marca da Steinberg Media Technologies GmbH.
+- NeuralAmpModelerCore: MIT. Eigen: MPL2. nlohmann/json: MIT
+- Fontes IBM Plex Sans, Doto e Archivo: SIL Open Font License 1.1
+- Separação de stems: código de Stem-Machine, Music-Source-Separation-Training e BS-RoFormer: MIT
+- Microsoft Visual C++ Runtime: redistribuível oficial da Microsoft
+
+Baixados pelo usuário durante a instalação opcional dos stems (não distribuídos neste instalador)
+- Python 3.12 (PSF License) e bibliotecas do pip, cada uma com a própria licença (inclui PyTorch, BSD)
+- CUDA (dentro do PyTorch NVIDIA): licença da NVIDIA
+- demucs (código MIT). PESOS do htdemucs e do htdemucs_6s: licença não clara; o htdemucs_6s provavelmente é
+  CC-BY-NC (uso não comercial)
+- Mel-Band RoFormer (KimberleyJSN): o card indica MIT
+
+A CONFERIR ANTES DE DISTRIBUIR
+1. JUCE e Tracktion Engine: comprar licença comercial ou publicar o código-fonte do app sob GPLv3/AGPLv3.
+2. SoundTouch: cumprir a LGPL com ligação estática (ou remover).
+3. ASIO SDK: aceitar e assinar o acordo de licença da Steinberg, ou gerar o instalador sem ASIO.
+4. VST3: conferir os termos da Steinberg e o uso da marca.
+5. Pesos htdemucs e htdemucs_6s: confirmar se o uso pretendido é permitido (comercial: provavelmente não).
+6. Eigen e NAM: incluir os avisos (feito) e não usar partes LGPL do Eigen (o build usa EIGEN_MPL2_ONLY).
+7. Licença do próprio PlayRec DAW e termos de uso: ainda não definidos.
