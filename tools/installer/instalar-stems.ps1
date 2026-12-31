@@ -38,7 +38,12 @@ try {
     if ($admin) { Write-Host "ERRO: não dá para escrever em $App"; Sair 1 }
     $argumentos = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -App `"$App`" -Variante $Variante"
     if ($SemModelos) { $argumentos += ' -SemModelos' }
-    $filho = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $argumentos -Verb RunAs -Wait -PassThru
+    try {
+        $filho = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $argumentos -Verb RunAs -Wait -PassThru
+    } catch {
+        Write-Host 'ERRO: sem permissão de administrador, nada foi instalado.'
+        Sair 1
+    }
     exit $filho.ExitCode
 }
 
