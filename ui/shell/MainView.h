@@ -51,6 +51,7 @@ public:
     ~MainView() override;
 
     void start();                        // liga o refresco e o teclado
+    void openProjectFile(const juce::File& file);  // diálogo Abrir ou arquivo passado na linha de comando
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
     void applyPreview(Preview preview);  // só para o snapshot
     SessionView& session() { return central_.session(); }  // só para o snapshot
@@ -130,6 +131,7 @@ private:
     void dragEffect(const nav::Row& row, juce::Point<int> screen, bool released);
     void insertRow(Id track, const nav::Row& row);  // efeito nativo ou plugin no fim da cadeia
     void updateMeters();
+    juce::uint32 lastSpaceMs_ = 0;  // último toque na barra de espaço
     void showChainFor(Id track);                    // seleciona a faixa e abre a aba Plugins
     std::optional<Id> chainTrackAt(juce::Point<int> at);  // o ponto está na aba Plugins
     DropSpot instrumentSpot(juce::Point<int> at);           // at: desta tela

@@ -16,6 +16,7 @@ public:
 
     void closeButtonPressed() override;
     void requestQuit();
+    void openProjectFile(const juce::File& file) { view_->openProjectFile(file); }
 
 private:
     MainView* view_ = nullptr;  // dono: a própria janela

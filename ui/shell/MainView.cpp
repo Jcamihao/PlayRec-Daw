@@ -48,6 +48,9 @@ constexpr int kErrorBottom = 336;
 constexpr double kTapResetMs = 2000.0;
 constexpr size_t kTapHistory = 5;
 constexpr int kTickHz = 10;
+// .prc é o projeto do PlayRec; .tracktionedit, os salvos antes dele.
+constexpr const char* kProjectWildcard = "*.prc;*.tracktionedit";
+constexpr juce::uint32 kDoubleSpaceMs = 350;
 constexpr double kDefaultLoopBeats = 16.0;  // 4 compassos, como no mockup vazio
 constexpr int kPaintBeforeExportMs = 100;
 const juce::String kNoInputText{juce::String::fromUTF8("Sem entrada de áudio. Conecte a interface ou escolha outra entrada.")};
@@ -768,7 +771,16 @@ bool MainView::keyPressed(const juce::KeyPress& key)
     }
     const auto modifiers = key.getModifiers();
     if (key == juce::KeyPress::spaceKey) {
-        handleAction(view_.state == TransportState::stopped ? TransportBar::Action::play : TransportBar::Action::stop);
+        // dois toques seguidos: para e volta a agulha ao início, como o duplo clique em Parar
+        const auto now = juce::Time::getMillisecondCounter();
+        const bool twice = lastSpaceMs_ != 0 && now - lastSpaceMs_ < kDoubleSpaceMs;
+        lastSpaceMs_ = twice ? 0 : now;
+        if (twice) {
+            handleAction(TransportBar::Action::stop);
+            handleAction(TransportBar::Action::rewind);
+        } else {
+            handleAction(view_.state == TransportState::stopped ? TransportBar::Action::play : TransportBar::Action::stop);
+        }
         return true;
     }
     if (!modifiers.isCtrlDown()) {
@@ -966,15 +978,20 @@ void MainView::requestOpen()
 
 void MainView::chooseOpenPath()
 {
-    chooser_ = std::make_unique<juce::FileChooser>("Abrir projeto", juce::File{}, "*.tracktionedit", true);
+    chooser_ = std::make_unique<juce::FileChooser>("Abrir projeto", juce::File{}, kProjectWildcard, true);
     chooser_->launchAsync(kOpenFlags, [this](const juce::FileChooser& chosen) {
         const auto file = chosen.getResult();
         if (file == juce::File{}) {
             return;
         }
-        reportStatus(backend_.project().open(toPath(file)));
-        refresh();
+        openProjectFile(file);
     });
+}
+
+void MainView::openProjectFile(const juce::File& file)
+{
+    reportStatus(backend_.project().open(toPath(file)));
+    refresh();
 }
 
 void MainView::saveProject(std::function<void()> then)
@@ -994,13 +1011,13 @@ void MainView::saveProject(std::function<void()> then)
         return;
     }
     const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
-    chooser_ = std::make_unique<juce::FileChooser>("Salvar projeto", documents, "*.tracktionedit", true);
+    chooser_ = std::make_unique<juce::FileChooser>("Salvar projeto", documents, "*.prc", true);
     chooser_->launchAsync(kSaveFlags, [this, finish](const juce::FileChooser& chosen) {
         const auto picked = chosen.getResult();
         if (picked == juce::File{}) {
             return;
         }
-        const auto file = picked.hasFileExtension(".tracktionedit") ? picked : picked.withFileExtension(".tracktionedit");
+        const auto file = picked.hasFileExtension(".prc") ? picked : picked.withFileExtension(".prc");
         // O diálogo do Windows só confirmou a substituição do nome digitado, não do nome com extensão.
         finish(backend_.project().saveAs(toPath(file), file == picked));
     });

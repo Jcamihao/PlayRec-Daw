@@ -30,6 +30,11 @@ public:
         backend_ = std::make_unique<daw::Backend>();
         window_ = std::make_unique<daw::ui::MainWindow>(*backend_);
         window_->setVisible(true);
+        // "Abrir com" ou duplo clique num projeto: o caminho chega na linha de comando.
+        const juce::File project{juce::File::isAbsolutePath(commandLine.unquoted()) ? commandLine.unquoted() : juce::String{}};
+        if (project.existsAsFile() && project.hasFileExtension("prc;tracktionedit")) {
+            window_->openProjectFile(project);
+        }
     }
 
     void shutdown() override

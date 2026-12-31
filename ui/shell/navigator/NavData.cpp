@@ -474,7 +474,7 @@ std::vector<Row> Data::clipRows() const
     return out;
 }
 
-// Os .tracktionedit ao lado do projeto aberto e em Documentos/PlayRec.
+// Os projetos (.prc e .tracktionedit) ao lado do projeto aberto e em Documentos/PlayRec.
 std::vector<Row> Data::projectRows() const
 {
     juce::Array<juce::File> folders{documents()};
@@ -485,7 +485,7 @@ std::vector<Row> Data::projectRows() const
     }
     juce::Array<juce::File> files;
     for (const auto& folder : folders) {
-        files.addArray(folder.findChildFiles(juce::File::findFiles, false, "*.tracktionedit"));
+        files.addArray(folder.findChildFiles(juce::File::findFiles, false, "*.prc;*.tracktionedit"));
     }
     std::sort(files.begin(), files.end(), [](const juce::File& a, const juce::File& b) {
         return a.getLastModificationTime() > b.getLastModificationTime();

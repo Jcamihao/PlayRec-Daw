@@ -82,6 +82,7 @@ const std::vector<Section>& sections()
         }, {}, {}},
         {"Já estavam nos menus", Kind::keys, {
             {{"Espaço"}, "Toca e para", ""},
+            {{"Espaço", "Espaço"}, "Volta ao início", ""},
             {{"Ctrl", "D"}, "Duplica", ""},
             {{"Ctrl", "A"}, "Seleciona tudo", ""},
             {{"F2"}, "Renomeia", ""},
