@@ -59,10 +59,10 @@ juce::Rectangle<float> FxView::eqArea() const
         const float top = window_ ? 67.0f : 30.0f;
         const float column = spec_.bandButtons ? kColumnW + kGap : 0.0f;  // gráficos não têm os botões à esquerda
         const float x = (window_ ? 9.0f : 3.0f) + column;
-        const float cardW = 600.0f + (spec_.bandButtons ? 0.0f : kColumnW + kGap);
+        const float cardW = 600.0f + (spec_.bandButtons ? 0.0f : kColumnW + kGap) + static_cast<float>(extra_);
         return {x, top, window_ ? static_cast<float>(getWidth()) - x - 9.0f - 75.0f : cardW, window_ ? 204.0f : 142.0f};
     }
-    return window_ ? juce::Rectangle<float>{9.0f, 67.0f, 702.0f, 204.0f} : juce::Rectangle<float>{3.0f, 30.0f, 236.0f, 195.0f};
+    return window_ ? juce::Rectangle<float>{9.0f, 67.0f, 702.0f, 204.0f} : juce::Rectangle<float>{3.0f, 30.0f, 236.0f + static_cast<float>(extra_), 195.0f};
 }
 
 juce::Point<float> FxView::eqNode(int band) const

@@ -169,19 +169,32 @@ bool FxView::matches(bool preset) const
     return true;
 }
 
+float FxView::cardGraphW() const
+{
+    return static_cast<float>(kCardGraphW + extra_);
+}
+
+// Sem desenho, a largura extra se divide entre as colunas de botões.
+int FxView::cellW() const
+{
+    const int columns = (shownCount(spec_) + (hasReadout(spec_) ? 1 : 0) + 1) / 2;
+    return kCellW + (spec_.graph == fx::Graph::none && columns > 0 ? extra_ / columns : 0);
+}
+
 int FxView::preferredWidth() const
 {
     if (window_) {
         return kWindowWidth;
     }
     if (bandRow()) {
-        return kEq8CardW + kOutputW;
+        return kEq8CardW + kOutputW + extra_;
     }
     const int cells = shownCount(spec_) + (hasReadout(spec_) ? 1 : 0);
-    const int graph = spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3;
+    const int graph = spec_.graph == fx::Graph::none ? 0 : static_cast<int>(cardGraphW()) + 3;
     // O cabeçalho (nome, predefinição e os dois ícones) precisa caber inteiro.
     const int header = static_cast<int>(std::ceil(fonts::text(13.0f, 700).getStringWidthFloat(utf8(spec_.title)))) + 30 + 8 + 84 + 4 + 52;
-    return std::max(3 + graph + (cells + 1) / 2 * (kCellW + 3), header);
+    const int columns = (cells + 1) / 2;
+    return std::max(3 + graph + columns * (cellW() + 3), header + (columns == 0 ? extra_ : 0));
 }
 
 int FxView::preferredHeight() const
@@ -360,18 +373,18 @@ void FxView::paint(juce::Graphics& g)
     draw::drawText(g, ellipsis, a.menu, fonts::text(13.0f, 700), token("texto"), juce::Justification::centred);
 
     if (spec_.graph == fx::Graph::compressor) {
-        fxgraph::compressorCurve(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("threshold"),
+        fxgraph::compressorCurve(g, {3.0f, 30.0f, cardGraphW(), 195.0f}, valueOf("threshold"),
                                  valueOf("ratio"), on_, meter_.inDb, true);
     }
     if (spec_.graph == fx::Graph::gate) {
-        paintGate(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f});
+        paintGate(g, {3.0f, 30.0f, cardGraphW(), 195.0f});
     }
     if (spec_.graph == fx::Graph::reverbTail) {
-        fxgraph::reverbTail(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, valueOf("room-size") / 100.0,
+        fxgraph::reverbTail(g, {3.0f, 30.0f, cardGraphW(), 195.0f}, valueOf("room-size") / 100.0,
                             valueOf("damping") / 100.0, valueOf("mix") / 100.0, valueOf("pre-delay") / 1000.0, on_, true);
     }
     if (spec_.graph == fx::Graph::drive) {
-        fxgraph::driveWave(g, {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f}, driveType_, valueOf("drive"), on_, true);
+        fxgraph::driveWave(g, {3.0f, 30.0f, cardGraphW(), 195.0f}, driveType_, valueOf("drive"), on_, true);
     }
     if (spec_.graph == fx::Graph::file) {
         paintFile(g);
@@ -390,8 +403,8 @@ void FxView::paint(juce::Graphics& g)
     if (hasReadout(spec_)) {  // última célula: redução (compressor) ou cauda (reverb)
         const int slot = shownCount(spec_);
         const int columns = (slot + 2) / 2;
-        const float x = static_cast<float>(getWidth() - (columns - slot % columns) * (kCellW + 3));
-        const juce::Rectangle<float> cell{x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(kCellW),
+        const float x = static_cast<float>(getWidth() - (columns - slot % columns) * (cellW() + 3));
+        const juce::Rectangle<float> cell{x, 30.0f + (slot / columns) * (kCellH + 3.0f), static_cast<float>(cellW()),
                                           static_cast<float>(kCellH)};
         if (spec_.meter) {
             fxgraph::reductionCell(g, cell, meter_.reductionDb, on_);
@@ -571,7 +584,7 @@ juce::Rectangle<float> FxView::fileArea() const
     if (window_) {
         return {9.0f, 67.0f, 702.0f, 204.0f};
     }
-    return {3.0f, 30.0f, static_cast<float>(kCardGraphW), 195.0f};
+    return {3.0f, 30.0f, cardGraphW(), 195.0f};
 }
 
 juce::Rectangle<float> FxView::fileBox() const
@@ -952,7 +965,7 @@ void FxView::resized()
     const int shown = shownCount(spec_);
     const int slots = shown + (hasReadout(spec_) ? 1 : 0);
     const int columns = (slots + 1) / 2;
-    const int left = (spec_.graph == fx::Graph::none ? 0 : kCardGraphW + 3) + 3;  // células logo após o desenho
+    const int left = (spec_.graph == fx::Graph::none ? 0 : static_cast<int>(cardGraphW()) + 3) + 3;  // células logo após o desenho
     for (auto& knob : knobs_) {
         knob->setVisible(false);  // na peça só aparecem os de cardOrder
     }
@@ -960,7 +973,7 @@ void FxView::resized()
         const auto at = static_cast<std::size_t>(slot);
         const auto index = spec_.cardOrder.empty() ? at : static_cast<std::size_t>(spec_.cardOrder[at]);
         knobs_[index]->setVisible(true);
-        knobs_[index]->setBounds(left + (slot % columns) * (kCellW + 3), 30 + (slot / columns) * (kCellH + 3), kCellW,
+        knobs_[index]->setBounds(left + (slot % columns) * (cellW() + 3), 30 + (slot / columns) * (kCellH + 3), cellW(),
                                  kCellH);
     }
 }
@@ -1012,9 +1025,9 @@ void FxView::mouseDrag(const juce::MouseEvent& e)
         if (onPieceDrag && (pieceMoving_ || e.getDistanceFromDragStart() >= 4)) {
             if (!pieceMoving_) {
                 pieceMoving_ = true;
-                onPieceDrag(0, getPosition() + e.getMouseDownPosition());
+                onPieceDrag(0, getParentComponent()->getLocalPoint(this, e.getMouseDownPosition()));  // vale com a peça reduzida
             }
-            onPieceDrag(1, getPosition() + e.getPosition());
+            onPieceDrag(1, getParentComponent()->getLocalPoint(this, e.getPosition()));
         }
         return;
     }

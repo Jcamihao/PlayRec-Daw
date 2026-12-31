@@ -11,6 +11,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -63,6 +64,9 @@ private:
     KeyButton saveTimbre_{"Salvar como timbre"};
     std::unique_ptr<juce::Component> timbreIcon_;  // botão na tira: ícone do timbre, asterisco se mudou
     std::vector<std::unique_ptr<juce::Component>> pieces_;
+    std::vector<std::unique_ptr<juce::Component>> handles_;  // borda direita de cada efeito: arrastar alarga
+    std::map<Id, int> extraWidth_;                          // largura extra por efeito, enquanto o app está aberto
+    bool resizing_ = false;
     std::vector<std::unique_ptr<juce::Component>> retired_;  // a peça pode estar chamando: morre no próximo tique
     std::string signature_;
     Id track_ = 0;

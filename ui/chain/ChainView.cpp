@@ -26,9 +26,34 @@ public:
 
 int widthOf(const juce::Component& piece)
 {
-    const auto* view = dynamic_cast<const FxView*>(&piece);
-    return view != nullptr ? view->preferredWidth() : kStubW;
+    return piece.getBoundsInParent().getWidth();  // já com a redução, se houver
 }
+
+// Alça na borda direita da peça: arrastar muda a largura, duplo clique volta ao tamanho do design.
+class WidthHandle : public juce::Component {
+public:
+    WidthHandle() { setMouseCursor(juce::MouseCursor::LeftRightResizeCursor); }
+    std::function<void()> onStart, onEnd, onReset;
+    std::function<void(int delta)> onDrag;
+    void paint(juce::Graphics& g) override
+    {
+        if (isMouseOverOrDragging()) {
+            g.setColour(token("controle-ativo"));
+            g.fillRect(getLocalBounds().withSizeKeepingCentre(3, getHeight()));
+        }
+    }
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+    void mouseDown(const juce::MouseEvent&) override { onStart(); }
+    // posição na tela: a alça anda junto com a borda durante o arrasto
+    void mouseDrag(const juce::MouseEvent& e) override { onDrag(e.getScreenX() - e.getMouseDownScreenX()); }
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        onEnd();
+        repaint();
+    }
+    void mouseDoubleClick(const juce::MouseEvent&) override { onReset(); }
+};
 
 // Efeito que ainda não tem FxSpec: peça estreita com o nome em pé.
 class Stub : public juce::Component {
@@ -183,6 +208,9 @@ void ChainView::refresh()
 
 void ChainView::rebuild()
 {
+    if (resizing_) {
+        return;
+    }
     if (pieceDrag_) {  // a peça arrastada não pode sair da tela no meio do gesto
         return;
     }
@@ -238,6 +266,11 @@ void ChainView::rebuild()
         retired_.push_back(std::move(piece));
     }
     pieces_.clear();
+    for (auto& handle : handles_) {
+        handle->setVisible(false);
+        retired_.push_back(std::move(handle));
+    }
+    handles_.clear();
     if (instrument_) {
         instrument_->setVisible(false);
         retired_.push_back(std::move(instrument_));
@@ -299,12 +332,35 @@ void ChainView::rebuild()
             };
             view->onShift = [this, id = effect.id](int delta) { shift(id, delta); };
             view->onPieceDrag = [this, id = effect.id](int phase, juce::Point<int> at) { pieceDrag(id, phase, at); };
+            view->setExtraWidth(extraWidth_.count(effect.id) > 0 ? extraWidth_[effect.id] : 0);
             piece = std::move(view);
         } else {
             piece = std::make_unique<Stub>(juce::String::fromUTF8(effect.name.c_str()), effect.enabled);
         }
         content_.addAndMakeVisible(*piece);
         pieces_.push_back(std::move(piece));
+        auto handle = std::make_unique<WidthHandle>();
+        auto* view = dynamic_cast<FxView*>(pieces_.back().get());
+        if (view != nullptr) {
+            auto start = std::make_shared<int>(0);
+            const auto apply = [this, view, id = effect.id](int delta) {
+                view->setExtraWidth(0);
+                extraWidth_[id] = std::clamp(delta, -view->preferredWidth() / 2, 800);
+                view->setExtraWidth(std::max(extraWidth_[id], 0));
+                layout();
+                view->resized();
+                view->repaint();
+            };
+            handle->onStart = [this, start, id = effect.id] {
+                resizing_ = true;
+                *start = extraWidth_[id];
+            };
+            handle->onDrag = [apply, start](int delta) { apply(*start + delta); };
+            handle->onEnd = [this] { resizing_ = false; };
+            handle->onReset = [apply] { apply(0); };
+            content_.addAndMakeVisible(*handle);
+        }
+        handles_.push_back(std::move(handle));
     }
     add_.setVisible(hasTrack_);
     zone_.setVisible(hasTrack_);
@@ -374,11 +430,26 @@ void ChainView::layout()
         first->setBounds(kLeft, 6, firstPieceX() - kLeft - kGap, InstrumentView::kCardHeight);
     }
     int x = firstPieceX();
-    for (auto& piece : pieces_) {
-        auto* view = dynamic_cast<FxView*>(piece.get());
+    for (std::size_t i = 0; i < pieces_.size(); ++i) {
+        auto* view = dynamic_cast<FxView*>(pieces_[i].get());
         const int width = view != nullptr ? view->preferredWidth() : kStubW;
-        piece->setBounds(x, 6, width, FxView::kCardHeight);
-        x += width + kGap;
+        pieces_[i]->setBounds(x, 6, width, FxView::kCardHeight);
+        // mais estreita que o design: a peça inteira diminui na mesma proporção, sem deformar os botões
+        float scale = 1.0f;
+        if (view != nullptr) {
+            const auto found = extraWidth_.find(view->effect());
+            if (found != extraWidth_.end() && found->second < 0) {
+                scale = static_cast<float>(width + found->second) / static_cast<float>(width);
+            }
+        }
+        pieces_[i]->setTransform(scale < 1.0f ? juce::AffineTransform::scale(scale, scale, static_cast<float>(x), 6.0f)
+                                              : juce::AffineTransform{});
+        const int shown = juce::roundToInt(static_cast<float>(width) * scale);
+        if (i < handles_.size() && view != nullptr) {
+            handles_[i]->setBounds(x + shown - 2, 6, kGap, FxView::kCardHeight);
+            handles_[i]->toFront(false);
+        }
+        x += shown + kGap;
     }
     content_.setSize(std::max(x + 230, viewport_.getWidth()), std::max(viewport_.getHeight(), 0));
     // fim da cadeia (mockup ListaPlugins): área tracejada até a borda, com o botão no meio
@@ -433,7 +504,7 @@ void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
         pieceDrag_ = true;
         pieceId_ = effect;
         pieceTo_ = pieceFrom_;
-        pieceGrab_ = at.x - pieces_[static_cast<std::size_t>(pieceFrom_)]->getX();
+        pieceGrab_ = at.x - pieces_[static_cast<std::size_t>(pieceFrom_)]->getBoundsInParent().getX();
         pieces_[static_cast<std::size_t>(pieceFrom_)]->setAlpha(0.35f);  // a peça na mão apaga um pouco
         pieces_[static_cast<std::size_t>(pieceFrom_)]->toFront(false);
         risk_->setVisible(false);
@@ -444,7 +515,12 @@ void ChainView::pieceDrag(Id effect, int phase, juce::Point<int> at)
     }
     auto& piece = *pieces_[static_cast<std::size_t>(pieceFrom_)];
     if (phase == 1) {
+        const float scale = piece.getTransform().mat00;
         piece.setTopLeftPosition(at.x - pieceGrab_, piece.getY());
+        if (scale < 1.0f) {  // a redução gira em torno do canto da peça: acompanha o canto
+            piece.setTransform(juce::AffineTransform::scale(scale, scale, static_cast<float>(piece.getX()),
+                                                            static_cast<float>(piece.getY())));
+        }
         std::vector<int> widths;
         for (const auto& other : pieces_) {
             widths.push_back(widthOf(*other));

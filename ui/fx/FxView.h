@@ -29,6 +29,8 @@ public:
 
     int preferredWidth() const override;
     int preferredHeight() const override;
+    // Peça da cadeia alargada pelo usuário: o desenho (ou as células, sem desenho) ganha os pixels extras.
+    void setExtraWidth(int extra) { extra_ = window_ ? 0 : extra; }
 
     // peça: arrasto pelo cabeçalho (0 início, 1 arrasto, 2 soltar, 3 cancelar). Posição na área da cadeia.
     std::function<void(int phase, juce::Point<int> at)> onPieceDrag;
@@ -98,6 +100,9 @@ private:
     void paintAmp(juce::Graphics& g) const;
     void paintAmpLoading(juce::Graphics& g, const AmpAreas& a) const;
 
+    float cardGraphW() const;
+    int cellW() const;
+    int extra_ = 0;
     int bandSel_ = 5;      // banda escolhida (EQ 8 e gráficos), 0 = banda 1
     static constexpr int kMaxBands = 31;
     std::array<fx::EqPoint, kMaxBands> points_{};  // frequência, ganho e Q de cada banda, lidos do motor
