@@ -6,54 +6,70 @@
 
 namespace daw {
 namespace {
-const std::string copyUsage = "copy clip <clipe> | copy track <faixa>";
-const std::string cutUsage = "cut clip <clipe>";
-const std::string pasteUsage = "paste clip <faixa> <início> | paste track [faixa de referência]";
+const std::string copyUsage = "copy clip <clipe...> | copy track <faixa...>";
+const std::string cutUsage = "cut clip <clipe...>";
+const std::string pasteUsage = "paste clip <faixa> <início> | paste track";
+const std::string duplicateUsage = "duplicate clip <clipe...> | duplicate track <faixa...>";
 
-std::optional<Beats> parseBeats(const std::string& text)
+std::optional<std::vector<Id>> parseIds(const Arguments& args)
 {
-    const auto number = parseNumber(text);
-    return number ? std::optional<Beats>{Beats{*number}} : std::nullopt;
+    std::vector<Id> ids;
+    for (const auto& text : args) {
+        const auto id = parseId(text);
+        if (!id) {
+            return std::nullopt;
+        }
+        ids.push_back(*id);
+    }
+    return ids.empty() ? std::nullopt : std::optional{ids};
+}
+
+template <class T>
+Status done(const Result<T>& result)
+{
+    return result.ok() ? Status{std::monostate{}} : Status{result.error()};
 }
 
 Status copyClipCommand(IClipboard& clipboard, const Arguments& args)
 {
-    const auto clip = args.size() == 1 ? parseId(args[0]) : std::nullopt;
-    return clip ? clipboard.copyClip(*clip) : usageError(copyUsage);
+    const auto ids = parseIds(args);
+    return ids ? clipboard.copyClips(*ids) : usageError(copyUsage);
 }
 
 Status copyTrackCommand(IClipboard& clipboard, const Arguments& args)
 {
-    const auto track = args.size() == 1 ? parseId(args[0]) : std::nullopt;
-    return track ? clipboard.copyTrack(*track) : usageError(copyUsage);
+    const auto ids = parseIds(args);
+    return ids ? clipboard.copyTracks(*ids) : usageError(copyUsage);
 }
 
 Status cutClipCommand(IClipboard& clipboard, const Arguments& args)
 {
-    const auto clip = args.size() == 1 ? parseId(args[0]) : std::nullopt;
-    return clip ? clipboard.cutClip(*clip) : usageError(cutUsage);
+    const auto ids = parseIds(args);
+    return ids ? clipboard.cutClips(*ids) : usageError(cutUsage);
 }
 
 Status pasteClipCommand(IClipboard& clipboard, const Arguments& args)
 {
     const auto track = args.size() == 2 ? parseId(args[0]) : std::nullopt;
-    const auto at = args.size() == 2 ? parseBeats(args[1]) : std::nullopt;
-    return track && at ? clipboard.pasteClip(*track, *at) : usageError(pasteUsage);
+    const auto at = args.size() == 2 ? parseNumber(args[1]) : std::nullopt;
+    return track && at ? done(clipboard.pasteClips(*track, Beats{*at})) : usageError(pasteUsage);
 }
 
 Status pasteTrackCommand(IClipboard& clipboard, const Arguments& args)
 {
-    if (args.size() > 1) {
-        return usageError(pasteUsage);
-    }
-    std::optional<Id> reference;
-    if (args.size() == 1) {
-        reference = parseId(args[0]);
-        if (!reference) {
-            return usageError(pasteUsage);
-        }
-    }
-    return clipboard.pasteTrack(reference);
+    return args.empty() ? done(clipboard.pasteTracks()) : usageError(pasteUsage);
+}
+
+Status duplicateClipCommand(IClipboard& clipboard, const Arguments& args)
+{
+    const auto ids = parseIds(args);
+    return ids ? done(clipboard.duplicateClips(*ids)) : usageError(duplicateUsage);
+}
+
+Status duplicateTrackCommand(IClipboard& clipboard, const Arguments& args)
+{
+    const auto ids = parseIds(args);
+    return ids ? done(clipboard.duplicateTracks(*ids)) : usageError(duplicateUsage);
 }
 }  // namespace
 
@@ -64,5 +80,7 @@ void registerClipboardCommands(CommandRegistry& registry, IClipboard& clipboard)
     addSubcommands<IClipboard>(registry, "cut", cutUsage, clipboard, {{"clip", cutClipCommand}});
     addSubcommands<IClipboard>(registry, "paste", pasteUsage, clipboard,
                                {{"clip", pasteClipCommand}, {"track", pasteTrackCommand}});
+    addSubcommands<IClipboard>(registry, "duplicate", duplicateUsage, clipboard,
+                               {{"clip", duplicateClipCommand}, {"track", duplicateTrackCommand}});
 }
 }  // namespace daw

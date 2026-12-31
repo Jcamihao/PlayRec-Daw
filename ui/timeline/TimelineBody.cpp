@@ -27,6 +27,7 @@ const char* kChevronDown = "<path d=\"M3 5.5 8 10.5 13 5.5\"/>";
 const char* kChevronRight = "<path d=\"M5.5 3 10.5 8 5.5 13\"/>";
 const char* kFolder = "<path d=\"M1.5 2h5l1.5 2h6.5v7h-13z\"/>";
 const char* kAudioIcon = "<path d=\"M1.5 6v0M4.7 3v6M8 1v10M11.3 3.5v5M14.5 6v0\"/>";
+const char* kCheckMark = "<path d=\"M2.5 6.3 5 8.8l4.7-5.3\"/>";  // sinal de marcado (design Faixas)
 const char* kSmallChevron = "<path d=\"M2 3.5 5 6.5 8 3.5\"/>";
 constexpr float kAutoPoints = 56.0f;  // abaixo disto a linha aparece sem pontos nem etiqueta (design)
 
@@ -335,7 +336,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     // altura pelo conteúdo (design FolhaTamanhos): até 55 px, uma linha; 56 a 75, duas; 76 ou mais, três
     const bool compact = row.mode == 0 || (!group && row.mode == 1 && height < 56.0f);  // recolhida: tudo numa linha
     const bool expanded = row.mode == 2;  // expandida: entrada e automação em linhas próprias
-    const bool modern = !group && row.mode == 1 && !compact;  // faixa normal: cabeçalho do design Faixas
+    const bool modern = !group && !compact;  // faixa normal e expandida: cabeçalho do design Faixas
     const float shift = row.child ? kSpine : 0.0f;
     const auto text = token("texto");
     const auto apoio = token("texto-apoio");
@@ -470,7 +471,15 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         // recolhida: M, S, R, dB, pico e um medidor fino na mesma linha
         const float dbX = right - 97.0f;
         float x = dbX - (group ? 26.0f : 52.0f);
-        drawText(g, row.name, {nameX, y1, x - 30.0f - nameX, 22.0f}, nameFont, text, juce::Justification::centredLeft);
+        // recolhida: ícone de 16 px antes do nome (design FolhaIcoFaixa)
+        float nameStart = nameX;
+        if (row.icon && !group) {
+            const juce::Rectangle<float> glyph{nameX, y1 + 3.0f, 16.0f, 16.0f};
+            drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), text);
+            hits_.push_back({glyph, Act::icon, row.id, 0});
+            nameStart += 22.0f;
+        }
+        drawText(g, row.name, {nameStart, y1, x - 30.0f - nameStart, 22.0f}, nameFont, text, juce::Justification::centredLeft);
         toggle({x - 26.0f, y1 + 1.0f, 22.0f, 20.0f}, "M", muted, "mute", "mute-texto", Act::mute);
         toggle({x, y1 + 1.0f, 22.0f, 20.0f}, "S", row.solo, "ligado", "ligado-texto", Act::solo);
         if (!group) {
@@ -559,17 +568,6 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         // automação sem backend: só a aparência dos campos, sem ação
         const float x0 = 38.0f + shift;
         if (expanded) {
-            if (!group) {
-                const float canal = row.kind == TrackKind::midi ? 70.0f : 0.0f;
-                drawText(g, "Entrada", {x0, top + 56.0f, 62.0f, 22.0f}, fonts::text(11.0f, 400), apoio,
-                         juce::Justification::centredLeft);
-                const juce::Rectangle<float> entry{x0 + 66.0f, top + 56.0f, right - x0 - 66.0f - canal, 22.0f};
-                field(entry, row.hasInput ? row.input : juce::String::fromUTF8("Padrão"), row.hasInput ? text : apoio);
-                hits_.push_back({entry, Act::input, row.id, 0});
-                if (canal > 0.0f) {
-                    field({right - 66.0f, top + 56.0f, 66.0f, 22.0f}, "Todos", text);  // sem porta de canal MIDI
-                }
-            }
             const auto caption = [&](float y, const char* label) {
                 drawText(g, juce::String::fromUTF8(label), {x0, y, 62.0f, 22.0f}, fonts::text(11.0f, 400), apoio,
                          juce::Justification::centredLeft);
@@ -640,12 +638,44 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     if (row.autoTarget && row.type == TimelineView::RowType::track && !row.removing && height >= 24.0f) {
         paintAutomation(g, row, top, height, width);
     }
+    if (const auto mark = view_.mark(); mark && mark->track == row.id && !group) {
+        paintMark(g, mark->bars, top, height);
+    }
     g.restoreState();
 
     g.restoreState();
     // contorno da faixa (cabeçalho e pista), pedido do dono
     g.setColour(borda);
     g.drawRect(juce::Rectangle<float>{0.0f, top, width, height}, 1.0f);
+}
+
+// Marca de corte (design Faixas): filete de fundo, tracejado e a posição escrita embaixo.
+void TimelineBody::paintMark(juce::Graphics& g, double bars, float top, float height)
+{
+    const float x = barX(bars);
+    g.setColour(token("fundo"));
+    g.fillRect(x - 3.0f, top, 6.0f, height);
+    g.setColour(token("texto"));
+    for (float y = top; y < top + height; y += 9.0f) {
+        g.fillRect(x - 1.0f, y, 2.0f, std::min(6.0f, top + height - y));
+    }
+    if (height < 28.0f) {
+        return;
+    }
+    const juce::String where{edit::positionLabel(bars * 4.0)};
+    const auto font = fonts::number(16.0f, 500);
+    const float w = 5.0f + 12.0f + 5.0f + font.getStringWidthFloat(where) + 7.0f;
+    // perto da borda esquerda a etiqueta vai para a direita da linha
+    const bool right = x - 9.0f - w < 0.0f || bars < view_.scrollBars() + view_.visibleBars() * 0.1;
+    const juce::Rectangle<float> tag{right ? x + 6.0f : x - 6.0f - w, top + height - 24.0f, w, 20.0f};
+    g.setColour(token("fundo"));
+    g.fillRoundedRectangle(tag, 1.0f);
+    g.setColour(token("texto"));
+    g.drawRoundedRectangle(tag.reduced(0.5f), 1.0f, 1.0f);
+    drawSvg(g, {tag.getX() + 5.0f, tag.getY() + 4.0f, 12.0f, 12.0f}, 16.0f, 16.0f, kStroke + strokeWidth(1.6f),
+            "<circle cx=\"4\" cy=\"4\" r=\"2\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><path d=\"M5.5 5.5 14 12M5.5 10.5 14 4\"/>",
+            token("texto"));
+    drawText(g, where, tag.withTrimmedLeft(22.0f), font, token("texto"), juce::Justification::centredLeft);
 }
 
 // Cabeçalho da faixa normal, mockup Faixas (medidas do design, cab 250 / 355 / 480). Largura em uso: estreito abaixo de
@@ -678,10 +708,32 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
 
     drawSvg(g, {shift + 5.0f, top + 14.0f, 11.0f, 11.0f}, 16.0f, 16.0f, kStroke + strokeWidth(2.8f), kChevronDown, ink);
     hits_.push_back({{shift + 4.0f, top + 9.0f, 18.0f, 20.0f}, Act::trackChevron, row.id, 0});
-    drawText(g, row.name, {shift + 26.0f, top + 9.0f, blockW - 31.0f, 20.0f}, fonts::text(13.0f, 700), ink,
-             juce::Justification::centredLeft);
+    // selo "Nova" (design Faixas): ao lado do nome, 15 px, só nas faixas coladas ou duplicadas agora
+    const auto nameFont = fonts::text(13.0f, 700);
+    const float novaW = view_.pastedTrack(row.id) ? fonts::text(11.0f, 700).getStringWidthFloat(juce::String{"Nova"}) + 8.0f : 0.0f;
+    const bool novaShown = novaW > 0.0f && blockW - 31.0f - (view_.trackSelection().size() >= 2 ? 22.0f : 0.0f) >= novaW + 6.0f;
+    // sinal de marcado (design Faixas t.marcada): 16 px no fim do bloco, com 2 ou mais faixas marcadas
+    const auto marked = view_.trackSelection();
+    const bool severalTracks = marked.size() >= 2 && std::find(marked.begin(), marked.end(), row.id) != marked.end();
+    const float signSpace = severalTracks ? 22.0f : 0.0f;  // 16 px do sinal e 6 px de espaço
+    const float nameMax = std::max(0.0f, blockW - 31.0f - signSpace - (novaShown ? novaW + 6.0f : 0.0f));
+    drawText(g, row.name, {shift + 26.0f, top + 9.0f, nameMax, 20.0f}, nameFont, ink, juce::Justification::centredLeft);
+    if (severalTracks) {
+        const juce::Rectangle<float> sign{shift + blockW - 21.0f, top + 11.0f, 16.0f, 16.0f};
+        g.setColour(ink);
+        g.fillEllipse(sign);
+        drawSvg(g, sign.reduced(2.0f), 12.0f, 12.0f, kStroke + strokeWidth(2.0f), kCheckMark, colourBg);
+    }
+    if (novaShown) {
+        const float textW = std::min(nameFont.getStringWidthFloat(row.name), nameMax);
+        const juce::Rectangle<float> badge{shift + 26.0f + textW + 6.0f, top + 11.5f, novaW, 15.0f};
+        g.setColour(ink);
+        g.fillRoundedRectangle(badge, 1.0f);
+        drawText(g, juce::String{"Nova"}, badge, fonts::text(11.0f, 700), colourBg, juce::Justification::centred);
+    }
     // ícone e menu: no rodapé do bloco (com duas linhas, sobem para não sair da faixa)
-    const float rowB = lines == 3 ? top + 75.0f : top + height - 26.0f;
+    const bool expanded = row.mode == 2;
+    const float rowB = expanded ? top + height - 27.0f : lines == 3 ? top + 75.0f : top + height - 26.0f;
     // instrumento abrindo ou que não abriu: linha sob o nome; na faixa baixa, só o ícone, no lugar do tipo
     const bool loadLine = row.load != 0 && height >= 88.0f;
     if (row.load != 0) {
@@ -700,8 +752,15 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
                                   : glyph.expanded(3.0f), Act::loading, row.id, 0});
     }
     if (row.load != 0 && !loadLine) {
+    } else if (row.icon && expanded) {
+        // expandida: ícone de 40 px no meio do bloco (design FolhaIcoFaixa)
+        const float free = loadLine ? top + 49.0f : top + 29.0f;
+        const juce::Rectangle<float> glyph{shift + 9.0f, std::floor((free + rowB - 40.0f) * 0.5f), 40.0f, 40.0f};
+        drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
+        hits_.push_back({glyph, Act::icon, row.id, 0});
     } else if (row.icon) {
-        const juce::Rectangle<float> glyph{shift + 9.0f, rowB + 1.0f, 16.0f, 16.0f};
+        // compacta e normal: ícone de 20 px embaixo do nome (design FolhaIcoFaixa)
+        const juce::Rectangle<float> glyph{shift + 9.0f, rowB - 1.0f, 20.0f, 20.0f};
         drawSvg(g, glyph, 24.0f, 24.0f, kStroke + strokeWidth(1.6f), iconArt(row.icon), ink);
         hits_.push_back({glyph, Act::icon, row.id, 0});
     } else {
@@ -951,8 +1010,31 @@ void TimelineBody::paintClip(juce::Graphics& g, const TimelineView::ClipPaint& c
     g.setColour(clipEdge);
     g.drawRoundedRectangle(box.reduced(1.0f), 3.0f, 2.0f);
     if (compact || boxH > 40.0f) {
-        drawText(g, clip.name, {x0 + 9.0f, boxTop + (compact ? (boxH - 13.2f) * 0.5f : 3.0f), box.getWidth() - 18.0f, 13.2f},
-                 fonts::text(11.0f, 600), clipInk, juce::Justification::centredLeft);
+        // selo "Colado" (design EdClipeColado): à direita do nome, 14 px, 11 px negrito
+        const float nameY = boxTop + (compact ? (boxH - 13.2f) * 0.5f : 3.0f);
+        // sinal de marcado (design Faixas c.varios): 15 px no fim do cabeçalho, com 2 ou mais clipes marcados
+        const auto marks = view_.clipSelection();
+        const bool several = marks.size() >= 2 && std::find(marks.begin(), marks.end(), clip.id) != marks.end();
+        const float rightX = box.getRight() - 9.0f;
+        const float signSpace = several ? 21.0f : 0.0f;  // 15 px do sinal e 6 px de espaço
+        const bool pasted = view_.pastedClip(clip.id);
+        const float badgeW = pasted ? fonts::text(11.0f, 700).getStringWidthFloat(juce::String{"Colado"}) + 10.0f : 0.0f;
+        const bool badgeShown = pasted && box.getWidth() > badgeW + 40.0f + signSpace;
+        const float nameW = std::max(0.0f, box.getWidth() - 18.0f - (badgeShown ? badgeW + 6.0f : 0.0f) - signSpace);
+        drawText(g, clip.name, {x0 + 9.0f, nameY, nameW, 13.2f}, fonts::text(11.0f, 600), clipInk,
+                 juce::Justification::centredLeft);
+        if (several) {
+            const juce::Rectangle<float> sign{rightX - 15.0f, nameY + (13.2f - 15.0f) * 0.5f, 15.0f, 15.0f};
+            g.setColour(clipInk);
+            g.fillEllipse(sign);
+            drawSvg(g, sign.reduced(1.5f), 12.0f, 12.0f, kStroke + strokeWidth(2.0f), kCheckMark, clipBg);
+        }
+        if (badgeShown) {
+            const juce::Rectangle<float> badge{rightX - (several ? 21.0f : 0.0f) - badgeW, nameY + (13.2f - 14.0f) * 0.5f, badgeW, 14.0f};
+            g.setColour(clipInk);
+            g.fillRoundedRectangle(badge, 1.0f);
+            drawText(g, juce::String{"Colado"}, badge, fonts::text(11.0f, 700), clipBg, juce::Justification::centred);
+        }
     }
     if (!compact && boxH > 40.0f) {
         g.setColour(clipInk);
@@ -1092,6 +1174,16 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
     view_.dropAutoPoint();  // o Delete só apaga o ponto enquanto ele for o último clicado
     const auto* hit = hitAt(e.position, e.mods.isPopupMenu());
     if (hit == nullptr) {
+        // vazio de uma faixa: marca o ponto
+        for (std::size_t index = 0; index < view_.rows().size(); ++index) {
+            const auto& lane = view_.rows()[index];
+            const float top = view_.rowTop(index);
+            if (lane.type == TimelineView::RowType::track && !lane.removing && e.position.x < view_.headerX()
+                && e.position.y >= top && e.position.y < top + lane.shown) {
+                view_.clickLane(lane.id, view_.barsAtX(e.position.x), e.mods.isPopupMenu());
+                return;
+            }
+        }
         view_.clearSelection();
         return;
     }
@@ -1108,9 +1200,14 @@ void TimelineBody::mouseDown(const juce::MouseEvent& e)
                 view_.toggleClipMark(found.clip);  // Ctrl+clique marca vários clipes, sem arrastar
                 return;
             }
-            view_.selectClip(found.clip);
+            // botão direito num dos marcados mantém a marcação
+            const auto marked = view_.clipSelection();
+            if (!e.mods.isPopupMenu() || std::find(marked.begin(), marked.end(), found.clip) == marked.end()) {
+                view_.selectClip(found.clip);
+            }
             if (e.mods.isPopupMenu()) {
-                view_.openOverlay(TimelineView::Overlay::clipMenu, found.clip);
+                view_.openContextMenu(view_.clipSelection().size() > 1 ? edit::MenuCase::clips : edit::MenuCase::clip, found.clip,
+                                      view_.getMouseXYRelative());
                 return;
             }
             for (const auto& candidate : view_.rows()) {

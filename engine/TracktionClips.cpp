@@ -28,6 +28,75 @@ ClipInfo describe(tracktion::Edit& edit, const tracktion::AudioTrack& track, con
                     colourOf(clip.state),
                     takeOfClip(clip)};
 }
+// Um clipe MIDI novo no lugar dos antigos, com as notas e os controles que soavam em cada um.
+Result<Id> joinMidi(EngineContext& context, tracktion::Edit& edit, tracktion::AudioTrack& track,
+                    const std::vector<tracktion::Clip*>& clips, tracktion::TimeRange range)
+{
+    struct Note {
+        int pitch;
+        double start;
+        double length;
+        int velocity;
+        int colour;
+    };
+    struct Control {
+        double at;
+        int type;
+        int value;
+        int metadata;
+    };
+    const double from = toBeats(edit, range.getStart()).value;
+    const auto name = clips.front()->getName();
+    std::vector<Note> notes;
+    std::vector<Control> controls;
+    for (auto* clip : clips) {
+        auto* midi = dynamic_cast<tracktion::MidiClip*>(clip);
+        if (midi == nullptr) {
+            return Error{"os clipes precisam ser do mesmo tipo"};
+        }
+        const auto time = clip->getPosition().time;
+        const double clipStart = toBeats(edit, time.getStart()).value;
+        const double clipEnd = toBeats(edit, time.getEnd()).value;
+        const bool looped = midi->isLooping();
+        const auto& list = looped ? midi->getSequenceLooped() : midi->getSequence();
+        const double zero = clipStart - (looped ? 0.0 : midi->getOffsetInBeats().inBeats());
+        for (const auto* note : list.getNotes()) {
+            const double start = zero + note->getStartBeat().inBeats();
+            const double begin = std::max(start, clipStart);
+            const double stop = std::min(start + note->getLengthBeats().inBeats(), clipEnd);
+            // nota que começa antes do corte do clipe não soa: fica de fora, como na reprodução
+            if (start >= clipStart - 1e-9 && stop > begin) {
+                notes.push_back({note->getNoteNumber(), begin - from, stop - begin, note->getVelocity(), note->getColour()});
+            }
+        }
+        for (const auto* event : list.getControllerEvents()) {
+            const double at = zero + event->getBeatPosition().inBeats();
+            if (at >= clipStart - 1e-9 && at < clipEnd) {
+                controls.push_back({at - from, event->getType(), event->getControllerValue(), event->getMetadata()});
+            }
+        }
+    }
+    context.beginChange(edit);
+    reserveItemIds(edit);
+    for (auto* clip : clips) {
+        clip->removeFromParent();
+    }
+    const auto created = track.insertMIDIClip(name, range, nullptr);
+    if (created == nullptr) {
+        return Error{"não foi possível criar o clipe consolidado"};
+    }
+    auto& sequence = created->getSequence();
+    auto* undo = &edit.getUndoManager();
+    for (const auto& note : notes) {
+        sequence.addNote(note.pitch, tracktion::BeatPosition::fromBeats(note.start),
+                         tracktion::BeatDuration::fromBeats(note.length), note.velocity, note.colour, undo);
+    }
+    for (const auto& control : controls) {
+        sequence.addControllerEvent(tracktion::BeatPosition::fromBeats(control.at), control.type, control.value,
+                                    control.metadata, undo);
+    }
+    return idOf(created.get(), "não foi possível criar o clipe consolidado");
+}
 }  // namespace
 
 Result<Id> TracktionClips::importAudio(Id trackId, const std::filesystem::path& path, Beats at)
@@ -147,6 +216,31 @@ Status TracktionClips::remove(Id clipId)
     });
 }
 
+Status TracktionClips::removeAll(const std::vector<Id>& clipIds)
+{
+    return context_.withEdit([this, &clipIds](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
+        std::vector<tracktion::Clip*> clips;
+        for (const auto id : clipIds) {
+            if (auto* clip = findClip(edit, id)) {
+                clips.push_back(clip);
+            }
+        }
+        if (clips.empty()) {
+            return Error{"clipe não encontrado"};
+        }
+        reserveItemIds(edit);
+        context_.beginChange(edit);
+        for (auto* clip : clips) {
+            clip->removeFromParent();
+        }
+        return success();
+    });
+}
+
 Status TracktionClips::setColour(Id clipId, std::optional<Colour> colour)
 {
     return context_.withEdit([this, clipId, colour](tracktion::Edit& edit) -> Status {
@@ -189,7 +283,7 @@ Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
         if (ids.size() < 2) {
             return Error{"selecione dois ou mais clipes (Ctrl+clique) da mesma faixa"};
         }
-        std::vector<tracktion::Clip*> clips;
+        std::vector<tracktion::Clip*> marked;
         tracktion::AudioTrack* track = nullptr;
         std::optional<tracktion::TimePosition> first;
         std::optional<tracktion::TimePosition> last;
@@ -198,15 +292,9 @@ Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
             if (clip == nullptr) {
                 return Error{"clipe não encontrado"};
             }
-            if (clip->getClipSlot() != nullptr || clip->isMidi() || dynamic_cast<tracktion::AudioClipBase*>(clip) == nullptr) {
-                return Error{"a consolidação só junta clipes de áudio da timeline"};
-            }
-            if (takeOfClip(*clip).has_value()) {
-                return Error{"clipe de take não entra na consolidação; tire-o do comp antes"};
-            }
             auto* owner = dynamic_cast<tracktion::AudioTrack*>(clip->getParent());
-            if (owner == nullptr) {
-                return Error{"o clipe não está numa faixa de áudio"};
+            if (clip->getClipSlot() != nullptr || owner == nullptr) {
+                return Error{"a consolidação só junta clipes da timeline"};
             }
             if (track != nullptr && owner != track) {
                 return Error{"os clipes precisam estar na mesma faixa"};
@@ -216,10 +304,30 @@ Result<Id> TracktionClips::consolidate(const std::vector<Id>& clipIds)
             if (!first || time.getStart() < *first) {
                 first = time.getStart();
             }
-            if (!last || time.getEnd() > *last) {
-                last = time.getEnd();
+            if (!last || time.getStart() > *last) {
+                last = time.getStart();
+            }
+            marked.push_back(clip);
+        }
+        // do primeiro ao último marcado: o que começa no meio entra junto
+        std::vector<tracktion::Clip*> clips;
+        std::optional<tracktion::TimePosition> end;
+        for (auto* clip : track->getClips()) {
+            const auto time = clip->getPosition().time;
+            if (time.getStart() < *first || time.getStart() > *last) {
+                continue;
+            }
+            if (takeOfClip(*clip).has_value()) {
+                return Error{"clipe de take não entra na consolidação; tire-o do comp antes"};
+            }
+            if (!end || time.getEnd() > *end) {
+                end = time.getEnd();
             }
             clips.push_back(clip);
+        }
+        last = end;
+        if (marked.front()->isMidi()) {
+            return joinMidi(context_, edit, *track, clips, {*first, *last});
         }
         const auto folder = context_.file() != juce::File{} ? context_.file().getParentDirectory() : context_.draft();
         if (folder == juce::File{}) {

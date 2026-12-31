@@ -37,103 +37,135 @@ void rememberIcon(const std::string& id)
     }
 }
 
-// Célula de ícone: fundo e moldura quando marcada (ícone atual).
-void paintIconCell(juce::Graphics& g, juce::Rectangle<float> area, const std::string& id, bool marked)
+// Selo do ícone atual (design: 13 px no canto, com certo).
+void paintBadge(juce::Graphics& g, juce::Rectangle<float> badge)
 {
-    if (marked) {
-        g.setColour(token("controle-ativo"));
-        g.fillRoundedRectangle(area, 3.0f);
-        g.setColour(token("selecao"));
-        g.drawRoundedRectangle(area.reduced(1.0f), 3.0f, 2.0f);
-    }
-    drawSvg(g, area.reduced(5.0f), 24.0f, 24.0f, kStroke + strokeWidth(1.6f), std::string{daw::ui::trackIconBody(id)}, token("texto"));
+    g.setColour(token("texto"));
+    g.fillEllipse(badge);
+    juce::Path check;
+    check.startNewSubPath(2.5f, 6.3f);
+    check.lineTo(5.0f, 8.8f);
+    check.lineTo(9.7f, 3.5f);
+    check.applyTransform(juce::AffineTransform::scale(0.75f).translated(badge.getX() + 2.0f, badge.getY() + 2.0f));
+    g.setColour(token("texto-inverso"));
+    g.strokePath(check, juce::PathStrokeType{1.8f});
 }
 
-// Grade de ícones por categoria: 8 por linha, cabeçalho por categoria. Busca pelo nome ou pelo id
-// (o id é ASCII: "violao" acha "Violão" sem acento).
-class IconGrid : public juce::Component {
-public:
-    static constexpr float kStep = 33.0f;
-    static constexpr float kCell = 29.0f;
-    std::function<void(std::string)> onPick;
+// Célula de ícone (design SeletorCor): 30 x 28, raio 1, traço 1,8. Marcada = fundo controle-ativo,
+// anel de seleção e selo no canto.
+void paintIconCell(juce::Graphics& g, juce::Rectangle<float> area, const std::string& id, bool marked)
+{
+    g.setColour(token(marked ? "controle-ativo" : "controle"));
+    g.fillRoundedRectangle(area, 1.0f);
+    if (marked) {
+        g.setColour(token("selecao"));
+        g.drawRoundedRectangle(area.reduced(1.0f), 1.0f, 2.0f);
+    }
+    drawSvg(g, {area.getX() + 5.0f, area.getY() + 4.0f, 20.0f, 20.0f}, 24.0f, 24.0f, kStroke + strokeWidth(1.8f),
+            std::string{daw::ui::trackIconBody(id)}, token("texto"));
+    if (marked) {
+        paintBadge(g, {area.getRight() - 10.0f, area.getBottom() - 10.0f, 13.0f, 13.0f});
+    }
+}
 
-    void setFilter(const juce::String& query, const std::optional<std::string>& current)
-    {
-        current_ = current;
-        const auto needle = query.trim().toLowerCase();
-        headers_.clear();
-        cells_.clear();
-        float y = 0.0f;
-        int column = 0;
-        std::string_view category;
+// Nome do ícone para o texto ("Violão"); o id se o catálogo não tem.
+juce::String iconLabel(const std::string& id)
+{
+    const auto* icon = daw::findTrackIcon(id);
+    return icon != nullptr ? juce::String::fromUTF8(std::string{icon->name}.c_str()) : juce::String(id);
+}
+
+// Categorias na ordem do design (SeletorCor, ICAT).
+constexpr std::string_view kCategoryOrder[] = {"Teclas",   "Cordas",           "Bateria",          "Percussão",
+                                                "Metais",   "Sopros de madeira", "Voz e estúdio",    "Produção e notação"};
+
+// Minúsculas e sem acento: a busca acha "violao" e "Violão".
+juce::String foldText(const juce::String& text)
+{
+    static const char* from[] = {"á", "à", "â", "ã", "ä", "é", "è", "ê", "í", "ì", "î", "ó", "ò", "ô", "õ", "ö", "ú", "ù", "û", "ü", "ç"};
+    static const char* to[] = {"a", "a", "a", "a", "a", "e", "e", "e", "i", "i", "i", "o", "o", "o", "o", "o", "u", "u", "u", "u", "c"};
+    auto out = text.toLowerCase();
+    for (std::size_t i = 0; i < std::size(from); ++i) {
+        out = out.replace(juce::String::fromUTF8(from[i]), juce::String(to[i]));
+    }
+    return out;
+}
+
+struct PickCategory {
+    juce::String title;
+    std::vector<const daw::TrackIcon*> icons;
+};
+
+std::vector<PickCategory> pickCategories(const juce::String& query)
+{
+    const auto needle = foldText(query.trim());
+    std::vector<PickCategory> out;
+    for (const auto title : kCategoryOrder) {
+        PickCategory category{juce::String::fromUTF8(std::string{title}.c_str()), {}};
         for (const auto& icon : daw::kTrackIcons) {
-            const auto name = juce::String::fromUTF8(std::string{icon.name}.c_str());
-            if (needle.isNotEmpty() && !name.toLowerCase().contains(needle) && !juce::String(std::string{icon.id}).contains(needle)) {
+            if (icon.category != title) {
                 continue;
             }
-            if (icon.category != category) {
-                if (column != 0) {
-                    column = 0;
-                    y += kStep;
-                }
-                if (!headers_.empty()) {
-                    y += 6.0f;
-                }
-                headers_.push_back({juce::String::fromUTF8(std::string{icon.category}.c_str()), y});
-                y += 20.0f;
-                category = icon.category;
-            }
-            cells_.push_back({std::string{icon.id}, {static_cast<float>(column) * kStep, y, kCell, kCell}});
-            if (++column == 8) {
-                column = 0;
-                y += kStep;
+            const auto name = foldText(juce::String::fromUTF8(std::string{icon.name}.c_str()));
+            if (needle.isEmpty() || name.contains(needle)) {
+                category.icons.push_back(&icon);
             }
         }
-        if (column != 0) {
-            y += kStep;
-        }
-        setSize(static_cast<int>(8.0f * kStep), std::max(1, static_cast<int>(y)));
-        repaint();
-    }
-
-    void paint(juce::Graphics& g) override
-    {
-        for (const auto& header : headers_) {
-            drawText(g, header.text, {0.0f, header.y, static_cast<float>(getWidth()), 18.0f}, fonts::text(12.0f, 400), token("texto-apoio"),
-                     juce::Justification::centredLeft);
-        }
-        for (const auto& cell : cells_) {
-            paintIconCell(g, cell.area, cell.id, current_ && *current_ == cell.id);
+        if (!category.icons.empty()) {
+            out.push_back(std::move(category));
         }
     }
+    return out;
+}
 
-    void mouseUp(const juce::MouseEvent& e) override
-    {
-        std::optional<std::string> chosen;
-        for (const auto& cell : cells_) {
-            if (cell.area.contains(e.position)) {
-                chosen = cell.id;
-                break;
-            }
-        }
-        if (chosen && onPick) {
-            onPick(*chosen);  // pode refazer a grade: não usar cells_ depois
+// Altura de uma categoria: cabeçalho, 8 colunas por linha de 32 px (célula de 28).
+float categoryHeight(std::size_t count)
+{
+    return 25.0f + static_cast<float>((count + 7) / 8) * 32.0f;
+}
+
+// Monta a janela de ícones em coordenadas do painel. Com busca, os recentes somem e a lista cresce.
+PickLayout buildIconLayout(const juce::String& query, float scroll)
+{
+    PickLayout out;
+    const bool searching = query.trim().isNotEmpty();
+    const float listTop = searching ? 124.0f : 182.0f;
+    const float listView = searching ? 247.0f : 188.0f;
+    out.recentsShown = !searching;
+    out.list = {12.0f, listTop, 276.0f, listView};
+    out.none = {12.0f, listTop + listView + 10.0f, 134.0f, 30.0f};
+    out.preview = {154.0f, listTop + listView + 10.0f, 134.0f, 30.0f};
+    out.search = {12.0f, 84.0f, 276.0f, 30.0f};
+    out.clear = {261.0f, 88.0f, 22.0f, 22.0f};
+    out.emptyButton = {90.0f, listTop + 86.0f, 120.0f, 26.0f};
+    if (!searching) {
+        int index = 0;
+        for (const auto& id : gRecentIcons) {
+            out.recents.push_back({id, {12.0f + static_cast<float>(index) * 34.25f, 144.0f, 30.25f, 28.0f}});
+            ++index;
         }
     }
-
-private:
-    struct Header {
-        juce::String text;
-        float y;
-    };
-    struct Cell {
-        std::string id;
-        juce::Rectangle<float> area;
-    };
-    std::vector<Header> headers_;
-    std::vector<Cell> cells_;
-    std::optional<std::string> current_;
-};
+    const auto cats = pickCategories(query);
+    float content = 0.0f;
+    for (const auto& category : cats) {
+        content += categoryHeight(category.icons.size());
+    }
+    out.total = content + 6.0f;
+    out.empty = searching && cats.empty();
+    out.scroll = std::clamp(scroll, 0.0f, std::max(0.0f, out.total - listView));
+    float y = 0.0f;
+    for (const auto& category : cats) {
+        const float top = listTop + y - out.scroll;
+        out.heads.push_back({category.title, top + 9.0f});
+        for (std::size_t i = 0; i < category.icons.size(); ++i) {
+            const auto column = static_cast<float>(i % 8);
+            const auto row = static_cast<float>(i / 8);
+            out.cells.push_back({std::string{category.icons[i]->id}, {12.0f + column * 34.25f, top + 29.0f + row * 32.0f, 30.25f, 28.0f}});
+        }
+        y += categoryHeight(category.icons.size());
+    }
+    return out;
+}
 }  // namespace
 
 MenuPanel::MenuPanel(std::vector<Item> items, float width) : items_(std::move(items)), width_(width)
@@ -233,36 +265,27 @@ void ColourPicker::enableIcons(juce::String subject, std::optional<std::string> 
     subject_ = std::move(subject);
     icon_ = std::move(current);
     onPickIcon_ = std::move(onPickIcon);
-    hex_->setBounds(hex_->getBounds().translated(0, 36));
-    setSize(kWidth, 422);
+    hex_->setBounds(hex_->getBounds().translated(0, 37));
+    setSize(kWidth, 424);
 
     search_ = std::make_unique<juce::TextEditor>();
     search_->setFont(fonts::text(13.0f, 400));
-    search_->setColour(juce::TextEditor::backgroundColourId, token("visor"));
-    search_->setColour(juce::TextEditor::textColourId, token("visor-texto"));
+    search_->setColour(juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
+    search_->setColour(juce::TextEditor::textColourId, token("texto"));
     search_->setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
-    search_->setColour(juce::TextEditor::focusedOutlineColourId, token("selecao"));
+    search_->setColour(juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
     search_->setTextToShowWhenEmpty(juce::String::fromUTF8("Buscar \xc3\xad" "cone"), token("texto-apoio"));
-    search_->setBounds(12, 80, 276, 28);
-    search_->onTextChange = [this] { refreshIcons(); };
+    search_->setIndents(0, 0);
+    search_->setBounds(33, 88, 220, 22);
+    search_->onTextChange = [this] { onSearchChanged(); };
     addChildComponent(*search_);
-
-    auto grid = std::make_unique<IconGrid>();
-    grid->onPick = [this](std::string id) { pickIcon(std::optional<std::string>{std::move(id)}); };
-    grid->setFilter(juce::String(), icon_);
-    grid_ = grid.get();
-    view_ = std::make_unique<juce::Viewport>();
-    view_->setScrollBarsShown(true, false);
-    view_->setViewedComponent(grid.release(), true);
-    view_->setBounds(12, 176, 276, 200);
-    addChildComponent(*view_);
-
+    scroll_ = initialScroll();
     setIconPage(startOnIcon);
 }
 
 float ColourPicker::dy() const
 {
-    return iconsOn_ ? 36.0f : 0.0f;
+    return iconsOn_ ? 37.0f : 0.0f;
 }
 
 juce::Colour ColourPicker::free() const
@@ -328,16 +351,6 @@ juce::Rectangle<float> ColourPicker::tab(int index) const
     return {12.0f + static_cast<float>(index) * 142.0f, 44.0f, 134.0f, 26.0f};
 }
 
-juce::Rectangle<float> ColourPicker::recentIcon(int index) const
-{
-    return {12.0f + static_cast<float>(index) * 34.0f, 134.0f, 30.0f, 30.0f};
-}
-
-juce::Rectangle<float> ColourPicker::noIconButton() const
-{
-    return {12.0f, 384.0f, 276.0f, 30.0f};
-}
-
 void ColourPicker::pick(std::optional<juce::Colour> colour)
 {
     if (colour) {
@@ -365,9 +378,12 @@ void ColourPicker::pickIcon(std::optional<std::string> icon)
 
 void ColourPicker::refreshIcons()
 {
-    if (grid_ != nullptr) {
-        static_cast<IconGrid*>(grid_)->setFilter(search_->getText(), icon_);
-    }
+    repaint();
+}
+
+void ColourPicker::onSearchChanged()
+{
+    scroll_ = initialScroll();
     repaint();
 }
 
@@ -376,7 +392,48 @@ void ColourPicker::setIconPage(bool on)
     onIcon_ = on;
     hex_->setVisible(!on);
     search_->setVisible(on);
-    view_->setVisible(on);
+    repaint();
+}
+
+// Com ícone atual: a lista abre com ele à vista (sem busca). Perto do topo, fica no topo.
+float ColourPicker::initialScroll() const
+{
+    if (search_ == nullptr || search_->getText().trim().isNotEmpty()) {
+        return 0.0f;
+    }
+    float y = 0.0f;
+    float onde = -1.0f;
+    for (const auto& category : pickCategories({})) {
+        for (std::size_t i = 0; i < category.icons.size(); ++i) {
+            if (onde < 0.0f && icon_ && std::string_view{*icon_} == category.icons[i]->id) {
+                onde = y + 29.0f + static_cast<float>(i / 8) * 32.0f;
+            }
+        }
+        y += categoryHeight(category.icons.size());
+    }
+    const float maxScroll = std::max(0.0f, y + 6.0f - 188.0f);
+    if (onde < 130.0f) {
+        return 0.0f;
+    }
+    return std::clamp(onde - 60.0f, 0.0f, maxScroll);
+}
+
+PickLayout ColourPicker::iconLayout() const
+{
+    return buildIconLayout(search_ != nullptr ? search_->getText() : juce::String{}, scroll_);
+}
+
+void ColourPicker::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (!onIcon_) {
+        juce::Component::mouseWheelMove(e, wheel);
+        return;
+    }
+    const auto layout = iconLayout();
+    if (!layout.list.contains(e.position)) {
+        return;
+    }
+    scroll_ = std::clamp(layout.scroll - wheel.deltaY * 160.0f, 0.0f, std::max(0.0f, layout.total - layout.list.getHeight()));
     repaint();
 }
 
@@ -385,32 +442,122 @@ void ColourPicker::paintTabs(juce::Graphics& g) const
     if (!iconsOn_) {
         return;
     }
+    g.setColour(token("campo"));
+    g.fillRoundedRectangle({12.0f, 46.0f, 276.0f, 28.0f}, 2.0f);
     const juce::String labels[] = {"Cor", juce::String::fromUTF8("\xc3\x8d" "cone")};
     for (int index = 0; index < 2; ++index) {
         const bool active = (index == 1) == onIcon_;
-        g.setColour(token(active ? "destaque" : "controle"));
-        g.fillRoundedRectangle(tab(index), 3.0f);
-        drawText(g, labels[index], tab(index), fonts::text(12.0f, 700), token(active ? "texto-inverso" : "texto"),
-                 juce::Justification::centred);
+        const auto area = tab(index);
+        if (active) {
+            g.setColour(token("controle-ativo"));
+            g.fillRoundedRectangle(area, 1.0f);
+            g.setColour(token("lampada"));
+            g.fillRect(area.getX(), area.getBottom() - 2.0f, area.getWidth(), 2.0f);
+        }
+        drawText(g, labels[index], area, fonts::text(12.0f, 600), token(active ? "texto" : "texto-apoio"), juce::Justification::centred);
     }
 }
 
 void ColourPicker::paintIcons(juce::Graphics& g) const
 {
-    drawText(g, "Recentes", {12.0f, 116.0f, 200.0f, 16.0f}, fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
-    int shown = 0;
-    for (const auto& id : gRecentIcons) {
-        paintIconCell(g, recentIcon(shown), id, icon_ && *icon_ == id);
-        ++shown;
+    const auto layout = iconLayout();
+
+    // caixa de busca: o texto fica no editor por cima; lupa e limpar à direita
+    g.setColour(token("campo"));
+    g.fillRoundedRectangle(layout.search, 2.0f);
+    g.setColour(token("borda"));
+    g.drawRoundedRectangle(layout.search.reduced(0.5f), 2.0f, 1.0f);
+    drawSvg(g, {21.0f, 92.0f, 14.0f, 14.0f}, 14.0f, 14.0f, kStroke + strokeWidth(1.6f),
+            std::string{"<path d=\"M1.5 6a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0M9.5 9.5l3 3\"></path>"}, token("texto-apoio"));
+    const bool typed = search_ != nullptr && search_->getText().isNotEmpty();
+    if (typed) {
+        g.setColour(token("controle"));
+        g.fillRoundedRectangle(layout.clear, 1.0f);
+        const auto c = layout.clear.getCentre();
+        juce::Path cross;
+        cross.startNewSubPath(c.x - 3.0f, c.y - 3.0f);
+        cross.lineTo(c.x + 3.0f, c.y + 3.0f);
+        cross.startNewSubPath(c.x + 3.0f, c.y - 3.0f);
+        cross.lineTo(c.x - 3.0f, c.y + 3.0f);
+        g.setColour(token("texto"));
+        g.strokePath(cross, juce::PathStrokeType{1.6f});
     }
-    const auto none = noIconButton();
-    g.setColour(token(icon_ ? "controle" : "controle-ativo"));
-    g.fillRoundedRectangle(none, 3.0f);
-    if (!icon_) {
+
+    // recentes e nome do ícone atual (sem busca)
+    if (layout.recentsShown) {
+        const auto now = icon_ ? iconLabel(*icon_) : juce::String::fromUTF8("Sem \xc3\xad" "cone");
+        drawText(g, "Recentes", {12.0f, 124.0f, 160.0f, 14.0f}, fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
+        drawText(g, now, {152.0f, 124.0f, 136.0f, 14.0f}, fonts::text(12.0f, 600), token("texto"), juce::Justification::centredRight);
+        for (const auto& cell : layout.recents) {
+            paintIconCell(g, cell.area, cell.id, icon_ && *icon_ == cell.id);
+        }
+    }
+
+    // lista por categoria, com rolagem; a faixa de cima separa da linha de cima
+    g.setColour(token("borda"));
+    g.fillRect(layout.list.getX(), layout.list.getY(), layout.list.getWidth(), 1.0f);
+    g.saveState();
+    g.reduceClipRegion(layout.list.getSmallestIntegerContainer());
+    for (const auto& head : layout.heads) {
+        drawText(g, head.text, {12.0f, head.y, 276.0f, 14.0f}, fonts::text(12.0f, 400), token("texto-apoio"), juce::Justification::centredLeft);
+    }
+    for (const auto& cell : layout.cells) {
+        paintIconCell(g, cell.area, cell.id, icon_ && *icon_ == cell.id);
+    }
+    g.restoreState();
+
+    if (layout.empty) {
+        const auto query = search_->getText();
+        drawText(g, juce::String::fromUTF8("Nenhum \xc3\xad" "cone com"), {12.0f, layout.list.getY() + 38.0f, 276.0f, 18.0f},
+                 fonts::text(13.0f, 400), token("texto-apoio"), juce::Justification::centred);
+        drawText(g, "\"" + query + "\"", {12.0f, layout.list.getY() + 56.0f, 276.0f, 18.0f}, fonts::text(13.0f, 400),
+                 token("texto-apoio"), juce::Justification::centred);
+        g.setColour(token("controle"));
+        g.fillRoundedRectangle(layout.emptyButton, 1.0f);
+        drawText(g, "Limpar busca", layout.emptyButton, fonts::text(12.0f, 600), token("texto"), juce::Justification::centred);
+    }
+
+    if (layout.total > layout.list.getHeight()) {
+        const juce::Rectangle<float> track{291.0f, layout.list.getY() + 3.0f, 6.0f, layout.list.getHeight() - 3.0f};
+        g.setColour(token("campo"));
+        g.fillRoundedRectangle(track, 1.0f);
+        const float thumbH = track.getHeight() * layout.list.getHeight() / layout.total;
+        const float travel = layout.total - layout.list.getHeight();
+        const float thumbY = track.getY() + (track.getHeight() - thumbH) * (layout.scroll / travel);
+        g.setColour(token("controle-ativo"));
+        g.fillRoundedRectangle({track.getX(), thumbY, 6.0f, thumbH}, 1.0f);
+    }
+
+    // "Sem ícone" e a amostra (nome da faixa na cor dela)
+    const bool none = !icon_;
+    g.setColour(token(none ? "controle-ativo" : "controle"));
+    g.fillRoundedRectangle(layout.none, 1.0f);
+    if (none) {
         g.setColour(token("selecao"));
-        g.drawRoundedRectangle(none.reduced(1.0f), 3.0f, 2.0f);
+        g.drawRoundedRectangle(layout.none.reduced(1.0f), 1.0f, 2.0f);
+        juce::Path check;
+        check.startNewSubPath(2.5f, 6.3f);
+        check.lineTo(5.0f, 8.8f);
+        check.lineTo(9.7f, 3.5f);
+        const auto at = layout.none.getCentre();
+        check.applyTransform(juce::AffineTransform{}.translated(layout.none.getX() + 10.0f, at.y - 6.0f));
+        g.setColour(token("texto"));
+        g.strokePath(check, juce::PathStrokeType{2.0f});
     }
-    drawText(g, juce::String::fromUTF8("Sem \xc3\xad" "cone"), none, fonts::text(12.0f, 600), token("texto"), juce::Justification::centred);
+    drawText(g, juce::String::fromUTF8("Sem \xc3\xad" "cone"), layout.none, fonts::text(13.0f, 600), token("texto"), juce::Justification::centred);
+
+    const auto base = current_ ? *current_ : token("superficie");
+    const auto ink = token(base.getPerceivedBrightness() > 0.5f ? "cor-texto-escuro" : "cor-texto-claro");
+    g.setColour(base);
+    g.fillRoundedRectangle(layout.preview, 1.0f);
+    if (icon_) {
+        drawSvg(g, {layout.preview.getX() + 8.0f, layout.preview.getY() + 6.0f, 18.0f, 18.0f}, 24.0f, 24.0f, kStroke + strokeWidth(1.8f),
+                std::string{daw::ui::trackIconBody(*icon_)}, ink);
+        drawText(g, subject_, {layout.preview.getX() + 30.0f, layout.preview.getY(), layout.preview.getWidth() - 38.0f, layout.preview.getHeight()},
+                 fonts::text(12.0f, 700), ink, juce::Justification::centredLeft);
+    } else {
+        drawText(g, subject_, layout.preview, fonts::text(12.0f, 700), ink, juce::Justification::centred);
+    }
 }
 
 void ColourPicker::paint(juce::Graphics& g)
@@ -530,22 +677,30 @@ void ColourPicker::mouseDown(const juce::MouseEvent& e)
         }
     }
     if (onIcon_) {
-        // a grade de ícones trata os próprios cliques
-        if (noIconButton().contains(e.position)) {
+        const auto layout = iconLayout();
+        const auto at = e.position;
+        if (layout.none.contains(at)) {
             pickIcon(std::nullopt);
             return;
         }
-        std::optional<std::string> chosen;
-        int index = 0;
-        for (const auto& id : gRecentIcons) {
-            if (recentIcon(index).contains(e.position)) {
-                chosen = id;
-                break;
-            }
-            ++index;
+        const bool typed = search_->getText().isNotEmpty();
+        if ((layout.emptyButton.contains(at) && layout.empty) || (layout.clear.contains(at) && typed)) {
+            search_->setText(juce::String{}, true);
+            return;
         }
-        if (chosen) {
-            pickIcon(chosen);
+        for (const auto& cell : layout.recents) {
+            if (cell.area.contains(at)) {
+                pickIcon(cell.id);
+                return;
+            }
+        }
+        if (layout.list.contains(at)) {
+            for (const auto& cell : layout.cells) {
+                if (cell.area.contains(at)) {
+                    pickIcon(cell.id);
+                    return;
+                }
+            }
         }
         return;
     }

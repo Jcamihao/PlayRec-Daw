@@ -178,16 +178,20 @@ target_sources(PlayRecDAW PRIVATE
     ui/dialogs/timbres/TimbreDialogs.cpp
     ui/shell/ThemePicker.cpp
     ui/shell/TitleRow.cpp
+    ui/shortcuts/ShortcutsView.cpp
     ui/theme/Fonts.cpp
     ui/theme/Resources.cpp
     ui/theme/Theme.cpp
     ui/theme/ThemeStore.cpp
     ui/timeline/TimelineShapes.cpp
     ui/timeline/TimelineBody.cpp
+    ui/timeline/TimelineEdit.cpp
     ui/timeline/TimelinePopups.cpp
     ui/timeline/TimelineView.cpp
     ui/transport/CpuMeter.cpp
     ui/transport/TransportBar.cpp
+    ui/widgets/ContextMenu.cpp
+    ui/widgets/Notice.cpp
     ui/transport/TransportModel.cpp
     ui/widgets/Banner.cpp
     ui/widgets/Icons.cpp

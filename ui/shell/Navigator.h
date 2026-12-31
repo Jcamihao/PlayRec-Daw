@@ -53,6 +53,7 @@ public:
     void mouseUp(const juce::MouseEvent& e) override;
     void mouseDoubleClick(const juce::MouseEvent& e) override;
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    void focusSearch();  // Ctrl+F: abre o navegador e põe o cursor na busca
 
 private:
     class Category;

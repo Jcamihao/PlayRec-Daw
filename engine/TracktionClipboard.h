@@ -4,25 +4,37 @@
 
 #include <juce_data_structures/juce_data_structures.h>
 
+#include <vector>
+
 namespace daw {
 class EngineContext;
 
 class TracktionClipboard : public IClipboard {
 public:
+    // Um clipe copiado, relativo ao primeiro da seleção.
+    struct ClipItem {
+        juce::ValueTree state;
+        int trackOffset = 0;    // faixas abaixo da primeira faixa copiada
+        double beats = 0.0;     // distância no tempo até o primeiro clipe
+        double seconds = 0.0;   // duração
+        bool midi = false;
+    };
+
     explicit TracktionClipboard(EngineContext& context) : context_(context) {}
 
     Result<ClipboardKind> kind() const override;
-    Status copyClip(Id clip) override;
-    Status cutClip(Id clip) override;
-    Status copyTrack(Id track) override;
-    Status pasteClip(Id track, Beats at) override;
-    Status pasteTrack(std::optional<Id> track) override;
+    Status copyClips(const std::vector<Id>& clips) override;
+    Status cutClips(const std::vector<Id>& clips) override;
+    Status copyTracks(const std::vector<Id>& tracks) override;
+    Result<std::vector<Id>> pasteClips(Id track, Beats at) override;
+    Result<std::vector<Id>> pasteTracks() override;
+    Result<std::vector<Id>> duplicateClips(const std::vector<Id>& clips) override;
+    Result<std::vector<Id>> duplicateTracks(const std::vector<Id>& tracks) override;
 
 private:
     EngineContext& context_;
     ClipboardKind kind_ = ClipboardKind::empty;
-    juce::ValueTree clip_;  // estado do clipe copiado (vazio se o conteúdo é uma faixa)
-    juce::ValueTree track_;  // estado da faixa copiada
-    Id trackOrigin_ = 0;     // faixa copiada: a cópia entra abaixo dela
+    std::vector<ClipItem> clips_;         // vazio se o conteúdo são faixas
+    std::vector<juce::ValueTree> tracks_;  // estados das faixas copiadas, na ordem da tela
 };
 }  // namespace daw

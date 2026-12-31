@@ -573,6 +573,9 @@ void MainView::reportStatus(const daw::Status& status)
 
 void MainView::resized()
 {
+    if (shortcuts_ != nullptr) {
+        shortcuts_->setBounds(getLocalBounds());
+    }
     const int w = getWidth();
     const int h = getHeight();
     title_.setBounds(0, 0, w, kTitleHeight);
@@ -650,6 +653,13 @@ void MainView::openQuantiseMenu()
 
 bool MainView::keyPressed(const juce::KeyPress& key)
 {
+    // atalhos de teclado abertos: Esc fecha; o resto não chega ao app
+    if (shortcuts_ != nullptr) {
+        if (key == juce::KeyPress::escapeKey) {
+            closeShortcuts();
+        }
+        return true;
+    }
     if (key == juce::KeyPress::escapeKey && toast_.isVisible() && overlay_ == nullptr && modal_ == nullptr) {
         toast_.dismiss();
         return true;
@@ -660,7 +670,7 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         return true;
     }
     if (key == juce::KeyPress::escapeKey) {
-        if (modal_ == nullptr && timeline.isVisible() && timeline.overlayOpen()) {
+        if (modal_ == nullptr && timeline.isVisible() && (timeline.overlayOpen() || timeline.noticeOpen())) {
             return timeline.keyPressed(key);
         }
         closePopovers();
@@ -707,6 +717,7 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         case 'N': requestNew(); return true;
         case 'T': addTrack(modifiers.isShiftDown() ? daw::TrackKind::midi : daw::TrackKind::audio); return true;
         case 'B': setNavigatorOpen(!navigatorOpen()); return true;
+        case 'F': setNavigatorOpen(true); navigator_.focusSearch(); return true;
         case 'O': requestOpen(); return true;
         case 'S': saveProject(); return true;
         case 'Z':
@@ -839,6 +850,7 @@ void MainView::openProjectMenu()
         divider(),
         row(4, juce::String::fromUTF8("Áudio e MIDI")),
         row(5, "Tema", ThemeStore::instance().current().name()),
+        row(6, juce::String::fromUTF8("Atalhos de teclado")),
     });
     projectMenu_.setTopLeftPosition(kPopoverX, kPopoverY);
     projectMenu_.setVisible(true);
@@ -855,6 +867,7 @@ void MainView::onMenuPick(int id)
         case 3: saveProject(); break;
         case 4: openDevices(); break;
         case 5: openThemePicker(); break;
+        case 6: openShortcuts(); break;
         default: break;
     }
 }
@@ -1157,9 +1170,37 @@ void MainView::applyInstrumentPreview(Preview preview)
     }
 }
 
+void MainView::openShortcuts()
+{
+    closePopovers();
+    if (shortcuts_ != nullptr) {
+        return;
+    }
+    shortcuts_ = std::make_unique<ShortcutsView>();
+    shortcuts_->onClose = [this] { closeShortcuts(); };
+    addAndMakeVisible(*shortcuts_);
+    shortcuts_->setBounds(getLocalBounds());
+    shortcuts_->toFront(false);
+    shortcuts_->grabKeyboardFocus();
+    repaint();
+}
+
+void MainView::closeShortcuts()
+{
+    if (shortcuts_ != nullptr) {
+        removeChildComponent(shortcuts_.get());
+        retired_.push_back(std::move(shortcuts_));
+    }
+    grabKeyboardFocus();
+    repaint();
+}
+
 void MainView::applyPreview(Preview preview)
 {
     switch (preview) {
+        case Preview::shortcuts:
+            openShortcuts();
+            break;
         case Preview::session:
         case Preview::sessionMidi:
         case Preview::sessionMenu:
@@ -1202,6 +1243,19 @@ void MainView::applyPreview(Preview preview)
         case Preview::zoomOut:
         case Preview::zoomOutLong: central_.timeline().applyScene(TimelineView::Scene::zoomOut); break;
         case Preview::trackMenu: central_.timeline().applyScene(TimelineView::Scene::trackMenu); break;
+        case Preview::editClip: central_.timeline().applyScene(TimelineView::Scene::editClip); break;
+        case Preview::editClips: central_.timeline().applyScene(TimelineView::Scene::editClips); break;
+        case Preview::editEmpty: central_.timeline().applyScene(TimelineView::Scene::editEmpty); break;
+        case Preview::editNotice: central_.timeline().applyScene(TimelineView::Scene::editNotice); break;
+        case Preview::editPasted: central_.timeline().applyScene(TimelineView::Scene::editPasted); break;
+        case Preview::editRecording: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editRecording); break;
+        case Preview::editCutNotice: central_.timeline().applyScene(TimelineView::Scene::editCutNotice); break;
+        case Preview::editCut: central_.timeline().applyScene(TimelineView::Scene::editCut); break;
+        case Preview::editJoined: central_.timeline().applyScene(TimelineView::Scene::editJoined); break;
+        case Preview::editClipsMin: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editClipsMin); break;
+        case Preview::editClipsTheme: central_.timeline().applyScene(TimelineView::Scene::editClipsTheme); break;
+        case Preview::editTracksMin: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editTracks); break;
+        case Preview::editMarkMin: panelOpen_ = false; central_.timeline().applyScene(TimelineView::Scene::editMark); break;
         case Preview::colourClip: central_.timeline().applyScene(TimelineView::Scene::colourClip); break;
         case Preview::heights: central_.timeline().applyScene(TimelineView::Scene::heights); break;
         case Preview::selection: central_.timeline().applyScene(TimelineView::Scene::selection); break;

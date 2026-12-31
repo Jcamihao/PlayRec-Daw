@@ -150,6 +150,13 @@ Navigator::Navigator() : toggle_("Recolher ou abrir o navegador"), addFolder_("A
 
 Navigator::~Navigator() = default;
 
+void Navigator::focusSearch()
+{
+    if (search_.isVisible()) {
+        search_.grabKeyboardFocus();
+    }
+}
+
 int Navigator::preferredWidth() const
 {
     return open_ ? width_ : kRailWidth;
