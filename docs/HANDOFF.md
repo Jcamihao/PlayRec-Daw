@@ -1,5 +1,28 @@
 # Handoff
 
+## Projeto salvo em pasta própria (2026-12-31, noite)
+
+Branch de trabalho: `feat/telas-completas` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono.
+
+Estrutura (subpastas só existem quando há o que guardar):
+
+    <pasta escolhida>/<Nome>/<Nome>.prc
+      Gravações/    takes gravados
+      Áudio/        importados e consolidados
+      Samples/      drum rack, sampler e .sfz (com os samples dele)
+      Modelos/      .nam e IR
+      Exportações/  destino padrão do Exportar WAV
+      stems/        separações feitas com o projeto aberto
+
+- Regra: na memória as referências são absolutas; no `.prc` gravado são relativas (`engine/ProjectFiles`, `core/ProjectLayout.h`). Por isso o desfazer continua válido depois de salvar.
+- Todo salvar copia o que vem de fora. Nada do usuário é apagado, movido ou sobrescrito: nome repetido com outro conteúdo ganha " (2)"; conteúdo igual não é copiado de novo. Falha na cópia desfaz só o que aquela tentativa criou e mantém o projeto anterior. Arquivo ausente: salva e lista na tela.
+- "Salvar como" (menu e Ctrl+Shift+S) é novo. Escolher de dentro de uma pasta já chamada `<Nome>` não cria outra.
+- Projeto `.tracktionedit` ou `.prc` solto (antigos) continua abrindo, e "Salvar" não muda a pasta dele; "Salvar como" converte.
+- Console: `saveas x.qualquer` agora grava `x/x.prc` e imprime `aviso:` para cada arquivo ausente.
+- Verificado (console sem áudio, build Windows): `teste_projeto.py` (24 checagens: salvar, mover e renomear a pasta, reabrir, exportar igual), `teste_stems`, `teste_instrumento`, `teste_midi`, `teste_timbres`, `teste_edicao` (com `--pausa 1`; com a pausa padrão "undo do join" falha às vezes, limite já conhecido), `fx_redo_test`, `tests/project_layout_test.cpp`.
+- NÃO verificado: nada no app aberto (diálogos, "Salvando o projeto", pasta padrão do Exportar, navegador); gravação real indo para `Gravações`; `.nam` (só IR foi testado); disco cheio (a falha foi simulada com uma pasta impossível de criar); VST3 não é copiado.
+- Limites: caminho absoluto escrito dentro de um `.sfz` não fica portátil (o app avisa); timbre salvo depois do projeto aponta para as cópias dentro da pasta do projeto, então mover o projeto quebra o timbre.
+
 ## Agulha, menus, BPM, editor de clipe e pastas de plugins (2026-12-31, fim do dia)
 
 Branch de trabalho: `feat/telas-completas` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono.
