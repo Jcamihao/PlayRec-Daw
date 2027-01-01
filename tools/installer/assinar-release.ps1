@@ -22,7 +22,7 @@ if ($GerarChave) {
     } else {
         $p = New-Object Security.Cryptography.CngKeyCreationParameters
         $p.ExportPolicy = [Security.Cryptography.CngExportPolicies]::AllowPlaintextExport
-        $nova = [Security.Cryptography.CngKey]::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256, $null, $p)
+        $nova = [Security.Cryptography.CngKey]::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256, [NullString]::Value, $p)  # sem nome: não fica no Windows
         $blob = $nova.Export([Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob)
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Chave) | Out-Null
         [IO.File]::WriteAllBytes($Chave, $blob)
