@@ -44,7 +44,7 @@ int main(int argc, char* argv[])
     daw::registerEffectCommands(registry, backend.effects());
     daw::registerTimbreCommands(registry, backend.timbres());
     daw::registerSessionCommands(registry, backend.session(), backend.transport());
-    daw::registerExportCommands(registry, backend.exporter());
+    daw::registerExportCommands(registry, backend.exporter(), backend.tracks());
 
     std::cout << "DAW: help lista os comandos" << std::endl;
     registry.run(backend.eventLoop());

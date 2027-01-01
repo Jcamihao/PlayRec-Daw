@@ -154,6 +154,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `level ls` | Nível e pico em dB por faixa e master. O nível se mexe com o transporte tocando; o pico fica até `level reset` |
 | `level reset <id\|master>` | Zera o pico de uma faixa ou do master |
 | `export <arquivo.wav>` | Exporta a timeline em WAV 24 bits (sem os slots; não sobrescreve; transporte parado) |
+| `export <arquivo> [opções]` | `--formato wav\|flac\|mp3`, `--bits 16\|24\|32`, `--kbps`, `--taxa`, `--origem master\|todas\|id,id`, `--trecho 1.1.1 3.1.1`, `--cauda`, `--mono`, `--normalizar`, `--sem-dither`, `--substituir`, `--cancelar-em 0..1` |
 | `undo` | Desfaz |
 | `redo` | Refaz |
 | `devices` | Lista dispositivos de áudio e entradas MIDI |
