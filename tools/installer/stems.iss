@@ -8,7 +8,7 @@ var
   Progresso: TOutputProgressWizardPage;
   Registro: TNewMemo;
   BotaoCancelar: TNewButton;
-  PastaDoApp, Motivo, Etapa: String;
+  PastaDoApp, Motivo, Etapa, Instalada, PastaConferida: String;
   Cancelando: Boolean;
 
 function TemNvidia: Boolean;
@@ -36,6 +36,20 @@ begin
     end;
 end;
 
+procedure AtualizarRadios(Sender: TObject);
+begin
+  RadioCuda.Enabled := MarcaStems.Checked;
+  RadioCpu.Enabled := MarcaStems.Checked;
+end;
+
+// Variante ('cuda' ou 'cpu') que o instalar-stems.ps1 grava só quando termina; vazio: não há instalação completa.
+function StemsInstalados(const App: String): String;
+var
+  Marca: AnsiString;
+begin
+  if LoadStringFromFile(App + '\stems\instalado.txt', Marca) then Result := Trim(String(Marca)) else Result := '';
+end;
+
 procedure AtualizarSituacaoPython(const App: String);
 var
   Achados, Proprio: String;
@@ -44,17 +58,26 @@ begin
   JuntarPython(HKCU, Achados);
   JuntarPython(HKLM, Achados);
   if Achados = '' then Achados := 'não encontrado' else Achados := 'encontrado, versão ' + Achados;
-  if FileExists(App + '\stems\python\python.exe') then
-    Proprio := 'O Python do PlayRec DAW já está instalado e será refeito (reparo).'
+  Instalada := StemsInstalados(App);
+  if Instalada = 'cuda' then Instalada := 'NVIDIA' else if Instalada = 'cpu' then Instalada := 'só processador';
+  // No instalador principal, quem já tem os stems não baixa de novo, a menos que marque a caixa.
+  if MarcaStems.Visible then
+  begin
+    if Instalada = '' then
+      MarcaStems.Caption := 'Instalar a separação de stems (baixa da internet durante a instalação)'
+    else
+      MarcaStems.Caption := 'Reinstalar a separação de stems (baixa tudo de novo)';
+    if (Instalada <> '') and (PastaConferida <> App) then MarcaStems.Checked := False;
+    PastaConferida := App;
+    AtualizarRadios(nil);
+  end;
+  if Instalada <> '' then
+    Proprio := 'A separação de stems já está instalada (' + Instalada + ').'
+  else if FileExists(App + '\stems\python\python.exe') then
+    Proprio := 'A instalação anterior dos stems não terminou; instalar de novo a refaz.'
   else
     Proprio := 'O PlayRec DAW instala o próprio Python 3.12 (baixa cerca de 13 MB, ocupa cerca de 40 MB).';
   SituacaoPython.Caption := 'Python no sistema: ' + Achados + '. Ele não é usado nem alterado.' + #13#10 + Proprio;
-end;
-
-procedure AtualizarRadios(Sender: TObject);
-begin
-  RadioCuda.Enabled := MarcaStems.Checked;
-  RadioCpu.Enabled := MarcaStems.Checked;
 end;
 
 function Texto(Topo, Altura: Integer; const Conteudo: String): TNewStaticText;
