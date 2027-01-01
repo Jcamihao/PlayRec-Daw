@@ -1,0 +1,146 @@
+{
+  "medidas": {
+    "faixa": {
+      "altura": 105,
+      "alturaJanelaBaixa": 64,
+      "recolhida": 32,
+      "expandida": 190,
+      "contorno": 1
+    },
+    "transporte": {
+      "titulo": 24,
+      "barra": 32,
+      "controle": 22
+    },
+    "cabecalho": {
+      "min": 250,
+      "padrao": 355,
+      "max": 480,
+      "recolhido": 44
+    },
+    "navegador": {
+      "min": 240,
+      "padrao": 320,
+      "max": 460,
+      "recolhido": 44
+    },
+    "mixer": {
+      "painel": 395,
+      "efeitosAbremAPartirDe": 365,
+      "painelMin": 320,
+      "painelMax": 640,
+      "linhaDeEfeito": 23,
+      "painelJanelaBaixa": 335,
+      "rodape": 28,
+      "painelPlugins": 240,
+      "canalPainel": 100,
+      "masterPainel": 110,
+      "canalPainelSession": 120,
+      "masterPainelSession": 130,
+      "canalTelaCheia": 120,
+      "alturaTelaCheia": "até o rodapé",
+      "efeitosTelaCheia": {
+        "min": 146,
+        "linha": 22,
+        "max": 206
+      },
+      "rotulosTelaCheia": 82,
+      "master": 130
+    },
+    "session": {
+      "coluna": 120,
+      "slot": 30,
+      "cenas": 130
+    }
+  },
+  "atalhos": {
+    "alternarSessionTimeline": "Tab",
+    "recolherNavegador": "Ctrl+B",
+    "novaFaixaAudio": "Ctrl+T",
+    "novaFaixaMidi": "Ctrl+Shift+T"
+  },
+  "animacao": {
+    "ligada": true,
+    "seguirWindows": true,
+    "duracoesMs": {
+      "navegador": 200,
+      "painel": 200,
+      "faixas": 200,
+      "altura": 180,
+      "criar": 200,
+      "remover": 160,
+      "grupo": 200,
+      "conteudo": 150
+    },
+    "curvaDe": {
+      "navegador": "padrao",
+      "painel": "padrao",
+      "faixas": "padrao",
+      "altura": "padrao",
+      "criar": "padrao",
+      "remover": "saida",
+      "grupo": "padrao",
+      "conteudo": "linear"
+    },
+    "curvas": {
+      "padrao": [
+        0.3,
+        0,
+        0.1,
+        1
+      ],
+      "saida": [
+        0.4,
+        0,
+        0.6,
+        1
+      ],
+      "linear": [
+        0,
+        0,
+        1,
+        1
+      ]
+    }
+  },
+  "fontes": {
+    "texto": "IBM Plex Sans",
+    "numero": "IBM Plex Sans",
+    "visor": "Doto",
+    "titulo": "Archivo"
+  },
+  "titulo": {
+    "peso": 800,
+    "largura": 120,
+    "espaco": -0.02,
+    "escala": 0.9
+  },
+  "pesos": {
+    "numero": 500,
+    "visor": 900
+  },
+  "escalas": {
+    "texto": 1,
+    "numero": 0.8,
+    "visor": 1.2
+  },
+  "cantos": 1,
+  "tecla": {
+    "normal": {
+      "contorno": 1,
+      "cor": "controle-ativo"
+    },
+    "pressionada": {
+      "contorno": 1,
+      "cor": "texto-apoio"
+    },
+    "ligada": {
+      "lampada": 3,
+      "cor": "lampada"
+    }
+  },
+  "medidor": {
+    "aceso": 3,
+    "apagado": 2
+  }
+}

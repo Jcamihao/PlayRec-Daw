@@ -1,0 +1,213 @@
+#pragma once
+
+#include "core/Id.h"
+#include "core/TrackKind.h"
+#include "ui/dialogs/Dialogs.h"
+#include "ui/chain/AddMenu.h"
+#include "ui/fx/FxView.h"
+#include "ui/instrument/DragTag.h"
+#include "ui/instrument/InstrumentController.h"
+#include "ui/instrument/InstrumentMenu.h"
+#include "ui/instrument/InstrumentViews.h"
+#include "ui/mixer/EffectsPopup.h"
+#include "ui/footer/FooterBar.h"
+#include "ui/mixer/BottomPanel.h"
+#include "ui/shell/CentralView.h"
+#include "ui/shell/menubar/AppMenu.h"
+#include "ui/shell/navigator/Navigator.h"
+#include "ui/shell/ThemePicker.h"
+#include "core/ports/IChangeListener.h"
+#include "ui/shell/timbres/TimbreDragGhost.h"
+#include "ui/shell/timbres/TimbresPanel.h"
+#include "ui/shell/TitleRow.h"
+#include "ui/shortcuts/ShortcutsView.h"
+#include "ui/transport/TransportBar.h"
+#include "ui/widgets/Banner.h"
+#include "ui/widgets/Scrim.h"
+#include "ui/widgets/Toast.h"
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace daw {
+class Backend;
+}
+
+namespace daw::ui {
+// Estados que o snapshot mostra sem interação (mesmos do mockup).
+enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
+
+class Updates;
+
+// Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
+// Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
+class MainView : public juce::Component,
+                 private juce::Timer,
+                 private juce::ChangeListener,
+                 private IChangeListener {
+public:
+    explicit MainView(Backend& backend);
+    ~MainView() override;
+
+    void start();                        // liga o refresco e o teclado
+    void openProjectFile(const juce::File& file);  // diálogo Abrir ou arquivo passado na linha de comando
+    void requestQuit();                  // janela fechando: pergunta antes se há alterações
+    void checkForUpdates(bool manual);   // manual: pelo menu (responde mesmo sem novidade)
+    void applyPreview(Preview preview);  // só para o snapshot
+    SessionView& session() { return central_.session(); }  // só para o snapshot
+    TimelineView& timeline() { return central_.timeline(); }  // só para o snapshot
+    // estado de placa e transporte de exemplo (sem dispositivo aberto); só para o snapshot
+    void setDemoTransport(std::function<void(TransportView&)> demo, const juce::String& device)
+    {
+        demoTransport_ = std::move(demo);
+        footer_.setDemoDevice(device);
+    }
+    BottomPanel& bottomPanel() { return panel_; }               // só para o snapshot
+
+    void setSmallScreen(bool small);     // janela menor que o design: navegador começa recolhido
+    void setNavigatorOpen(bool open);    // escolha do usuário (botão ou Ctrl+B)
+    // largura do navegador aberto (240..460); persist grava nas preferências (só ao soltar a borda)
+    void setNavigatorWidth(int width, bool persist);
+    void setTimelineHeaderWidth(int width);  // só para o snapshot: não grava
+    void togglePanel();                  // painel inferior (mixer) aberto ou recolhido
+    void showPanelPart(bool plugins);  // botões Mixer e Plugins do rodapé
+    void showClipPanel();              // botão Clipe do rodapé
+    void openClipEditor(Id clip);      // duplo clique, menu "Abrir no editor" e Session
+    void setMixerFull(bool full);        // mixer em tela cheia (aba Mixer)
+    void openEffect(Id effect);          // janela flutuante de um efeito nativo
+    void closeEffect();
+    // menu "Adicionar efeito" e lista de efeitos de um canal, numa camada sobre a tela
+    void showAddEffect(Id track, juce::Component& source, juce::Rectangle<int> area);
+    void showEffectList(Id track, juce::Component& source, juce::Rectangle<int> area);
+    void showInstrumentMenu(Id track, juce::Point<int> at, const juce::String& query = {});  // at: desta tela
+    void closeOverlay();
+
+    std::function<void()> onQuitAllowed;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+
+private:
+    juce::Rectangle<int> restoreBounds_;  // tamanho antes de maximizar
+    void timerCallback() override;
+    void changeListenerCallback(juce::ChangeBroadcaster*) override;
+
+    void refresh();
+    void applyThemeColours();
+    void reportStatus(const daw::Status& status);
+    void handleAction(TransportBar::Action action);
+    void tapTempo();
+    void openQuantiseMenu();    // quantização de lançamento: nenhuma, tempo ou compasso
+    bool sessionShown() const;
+    bool navigatorOpen() const { return navigatorChoice_.value_or(!smallScreen_); }
+
+    // barra de menus (ui/shell/menubar/MainViewMenus.cpp)
+    std::vector<AppMenuRow> menuRows(int menu);
+    void toggleMenu(int menu);
+    void openMenu(int menu);
+    void openCountInMenu();
+    void openThemePicker();
+    void closePopovers();
+
+    void requestNew();
+    void newProject();
+    void addTrack(daw::TrackKind kind);
+    void requestOpen();
+    void chooseOpenPath();
+    // Sem título abre "salvar como" (assíncrono); "then" só roda se gravou.
+    void saveProject(std::function<void()> then = {}, bool saveAs = false);
+    void startSave(const juce::File& path, bool overwrite, std::function<void()> then);
+    void runIfSaved(std::function<void()> action);
+    void showUnsaved(std::function<void()> action);
+    void chooseExportPath();
+    void startExport(const juce::File& file);
+    void openDevices();
+    void applyInstrumentPreview(Preview preview);
+    void applyNavigatorPreview(Preview preview);
+    void placeInstrument(const InstrumentChoice& choice);   // na faixa escolhida (ou numa nova)
+    void createInstrumentTrack(const InstrumentChoice& choice);
+    void dragInstrument(const InstrumentChoice& choice, juce::Point<int> screen, bool released);
+    void dragEffect(const nav::Row& row, juce::Point<int> screen, bool released);
+    void insertRow(Id track, const nav::Row& row);  // efeito nativo ou plugin no fim da cadeia
+    void updateMeters();
+    juce::uint32 lastSpaceMs_ = 0;  // último toque na barra de espaço
+    void showChainFor(Id track);                    // seleciona a faixa e abre a aba Plugins
+    std::optional<Id> chainTrackAt(juce::Point<int> at);  // o ponto está na aba Plugins
+    DropSpot instrumentSpot(juce::Point<int> at);           // at: desta tela
+    DragTag dragTag_;
+
+    void openShortcuts();  // Atalhos de teclado: tela cheia sobre o app
+    void closeShortcuts();
+    void showModal(std::unique_ptr<juce::Component> component);
+    void projectChanged() override;  // marca os timbres para reler (nunca a cada quadro)
+    void syncTimbreTrack();
+    void applyTimbre(const std::string& id);
+    void applyTimbre(const std::string& id, Id track);
+    std::optional<Id> dropTrackAt(juce::Point<int> at);  // faixa sob o ponto (timeline, mixer ou Session)
+    void showDropTrack(std::optional<Id> track, juce::Point<int> at);
+    bool pointerOn(const juce::Component& component, juce::Point<int> at) const;
+    void dragTimbre(const std::string& id, const juce::String& name, juce::Point<int> at);
+    void endTimbreDrag();
+    void showTimbreMenu(Id track, juce::Component& source, juce::Rectangle<int> area);
+    void commitTimbre(const std::string& id, Id track);
+    void saveTimbre(const std::optional<std::pair<std::string, Id>>& then = std::nullopt);
+    void saveTimbreOf(Id track, const std::optional<std::pair<std::string, Id>>& then = std::nullopt);
+    void askDeleteTimbre(const std::string& id);
+    juce::String trackNameOf(Id track) const;
+    void closeModal();
+    void applyTimbrePreview(Preview preview);  // cenas timbre-* do snapshot (navegador e diálogos)
+
+    Backend& backend_;
+    InstrumentController instrumentController_{backend_};
+    std::unique_ptr<Updates> updates_;
+    Toast toast_;
+    juce::LookAndFeel_V4 lookAndFeel_;
+    TitleRow title_;
+    TransportBar bar_;
+    Navigator navigator_;
+    bool timbresDirty_ = true;
+    TimbreDragGhost timbreGhost_;
+    std::optional<Id> dragTarget_;  // última faixa sob o arrasto, e a dica dela (preview só quando muda)
+    juce::String dragHint_;
+    std::unique_ptr<TimbresPanel> timbres_;  // categoria Timbres do navegador; depois do navegador (sai antes dele)
+    CentralView central_{backend_};
+    BottomPanel panel_{backend_, central_.timeline()};
+    // medidores a 30 Hz; o resto da tela segue no tique de 10 Hz
+    juce::TimedCallback meterTimer_{[this] { updateMeters(); }};
+    FooterBar footer_{backend_, central_.timeline()};
+    Banner statusBanner_{Banner::Kind::status};
+    Banner errorBanner_{Banner::Kind::alert};
+    AppMenu menu_;
+    ThemePicker themePicker_;
+    std::unique_ptr<FxGlue> effectWindow_;
+    std::unique_ptr<InstrumentView> instrumentWindow_;  // Drum rack ou Sampler SFZ em janela
+    bool openInstrument(Id instrument);
+    std::unique_ptr<juce::Component> overlay_;  // menu ou lista de efeitos aberta
+    Scrim scrim_;
+    std::unique_ptr<juce::Component> modal_;
+    std::unique_ptr<ShortcutsView> shortcuts_;
+    std::vector<std::unique_ptr<juce::Component>> retired_;  // destruídos no próximo tique (não dentro do próprio clique)
+    std::unique_ptr<juce::FileChooser> chooser_;
+    TransportView view_;
+    std::function<void(TransportView&)> demoTransport_;
+    bool timelineView_ = true;
+    int openMenu_ = -1;
+    bool themesOpen_ = false;
+    bool forcedNoInput_ = false;
+    bool noInputDismissed_ = false;
+    bool smallScreen_ = false;
+    int navWidth_ = Navigator::kWidth;  // largura pedida pelo usuário; a janela pode mostrar menos
+    bool sessionPanelOpen_ = true;  // mockup Session: o painel de baixo leva o Mixer
+    bool panelOpen_ = true;
+    bool mixerFull_ = false;  // tela cheia do mixer (mockup MixerTela): sem timeline
+    std::optional<bool> navigatorChoice_;
+    juce::TooltipWindow tooltips_{this, 600};
+    std::vector<double> taps_;
+};
+}  // namespace daw::ui
+
