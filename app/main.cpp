@@ -26,7 +26,7 @@ int main(int argc, char* argv[])
     daw::registerHistoryCommands(registry, backend.history());
     daw::registerDeviceCommands(registry, backend.devices());
     daw::registerAudioCommands(registry, backend.audioSetup());
-    daw::registerTrackCommands(registry, backend.tracks());
+    daw::registerTrackCommands(registry, backend.tracks(), backend.devices());
     daw::registerGroupCommands(registry, backend.groups());
     daw::registerColourCommands(registry, backend.tracks(), backend.clips());
     daw::registerMixerCommands(registry, backend.mixer());
