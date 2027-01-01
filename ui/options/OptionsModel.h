@@ -107,6 +107,7 @@ struct Facts {
     std::string missingDevice;  // o dispositivo escolhido não responde
     bool testing = false;
     std::vector<InputFact> inputs;
+    int channelsWithoutTrack = -1;  // -1 sem projeto
     std::vector<MidiFact> midi;
     // Aparência
     bool animations = true, followWindows = true;
@@ -255,6 +256,17 @@ inline std::vector<Group> audio(const Facts& f)
                                 f.inputs.empty() ? "Nenhum canal de entrada aberto."
                                                  : "O nome aparece na escolha de entrada da faixa. "
                                                    "Entrada desligada some dessa escolha."));
+    if (!f.inputs.empty()) {
+        const int free = f.channelsWithoutTrack;
+        auto create = button("faixasCanais", "Uma faixa por canal de entrada", "Criar faixas",
+                             free < 0    ? "Abra um projeto antes."
+                             : free == 0 ? "Todos os canais já têm faixa."
+                             : free == 1 ? "Falta 1 canal. Não arma nem liga o monitor."
+                                         : "Faltam " + std::to_string(free)
+                                               + " canais. Não arma nem liga o monitor.");
+        create.disabled = f.recording || free <= 0;
+        inputs.rows.push_back(create);
+    }
     for (std::size_t i = 0; i < f.inputs.size(); ++i) {
         auto row = plain(RowType::input, "entrada", f.inputs[i].channel);
         row.value = f.inputs[i].name;

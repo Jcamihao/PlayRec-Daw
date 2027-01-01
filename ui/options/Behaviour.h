@@ -41,6 +41,15 @@ inline daw::Status soloTrack(daw::Backend& backend, daw::Id track, bool solo)
     return backend.mixer().setSolo(track, solo);
 }
 
+// A cor da faixa nova escolhida nas Opções; nullopt: uma diferente por faixa.
+inline std::optional<daw::Colour> newTrackColour()
+{
+    if (preferences().newTrackColour != 1) {
+        return std::nullopt;
+    }
+    return daw::Colour::from("#" + token("faixa-1").toDisplayString(false).toStdString());
+}
+
 // tracks().add com o monitor e a cor escolhidos para a faixa nova.
 inline daw::Result<daw::Id> addTrackWithDefaults(daw::Backend& backend, daw::TrackKind kind, const std::string& name)
 {
@@ -50,10 +59,8 @@ inline daw::Result<daw::Id> addTrackWithDefaults(daw::Backend& backend, daw::Tra
         if (prefs.newTrackMonitor != 0) {
             backend.tracks().setMonitor(added.value(), static_cast<daw::MonitorMode>(prefs.newTrackMonitor));
         }
-        if (prefs.newTrackColour == 1) {
-            const auto colour = token("faixa-1");
-            backend.tracks().setColour(added.value(),
-                                       daw::Colour::from("#" + colour.toDisplayString(false).toStdString()));
+        if (const auto colour = newTrackColour()) {
+            backend.tracks().setColour(added.value(), colour);
         }
     }
     return added;
