@@ -122,7 +122,11 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
 begin
   Result := MemoDirInfo + NewLine + NewLine + 'Pasta dos projetos:' + NewLine + Space + PaginaProjetos.Values[0] +
     NewLine + NewLine + 'Separação de stems:' + NewLine + Space;
-  if not MarcaStems.Checked then Result := Result + 'não instalar'
+  if not MarcaStems.Checked then
+  begin
+    if Instalada = '' then Result := Result + 'não instalar'
+    else Result := Result + 'manter a instalada (' + Instalada + ')';
+  end
   else if RadioCuda.Checked then Result := Result + 'instalar (NVIDIA)'
   else Result := Result + 'instalar (só processador)';
   if MemoTasksInfo <> '' then Result := Result + NewLine + NewLine + MemoTasksInfo;
