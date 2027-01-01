@@ -226,6 +226,39 @@ private:
     bool designed_ = false;
 };
 
+// Ganho de saída do EQ: rampa de 20 ms (como as bandas), linear dentro de cada passo. Em 0 dB parado não toca
+// no áudio. Sem alocação nem lock: roda na thread de áudio.
+class OutputGain {
+public:
+    void reset() { primed_ = false; }
+
+    void process(float* const* data, int channels, int n, double targetDb, double sampleRate)
+    {
+        if (!primed_) {  // primeiro bloco: sem rampa a partir de 0 dB
+            db_ = targetDb;
+            primed_ = true;
+        }
+        if (n <= 0 || (db_ == 0.0 && targetDb == 0.0)) {
+            return;
+        }
+        const double from = std::pow(10.0, db_ / 20.0);
+        db_ += (targetDb - db_) * (1.0 - std::exp(-static_cast<double>(n) / (0.02 * sampleRate)));
+        if (std::fabs(targetDb - db_) < 0.001) {
+            db_ = targetDb;
+        }
+        const double step = (std::pow(10.0, db_ / 20.0) - from) / n;
+        for (int c = 0; c < channels && c < 2; ++c) {
+            for (int t = 0; t < n; ++t) {
+                data[c][t] = static_cast<float>(data[c][t] * (from + step * (t + 1)));
+            }
+        }
+    }
+
+private:
+    double db_ = 0.0;
+    bool primed_ = false;
+};
+
 // Curva de resposta: ganho em dB de todas as bandas ligadas, na frequência freq (Hz).
 // Para a tela desenhar a curva: chamar para cada frequência do eixo.
 inline double responseDb(const std::vector<BandSettings>& bands, double sampleRate, double freq)

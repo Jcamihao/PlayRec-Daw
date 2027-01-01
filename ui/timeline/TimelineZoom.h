@@ -15,7 +15,8 @@ public:
     static constexpr double kTailBars = 8.0;         // folga depois do último clipe
     static constexpr double kWheelStep = 1.25;       // fator de zoom por passo da roda
     static constexpr double kKeyStep = 1.5;          // fator de zoom por tecla
-    static constexpr double kScrollFraction = 0.25;  // Shift+roda: fração da vista por passo
+    static constexpr double kScrollFraction = 0.125; // Shift+roda: fração da vista por clique da roda
+    static constexpr double kWheelNotch = 0.234;    // delta do JUCE para um clique da roda no Windows
 
     double visibleBars() const { return visible_; }
     double scrollBars() const { return scroll_; }
@@ -70,7 +71,11 @@ public:
     double fractionOf(double bars) const { return (bars - scroll_) / visible_; }
 
     // Quanto a vista anda por passo do Shift+roda, em compassos.
-    double scrollStep() const { return visible_ * kScrollFraction; }
+    // delta é o da roda (positivo ou negativo): anda em proporção, sem passar de 4 cliques por evento.
+    double scrollStep(double delta = kWheelNotch) const
+    {
+        return visible_ * kScrollFraction * std::clamp(std::abs(delta) / kWheelNotch, 0.1, 4.0);
+    }
 
     // Multiplica a vista visível; o compasso na fração anchor fica no mesmo lugar (quando não há limite).
     void zoom(double factor, double anchor, double extentBars)

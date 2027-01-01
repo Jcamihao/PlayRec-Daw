@@ -66,6 +66,7 @@ void ensureMonitorPlugin(tracktion::Edit& edit, tracktion::AudioTrack& track, ju
 
 void syncMonitors(tracktion::Edit& edit)
 {
+    applyInputPairs(edit);
     disableWaveMonitoring(edit.engine);
     // As entradas só existem com o contexto alocado; sem faixa monitorando, nada é alocado.
     const auto tracks = tracktion::getAudioTracks(edit);

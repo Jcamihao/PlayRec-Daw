@@ -30,6 +30,16 @@ const std::vector<BandLayout>& allLayouts()
                       {BandType::bell, 1000.0, 1.0},
                       {BandType::bell, 4000.0, 1.0},
                       {BandType::highShelf, 10000.0, 0.707}}});
+        // Paramétrico de 8: todas planas de início; cada uma pode virar corte ou notch (bN-type).
+        v.push_back({EffectKind::eq8, "dawEq8", "EQ 8 bandas",
+                     {{BandType::lowShelf, 60.0, 0.707},
+                      {BandType::bell, 150.0, 1.0},
+                      {BandType::bell, 400.0, 1.0},
+                      {BandType::bell, 1000.0, 1.0},
+                      {BandType::bell, 2400.0, 1.0},
+                      {BandType::bell, 5000.0, 1.0},
+                      {BandType::bell, 9000.0, 1.0},
+                      {BandType::highShelf, 14000.0, 0.707}}});
         // Gráficos em frequências ISO: 10 oitavas; 15 = um de cada dois terços de oitava (31,5 Hz a 20 kHz); 31 = terços.
         v.push_back(graphic(EffectKind::geq10, "dawGeq10", "EQ gráfico 10 bandas",
                             {31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000}, 1.0));
@@ -124,6 +134,8 @@ BandEqPlugin::BandEqPlugin(tracktion::PluginCreationInfo info, const BandLayout&
         band->on.referTo(state, juce::Identifier((id + "_on").c_str()), um, 1.0f);
         bands_.push_back(std::move(band));
     }
+    out_ = tracktion::ParameterWithStateValue(*this, "out", juce::Identifier("out_gain"), "Saída (dB)", 0.0f,
+                                              juce::NormalisableRange<float>(-12.0f, 12.0f));
 }
 
 BandEqPlugin::~BandEqPlugin() { notifyListenersOfDeletion(); }
@@ -228,6 +240,7 @@ void BandEqPlugin::reset()
         band->primed = false;  // força o cálculo no primeiro bloco, sem rampa nem crossfade
         band->filter.reset();
     }
+    outGain_.reset();
 }
 
 void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
@@ -270,6 +283,12 @@ void BandEqPlugin::applyToBuffer(const tracktion::PluginRenderContext& fc)
             done += step;
         }
     }
+    const double outDb = out_.getCurrentValue();
+    for (int done = 0; done < n; done += 32) {
+        const int step = juce::jmin(32, n - done);
+        float* const part[2] = {chans > 0 ? data[0] + done : nullptr, chans > 1 ? data[1] + done : nullptr};
+        outGain_.process(part, chans, step, outDb, sampleRate_);
+    }
 }
 
 void BandEqPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
@@ -279,5 +298,6 @@ void BandEqPlugin::restorePluginStateFromValueTree(const juce::ValueTree& v)
         band->gain.setFromValueTree(v);
         band->q.setFromValueTree(v);
     }
+    out_.setFromValueTree(v);
 }
 }  // namespace daw

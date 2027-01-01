@@ -4,25 +4,18 @@
 #include "ui/theme/ThemeStore.h"
 
 namespace daw::ui {
-namespace {
-constexpr float kRadius = 2.0f;  // 2 * cantos (cantos = 1)
-constexpr float kGap = 6.0f;
-}  // namespace
-
-KeyButton::Part KeyButton::Part::ofIcon(Icon icon, float size, bool onlyWide)
+KeyButton::Part KeyButton::Part::ofIcon(Icon icon, float size)
 {
     Part part{Kind::icon};
     part.icon = icon;
     part.size = size;
-    part.onlyWide = onlyWide;
     return part;
 }
 
-KeyButton::Part KeyButton::Part::ofText(juce::String text, bool onlyWide)
+KeyButton::Part KeyButton::Part::ofText(juce::String text)
 {
     Part part{Kind::text};
     part.text = std::move(text);
-    part.onlyWide = onlyWide;
     return part;
 }
 
@@ -51,25 +44,9 @@ void KeyButton::setRole(Role role)
     repaint();
 }
 
-void KeyButton::setCompact(bool compact)
-{
-    compact_ = compact;
-}
-
 bool KeyButton::pressedLook() const
 {
     return role_ == Role::on || role_ == Role::play || role_ == Role::rec || role_ == Role::active;
-}
-
-std::vector<KeyButton::Part> KeyButton::visibleParts() const
-{
-    std::vector<Part> visible;
-    for (const auto& part : parts_) {
-        if (!(compact_ && part.onlyWide)) {
-            visible.push_back(part);
-        }
-    }
-    return visible;
 }
 
 int KeyButton::preferredWidth() const
@@ -79,7 +56,7 @@ int KeyButton::preferredWidth() const
     }
     const auto font = fonts::text(textPx_, 600);
     float width = 0.0f;
-    const auto parts = visibleParts();
+    const auto& parts = parts_;
     for (const auto& part : parts) {
         if (part.kind == Part::Kind::text) {
             width += font.getStringWidthFloat(part.text);
@@ -88,7 +65,7 @@ int KeyButton::preferredWidth() const
         }
     }
     if (parts.size() > 1) {
-        width += kGap * static_cast<float>(parts.size() - 1);
+        width += gap_ * static_cast<float>(parts.size() - 1);
     }
     return static_cast<int>(width + 2.0f * static_cast<float>(padding_) + 0.5f);
 }
@@ -117,11 +94,18 @@ void KeyButton::paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDo
         background = token("controle-hover");
     }
 
+    const bool idle = role_ == Role::normal || role_ == Role::armed || role_ == Role::disabled;
+    if (flat_ && idle && !(isEnabled() && (isMouseOver || isButtonDown))) {
+        background = juce::Colours::transparentBlack;
+    }
+
     g.setColour(background);
-    g.fillRoundedRectangle(bounds, kRadius);
-    if (pressedLook()) {
+    g.fillRoundedRectangle(bounds, radius_);
+    if (flat_) {
+        // sem tecla
+    } else if (pressedLook()) {
         juce::Path clip;
-        clip.addRoundedRectangle(bounds, kRadius);
+        clip.addRoundedRectangle(bounds, radius_);
         g.saveState();
         g.reduceClipRegion(clip);
         g.setColour(token("lampada"));
@@ -129,17 +113,17 @@ void KeyButton::paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDo
         g.restoreState();
     } else {
         g.setColour(token("controle-ativo"));
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), kRadius, 1.0f);
+        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), radius_, 1.0f);
     }
 
-    const auto parts = visibleParts();
+    const auto& parts = parts_;
     const auto font = fonts::text(textPx_, 600);
     float total = 0.0f;
     for (const auto& part : parts) {
         total += part.kind == Part::Kind::text ? font.getStringWidthFloat(part.text) : part.size;
     }
     if (parts.size() > 1) {
-        total += kGap * static_cast<float>(parts.size() - 1);
+        total += gap_ * static_cast<float>(parts.size() - 1);
     }
     float x = (static_cast<float>(getWidth()) - total) * 0.5f;
     const float centreY = static_cast<float>(getHeight()) * 0.5f;
@@ -157,7 +141,7 @@ void KeyButton::paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDo
             drawIcon(g, icon, {x, centreY - part.size * 0.5f, part.size, part.size}, colour);
             x += part.size;
         }
-        x += kGap;
+        x += gap_;
     }
 }
 

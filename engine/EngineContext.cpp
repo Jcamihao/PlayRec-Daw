@@ -1,7 +1,14 @@
 #include "engine/EngineContext.h"
 
 #include "engine/BandEqPlugin.h"
+#include "engine/CabinetPlugin.h"
+#include "engine/NamAmpPlugin.h"
+#include "engine/DawCompressorPlugin.h"
+#include "engine/DawDelayPlugin.h"
 #include "engine/DawReverbPlugin.h"
+#include "engine/DrivePlugin.h"
+#include "engine/GatePlugin.h"
+#include "engine/InstrumentPlugin.h"
 #include "engine/PluginWindow.h"
 #include "engine/TracktionMonitor.h"
 
@@ -44,16 +51,33 @@ private:
 
 class DawEngineBehaviour : public tracktion::EngineBehaviour {
 public:
+    explicit DawEngineBehaviour(bool openAudio) : openAudio_(openAudio) {}
     bool canScanPluginsOutOfProcess() override { return true; }
+
+    // Testes sem dispositivo: --sem-audio (openAudio falso) ou DAW_NO_AUDIO=1 não abrem entrada nem saída de áudio.
+    bool autoInitialiseDeviceManager() override
+    {
+        return openAudio_ && juce::SystemStats::getEnvironmentVariable("DAW_NO_AUDIO", {}) != "1";
+    }
+
+private:
+    bool openAudio_;
 };
 }  // namespace
 
-EngineContext::EngineContext()
-    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>())
+EngineContext::EngineContext(bool openAudio)
+    : engine_("DAW", std::make_unique<DawUIBehaviour>(warning_), std::make_unique<DawEngineBehaviour>(openAudio))
 {
     registerMonitorType(engine_.getPluginManager());
     registerBandEqTypes(engine_.getPluginManager());
     engine_.getPluginManager().createBuiltInType<DawReverbPlugin>();
+    engine_.getPluginManager().createBuiltInType<DawCompressorPlugin>();
+    engine_.getPluginManager().createBuiltInType<DawDelayPlugin>();
+    engine_.getPluginManager().createBuiltInType<CabinetPlugin>();
+    engine_.getPluginManager().createBuiltInType<DrivePlugin>();
+    engine_.getPluginManager().createBuiltInType<NamAmpPlugin>();
+    engine_.getPluginManager().createBuiltInType<GatePlugin>();
+    engine_.getPluginManager().createBuiltInType<InstrumentPlugin>();
 }
 
 EngineContext::~EngineContext()
@@ -129,7 +153,7 @@ void EngineContext::cleanDrafts(bool hadChanges)
     if (retired_.isDirectory()) {
         retired_.deleteRecursively();
     }
-    if (draft_.isDirectory() && (!hadChanges || draft_.getNumberOfChildFiles(juce::File::findFiles, "*.wav") == 0)) {
+    if (draft_.isDirectory() && (!hadChanges || draft_.findChildFiles(juce::File::findFiles, true, "*.wav").isEmpty())) {
         draft_.deleteRecursively();
     }
     retired_ = juce::File{};

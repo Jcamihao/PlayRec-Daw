@@ -19,7 +19,7 @@ int main(int argc, char* argv[])
     }
     daw::useUtf8Console();
 
-    daw::Backend backend;
+    daw::Backend backend{commandLine != "--sem-audio"};  // testes: nenhum dispositivo de áudio
     daw::CommandRegistry registry;
     daw::registerProjectCommands(registry, backend.project());
     daw::registerTransportCommands(registry, backend.transport());
@@ -38,9 +38,11 @@ int main(int argc, char* argv[])
     daw::registerNoteCommands(registry, backend.notes());
     daw::registerStepCommands(registry, backend.stepClips());
     daw::registerSamplerCommands(registry, backend.samplers());
+    daw::registerInstrumentCommands(registry, backend.instruments());
     daw::registerStemCommands(registry, backend.stems());
     daw::registerPluginCommands(registry, backend.plugins());
     daw::registerEffectCommands(registry, backend.effects());
+    daw::registerTimbreCommands(registry, backend.timbres());
     daw::registerSessionCommands(registry, backend.session(), backend.transport());
     daw::registerExportCommands(registry, backend.exporter());
 

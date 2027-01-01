@@ -16,6 +16,8 @@ public:
 
     void closeButtonPressed() override;
     void requestQuit();
+    void checkForUpdates();  // ao abrir: em segundo plano e em silêncio
+    void openProjectFile(const juce::File& file) { view_->openProjectFile(file); }
 
 private:
     MainView* view_ = nullptr;  // dono: a própria janela

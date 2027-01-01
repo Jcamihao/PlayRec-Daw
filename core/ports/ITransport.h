@@ -18,7 +18,8 @@ public:
     virtual Status record() = 0;
     virtual Status seek(Seconds position) = 0;
     virtual Result<Seconds> position() const = 0;
-    virtual Status setTempo(Bpm tempo) = 0;
+    // continuing: mesmo gesto do anterior (arrasto ou roda), sem novo passo de desfazer.
+    virtual Status setTempo(Bpm tempo, bool continuing = false) = 0;
     virtual Status setLoop(Beats from, Beats to) = 0;
     virtual Status setLoopEnabled(bool enabled) = 0;
     virtual Status setMetronome(bool enabled) = 0;

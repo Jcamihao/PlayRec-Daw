@@ -2,6 +2,13 @@
 
 DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `PlayRecDAW`; o console continua `daw_console`.
 
+## Instalar, projetos e atualização
+
+- **Instalador:** `tools\installer\build-setup.bat` gera `build\installer\PlayRecDAW-Setup-<versão>.exe`. O assistente pergunta a pasta do app, a pasta dos projetos, se instala a separação de stems (NVIDIA ou processador, com Python próprio) e se associa o `.prc`.
+- **Projetos:** cada projeto é uma pasta `Nome/Nome.prc` com `Gravações`, `Áudio`, `Samples`, `Modelos`, `Exportações` e `stems`. Os arquivos usados são copiados para dentro; projetos `.tracktionedit` antigos continuam abrindo.
+- **Atualização:** o app procura versão nova na última Release do GitHub e só instala manifesto assinado (detalhes em `docs/HANDOFF.md`).
+- **Antes de distribuir:** conferir `tools/installer/AVISOS-DE-TERCEIROS.txt` (licenças) e assinar com certificado.
+
 ## Requisitos
 
 - Windows 10/11
@@ -15,6 +22,7 @@ DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `Pla
 git clone https://github.com/<dono>/daw.git
 cd daw
 git submodule update --init
+git submodule update --init --recursive third_party/NeuralAmpModelerCore
 cmake -B build
 cmake --build build --config Release
 ```
@@ -28,6 +36,11 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | Novo, abrir, salvar |
 | `Ctrl+Z` / `Ctrl+Y` (ou `Ctrl+Shift+Z`) | Desfazer, refazer |
 | `Ctrl+B` | Recolhe ou abre o navegador |
+| `Ctrl+F` | Abre o navegador e põe o cursor na busca |
+| `Ctrl+A` | Seleciona tudo |
+| `Ctrl+D` | Duplica o clipe ou a faixa escolhida |
+| `F2` | Renomeia |
+| `Home` | Volta ao início |
 | `Ctrl+T` | Cria faixa de áudio vazia |
 | `Ctrl+Shift+T` | Cria faixa MIDI vazia |
 | Espaço | Tocar ou parar |
@@ -42,7 +55,7 @@ O `git submodule update --init` não usa `--recursive`: o JUCE dentro do Trackti
 | `Ctrl+E` | Corta o clipe selecionado no ponto em que você clicou nele |
 | `Ctrl+=` / `Ctrl+-` (ou os do numérico) | Zoom da timeline; a agulha fica parada se estiver visível, senão o centro |
 | `Ctrl` + roda | Zoom da timeline com o compasso sob o mouse parado (para cima aproxima) |
-| `Shift` + roda | Rola a timeline na horizontal: para cima volta um passo; para baixo vai direto ao fim |
+| `Shift` + roda | Rola a timeline na horizontal a partir de onde está: para baixo avança, para cima volta |
 | `Delete` | Apaga o clipe, a faixa ou o ponto de automação escolhido. Na faixa com linha de automação (botão Automação do cabeçalho): clique na linha cria ponto, arrastar move |
 | `W` | Ajusta a largura: do compasso 1 ao fim do último clipe (folga de 4%). Fica aceso enquanto vale; zoom ou rolagem apagam; de novo volta ao zoom de antes |
 | `H` | Ajusta a altura: as faixas dividem a área visível (32 a 160 px; recolhida fica em 32). Fica aceso; abrir painel ou criar faixa reajusta; de novo volta às alturas de antes |
@@ -77,7 +90,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track rename <id> <nome>` | Renomeia a faixa |
 | `track move <id> <posição>` | Reordena entre os irmãos do mesmo nível (0 = primeira); não muda de grupo |
 | `track arm <id> on\|off` | Arma para gravação (sem undo) |
-| `track in <id> <nome>\|padrao` | Porta de entrada desta faixa: nome de canal da entrada escolhida em `in` (o erro lista as disponíveis; "Input 1"...) ou entrada MIDI (faixas MIDI). Sem escolha: áudio usa a porta padrão e MIDI, todas as ativas. Tem undo |
+| `track in <id> <nome>\|padrao` | Entrada desta faixa: canal mono ("Entrada 1", "Entrada 2") ou par ("Entrada 1+2") da placa aberta (o erro lista as disponíveis) ou entrada MIDI (faixas MIDI). Sem escolha: áudio usa a porta padrão e MIDI, todas as ativas. Tem undo |
 | `track monitor <id> off\|auto\|on` | Ouve a entrada da faixa pelo software, passando pelos efeitos dela (padrão `off`). `auto` silencia enquanto toca um clipe de áudio da faixa. Tem undo. Com caixa de som, `on` causa microfonia |
 | `track icon <id> <nome>\|none` | Põe o ícone do catálogo do design (FolhaMusica) na faixa ou no grupo; `none` tira. Aceita o nome ou o id sem acento (`violao`). Tem undo |
 | `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
@@ -174,26 +187,31 @@ As posições são em tempos e acompanham mudanças de andamento. Os pontos são
 
 ## Efeitos
 
-Cada faixa ou grupo tem uma cadeia de efeitos internos do motor (sem VST), antes do fader. Efeito novo entra no fim da cadeia. O master não tem efeitos ainda.
+Cada faixa ou grupo tem uma cadeia de efeitos (internos do motor e VST3 de efeito), antes do fader. VST3 entra com `plugin load` e aparece como `vst` em `fx ls`. Efeito novo entra no fim da cadeia. O master não tem efeitos ainda.
 
 | Comando | Efeito |
 |---|---|
 | `fx ls <faixa>` | Lista os efeitos da faixa (posição, id, tipo, nome, ligado/desligado) |
-| `fx add <faixa> eq\|eq3\|eq5\|geq10\|geq15\|geq31\|comp\|reverb\|delay` | Cria o efeito e mostra o id |
+| `fx add <faixa> eq\|eq3\|eq5\|eq8\|geq10\|geq15\|geq31\|comp\|reverb\|delay\|ir\|drive` | Cria o efeito e mostra o id |
 | `fx rm <id>` | Remove o efeito (tem undo) |
 | `fx on\|off <id>` | Liga ou desliga (desligado = bypass, sem processar) |
 | `fx mv <id> <posição>` | Reordena entre os efeitos da faixa (0 = primeiro) |
 | `fx params <id>` | Lista chave, nome, valor, unidade e intervalo de cada parâmetro |
 | `fx set <id> <chave> <valor>` | Ajusta um parâmetro, na unidade de `fx params` |
+| `fx ir <id> [arquivo.wav]` | Sem arquivo: mostra o IR salvo e se está carregado (e o motivo, se não). Com arquivo: troca o IR (tem undo); arquivo inválido não muda nada |
 | `fx resp <id> <taxa> <hz...>` | Ganho em dB da curva de um EQ de bandas, nas frequências dadas |
 
 Tipos:
 - `eq`: EQ de 4 bandas do motor (chaves low-*, mid-*-1, mid-*-2, high-*; Hz, dB e Q).
-- `eq3` e `eq5`: bandas `b1` a `b3` (ou `b5`).
+- `eq3`, `eq5` e `eq8`: bandas `b1` a `b3` (`b5` ou `b8`).
 - `geq10`, `geq15`, `geq31`: gráfico de 10 oitavas ISO; 15 de dois em dois terços ISO de 31,5 Hz a 20 kHz; 31 terços de oitava de 20 Hz a 20 kHz.
-- `comp`, `reverb`, `delay`: parâmetros em `fx params`. Delay: tempo (`length`) de 1 a 2000 ms, sem automação.
+- `comp`, `reverb`, `delay`: parâmetros em `fx params`. Delay: tempo (`length`) de 1 a 2000 ms, sem automação; `filter` (200 a 20000 Hz, 20000 = desligado) é um passa-baixas nas repetições. Reverb: `mix` (0 a 1) grava `wet-level` e `dry-level` juntos; `pre-delay` (0 a 200 ms) atrasa só o som refletido.
+- `ir` (gabinete IR): `volume` (-24 a +12 dB), `low-cut` (20 a 1000 Hz), `high-cut` (2000 a 20000 Hz), `mix` (0 a 1). Cortes de 12 dB/oitava, só na saída do IR; no extremo (20 Hz e 20000 Hz) ficam desligados. O IR é um .wav mono ou estéreo de até 20 s, salvo no projeto. Sem IR, ou com IR ausente ou inválido, o som passa limpo e `fx ir` mostra o motivo. Sem IR de terceiros no repositório.
+- `drive` (overdrive ou distortion): `drive` (0 a 40 dB), `tone` (500 a 16000 Hz, passa-baixa depois da distorção), `level` (-30 a +6 dB) automatizáveis; `type` (0 overdrive, 1 distortion) com undo, sem automação. Oversampling 4x; a latência vai para o motor (compensação).
 
-Cada banda de `eq3`, `eq5` e dos gráficos tem:
+Os EQs de bandas têm ainda `out` (ganho de saída, -12 a +12 dB, automatizável; em 0 dB não processa).
+
+Cada banda de `eq3`, `eq5`, `eq8` e dos gráficos tem:
 - `bN-freq` (20 a 20000 Hz), `bN-gain` (-12 a +12 dB), `bN-q` (0,1 a 18): automatizáveis.
 - `bN-type`: 0 sino, 1 shelf grave, 2 shelf agudo, 3 corta-graves, 4 corta-agudos, 5 notch.
 - `bN-slope`: 12, 24 ou 48 dB/oitava (só cortes). Cortes de 24 e 48 usam seções Butterworth: o Q vale só no corte de 12 dB.
@@ -215,7 +233,17 @@ python -m pip install torch torchaudio demucs==4.1.0 numpy einops beartype rotar
 
 GPU, downloads na primeira separação e licença dos pesos: docs/HANDOFF.md, seção Stems. Testes sem torch nem pesos: `python tests/stems/teste_separar_stems.py` e `python tests/console/teste_stems.py <daw_console> <pasta>`; MIDI: `python tests/console/teste_midi.py <daw_console> <pasta>`.
 
-Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos).
+Testes: `tests/midi_tools_test.cpp` (quantizar, transpor, humanizar, sem motor), `tests/eq_design_test.cpp` (curvas e filtro, sem motor) e `tests/fx_redo_test.py <daw_console> <pasta>` (undo e redo de todos os parâmetros de todos os efeitos, incluindo `ir` e `drive`).
+
+Na interface gráfica, a aba **Plugins** do painel de baixo mostra a cadeia da faixa selecionada. Hoje o **Compressor**, o **EQ 3** e o **EQ 5** têm peça e janela próprias (botão de janela ou duplo clique no cabeçalho); os demais efeitos aparecem como uma peça estreita com o nome. Arraste o botão giratório (Shift = fino), duplo clique volta ao padrão, clique no número para digitar (vírgula decimal). Cada gesto é um passo de desfazer.
+
+## Amp, instrumentos e timbres
+
+- **Amp NAM** (`fx add <faixa> amp`, `fx ir <id> modelo.nam`): carrega modelos `.nam`; a biblioteca da tela é `Documentos/PlayRec DAW/Modelos` (subpasta vira grupo). Sem modelo o som passa limpo. **Gate** é um efeito separado (`fx add <faixa> gate`).
+- **Instrumentos** (faixa MIDI): Drum rack, Sampler SFZ ou VST3, pelo menu da faixa, pela peça na aba Plugins ou pela categoria Instrumentos do navegador. Console: `inst escolher <faixa> drum|sfz|nenhum|vst [identificador]`, `inst atual`, `inst pad`, `inst sfz`, `inst set`.
+- **Timbres**: a cadeia inteira da faixa (instrumento, efeitos, ordem, ajustes e caminhos de arquivo) salva com nome em `Documentos/PlayRec DAW/Timbres` (`DAW_TIMBRES_DIR` troca a pasta). Na tela: categoria Timbres do navegador, menu "Timbre" da faixa e arrasto para a faixa. Console: `timbre ls|show|preview|apply|save|update|revert|detach|rename|fav|rm`.
+
+Antes de distribuir o app, incluir as licenças MIT (NeuralAmpModelerCore, nlohmann/json) e MPL2 (Eigen).
 
 ## Takes e comp
 
@@ -259,7 +287,7 @@ Um binário com ASIO só pode ser distribuído nos termos da GPLv3 (ou do acordo
 
 Build: o target `PlayRecDAW` sai em `build\Release\PlayRecDAW.exe` (ou `build\PlayRecDAW_artefacts\Release\`, conforme o gerador).
 
-Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta>` grava PNGs de cada tema em 1920x1080 e 1280x720 e dos diálogos, e sai com código 0.
+Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta> --sem-audio` grava os PNGs de todas as cenas (temas, tamanhos, diálogos e telas) e sai com código 0. `--sem-audio` (ou `DAW_NO_AUDIO=1`, que também vale no `daw_console`) não abre nenhum dispositivo. `DAW_SNAPSHOT_SOMENTE=<prefixo>` roda só parte das cenas (algumas dependem do estado deixado pelas anteriores) e `DAW_SNAPSHOT_NAM=<modelo.nam>` gera as cenas do amp com modelo.
 
 Temas: espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `espaco`.
 

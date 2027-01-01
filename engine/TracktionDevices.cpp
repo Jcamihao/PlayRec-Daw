@@ -62,7 +62,13 @@ DeviceStatus TracktionDevices::status() const
         status.input = toUtf8(setup.inputDeviceName);
     }
     status.sampleRate = device->getCurrentSampleRate();
+    status.cpu = context_.engine().getDeviceManager().getCpuUsage();
     return status;
+}
+
+std::vector<InputChannel> TracktionDevices::inputChannels() const
+{
+    return inputChannelsOf(inputChannelNames(context_.engine()));
 }
 
 Status TracktionDevices::selectOutput(const std::string& name)

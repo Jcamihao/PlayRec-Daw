@@ -79,7 +79,36 @@ Result<AudioSetup> TracktionAudioSetup::current() const
     for (const auto rate : device->getAvailableSampleRates()) {
         setup.sampleRates.push_back(rate);
     }
+    setup.hasControlPanel = setup.driver == DriverKind::Asio && device->hasControlPanel();
     return setup;
+}
+
+Status TracktionAudioSetup::showControlPanel()
+{
+    auto& manager = context_.engine().getDeviceManager();
+    manager.dispatchPendingUpdates();
+    auto& audio = manager.deviceManager;
+    auto* device = audio.getCurrentAudioDevice();
+    if (device == nullptr || !device->hasControlPanel()) {
+        return Error{"este driver não tem painel de configuração"};
+    }
+    const auto idle = checkIdle();
+    if (!idle.ok()) {
+        return idle;
+    }
+    auto setup = audio.getAudioDeviceSetup();
+    device->showControlPanel();
+    // Reabre para ler o que mudou no painel: buffer e taxa 0 deixam o driver dizer os dele.
+    setup.bufferSize = 0;
+    setup.sampleRate = 0.0;
+    audio.closeAudioDevice();
+    const auto error = audio.setAudioDeviceSetup(setup, true);
+    if (error.isNotEmpty()) {
+        return Error{toUtf8(error)};
+    }
+    manager.saveSettings();
+    manager.dispatchPendingUpdates();
+    return success();
 }
 
 // Sem projeto aberto não há gravação; com projeto, só recusa se estiver gravando.

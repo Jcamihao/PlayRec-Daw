@@ -32,13 +32,15 @@ private:
 // Diálogo "Exportando WAV" (460 px). A exportação roda na thread da janela: sem barra de progresso real.
 class ExportDialog : public juce::Component {
 public:
-    explicit ExportDialog(const juce::String& fileName);
+    // Também serve de aviso do salvar, com outro título.
+    explicit ExportDialog(const juce::String& fileName, const juce::String& title = "Exportando WAV");
     std::function<void()> onCancel;  // o motor não cancela: o botão fica desabilitado
     void paint(juce::Graphics& g) override;
     void resized() override;
 
 private:
     juce::String fileName_;
+    juce::String title_;
     KeyButton cancel_;
 };
 
@@ -57,6 +59,8 @@ public:
 
 private:
     void build();
+    void chooseDriver();
+    void configureDriver();
     void chooseOutput();
     void chooseInput();
     void toggleMidi(const juce::String& name);
@@ -64,10 +68,11 @@ private:
     Backend& backend_;
     std::function<void(const daw::Status&)> onStatus_;
     juce::StringArray outputs_, inputs_, midis_;
-    juce::String outputChoice_, inputChoice_;
+    juce::String driverChoice_, outputChoice_, inputChoice_;
+    juce::StringArray channels_;  // canais de entrada que o driver informa
     std::set<juce::String> midiOn_;
-    std::unique_ptr<KeyButton> close_;
-    std::unique_ptr<ComboField> outputCombo_, inputCombo_;
+    std::unique_ptr<KeyButton> close_, panel_;
+    std::unique_ptr<ComboField> driverCombo_, outputCombo_, inputCombo_;
     std::vector<std::unique_ptr<MidiToggle>> midiToggles_;
     std::unique_ptr<KeyButton> done_;
 };

@@ -13,14 +13,18 @@
 #include "core/ports/IMixer.h"
 #include "core/ports/INotes.h"
 #include "core/ports/IPlugins.h"
+#include "core/ports/IPreview.h"
 #include "core/ports/IProject.h"
 #include "core/ports/ISampler.h"
+#include "core/ports/IInstruments.h"
 #include "core/ports/IStems.h"
 #include "core/ports/ISession.h"
 #include "core/ports/IStepClips.h"
 #include "core/ports/ITakes.h"
 #include "core/ports/ITracks.h"
+#include "core/ports/ITimbres.h"
 #include "core/ports/ITransport.h"
+#include "core/ports/IWaveforms.h"
 #include "engine/EventLoop.h"
 #include <memory>
 
@@ -28,7 +32,7 @@ namespace daw {
 // Fábrica do motor: monta os adaptadores e entrega as portas do core.
 class Backend {
 public:
-    Backend();
+    explicit Backend(bool openAudio = true);  // false: nenhum dispositivo de áudio (snapshot e testes)
     ~Backend();
 
     EventLoop& eventLoop();
@@ -45,14 +49,18 @@ public:
     INotes& notes();
     IStepClips& stepClips();
     ISampler& samplers();
+    IInstruments& instruments();
     IStems& stems();
     IPlugins& plugins();
+    IPreview& preview();  // pré-escuta do navegador
     ISession& session();
     IExporter& exporter();
     ITakes& takes();
     IAutomation& automation();
     IEffects& effects();
     IAudioSetup& audioSetup();
+    ITimbres& timbres();
+    IWaveforms& waveforms();  // forma de onda real dos clipes de áudio
 
 private:
     struct Impl;

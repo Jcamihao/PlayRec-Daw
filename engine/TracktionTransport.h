@@ -18,7 +18,7 @@ public:
     Status record() override;
     Status seek(Seconds position) override;
     Result<Seconds> position() const override;
-    Status setTempo(Bpm tempo) override;
+    Status setTempo(Bpm tempo, bool continuing) override;
     Status setLoop(Beats from, Beats to) override;
     Status setLoopEnabled(bool enabled) override;
     Status setMetronome(bool enabled) override;

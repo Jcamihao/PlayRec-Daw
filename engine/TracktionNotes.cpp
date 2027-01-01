@@ -191,6 +191,33 @@ Status TracktionNotes::remove(Id clipId, Id noteId)
     });
 }
 
+Status TracktionNotes::removeMany(Id clipId, const std::vector<Id>& noteIds)
+{
+    return withMidiClip(context_, clipId, [this, &noteIds](tracktion::Edit& edit, tracktion::MidiClip& clip) -> Status {
+        std::vector<tracktion::MidiNote*> targets;
+        for (const Id id : noteIds) {
+            auto* note = findNote(edit, clip, id);
+            if (note == nullptr) {
+                return Error{"nota não encontrada"};
+            }
+            targets.push_back(note);
+        }
+        if (targets.empty()) {
+            return success();
+        }
+        context_.beginChange(edit);
+        for (auto* note : targets) {
+            clip.getSequence().removeNote(*note, &edit.getUndoManager());
+        }
+        return success();
+    });
+}
+
+Status TracktionNotes::transform(Id clipId, const Change& change)
+{
+    return transformNotes(context_, clipId, [&change](const Notes& notes) { return change(notes); });
+}
+
 Result<std::vector<Note>> TracktionNotes::list(Id clipId) const
 {
     return withMidiClip(context_, clipId, [](tracktion::Edit& edit, tracktion::MidiClip& clip)

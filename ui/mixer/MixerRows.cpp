@@ -45,9 +45,22 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
                 continue;
             }
             channel.name = juce::String::fromUTF8(track.name.c_str());
+            channel.icon = track.icon;
             channel.muted = track.mute;
             channel.solo = track.solo;
             channel.armed = track.armed;
+            channel.monitor = track.monitor;
+            channel.hasInput = hasInput;
+            channel.input = track.input ? juce::String::fromUTF8(track.input->c_str()) : juce::String{};
+            if (const auto selectedTarget = backend.automation().selected(track.id); selectedTarget.ok() && selectedTarget.value()) {
+                if (const auto targets = backend.automation().targets(track.id); targets.ok()) {
+                    for (const auto& info : targets.value()) {
+                        if (info.target == *selectedTarget.value()) {
+                            channel.automation = juce::String::fromUTF8(info.name.c_str());
+                        }
+                    }
+                }
+            }
             channel.selected = selected && *selected == track.id;
             channel.outOfSolo = anySolo && !track.solo && !(channel.group ? soloInside[track.id]
                                                                           : track.group && soloGroup[*track.group]);
@@ -67,11 +80,9 @@ MixerModel readMixer(Backend& backend, bool hasInput, const std::function<bool(I
                 channel.number = ++number;
                 const int defaultIndex = (channel.number - 1) % 8 + 1;
                 channel.tint = track.colour ? tintOfHex(track.colour->hex()) : tintOfToken("faixa", defaultIndex);
-                if (const auto plugins = backend.plugins().list(track.id); plugins.ok()) {
-                    for (const auto& plugin : plugins.value()) {
-                        channel.plugins.push_back(juce::String::fromUTF8(plugin.name.c_str()));
-                    }
-                }
+            }
+            if (auto effects = backend.effects().list(track.id); effects.ok()) {
+                channel.effects = effects.value();
             }
             model.channels.push_back(std::move(channel));
         }

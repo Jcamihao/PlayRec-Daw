@@ -8,7 +8,10 @@ import time
 
 import numpy as np
 
-import wav_io
+# O Python embeddable (instalado com o app) não põe a pasta do script no sys.path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import wav_io  # noqa: E402
 
 
 def emit(**kwargs):
@@ -154,6 +157,11 @@ def main():
                 )
                 emit(type="progress", stage="separate", pct=min(99, global_pct))
                 leg_state["last"] = now
+
+    # Modelos baixados pelo instalador, ao lado do app (tools/stems -> stems/modelos).
+    hub = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "stems", "modelos", "torch", "hub")
+    if os.path.isfile(os.path.join(hub, "checkpoints", DEMUCS_FILES.get(args.model, "-"))):
+        torch.hub.set_dir(os.path.normpath(hub))
 
     dapply.tqdm = types.SimpleNamespace(tqdm=ProgressTqdm) if is_module else ProgressTqdm
 

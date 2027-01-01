@@ -1,61 +1,81 @@
 #include "engine/TracktionProject.h"
 
+#include "core/ProjectLayout.h"
 #include "engine/EngineContext.h"
 #include "engine/NoteIds.h"
+#include "engine/ProjectFiles.h"
 #include "engine/Slots.h"
-#include "engine/Takes.h"
 
 #include <utility>
-#include <vector>
 
 namespace daw {
 namespace {
-Status writeToDisk(tracktion::Edit& edit)
+// Grava o XML do projeto de uma vez (arquivo temporário): falhando, o que estava no disco continua.
+Status writeXml(const juce::ValueTree& state, const juce::File& file)
 {
-    if (!tracktion::EditFileOperations(edit).save(false, true, false)) {
+    const auto xml = state.createXml();
+    juce::TemporaryFile temporary(file);
+    if (xml == nullptr || !xml->writeTo(temporary.getFile()) || !temporary.overwriteTargetFileWithTemporary()) {
         return Error{"não foi possível salvar o projeto"};
     }
     return success();
 }
+}  // namespace
 
-std::vector<tracktion::AudioClipBase*> audioClips(tracktion::Edit& edit)
+// Grava o projeto em `file`. Projeto com pasta própria copia antes para ela tudo o que usa de fora; o projeto
+// aberto só passa a apontar para as cópias depois de o arquivo estar gravado.
+Status TracktionProject::write(tracktion::Edit& edit, const juce::File& file, bool structured)
 {
-    std::vector<tracktion::AudioClipBase*> clips;
-    const auto keep = [&clips](tracktion::Clip* clip) {
-        if (auto* audio = dynamic_cast<tracktion::AudioClipBase*>(clip)) {
-            clips.push_back(audio);
+    const auto root = file.getParentDirectory();
+    const auto previous = context_.file().getParentDirectory();
+    edit.flushState();
+    absolutizeReferences(edit.state, previous);
+    auto state = edit.state.createCopy();
+    Collected collected;
+    if (structured) {
+        setStructured(state);
+        juce::Array<juce::File> preserve;
+        for (const auto& old : {context_.draft(), context_.retiredDraft()}) {
+            if (old != juce::File{}) {
+                preserve.add(old);
+            }
         }
-    };
-    for (auto* track : tracktion::getAudioTracks(edit)) {
-        for (auto* clip : track->getClips()) {
-            keep(clip);
+        if (isStructured(edit.state) && previous != root) {
+            preserve.add(previous);
         }
-        for (auto* slot : track->getClipSlotList().getClipSlots()) {
-            keep(slot->getClip());
+        const auto copied = collectFiles(state, root, preserve, context_.draft(), collected);
+        if (!copied.ok()) {
+            collected.rollback();
+            return copied;
         }
+        applyMoved(state, collected);
     }
-    return clips;
-}
-
-// Copia o áudio do rascunho para a pasta ao lado do projeto, sem nunca sobrescrever nem apagar.
-Status copyMedia(const juce::File& draft, const juce::File& target, juce::StringPairArray& moved)
-{
-    for (const auto& source : draft.findChildFiles(juce::File::findFiles, true)) {
-        if (source.hasFileExtension(".tracktionedit")) {
-            continue;
-        }
-        auto copy = target.getChildFile(source.getRelativePathFrom(draft));
-        if (copy.exists()) {
-            copy = copy.getNonexistentSibling();
-        }
-        if (!copy.getParentDirectory().createDirectory().wasOk() || !source.copyFileTo(copy)) {
-            return Error{"não foi possível copiar o áudio gravado"};
-        }
-        moved.set(source.getFullPathName(), copy.getFullPathName());
+    relativizeReferences(state, root, structured);
+    const auto saved = writeXml(state, file);
+    if (!saved.ok()) {
+        collected.rollback();
+        return saved;
     }
+    // Sem undo: o histórico guarda caminhos absolutos, que continuam valendo.
+    applyMoved(edit.state, collected);
+    if (structured) {
+        setStructured(edit.state);
+    }
+    for (const auto& path : collected.missing) {
+        warnings_.push_back(toUtf8(path));
+    }
+    edit.editFileRetriever = [file] { return file; };
     return success();
 }
-}  // namespace
+
+// Depois de gravar: os avisos de mudança das trocas de caminho são assíncronos, entregar antes de zerar.
+void TracktionProject::markSaved(tracktion::Edit& edit)
+{
+    edit.getUndoManager().dispatchPendingMessages();
+    edit.resetChangedStatus();
+    context_.markSaved();
+    context_.notifyListeners();
+}
 
 Status TracktionProject::createUntitled()
 {
@@ -69,7 +89,9 @@ Status TracktionProject::createUntitled()
     if (edit == nullptr) {
         return Error{"não foi possível criar o projeto"};
     }
-    const auto saved = writeToDisk(*edit);
+    setStructured(edit->state);
+    edit->flushState();
+    const auto saved = writeXml(edit->state, file);
     if (!saved.ok()) {
         return saved;
     }
@@ -81,74 +103,39 @@ Status TracktionProject::createUntitled()
 
 Status TracktionProject::saveAs(const std::filesystem::path& path, bool overwrite)
 {
-    const auto file = toJuceFile(path);
-    if (file.exists() && !overwrite) {
-        return Error{"o arquivo já existe"};
-    }
-    if (!file.getParentDirectory().isDirectory()) {
+    warnings_.clear();
+    const auto picked = toJuceFile(path);
+    if (!picked.getParentDirectory().isDirectory()) {
         return Error{"a pasta do projeto não existe"};
     }
-    return context_.withEdit([this, &file](tracktion::Edit& edit) -> Status {
+    const auto file = toJuceFile(layout::projectFileFor(path));
+    return context_.withEdit([this, &picked, &file, overwrite](tracktion::Edit& edit) -> Status {
         const auto idle = checkNotRecording(edit);
         if (!idle.ok()) {
             return idle;
         }
-        juce::StringPairArray moved;
-        if (context_.draft() != juce::File{}) {
-            const auto media = file.getSiblingFile(file.getFileNameWithoutExtension() + juce::String::fromUTF8(" - áudio"));
-            const auto copied = copyMedia(context_.draft(), media, moved);
-            if (!copied.ok()) {
-                return copied;
-            }
+        // O diálogo só confirma a substituição do arquivo que a pessoa escolheu.
+        if (file.exists() && file != context_.file() && !(overwrite && file == picked)) {
+            return Error{"o arquivo já existe: " + toUtf8(file.getFullPathName())};
         }
-        // Os caminhos são relativos ao arquivo do projeto: resolver todos antes de trocar o arquivo.
-        std::vector<std::pair<tracktion::AudioClipBase*, juce::File>> sources;
-        for (auto* clip : audioClips(edit)) {
-            sources.emplace_back(clip, clip->getSourceFileReference().getFile());
+        const auto folder = file.getParentDirectory();
+        const bool newFolder = !folder.exists();
+        if (!folder.createDirectory().wasOk()) {
+            return Error{"não foi possível criar a pasta do projeto"};
         }
-        const auto previous = context_.file();
-        const auto relocate = [&](const juce::File& projectFile, bool useCopies) {
-            edit.editFileRetriever = [projectFile] { return projectFile; };
-            for (const auto& [clip, source] : sources) {
-                const auto copy = moved[source.getFullPathName()];
-                clip->getSourceFileReference().setToDirectFileReference(
-                    useCopies && copy.isNotEmpty() ? juce::File{copy} : source, true);
-            }
-        };
-        // O arquivo precisa existir antes: o JUCE trata um destino inexistente como pasta e erra o caminho relativo.
-        const bool created = !file.existsAsFile() && file.create().wasOk();
-        relocate(file, true);
-        const auto saved = writeToDisk(edit);
+        const auto saved = write(edit, file, true);
         if (!saved.ok()) {
-            relocate(previous, false);
-            if (created) {
-                file.deleteFile();
+            if (newFolder) {
+                folder.deleteFile();  // só se vazia
             }
             return saved;
         }
-        for (auto* track : tracktion::getAudioTracks(edit)) {
-            for (auto take : track->state.getChildWithName(takesType)) {
-                const auto copy = moved[take.getProperty(takeFileProperty).toString()];
-                if (copy.isNotEmpty()) {
-                    take.setProperty(takeFileProperty, copy, nullptr);
-                }
-            }
-        }
-        const auto rewritten = writeToDisk(edit);  // com os takes já apontando para as cópias
-        if (!rewritten.ok()) {
-            return rewritten;
-        }
-        if (file != previous) {
-            edit.getUndoManager().clearUndoHistory();  // o histórico guarda caminhos da pasta antiga
+        if (context_.draft() != juce::File{}) {
             context_.retireDraft();
         }
         context_.setFile(file);
         edit.restartPlayback();
-        // Os avisos de mudança das trocas acima são assíncronos: entregar antes de zerar o "alterado".
-        edit.getUndoManager().dispatchPendingMessages();
-        edit.resetChangedStatus();
-        context_.markSaved();
-        context_.notifyListeners();
+        markSaved(edit);
         return success();
     });
 }
@@ -171,7 +158,8 @@ Status TracktionProject::create(const std::filesystem::path& path)
     if (edit == nullptr) {
         return Error{"não foi possível criar o projeto"};
     }
-    const auto saved = writeToDisk(*edit);
+    edit->flushState();
+    const auto saved = writeXml(edit->state, file);
     if (!saved.ok()) {
         return saved;
     }
@@ -190,7 +178,18 @@ Status TracktionProject::open(const std::filesystem::path& path)
     if (juce::parseXMLIfTagMatches(file, tracktion::IDs::EDIT.toString()) == nullptr) {
         return Error{"o arquivo não é um projeto"};
     }
-    auto edit = tracktion::loadEditFromFile(context_.engine(), file);
+    // Os caminhos viram absolutos antes de o Edit nascer: os plugins carregam os arquivos já na construção.
+    auto state = tracktion::loadEditFromFile(context_.engine(), file, tracktion::ProjectItemID{});
+    std::unique_ptr<tracktion::Edit> edit;
+    if (state.isValid()) {
+        absolutizeReferences(state, file.getParentDirectory());
+        auto id = tracktion::ProjectItemID::fromProperty(state, tracktion::IDs::projectID);
+        if (!id.isValid()) {
+            id = tracktion::ProjectItemID::createNewID(0);
+        }
+        edit = tracktion::Edit::createEdit({context_.engine(), state, id, tracktion::Edit::forEditing, nullptr,
+                                            tracktion::Edit::getDefaultNumUndoLevels(), [file] { return file; }, {}});
+    }
     if (edit == nullptr) {
         return Error{"não foi possível abrir o projeto"};
     }
@@ -203,6 +202,7 @@ Status TracktionProject::open(const std::filesystem::path& path)
 
 Status TracktionProject::save()
 {
+    warnings_.clear();
     if (isUntitled()) {
         return Error{"projeto sem título: salve com um nome (salvar como)"};
     }
@@ -211,11 +211,28 @@ Status TracktionProject::save()
         if (!idle.ok()) {
             return idle;
         }
-        const auto saved = writeToDisk(edit);
+        const auto saved = write(edit, context_.file(), isStructured(edit.state));
         if (saved.ok()) {
-            context_.markSaved();
+            markSaved(edit);
         }
         return saved;
+    });
+}
+
+std::vector<std::string> TracktionProject::takeSaveWarnings()
+{
+    return std::exchange(warnings_, {});
+}
+
+Result<std::filesystem::path> TracktionProject::exportFolder() const
+{
+    return context_.withEdit([this](tracktion::Edit& edit) -> Result<std::filesystem::path> {
+        if (isUntitled() || !isStructured(edit.state)) {
+            return Error{"o projeto ainda não tem pasta própria"};
+        }
+        const auto folder = projectSubfolder(context_.file().getParentDirectory(), layout::kExports);
+        const auto utf8 = folder.getFullPathName().toStdString();
+        return std::filesystem::path{std::u8string{utf8.begin(), utf8.end()}};
     });
 }
 

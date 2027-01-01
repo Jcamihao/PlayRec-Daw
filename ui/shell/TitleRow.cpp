@@ -3,7 +3,6 @@
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
 
-#include <array>
 
 namespace daw::ui {
 namespace {
@@ -14,6 +13,10 @@ const juce::String kTitle{"PlayRec DAW"};
 constexpr float kBrandX = 10.0f;
 constexpr float kBrandGap = 8.0f;
 constexpr float kSymbolSize = 16.0f;
+constexpr float kSymbolMargin = 4.0f;
+constexpr int kWindowButtons = 120;
+const char* const kMenuNames[TitleRow::kMenuCount]{"Arquivo",  "Editar",  "Criar",  "Reprodução",
+                                               "Exibir",   "Navegar", "Opções", "Ajuda"};
 
 // Símbolo do FolhaLogo (viewBox 64): faixa 1, faixa 2 e disco de gravação com furo (evenodd).
 void paintSymbol(juce::Graphics& g, juce::Rectangle<float> area)
@@ -45,62 +48,35 @@ void paintSymbol(juce::Graphics& g, juce::Rectangle<float> area)
 }
 }  // namespace
 
-TitleRow::ProjectButton::ProjectButton() : juce::Button("Menu do projeto")
+void TitleRow::MenuButton::paintButton(juce::Graphics& g, bool isMouseOver, bool)
 {
-    setWantsKeyboardFocus(false);
-    onClick = [this] {
-        if (auto* row = findParentComponentOfClass<TitleRow>()) {
-            if (row->onMenu) {
-                row->onMenu();
-            }
-        }
-    };
+    if (open) {
+        g.fillAll(token("controle-ativo"));
+    } else if (isMouseOver) {
+        g.fillAll(token("controle-hover"));
+    }
+    g.setColour(token(open ? "texto" : "texto-apoio"));
+    g.setFont(fonts::text(12.0f, 500));
+    g.drawText(getButtonText(), getLocalBounds(), juce::Justification::centred, false);
 }
 
-void TitleRow::ProjectButton::setLabel(const juce::String& name, bool unsaved)
+void TitleRow::MenuButton::mouseEnter(const juce::MouseEvent& e)
 {
-    name_ = name;
-    unsaved_ = unsaved;
-    setSize(preferredWidth(), 22);
-    repaint();
-}
-
-int TitleRow::ProjectButton::preferredWidth() const
-{
-    const auto font = fonts::text(12.0f, 600);
-    float width = 8.0f + font.getStringWidthFloat(name_) + 7.0f + 10.0f + 8.0f;
-    if (unsaved_) {
-        width += 14.0f;
+    juce::Button::mouseEnter(e);
+    if (onEnter) {
+        onEnter();
     }
-    return static_cast<int>(width + 0.5f);
-}
-
-void TitleRow::ProjectButton::paintButton(juce::Graphics& g, bool, bool)
-{
-    const auto bounds = getLocalBounds().toFloat();
-    if (open_) {
-        g.setColour(token("controle-ativo"));
-        g.fillRoundedRectangle(bounds, 1.0f);
-    }
-    const auto font = fonts::text(12.0f, 600);
-    float x = 8.0f;
-    const float centreY = bounds.getCentreY();
-    if (unsaved_) {
-        g.setColour(token("aviso"));
-        g.fillEllipse(x, centreY - 3.5f, 7.0f, 7.0f);
-        x += 14.0f;
-    }
-    const auto width = font.getStringWidthFloat(name_);
-    g.setColour(token("texto"));
-    g.setFont(font);
-    g.drawText(name_, juce::Rectangle<float>{x, 0.0f, width + 2.0f, bounds.getHeight()}, juce::Justification::centredLeft, false);
-    x += width + 7.0f;
-    drawIcon(g, Icon::chevron, {x, centreY - 5.0f, 10.0f, 10.0f}, token("texto-apoio"));
 }
 
 TitleRow::TitleRow() : minimise_(Icon::minimise, "Minimizar"), maximise_(Icon::maximise, "Maximizar"), close_(Icon::close, "Fechar")
 {
-    addAndMakeVisible(projectButton_);
+    for (int i = 0; i < kMenuCount; ++i) {
+        auto& menu = menus_[static_cast<size_t>(i)];
+        menu.setButtonText(juce::String::fromUTF8(kMenuNames[i]));
+        menu.onClick = [this, i] { if (onMenu) onMenu(i); };
+        menu.onEnter = [this, i] { if (onMenuHover) onMenuHover(i); };
+        addAndMakeVisible(menu);
+    }
     addAndMakeVisible(minimise_);
     addAndMakeVisible(maximise_);
     addAndMakeVisible(close_);
@@ -111,8 +87,20 @@ TitleRow::TitleRow() : minimise_(Icon::minimise, "Minimizar"), maximise_(Icon::m
 
 void TitleRow::setProject(const juce::String& name, bool unsaved)
 {
-    projectButton_.setLabel(name.isEmpty() ? juce::String::fromUTF8("Sem título") : name, unsaved);
-    resized();
+    const auto shown = name.isEmpty() ? juce::String::fromUTF8("Sem título") : name;
+    if (shown != projectName_ || unsaved != unsaved_) {
+        projectName_ = shown;
+        unsaved_ = unsaved;
+        repaint();
+    }
+}
+
+void TitleRow::setOpenMenu(int menu)
+{
+    for (int i = 0; i < kMenuCount; ++i) {
+        menus_[static_cast<size_t>(i)].open = i == menu;
+        menus_[static_cast<size_t>(i)].repaint();
+    }
 }
 
 void TitleRow::paint(juce::Graphics& g)
@@ -130,15 +118,36 @@ void TitleRow::paint(juce::Graphics& g)
                juce::Justification::centredLeft, false);
     const float symbolX = kBrandX + font.getStringWidthFloat(kTitle) + kBrandGap;
     paintSymbol(g, {symbolX, (static_cast<float>(kHeight) - kSymbolSize) * 0.5f, kSymbolSize, kSymbolSize});
+
+    // Nome do projeto no centro da janela, com o ponto de "não salvo" antes.
+    const auto projectFont = fonts::text(12.0f, 600);
+    const float width = projectFont.getStringWidthFloat(projectName_);
+    const float dot = unsaved_ ? 14.0f : 0.0f;
+    float x = (static_cast<float>(getWidth()) - width - dot) * 0.5f;
+    x = std::max(x, static_cast<float>(menus_.back().getRight() + 12));
+    if (unsaved_) {
+        g.setColour(token("aviso"));
+        g.fillEllipse(x, 8.5f, 7.0f, 7.0f);
+        x += dot;
+    }
+    g.setColour(token("texto"));
+    g.setFont(projectFont);
+    g.drawText(projectName_, juce::Rectangle<float>{x, 0.0f, width + 2.0f, static_cast<float>(kHeight)},
+               juce::Justification::centredLeft, false);
 }
 
 void TitleRow::resized()
 {
-    const int logoEnd = static_cast<int>(kBrandX + fonts::title(15.0f).getStringWidthFloat(kTitle) + kSymbolSize +
-                                         2.0f * kBrandGap + 2.0f + 0.5f);
-    projectButton_.setBounds(logoEnd, 1, projectButton_.preferredWidth(), 22);
+    float x = kBrandX + fonts::title(15.0f).getStringWidthFloat(kTitle) + kBrandGap + kSymbolSize + kSymbolMargin +
+              kBrandGap;
+    const auto font = fonts::text(12.0f, 500);
+    for (auto& menu : menus_) {
+        const float width = font.getStringWidthFloat(menu.getButtonText()) + 16.0f;
+        menu.setBounds(juce::roundToInt(x), 0, juce::roundToInt(x + width) - juce::roundToInt(x), kHeight);
+        x += width;
+    }
     const int w = getWidth();
-    minimise_.setBounds(w - 120, 0, 40, kHeight);
+    minimise_.setBounds(w - kWindowButtons, 0, 40, kHeight);
     maximise_.setBounds(w - 80, 0, 40, kHeight);
     close_.setBounds(w - 40, 0, 40, kHeight);
 }

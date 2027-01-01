@@ -38,6 +38,8 @@ STEMS_POR_MODELO = {
 }
 CKPT_NOME = "MelBandRoformer.ckpt"
 CKPT_TAMANHO_MB = 913
+# Modelos baixados pelo instalador, ao lado do app.
+MODELOS_INSTALADOS = os.path.normpath(os.path.join(HERE, "..", "..", "stems", "modelos"))
 
 
 class Falha(Exception):
@@ -52,6 +54,12 @@ def emit(**campos):
     print(json.dumps(campos, ensure_ascii=True), flush=True)
 
 
+def pasta_modelos_padrao():
+    if os.path.isfile(os.path.join(MODELOS_INSTALADOS, CKPT_NOME)):
+        return MODELOS_INSTALADOS
+    return os.path.join(os.path.expanduser("~"), ".playrec", "modelos")
+
+
 def faltando(modulos):
     return [m for m in modulos if importlib.util.find_spec(m) is None]
 
@@ -63,7 +71,8 @@ def checar_dependencias(modelo):
     falta = faltando(precisa)
     if falta:
         emit(type="error", message="dependências ausentes: " + ", ".join(falta)
-             + ". Instale com pip (ver docs/HANDOFF.md, seção Stems).")
+             + '. No app instalado, use "Instalar ou reparar separação de stems" no Menu Iniciar; '
+             + "em desenvolvimento, ver docs/HANDOFF.md, seção Stems.")
         sys.exit(2)
 
 
@@ -163,7 +172,7 @@ def main():
     ap.add_argument("--model", default="roformer_hybrid", choices=sorted(STEMS_POR_MODELO))
     ap.add_argument("--stems", default="", help="stems a manter, separados por vírgula (vazio = todos)")
     ap.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
-    ap.add_argument("--pasta-modelos", default=os.path.join(os.path.expanduser("~"), ".playrec", "modelos"))
+    ap.add_argument("--pasta-modelos", default=pasta_modelos_padrao())
     # Testes: trocam os separadores por falsos. Não usar no dia a dia.
     ap.add_argument("--separador-demucs", default=os.path.join(HERE, "separate.py"), help=argparse.SUPPRESS)
     ap.add_argument("--separador-voz", default=os.path.join(HERE, "roformer.py"), help=argparse.SUPPRESS)

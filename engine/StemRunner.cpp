@@ -145,7 +145,7 @@ void StemRunner::run()
         result.message = input == juce::File{}
                              ? "não foi possível converter o áudio do clipe para WAV"
                              : "não foi possível iniciar o Python (" + toUtf8(request_.python)
-                                   + "). Instale o Python ou use: stems config python=<caminho do python.exe>";
+                                   + "). Use \"Instalar ou reparar separação de stems\" no Menu Iniciar (console: stems config python=<python.exe>).";
     } else {
         std::string pending;
         std::string stray;  // última linha fora do protocolo: é o erro quando o Python nem roda o script
@@ -175,7 +175,7 @@ void StemRunner::run()
                     result.message += ": " + stray;
                 }
                 if (code == 9009) {
-                    result.message += " (o Python não está instalado; ver docs/HANDOFF.md)";
+                    result.message += " (o Python não está instalado; use \"Instalar ou reparar separação de stems\" no Menu Iniciar)";
                 }
             }
         }

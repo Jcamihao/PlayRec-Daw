@@ -67,7 +67,8 @@ void UnsavedDialog::resized()
 
 // ---------- Exportando WAV ----------
 
-ExportDialog::ExportDialog(const juce::String& fileName) : fileName_(fileName), cancel_("Cancelar")
+ExportDialog::ExportDialog(const juce::String& fileName, const juce::String& title)
+    : fileName_(fileName), title_(title), cancel_("Cancelar")
 {
     cancel_.setTextPx(13.0f);
     cancel_.setPadding(16);
@@ -82,7 +83,7 @@ void ExportDialog::paint(juce::Graphics& g)
     paintPanel(g, *this);
     g.setColour(token("texto"));
     g.setFont(fonts::title(20.0f));
-    g.drawText("Exportando WAV", juce::Rectangle<float>{24.0f, 24.0f, 412.0f, 26.0f}, juce::Justification::centredLeft, false);
+    g.drawText(title_, juce::Rectangle<float>{24.0f, 24.0f, 412.0f, 26.0f}, juce::Justification::centredLeft, false);
     g.setColour(token("campo"));
     g.fillRoundedRectangle(juce::Rectangle<float>{24.0f, 66.0f, 412.0f, 8.0f}, 2.0f);
     g.setColour(token("texto-apoio"));
@@ -157,6 +158,7 @@ void DevicesDialog::build()
     outputs_.clear();
     inputs_.clear();
     midis_.clear();
+    midiToggles_.clear();
     if (const auto devices = backend_.devices().list(); devices.ok()) {
         for (const auto& device : devices.value()) {
             const auto name = juce::String::fromUTF8(device.name.c_str());
@@ -176,6 +178,43 @@ void DevicesDialog::build()
     const auto current = backend_.devices().status();
     outputChoice_ = juce::String::fromUTF8(current.output.c_str());
     inputChoice_ = juce::String::fromUTF8(current.input.c_str());
+
+    // No ASIO a placa é o próprio driver (ex.: ASIO4ALL v2): o nome dela entra no rótulo.
+    driverChoice_.clear();
+    if (const auto setup = backend_.audioSetup().current(); setup.ok()) {
+        driverChoice_ = juce::String::fromUTF8(daw::driverLabel(setup.value().driver).c_str());
+        if (setup.value().driver == daw::DriverKind::Asio) {
+            driverChoice_ << " (" << juce::String::fromUTF8(setup.value().device.c_str()) << ")";
+        }
+    }
+    driverCombo_ = std::make_unique<ComboField>();
+    driverCombo_->setText(driverChoice_.isEmpty() ? juce::String{"Escolha um driver"} : driverChoice_, driverChoice_.isEmpty());
+    driverCombo_->onClick = [this] { chooseDriver(); };
+    addAndMakeVisible(*driverCombo_);
+
+    panel_.reset();
+    if (const auto setup = backend_.audioSetup().current(); setup.ok() && setup.value().hasControlPanel) {
+        panel_ = std::make_unique<KeyButton>("Configurar driver");
+        panel_->setTextPx(13.0f);
+        panel_->setPadding(16);
+        panel_->setParts({textPart("Configurar driver")});
+        panel_->onClick = [this] {
+            // Depois do clique: o painel pode rodar o laço de mensagens e build() recria este botão.
+            juce::MessageManager::callAsync([safe = juce::Component::SafePointer<DevicesDialog>{this}] {
+                if (safe != nullptr) {
+                    safe->configureDriver();
+                }
+            });
+        };
+        addAndMakeVisible(*panel_);
+    }
+
+    channels_.clear();
+    for (const auto& channel : backend_.devices().inputChannels()) {
+        if (!channel.choice.stereo) {
+            channels_.add(juce::String::fromUTF8(channel.label.c_str()));
+        }
+    }
 
     close_ = std::make_unique<KeyButton>("Fechar");
     close_->setParts({KeyButton::Part::ofIcon(Icon::close, 10.0f)});
@@ -211,8 +250,49 @@ void DevicesDialog::build()
 
     // Altura pela soma das linhas: rótulo 16 + 6, campo 36, espaços de 16.
     const int midiRows = static_cast<int>(midiToggles_.size());
-    const int height = 236 + midiRows * 42 + 10 + 36 + kPad + 1;
+    const int height = 329 + midiRows * 42 + 10 + 36 + kPad + 1;
     setSize(560, height);
+}
+
+void DevicesDialog::configureDriver()
+{
+    juce::Component::SafePointer<DevicesDialog> safe{this};
+    const auto status = backend_.audioSetup().showControlPanel();
+    if (safe == nullptr) {
+        return;
+    }
+    build();
+    resized();
+    repaint();
+    if (onStatus_) {
+        onStatus_(status);
+    }
+}
+
+void DevicesDialog::chooseDriver()
+{
+    const auto drivers = backend_.audioSetup().drivers();
+    if (!drivers.ok()) {
+        return;
+    }
+    juce::PopupMenu menu;
+    for (std::size_t i = 0; i < drivers.value().size(); ++i) {
+        menu.addItem(static_cast<int>(i) + 1, juce::String::fromUTF8(daw::driverLabel(drivers.value()[i]).c_str()));
+    }
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(driverCombo_.get()),
+                       [safe = juce::Component::SafePointer<DevicesDialog>{this}, kinds = drivers.value()](int result) {
+                           if (safe == nullptr || result <= 0 || result > static_cast<int>(kinds.size())) {
+                               return;
+                           }
+                           const auto status = safe->backend_.audioSetup().selectDriver(kinds[static_cast<std::size_t>(result - 1)]);
+                           // As listas de saída e entrada mudam com o driver, mesmo quando a troca falha.
+                           safe->build();
+                           safe->resized();
+                           safe->repaint();
+                           if (safe->onStatus_) {
+                               safe->onStatus_(status);
+                           }
+                       });
 }
 
 void DevicesDialog::chooseOutput()
@@ -289,18 +369,27 @@ void DevicesDialog::paint(juce::Graphics& g)
     g.drawText(juce::String::fromUTF8("Áudio e MIDI"), juce::Rectangle<float>{25.0f, 25.0f, 400.0f, 28.0f}, juce::Justification::centredLeft, false);
     g.setFont(fonts::text(12.0f, 400));
     g.setColour(token("texto-apoio"));
-    g.drawText(juce::String::fromUTF8("Saída de áudio"), juce::Rectangle<int>{25, 69, 300, 15}, juce::Justification::centredLeft, false);
-    g.drawText(juce::String::fromUTF8("Entrada de áudio"), juce::Rectangle<int>{25, 142, 300, 15}, juce::Justification::centredLeft, false);
-    g.drawText("Entradas MIDI", juce::Rectangle<int>{25, 215, 300, 15}, juce::Justification::centredLeft, false);
+    g.drawText(juce::String::fromUTF8("Driver de áudio"), juce::Rectangle<int>{25, 69, 300, 15}, juce::Justification::centredLeft, false);
+    g.drawText(juce::String::fromUTF8("Saída de áudio"), juce::Rectangle<int>{25, 142, 300, 15}, juce::Justification::centredLeft, false);
+    g.drawText(juce::String::fromUTF8("Entrada de áudio"), juce::Rectangle<int>{25, 215, 300, 15}, juce::Justification::centredLeft, false);
+    g.drawText("Entradas MIDI", juce::Rectangle<int>{25, 308, 300, 15}, juce::Justification::centredLeft, false);
+    const auto channels = channels_.isEmpty() ? juce::String{"Nenhum canal de entrada"}
+                                              : "Canais: " + channels_.joinIntoString(", ");
+    g.drawFittedText(channels, juce::Rectangle<int>{25, 277, getWidth() - 50, 26}, juce::Justification::centredLeft, 2, 0.8f);
 }
 
 void DevicesDialog::resized()
 {
     close_->setBounds(getWidth() - kPad - 1 - 28, kPad + 1, 28, 28);
     const int width = getWidth() - 2 * (kPad + 1);
-    outputCombo_->setBounds(kPad + 1, 90, width, 36);
-    inputCombo_->setBounds(kPad + 1, 163, width, 36);
-    int y = 236;
+    const int panelWidth = panel_ != nullptr ? panel_->preferredWidth() : 0;
+    driverCombo_->setBounds(kPad + 1, 90, panel_ != nullptr ? width - panelWidth - 8 : width, 36);
+    if (panel_ != nullptr) {
+        panel_->setBounds(kPad + 1 + width - panelWidth, 90, panelWidth, 36);
+    }
+    outputCombo_->setBounds(kPad + 1, 163, width, 36);
+    inputCombo_->setBounds(kPad + 1, 236, width, 36);
+    int y = 329;
     for (auto& toggle : midiToggles_) {
         toggle->setBounds(kPad + 1, y, width, 36);
         y += 42;

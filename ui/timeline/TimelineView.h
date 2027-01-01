@@ -1,6 +1,9 @@
 #pragma once
 
+#include "core/LevelInfo.h"
 #include "ui/stems/StemsBar.h"
+
+#include "ui/timeline/EditRules.h"
 
 #include "core/Automation.h"
 #include "core/Id.h"
@@ -10,6 +13,8 @@
 #include "ui/timeline/TimelineShapes.h"
 #include "ui/timeline/TimelineZoom.h"
 #include "ui/widgets/Tint.h"
+
+#include "core/InstrumentChoice.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -25,7 +30,10 @@ namespace daw {
 class Backend;
 }
 
+#include "ui/timeline/TimelinePopups.h"
+
 namespace daw::ui {
+class Notice;
 class TimelineBody;
 
 // Timeline (tela de faixas): régua no topo e, abaixo, uma linha por faixa e por grupo, com clipes.
@@ -44,8 +52,11 @@ public:
         bool muted = false;
         bool selected = false;
         int lane = 0;  // faixa filha (só no resumo do grupo recolhido)
-        ShapePath shape;
+        ShapePath shape;    // notas (MIDI) ou a onda de desenho do snapshot
+        bool audio = false;  // sem shape: a onda real do arquivo é pedida na pintura
     };
+    // Só o snapshot: onda do design no lugar da real (os clipes de exemplo são silêncio).
+    static inline bool designWaves = false;
 
     struct LevelPaint {
         double levelDb = -100.0;
@@ -54,7 +65,18 @@ public:
 
     enum class RowType { track, group };
 
+    // Timbre de uma faixa, para a linha do cabeçalho e o menu "Timbre". attached = a faixa usa um timbre; empty = sem plugins.
+    struct TimbreMark {
+        juce::String name;
+        bool attached = false;
+        bool modified = false;
+        bool missing = false;
+        bool empty = false;
+    };
+    enum class TimbreAction { update, saveNew, revert, choose, detach };
+
     struct RowPaint {
+        std::optional<TimbreMark> timbre;  // nullopt = a faixa não tem timbre
         Id id = 0;
         RowType type = RowType::track;
         TrackKind kind = TrackKind::audio;
@@ -91,16 +113,27 @@ public:
         float targetH = 0.0f;            // altura de destino (0 = escondida)
         float shown = 0.0f;              // altura atual, animada
         bool selected = false;
+        int load = 0;  // instrumento: 0 nada, 1 carregando, 2 não abriu
     };
 
-    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, groupMenu, trackMenu, inputMenu, clipMenu };
+    enum class Overlay { none, colourTrack, iconTrack, autoMenu, colourClip, inputMenu, timbreMenu };
     // Cenas do snapshot: estado final, sem animação (ver applyScene).
-    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut };
+    enum class Scene { none, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, heights, selection, autoW, autoH, autoWH, iconTrack, trackMenu, zoomOut, timbreMenu, timbreAlturas, editClip, editClips, editEmpty, editNotice, editPasted, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracks, editMark };
 
     explicit TimelineView(Backend& backend);
     ~TimelineView() override;
 
+    // onde o instrumento arrastado cai; ponto nas coordenadas desta tela
+    DropSpot dropSpotAt(juce::Point<int> at) const;
+
     void refresh();  // relê as portas, recalcula alturas e repinta
+    const TimbreMark* timbreMark(Id track) const;  // nullptr = sem informação
+    std::vector<MenuPanel::Item> timbreMenuItems(Id track);  // menu "Timbre" (faixa e tira da cadeia)
+    // Arrasto de timbre: faixa (não grupo) sob o ponto, em coordenadas desta view, e o contorno de quem recebe.
+    std::optional<Id> trackAt(juce::Point<int> at) const;
+    void setDropTrack(std::optional<Id> track);
+    void setTimbreMarks(std::map<Id, TimbreMark> marks);  // o MainView empurra os timbres das faixas no refresh
+    std::function<void(Id, TimbreAction)> onTimbreAction;  // ações do menu "Timbre" (quem faz é o MainView)
     void paint(juce::Graphics& g) override;
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
@@ -108,6 +141,8 @@ public:
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
+    void mouseMove(const juce::MouseEvent& e) override;
 
     // Corpo e snapshot
     Backend& backend() { return backend_; }
@@ -121,6 +156,8 @@ public:
     float bodyHeight() const;
     std::optional<Id> selectedRow() const { return selectedRow_; }
     std::optional<Id> selectedClip() const { return selectedClip_; }
+    bool pastedClip(Id clip) const { return pastedClips_.count(clip) > 0; }    // selo "Colado" (2,5 s)
+    bool pastedTrack(Id track) const { return pastedTracks_.count(track) > 0; }  // selo "Nova" (2,5 s)
     void selectRow(Id row, const juce::ModifierKeys& mods);
     void clearSelection();
     // Automação: escolhe o alvo da linha; cria, move e apaga pontos (desfazer no backend).
@@ -148,6 +185,12 @@ public:
     double barsAtX(float x) const;         // compasso sob x (x na tela)
     double barsPerPixel() const;           // compassos por px na área de clipes
     double visibleBars() const { return zoom_.visibleBars(); }
+    // só para o snapshot: compassos na vista e níveis de exemplo por nome de faixa ("" = master)
+    void setDemo(double bars, std::map<juce::String, LevelPaint> levels)
+    {
+        demoBars_ = bars;
+        demoLevels_ = std::move(levels);
+    }
     double scrollBars() const { return zoom_.scrollBars(); }
     // Ctrl (zoom) ou Shift (rolagem) com a roda: true se consumiu o evento; campo de texto fica com a roda
     bool wheelZoomOrScroll(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
@@ -157,7 +200,17 @@ public:
     void toggleAutoWidth();
     void toggleAutoHeight();
 
+    // Seguir a agulha (ligado de fábrica): rolar à mão suspende até o próximo play ou clique no botão.
+    bool follow() const { return follow_; }
+    void setFollow(bool follow);
+    void showStart() { scrollStart(); }
+
     std::function<void(const daw::Status&)> onStatus;  // erros das portas vão para o aviso da casca
+    // instrumento da faixa: estado de carga, menu (ponto desta tela) e abrir a cadeia
+    std::function<const InstrumentLoad*(Id track)> instrumentLoad;
+    std::function<void(Id track, juce::Point<int> at)> onInstrumentMenu;
+    std::function<void(Id track)> onShowChain;
+    std::function<void(Id clip)> onOpenEditor;  // duplo clique no clipe e "Abrir no editor"
 
     void setMute(Id track, bool muted);
     void setMonitor(Id track, MonitorMode mode);
@@ -167,6 +220,7 @@ public:
     bool setPan(Id track, double pan, bool continuing);
     void resetPeak(Id track);
     void resetAllPeaks();
+    void updateLevels(const std::vector<LevelInfo>& levels);  // só os medidores, a 30 Hz
     void resizeTrack(Id track, float height);
     void moveToGroup(Id track, std::optional<Id> group);
     void openMenu(Id row);  // menu da faixa, do grupo ou da seleção
@@ -175,14 +229,32 @@ public:
     void removeSelection();
     void selectClip(std::optional<Id> clip);
     void toggleClipMark(Id clip);  // Ctrl+clique: marca ou desmarca clipes de áudio
-    void noteClipClick(Id clip, double bars);  // último clique no clipe: ponto do Ctrl+E
-    void copySelection();   // Ctrl+C: clipe de áudio selecionado ou faixa
-    void cutSelection();    // Ctrl+X: só clipe de áudio
-    void pasteAtCursor();   // Ctrl+V: na agulha, na faixa selecionada
-    void joinSelection();   // Ctrl+J: clipes marcados da mesma faixa
-    void splitAtClick();    // Ctrl+E: corta no ponto do último clique
+    void selectAllTracks();        // Ctrl+A: marca todas as faixas
     std::optional<Id> selectedTrack() const;  // faixa selecionada (não grupo)
     std::vector<Id> clipSelection() const;    // marcados, mais o selecionado
+
+    // Edição (TimelineEdit.cpp). A marca de corte é uma só: o ponto do último clique, no passo de 1 tempo.
+    struct Mark {
+        Id track = 0;
+        double bars = 0.0;
+    };
+    std::optional<Mark> mark() const { return mark_; }
+    void setMark(Id track, double bars);
+    void noteClipClick(Id clip, double bars);
+    void clickLane(Id track, double bars, bool popup);
+    // Menu de botão direito com o canto no ponto `at` (coordenadas da tela da timeline).
+    void openContextMenu(edit::MenuCase kind, Id target, juce::Point<int> at);
+    void showNotice(edit::Notice kind, const std::string& names = {});
+    void closeNotice();
+    bool noticeOpen() const { return notice_ != nullptr; }
+    void copySelection();       // Ctrl+C
+    void cutSelection();        // Ctrl+X: só clipe de áudio
+    void pasteAtMark();         // Ctrl+V
+    void splitAtMark();         // Ctrl+E
+    void joinSelection();       // Ctrl+J
+    void duplicateSelection();  // Ctrl+D
+    void deleteSelection();     // Del
+    void markPasted(const std::vector<Id>& clips, const std::vector<Id>& tracks, double ms = edit::kPastedBadgeMs);  // selos
 
     // Ações da tela
     void addTrack(TrackKind kind);
@@ -191,7 +263,6 @@ public:
     void toggleTrackCollapsed(Id track);
     void beginRename(Id track);
     void removeTrack(Id track);
-    void removeClip(Id clip);
     void moveClip(Id clip, Id track, double startBars);
     void ungroupTrack(Id track);
     void openOverlay(Overlay kind, Id target);
@@ -224,6 +295,13 @@ private:
     void paintMaster(juce::Graphics& g);
     void paintTimeRuler(juce::Graphics& g);
     void beginOverview(float x);
+    bool onRuler(juce::Point<float> at) const;  // régua de compassos ou de tempo
+    void seekAt(float x, const juce::ModifierKeys& mods);
+    bool seeking_ = false;
+    bool follow_ = true;
+    bool followHeld_ = false;
+    bool rolling_ = false;  // tocando ou gravando no último refresh
+    void followCursor();
     void dragOverview(float x);
     OvDrag ovDrag_ = OvDrag::none;
     float ovStartX_ = 0.0f;
@@ -231,6 +309,8 @@ private:
     bool masterOk_ = false;
     double masterDb_ = -100.0;
     LevelPaint masterLevel_;
+    double demoBars_ = 0.0;  // 0 = sem exemplo
+    std::map<juce::String, LevelPaint> demoLevels_;
     Id masterId_ = 0;
     double bpm_ = 120.0;
     bool masterDrag_ = false;
@@ -247,14 +327,23 @@ private:
     void zoomByKey(double factor);                 // agulha visível fica parada; senão, o centro
     void scrollView(double bars);
     void applyView();
-    void scrollEnd();     // Shift+roda para baixo: vai ao fim
+    void scrollStart();   // Home: vai ao início
     void applyWidthFit(); // W: vista do compasso 1 ao fim do último clipe
     std::vector<Id> selection() const;  // faixas marcadas, na ordem da tela
+    std::vector<Id> trackSelection() const;  // as de `selection` que não são grupo
+    bool isRecording() const;
+    bool blockedByRecording();  // gravando: mostra o aviso e devolve true
+    bool editKey(const juce::KeyPress& key);
+    void runMenuAction(edit::Action action, Id target);
+    void chooseClips(const std::vector<Id>& clips);
+    void chooseTracks(const std::vector<Id>& tracks);
+    void placeNotice();
+    void applyEditScene(Scene scene);  // só para o snapshot
     void startAnimation(Id id, float from, float to, double durationMs);
     void showOverlay(std::unique_ptr<juce::Component> component, juce::Point<int> at);
     juce::String clipName(Id clip) const;
     int indexOfClipRow(Id clip) const;
-    int clipMenuX(Id clip) const;
+    int clipMenuX(Id clip) const;  // x do fim do clipe (seletor de cor)
     void beginRenameEditor(Id track, juce::Rectangle<int> area);
     void finishRename(bool commit);
     void chooseFile();
@@ -279,8 +368,11 @@ private:
     int autoPointIndex_ = -1;
     double autoPointBeats_ = 0.0;  // confere se o índice ainda é o mesmo ponto (desfazer troca a lista)
     std::set<Id> clipMarks_;       // clipes marcados com Ctrl+clique
-    std::optional<Id> clickClip_;  // último clique em clipe
-    double clickBars_ = 0.0;
+    std::set<Id> pastedClips_;     // colados ou duplicados: selo "Colado" até pastedUntil_
+    std::set<Id> pastedTracks_;    // faixas coladas ou duplicadas: selo "Nova"
+    double pastedUntil_ = 0.0;     // ms (contador do juce::Time)
+    std::optional<Mark> mark_;
+    std::unique_ptr<Notice> notice_;
     std::vector<std::unique_ptr<juce::Component>> overlays_;
     Id renameTarget_ = 0;
     std::unique_ptr<juce::TextEditor> rename_;
@@ -289,6 +381,8 @@ private:
     juce::Viewport viewport_;
     std::unique_ptr<TimelineBody> body_;
     std::unique_ptr<HeaderEdge> edge_;
+    std::map<Id, TimbreMark> timbreMarks_;
+    std::optional<Id> dropTrack_;
     float headerW_ = draw::kHeaderDefaultW;     // largura em uso (limitada pela janela)
     float headerPref_ = draw::kHeaderDefaultW;  // largura pedida pelo usuário
     float cursorBars_ = 0.0f;

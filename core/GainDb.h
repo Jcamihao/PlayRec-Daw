@@ -4,6 +4,9 @@
 #include <optional>
 
 namespace daw {
+// Volume do master num projeto novo (padrão do motor): o duplo clique volta a ele.
+inline constexpr double kDefaultMasterDb = -3.0;
+
 class GainDb {
 public:
     static std::optional<GainDb> from(double value)

@@ -19,5 +19,7 @@ public:
     // Só valores que a placa atual aceita (ver current().bufferSizes).
     virtual Status setBufferSize(int samples) = 0;
     virtual Status setSampleRate(double hz) = 0;
+    // Abre o painel do próprio driver (ver current().hasControlPanel) e reabre a placa depois.
+    virtual Status showControlPanel() = 0;
 };
 }  // namespace daw

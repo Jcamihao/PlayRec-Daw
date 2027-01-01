@@ -1,11 +1,14 @@
 #pragma once
 
+#include "core/Effect.h"
 #include "core/Id.h"
+#include "core/MonitorMode.h"
 #include "ui/widgets/Tint.h"
 
 #include <juce_core/juce_core.h>
 
 #include <functional>
+#include <string>
 #include <optional>
 #include <vector>
 
@@ -23,6 +26,11 @@ struct ChannelModel {
     int number = 0;       // número da faixa (grupos não têm)
     juce::String name;
     Tint tint;
+    std::optional<std::string> icon;  // id do ícone (core/TrackIcon.h); nullopt = sem ícone
+    MonitorMode monitor = MonitorMode::off;
+    bool hasInput = false;   // há entrada de áudio aberta
+    juce::String input;      // entrada própria da faixa de áudio; vazia = padrão
+    juce::String automation;  // alvo mostrado na linha de automação; vazio = nenhum
     bool muted = false;
     bool solo = false;
     bool armed = false;
@@ -37,6 +45,8 @@ struct ChannelModel {
     bool outOfSolo = false;  // outra faixa está em solo
     juce::String childNames;
     std::vector<juce::String> plugins;  // só nomes (porta de plugins); ausente termina em kMissing
+    std::vector<EffectInfo> effects;    // efeitos nativos, na ordem do som (faixa e grupo)
+    juce::String instrument;            // faixa MIDI: primeiro espaço do canal; falha termina em kMissing
 };
 
 // Estado do mixer: canais na ordem da timeline (faixas de grupo recolhido somem) e o master.

@@ -1,5 +1,7 @@
 #include "engine/TracktionTransport.h"
 
+#include "core/ProjectLayout.h"
+#include "engine/ProjectFiles.h"
 #include "engine/EngineContext.h"
 #include "engine/NoteIds.h"
 #include "engine/RecordingInputs.h"
@@ -149,6 +151,18 @@ Status TracktionTransport::record()
         if (transport.looping && transport.isPlaying() && !transport.isRecording()) {
             return Error{"com loop ligado, pare antes de gravar (stop)"};
         }
+        // Projeto com pasta própria grava direto em Gravações.
+        for (auto* input : edit.getAllInputDevices()) {
+            if (auto* wave = dynamic_cast<tracktion::WaveInputDevice*>(&input->getInputDevice())) {
+                if (isStructured(edit.state)) {
+                    wave->setFilenameMask("%projectdir%" + juce::File::getSeparatorString()
+                                          + juce::String::fromUTF8(layout::kRecordings)
+                                          + juce::File::getSeparatorString() + "%edit%_%track%_%take%");
+                } else {
+                    wave->setFilenameMaskToDefault();
+                }
+            }
+        }
         capture_->attach(edit);
         transport.record(false);
         if (!transport.isRecording()) {
@@ -181,14 +195,14 @@ Result<Seconds> TracktionTransport::position() const
     });
 }
 
-Status TracktionTransport::setTempo(Bpm tempo)
+Status TracktionTransport::setTempo(Bpm tempo, bool continuing)
 {
-    return context_.withEdit([this, tempo](tracktion::Edit& edit) -> Status {
+    return context_.withEdit([this, tempo, continuing](tracktion::Edit& edit) -> Status {
         const auto idle = checkNotRecording(edit);
         if (!idle.ok()) {
             return idle;
         }
-        context_.beginChange(edit);
+        continuing ? context_.markChanged() : context_.beginChange(edit);
         edit.tempoSequence.getTempo(0)->setBpm(tempo.value());
         return success();
     });

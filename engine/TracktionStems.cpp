@@ -56,6 +56,13 @@ juce::File findScript()
     }
     return {};
 }
+// Python instalado junto do app (stems/python). Sem ele (desenvolvimento): o do PATH.
+juce::String findPython()
+{
+    const auto own = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                         .getSiblingFile("stems/python/python.exe");
+    return own.existsAsFile() ? own.getFullPathName() : juce::String{"python"};
+}
 }  // namespace
 
 TracktionStems::TracktionStems(EngineContext& context) : context_(context)
@@ -177,7 +184,7 @@ Status TracktionStems::start(Id clipId, const StemOptions& requested)
     status_.clip = clipId;
     status_.message = "separando stems";
     std::weak_ptr<int> alive = alive_;
-    StemRunRequest request{juce::String::fromUTF8(python_.c_str()), script.getFullPathName(), input, folder, options};
+    StemRunRequest request{python_.empty() ? findPython() : juce::String::fromUTF8(python_.c_str()), script.getFullPathName(), input, folder, options};
     runner_ = std::make_unique<StemRunner>(
         std::move(request),
         [this, alive](double fraction, std::string message) {

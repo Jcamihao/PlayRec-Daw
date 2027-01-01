@@ -12,11 +12,12 @@
 namespace daw::ui {
 // Corpo da timeline (dentro da viewport): grade, linhas de faixa e de grupo, clipes e cursor.
 // Desenha e roteia o clique para as ações da TimelineView.
-class TimelineBody : public juce::Component {
+class TimelineBody : public juce::Component, public juce::TooltipClient {
 public:
     explicit TimelineBody(TimelineView& view);
 
     void paint(juce::Graphics& g) override;
+    juce::String getTooltip() override;  // timbre no botão pequeno e na faixa recolhida
     void mouseMove(const juce::MouseEvent& e) override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
@@ -32,9 +33,9 @@ private:
     bool pointCreated_ = false;  // o primeiro clique do duplo clique criou o ponto
     std::vector<std::vector<lane::Pixel>> lanes_;  // linhas desenhadas, para o clique valer só em cima
     enum class Act {
-        icon, autoLane, autoPoint, autoTarget,
-        mute, solo, arm, fader, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
-        emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle
+        icon, timbre, autoLane, autoPoint, autoTarget,
+        mute, solo, arm, fader, gain, pan, peak, trackChevron, groupChevron, name, input, menu, colour, resize, clip, emptyFaixa,
+        emptyMidi, emptyImport, monitorOff, monitorAuto, monitorOn, monitorCycle, loading
     };
     struct Hit {
         juce::Rectangle<float> area;
@@ -52,7 +53,9 @@ private:
 
     float barX(double bars) const;
     void paintRow(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float width);
+    void paintMark(juce::Graphics& g, double bars, float top, float height);
     void paintTrackHeader(juce::Graphics& g, const TimelineView::RowPaint& row, float top, float height, float shift);
+    void paintWave(juce::Graphics& g, Id clip, juce::Rectangle<float> area);
     void paintClip(juce::Graphics& g, const TimelineView::ClipPaint& clip, Id track, float top, float height,
                    float offsetBars, bool compact);
     void paintEmpty(juce::Graphics& g, float width);

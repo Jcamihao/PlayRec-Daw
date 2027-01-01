@@ -17,6 +17,8 @@ public:
     virtual ~ITracks() = default;
     virtual Result<Id> add(TrackKind kind, const std::string& name) = 0;
     virtual Status remove(Id track) = 0;
+    // Todas num só desfazer; id que sai junto com o grupo dele não é erro.
+    virtual Status removeAll(const std::vector<Id>& tracks) = 0;
     virtual Status rename(Id track, const std::string& name) = 0;
     virtual Status move(Id track, int index) = 0;
     virtual Status arm(Id track, bool armed) = 0;

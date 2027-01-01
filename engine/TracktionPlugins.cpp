@@ -1,5 +1,6 @@
 #include "engine/TracktionPlugins.h"
 
+#include "core/PluginFolders.h"
 #include "engine/ScanDeadline.h"
 #include "engine/Tracks.h"
 #include "engine/TracktionMonitor.h"
@@ -23,13 +24,18 @@ juce::AudioPluginFormat* findVst3Format(tracktion::PluginManager& manager)
 }
 
 // Arquivo que trava é abandonado após o prazo e entra na lista negra do JUCE.
-void scanFiles(tracktion::Engine& engine, juce::AudioPluginFormat& format)
+void scanFiles(tracktion::Engine& engine, juce::AudioPluginFormat& format, const std::vector<std::filesystem::path>& extra)
 {
     auto& manager = engine.getPluginManager();
     const auto crashed = engine.getPropertyStorage().getAppPrefsFolder().getChildFile("plugin-scan-crashed.txt");
     juce::PluginDirectoryScanner::applyBlacklistingsFromDeadMansPedal(manager.knownPluginList, crashed);
-    juce::PluginDirectoryScanner scanner(manager.knownPluginList, format,
-                                         format.getDefaultLocationsToSearch(), true, crashed);
+    auto folders = format.getDefaultLocationsToSearch();
+    folders.addIfNotAlreadyThere(juce::File::getSpecialLocation(juce::File::globalApplicationsDirectory).getChildFile("VSTPlugins"));
+    for (const auto& folder : extra) {
+        folders.addIfNotAlreadyThere(toJuceFile(folder));
+    }
+    folders.removeRedundantPaths();
+    juce::PluginDirectoryScanner scanner(manager.knownPluginList, format, folders, true, crashed);
     juce::String name;
     bool more = true;
     while (more) {
@@ -99,7 +105,7 @@ int insertionIndex(tracktion::Track& track, bool instrument)
 }
 }  // namespace
 
-Result<std::vector<PluginDesc>> TracktionPlugins::scan()
+Result<std::vector<PluginDesc>> TracktionPlugins::scan(const std::vector<std::filesystem::path>& extra)
 {
     auto& manager = context_.engine().getPluginManager();
     auto* format = findVst3Format(manager);
@@ -107,17 +113,23 @@ Result<std::vector<PluginDesc>> TracktionPlugins::scan()
         return Error{"suporte a VST3 não compilado"};
     }
     const auto blacklistedBefore = manager.knownPluginList.getBlacklistedFiles();
-    scanFiles(context_.engine(), *format);
+    scanFiles(context_.engine(), *format, extra);
     logNewBlacklisted(blacklistedBefore, manager.knownPluginList.getBlacklistedFiles());
 
+    return known();
+}
+
+std::vector<PluginDesc> TracktionPlugins::known() const
+{
     std::vector<PluginDesc> plugins;
-    for (const auto& description : manager.knownPluginList.getTypes()) {
+    for (const auto& description : context_.engine().getPluginManager().knownPluginList.getTypes()) {
         if (description.pluginFormatName == vst3) {
             plugins.push_back({toUtf8(description.createIdentifierString()), toUtf8(description.name),
-                               description.isInstrument});
+                               description.isInstrument, toUtf8(description.manufacturerName),
+                               toUtf8(description.category), toUtf8(description.fileOrIdentifier)});
         }
     }
-    return plugins;
+    return uniquePlugins(std::move(plugins));
 }
 
 Result<Id> TracktionPlugins::load(Id trackId, const std::string& identifier)

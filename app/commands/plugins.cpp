@@ -18,7 +18,7 @@ Status scanPlugins(IPlugins& plugins, const Arguments& args)
     if (!args.empty()) {
         return usageError(scanUsage);
     }
-    const auto found = plugins.scan();
+    const auto found = plugins.scan({});
     if (!found.ok()) {
         return found.error();
     }

@@ -3,14 +3,18 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace daw::ui {
-// Medidor de CPU (classe CPU). O motor ainda não informa o uso: mostra travessão, desabilitado.
+// "CPU 12% v" e, na janela larga, a barra segmentada ao lado (mockup Transporte).
 class CpuMeter : public juce::Component {
 public:
-    int preferredWidth(bool compact) const;
-    void setCompact(bool compact) { compact_ = compact; repaint(); }
+    void setLoad(double load);  // 0 a 1
+    void setWide(bool wide) { wide_ = wide; repaint(); }  // rótulo "CPU" e barra (classe .larga)
+    int preferredWidth() const;
     void paint(juce::Graphics& g) override;
 
 private:
-    bool compact_ = false;
+    int boxWidth() const;
+
+    int percent_ = 0;
+    bool wide_ = true;
 };
 }  // namespace daw::ui

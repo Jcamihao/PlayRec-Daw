@@ -33,9 +33,14 @@ public:
     void closePopups();
     bool popupOpen() const { return popup_ != Popup::none || picker_ != nullptr; }
     bool handleKey(const juce::KeyPress& key);  // Esc fecha o menu; Del apaga o clipe do menu aberto
+    // Arrasto de timbre: coluna de faixa sob o ponto (fora da coluna de cenas) e o contorno de quem recebe.
+    std::optional<Id> trackAt(juce::Point<int> at) const;
+    void setDropTrack(std::optional<Id> track);
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    std::function<void(Id clip)> onOpenEditor;  // "Abrir no piano roll"
+
     void setView(juce::Rectangle<int> area) { view_ = area; }  // trecho visível do conteúdo (coordenadas do conteúdo)
 
 protected:
@@ -44,7 +49,7 @@ protected:
     bool setPan(const mixer::MixHit& hit, double pan, bool continuing) override;
 
 private:
-    enum class Act { slot, sceneLaunch, stopTrack, stopAll, midiDuration, midiCreate, midiCancel, menuColour, menuBack, menuDelete, swallow };
+    enum class Act { slot, sceneLaunch, stopTrack, stopAll, midiDuration, midiCreate, midiCancel, menuColour, menuBack, menuDelete, menuEdit, swallow };
     struct Action {
         juce::Rectangle<float> area;
         Act act;
@@ -60,6 +65,7 @@ private:
     const Action* actionAt(juce::Point<float> at) const;
 
     session::SessionModel model_;
+    std::optional<Id> dropTrack_;
     juce::Rectangle<int> view_;
     std::vector<Action> actions_;
     Popup popup_ = Popup::none;

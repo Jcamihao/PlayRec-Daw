@@ -60,6 +60,29 @@ Status connect(tracktion::InputDeviceInstance& input, tracktion::Track& track)
     return success();
 }
 
+// Canais do dispositivo de entrada do motor, na ordem em que o áudio chega (0, 1...).
+bool covers(const tracktion::WaveInputDevice& device, InputChoice choice)
+{
+    const auto& channels = device.getChannels();
+    return static_cast<int>(channels.size()) == (choice.stereo ? 2 : 1) && channels.front().indexInDevice == choice.first;
+}
+
+tracktion::InputDeviceInstance* findWaveInput(tracktion::Engine& engine, const Instances& inputs,
+                                              const std::string& desired)
+{
+    const auto choice = parseInput(desired, inputChannelNames(engine));
+    if (!choice) {
+        return nullptr;
+    }
+    for (auto* input : inputs) {
+        auto* wave = dynamic_cast<tracktion::WaveInputDevice*>(&input->getInputDevice());
+        if (wave != nullptr && isWaveInput(*input) && covers(*wave, *choice)) {
+            return input;
+        }
+    }
+    return nullptr;
+}
+
 // Instância cujo dispositivo tem esse nome (comparação sem maiúsculas/minúsculas).
 tracktion::InputDeviceInstance* findInput(const Instances& inputs, const juce::String& name)
 {
@@ -93,8 +116,8 @@ Status connectArmedAudioTrack(tracktion::Edit& edit, const Instances& inputs,
     const auto desired = inputOf(track);
     tracktion::InputDeviceInstance* input = nullptr;
     if (desired) {
-        input = findInput(inputs, toJuceString(*desired));
-        if (input == nullptr || !isWaveInput(*input)) {
+        input = findWaveInput(edit.engine, inputs, *desired);
+        if (input == nullptr) {
             return Error{"a faixa \"" + toUtf8(track.getName()) + "\" não encontrou a entrada \"" + *desired + "\""};
         }
     } else {
@@ -141,8 +164,46 @@ tracktion::InputDeviceInstance* waveInputFor(tracktion::Engine& engine, const In
     if (!desired) {
         return chooseWaveInput(engine, inputs);
     }
-    auto* input = findInput(inputs, toJuceString(*desired));
-    return input != nullptr && isWaveInput(*input) ? input : nullptr;
+    return findWaveInput(engine, inputs, *desired);
+}
+
+std::vector<std::string> inputChannelNames(tracktion::Engine& engine)
+{
+    std::vector<std::string> names;
+    if (auto* device = engine.getDeviceManager().deviceManager.getCurrentAudioDevice()) {
+        const auto all = device->getInputChannelNames();
+        const auto active = device->getActiveInputChannels();  // o áudio só traz os canais abertos
+        for (int i = 0; i < all.size(); ++i) {
+            if (active[i]) {
+                names.push_back(toUtf8(all[i]));
+            }
+        }
+    }
+    return names;
+}
+
+void applyInputPairs(tracktion::Edit& edit)
+{
+    if (edit.getTransport().isRecording()) {
+        return;
+    }
+    const auto names = inputChannelNames(edit.engine);
+    std::vector<bool> stereo(names.size() / 2, false);
+    for (auto* track : tracktion::getAudioTracks(edit)) {
+        const auto desired = inputOf(*track);
+        if (!desired || kindOf(*track) == TrackKind::midi) {
+            continue;
+        }
+        if (const auto choice = parseInput(*desired, names); choice && choice->stereo) {
+            stereo[static_cast<std::size_t>(choice->first / 2)] = true;
+        }
+    }
+    auto& manager = edit.engine.getDeviceManager();
+    manager.dispatchPendingUpdates();
+    for (std::size_t pair = 0; pair < stereo.size(); ++pair) {
+        manager.setDeviceInChannelStereo(static_cast<int>(pair) * 2, stereo[pair]);
+    }
+    manager.dispatchPendingUpdates();  // recria os dispositivos de entrada já
 }
 
 Status connectArmedInputs(tracktion::Edit& edit)
@@ -150,7 +211,8 @@ Status connectArmedInputs(tracktion::Edit& edit)
     if (edit.getTransport().isRecording()) {
         return success();
     }
-    disableWaveMonitoring(edit.engine);
+    applyInputPairs(edit);
+    disableWaveMonitoring(edit.engine);  // depois: dispositivo recriado nasce com o monitor automático
     // As instâncias de entrada só existem com o contexto de reprodução alocado.
     edit.getTransport().ensureContextAllocated();
     const auto inputs = edit.getAllInputDevices();
@@ -185,10 +247,8 @@ std::vector<std::string> inputDeviceNames(tracktion::Engine& engine, bool midi)
         }
         return names;
     }
-    for (const auto* device : manager.getWaveInputDevices()) {
-        if (device->getDeviceType() == tracktion::InputDevice::waveDevice) {
-            names.push_back(toUtf8(device->getName()));  // as portas da entrada escolhida em in
-        }
+    for (const auto& channel : inputChannelsOf(inputChannelNames(engine))) {
+        names.push_back(channel.key);
     }
     return names;
 }

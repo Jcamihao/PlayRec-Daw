@@ -175,9 +175,10 @@ os.makedirs(os.path.dirname(saved))
 console.run(f'saveas "{saved}"')
 result = finished(console)
 check(result.startswith("pronto"), "salvar no meio conclui: " + result)
-target = os.path.join(os.path.dirname(saved), "stems")
+target = os.path.join(os.path.dirname(saved), "p", "stems")  # <Nome>/<Nome>.prc
 check(os.path.isdir(target) and any("vocals.wav" in os.listdir(os.path.join(target, d)) for d in os.listdir(target)),
       "stems foram para a pasta do projeto salvo")
+check(os.path.isdir(target) and len(os.listdir(target)) == 1, "não sobra cópia parcial da separação")
 console.run("save")
 console.close()
 
