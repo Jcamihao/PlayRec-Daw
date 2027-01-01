@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Exportando uma faixa por arquivo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Doto:wght@900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:var(--texto)}a:hover{color:var(--texto-apoio)}
+button{font:inherit;color:inherit;border:0;padding:0;margin:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box}
+button:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+h1,h2,h3,p{margin:0}
+.tecla{box-shadow:var(--tecla);background-image:var(--tecla-luz)!important}
+.tecla[aria-pressed="true"]{box-shadow:var(--tecla-ligada)}
+.tecla.baixa{box-shadow:var(--tecla-baixa)}
+@media (max-width:1439px){.larga{display:none!important}}
+.compacta .larga{display:none!important}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 100vh; min-height: 720px; background: var(--fundo)"><dc-import name="Main" grava="nao" estado="exportando" expcaso="ori=Todas as faixas, uma por arquivo|pc=42" zoom="0|32" hint-size="100%,100%"></dc-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1920, "height": 1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+
+return {};
+  }
+}
+</script>
+</body>
+</html>

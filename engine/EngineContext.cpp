@@ -87,6 +87,9 @@ EngineContext::~EngineContext()
 
 void EngineContext::replaceEdit(std::unique_ptr<tracktion::Edit> edit)
 {
+    if (beforeClose) {
+        beforeClose();
+    }
     closeEdit();
     ++generation_;
     changed_ = false;
