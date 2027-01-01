@@ -1,5 +1,9 @@
 # Handoff
 
+## Versão 0.1.1 preparada (2027-01-01)
+
+- `develop` está em 0.1.1. Falta o merge em `master`, a tag `v0.1.1` e a Release (só com ordem do dono).
+
 ## Repositório renomeado e tema Prata (2027-01-01)
 
 - Repositório: `Jcamihao/PlayRec-Daw`. Tema Prata é o padrão. Os dois itens estão em `develop`, ainda fora da `master` (a tag `v0.1.0` usa o endereço antigo, que o GitHub redireciona).

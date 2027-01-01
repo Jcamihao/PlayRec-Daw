@@ -1,1 +1,2 @@
-Primeira versão com instalador e atualização pelo próprio app.
+Tema Prata, o novo padrão.
+O instalador reconhece a separação de stems já instalada e não a baixa de novo.
