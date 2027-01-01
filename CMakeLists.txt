@@ -48,6 +48,8 @@ add_library(daw_engine STATIC
     engine/Backend.cpp
     engine/EngineContext.cpp
     engine/EventLoop.cpp
+    engine/ExportJob.cpp
+    engine/Mp3Writer.cpp
     engine/MixerParameters.cpp
     engine/MonitorPlugin.cpp
     engine/NoteIds.cpp
