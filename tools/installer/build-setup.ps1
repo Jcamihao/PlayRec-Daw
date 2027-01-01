@@ -94,14 +94,17 @@ if ($assinatura.Status -ne 'Valid' -or $assinatura.SignerCertificate.Subject -no
 
 $comCertificado = [bool]($env:PLAYREC_CERT_THUMBPRINT -or $env:PLAYREC_CERT_PFX)
 $assinar = Join-Path $PSScriptRoot 'assinar.ps1'
-$argumentos = @('/Qp', "/DVersao=$versao", "/DStage=$stage", "/DSaida=$saida", "/DVcRedist=$vcredist")
+$argumentos = @('/Qp', "/DVersao=$versao")
 if ($comCertificado) {
     & $assinar -Arquivo (Join-Path $stage 'PlayRecDAW.exe')
     # $q e $f são do Inno: aspas e o arquivo a assinar (Setup e desinstalador).
     $argumentos += '/DAssinar'
     $argumentos += ('/Sassinar=powershell.exe -NoProfile -ExecutionPolicy Bypass -File $q' + $assinar + '$q -Arquivo $f')
 }
-& $iscc @argumentos (Join-Path $PSScriptRoot 'playrec.iss')
+# Primeiro o assistente de reparo dos stems, que o instalador principal leva dentro.
+& $iscc @argumentos "/DSaida=$(Join-Path $stage 'instalador')" (Join-Path $PSScriptRoot 'reparar-stems.iss')
+if ($LASTEXITCODE -ne 0) { throw 'o Inno Setup falhou (reparo dos stems)' }
+& $iscc @argumentos "/DStage=$stage" "/DSaida=$saida" "/DVcRedist=$vcredist" (Join-Path $PSScriptRoot 'playrec.iss')
 if ($LASTEXITCODE -ne 0) { throw 'o Inno Setup falhou' }
 
 $setup = Join-Path $saida "PlayRecDAW-Setup-$versao.exe"

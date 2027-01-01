@@ -1,65 +1,133 @@
 ﻿# Instala ou repara a separação de stems em <app>\stems: Python próprio, bibliotecas e modelos.
-# Uso: instalar-stems.ps1 [-App <pasta do app>] [-Variante auto|cpu|cuda] [-SemModelos] [-Silencioso]
-# Tudo que é baixado tem o SHA-256 conferido. Falha aqui não afeta o resto do app.
+# Chamado escondido pelo assistente (stems.iss), já como administrador. Tudo que é baixado tem o SHA-256 conferido.
+# Protocolo na saída, uma linha por evento (o resto é log):
+#   @@ETAPA <n> <de> <nome>   @@PROG <bytes> <total>   (total 0: sem medida)   @@ERRO <motivo>   @@.  (sinal de vida)
+# Cancelar: criar o arquivo <app>\stems\cancelar. Saída: 0 ok, 1 erro, 2 cancelado.
 param(
-    [string]$App = (Split-Path -Parent $PSScriptRoot),
-    [ValidateSet('auto', 'cpu', 'cuda')][string]$Variante = 'auto',
-    [switch]$SemModelos,
-    [switch]$Silencioso
+    [Parameter(Mandatory = $true)][string]$App,
+    [Parameter(Mandatory = $true)][ValidateSet('cpu', 'cuda')][string]$Variante,
+    [switch]$SemModelos
 )
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $PythonUrl = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip'
 $PythonSha = '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3'
 $PipUrl = 'https://files.pythonhosted.org/packages/py3/p/pip/pip-26.3.1-py3-none-any.whl'
 $PipSha = '5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb'
+# Soma dos pacotes fixados em requisitos-*.txt (só para a barra de progresso).
+$TotalBibliotecas = @{ cpu = 278234275; cuda = 3500466152 }
 
-function Sair([int]$codigo) {
-    if ($codigo -ne 0 -and -not $Silencioso) { Read-Host 'Pressione Enter para fechar' | Out-Null }
-    exit $codigo
+$stems = Join-Path $App 'stems'
+$python = Join-Path $stems 'python'
+$temp = Join-Path $stems '_baixando'
+$marca = Join-Path $stems 'instalado.txt'
+$cancelar = Join-Path $stems 'cancelar'
+$registro = Join-Path $stems 'instalacao.log'
+$utf8 = New-Object Text.UTF8Encoding $false
+try { [Console]::OutputEncoding = $utf8 } catch { }
+
+function Emitir($linha) { [Console]::Out.WriteLine($linha); [Console]::Out.Flush() }
+function Anotar($linha) {
+    try { [IO.File]::AppendAllText($registro, "$linha`r`n", $utf8) } catch { }
+    Emitir $linha
 }
+function Etapa($n, $nome) {
+    Anotar "== $nome =="
+    Emitir "@@ETAPA $n 4 $nome"
+}
+function ConferirCancelamento { if (Test-Path -LiteralPath $cancelar) { throw 'CANCELADO' } }
 
 function Baixar($url, $destino, $sha) {
-    & "$env:SystemRoot\System32\curl.exe" -fL --proto '=https' --proto-redir '=https' --retry 3 -o $destino $url
-    if ($LASTEXITCODE -ne 0) { throw "falha no download de $url" }
+    Anotar "Baixando $url"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $pedido = [Net.HttpWebRequest]::Create($url)
+    $pedido.UserAgent = 'playrec-daw'
+    $pedido.Timeout = 60000
+    $resposta = $pedido.GetResponse()
+    try {
+        if ($resposta.ResponseUri.Scheme -ne 'https') { throw "download recusado: redirecionado para endereço sem HTTPS" }
+        $total = $resposta.ContentLength
+        $entrada = $resposta.GetResponseStream()
+        $entrada.ReadTimeout = 60000
+        $arquivo = [IO.File]::Create($destino)
+        try {
+            $bloco = New-Object byte[] 65536
+            $lido = 0
+            $relogio = [Diagnostics.Stopwatch]::StartNew()
+            while (($n = $entrada.Read($bloco, 0, $bloco.Length)) -gt 0) {
+                $arquivo.Write($bloco, 0, $n)
+                $lido += $n
+                if ($relogio.ElapsedMilliseconds -ge 300) {
+                    ConferirCancelamento
+                    Emitir "@@PROG $lido $total"
+                    $relogio.Restart()
+                }
+            }
+        } finally { $arquivo.Dispose() }
+    } finally { $resposta.Dispose() }
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $destino).Hash -ne $sha) {
         Remove-Item -LiteralPath $destino -Force
         throw "o arquivo baixado de $url não confere com o hash esperado"
     }
 }
 
-# Program Files exige administrador: pede elevação só quando não dá para escrever.
-try {
-    New-Item -ItemType Directory -Force -Path (Join-Path $App 'stems') | Out-Null
-    $prova = Join-Path $App 'stems\.escrita'
-    Set-Content -LiteralPath $prova -Value ''
-    Remove-Item -LiteralPath $prova
-} catch {
-    $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
-    if ($admin) { Write-Host "ERRO: não dá para escrever em $App"; Sair 1 }
-    $argumentos = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -App `"$App`" -Variante $Variante"
-    if ($SemModelos) { $argumentos += ' -SemModelos' }
+# Lê o que apareceu no arquivo desde a última vez e devolve as linhas completas.
+function LerNovo($estado) {
+    if (-not (Test-Path -LiteralPath $estado.caminho)) { return }
+    $f = New-Object IO.FileStream($estado.caminho, 'Open', 'Read', 'ReadWrite')
     try {
-        $filho = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $argumentos -Verb RunAs -Wait -PassThru
-    } catch {
-        Write-Host 'ERRO: sem permissão de administrador, nada foi instalado.'
-        Sair 1
-    }
-    exit $filho.ExitCode
+        [void]$f.Seek($estado.posicao, 'Begin')
+        $leitor = New-Object IO.StreamReader($f, $utf8)
+        $texto = $estado.resto + $leitor.ReadToEnd()
+        $estado.posicao = $f.Length
+    } finally { $f.Dispose() }
+    $partes = $texto -split "`r`n|`n|`r"
+    $estado.resto = $partes[-1]
+    if ($partes.Count -gt 1) { $partes[0..($partes.Count - 2)] }
 }
 
-try {
-    if ($Variante -eq 'auto') {
-        $Variante = 'cpu'
-        if (Test-Path "$env:SystemRoot\System32\nvcuda.dll") { $Variante = 'cuda' }
-        if (-not $Silencioso) {
-            $resposta = Read-Host "Versão detectada: $Variante. Enter para aceitar, ou digite cpu ou cuda"
-            if ($resposta -eq 'cpu' -or $resposta -eq 'cuda') { $Variante = $resposta.ToLower() }
+# Roda um programa escondido, repassa a saída linha a linha e obedece ao cancelamento.
+# $tratar recebe cada linha e devolve $true se ela não deve ir para o log.
+function Rodar($exe, $argumentos, $tratar) {
+    $saida = @{ caminho = (Join-Path $temp 'saida.txt'); posicao = 0; resto = '' }
+    $erros = @{ caminho = (Join-Path $temp 'erros.txt'); posicao = 0; resto = '' }
+    Remove-Item -LiteralPath $saida.caminho, $erros.caminho -Force -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath $exe -ArgumentList $argumentos -NoNewWindow -PassThru `
+        -RedirectStandardOutput $saida.caminho -RedirectStandardError $erros.caminho
+    $null = $p.Handle  # sem isto o ExitCode vem vazio
+    $ultimoErro = ''
+    do {
+        $acabou = $p.WaitForExit(300)
+        foreach ($linha in @(LerNovo $saida)) {
+            if ($linha -and -not (& $tratar $linha)) { Anotar $linha }
         }
+        foreach ($linha in @(LerNovo $erros)) {
+            if ($linha) {
+                Anotar $linha
+                if ($linha -match 'ERROR|Error') { $ultimoErro = $linha }
+            }
+        }
+        if (-not $acabou) {
+            if (Test-Path -LiteralPath $cancelar) {
+                & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $p.Id | Out-Null
+                $p.WaitForExit(10000) | Out-Null
+                throw 'CANCELADO'
+            }
+            Emitir '@@.'
+        }
+    } until ($acabou)
+    if ($p.ExitCode -ne 0) {
+        if (-not $ultimoErro) { $ultimoErro = "código $($p.ExitCode)" }
+        throw $ultimoErro
     }
-    $stems = Join-Path $App 'stems'
-    $python = Join-Path $stems 'python'
-    $temp = Join-Path $stems '_baixando'
-    $marca = Join-Path $stems 'instalado.txt'
+}
+
+function Limpar($pasta) { Remove-Item -LiteralPath $pasta -Recurse -Force -ErrorAction SilentlyContinue }
+
+try {
+    New-Item -ItemType Directory -Force -Path $stems | Out-Null
+    Remove-Item -LiteralPath $cancelar, $registro, $marca -Force -ErrorAction SilentlyContinue
+    Anotar "PlayRec DAW, separação de stems ($Variante), $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 
     $precisa = 4GB
     if ($Variante -eq 'cuda') { $precisa = 14GB }
@@ -67,8 +135,7 @@ try {
     if ($disco.AvailableFreeSpace -lt $precisa) { throw "espaço insuficiente: são necessários $($precisa / 1GB) GB livres em $($disco.Name)" }
 
     # Temporários dentro da pasta do app: rodando como administrador, o TEMP do usuário não é confiável.
-    Remove-Item -LiteralPath $marca -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    Limpar $temp
     New-Item -ItemType Directory -Force -Path $temp | Out-Null
     $env:TEMP = $temp
     $env:TMP = $temp
@@ -76,35 +143,66 @@ try {
     $env:PIP_CONFIG_FILE = 'NUL'
     $env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
 
-    Write-Host "== Python próprio do PlayRec DAW ($Variante) =="
+    Etapa 1 'Instalando Python'
     $zip = Join-Path $temp 'python.zip'
     Baixar $PythonUrl $zip $PythonSha
     if (Test-Path -LiteralPath $python) { Remove-Item -LiteralPath $python -Recurse -Force }
     Expand-Archive -LiteralPath $zip -DestinationPath $python
     Set-Content -LiteralPath (Join-Path $python 'python312._pth') -Encoding ascii -Value 'python312.zip', '.', 'Lib\site-packages', 'import site'
-
     # O pip é um wheel (zip) só de Python: extraído direto no site-packages, depois de conferido.
     $roda = Join-Path $temp 'pip.zip'
     Baixar $PipUrl $roda $PipSha
     Expand-Archive -LiteralPath $roda -DestinationPath (Join-Path $python 'Lib\site-packages')
+    ConferirCancelamento
 
-    Write-Host '== Bibliotecas (pode demorar) =='
+    Etapa 2 'Baixando bibliotecas'
     $exe = Join-Path $python 'python.exe'
-    & $exe -m pip install --no-cache-dir --require-hashes --only-binary=:all: --no-warn-script-location -r (Join-Path $PSScriptRoot "requisitos-$Variante.txt")
-    if ($LASTEXITCODE -ne 0) { throw 'o pip não conseguiu instalar as bibliotecas' }
+    $total = $TotalBibliotecas[$Variante]
+    $pip = @{ feitos = [long]0; atual = [long]0; total = [long]0 }
+    $pedidos = Join-Path $PSScriptRoot "requisitos-$Variante.txt"
+    Rodar $exe "-X utf8 -u -m pip install --no-cache-dir --progress-bar raw --require-hashes --only-binary=:all: --no-warn-script-location -r `"$pedidos`"" {
+        param($linha)
+        if ($linha -match '^Progress (\d+) of (\d+)') {
+            $atual = [long]$Matches[1]
+            if ($atual -lt $pip.atual -or [long]$Matches[2] -ne $pip.total) { $pip.feitos += $pip.atual }
+            $pip.atual = $atual
+            $pip.total = [long]$Matches[2]
+            Emitir "@@PROG $([Math]::Min($pip.feitos + $atual, $total)) $total"
+            return $true
+        }
+        if ($linha -match '^Installing collected packages') {
+            Anotar $linha
+            Etapa 3 'Instalando bibliotecas (pode levar alguns minutos)'
+            Emitir '@@PROG 0 0'
+            return $true
+        }
+        return $false
+    }
 
     if (-not $SemModelos) {
-        Write-Host '== Modelos de IA =='
-        & $exe -B (Join-Path $App 'tools\stems\baixar_modelos.py') --destino (Join-Path $stems 'modelos')
-        if ($LASTEXITCODE -ne 0) { throw 'falha ao baixar os modelos' }
+        Etapa 4 'Baixando modelos de IA'
+        $script = Join-Path $App 'tools\stems\baixar_modelos.py'
+        $destino = Join-Path $stems 'modelos'
+        Rodar $exe "-X utf8 -u -B `"$script`" --destino `"$destino`"" {
+            param($linha)
+            if ($linha.StartsWith('@@')) { Emitir $linha; return $true }
+            return $false
+        }
     }
     Set-Content -LiteralPath $marca -Encoding ascii -Value $Variante
-    Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host 'Separação de stems instalada.'
-    if (-not $Silencioso) { Start-Sleep -Seconds 3 }
+    Limpar $temp
+    Anotar 'Separação de stems instalada.'
     exit 0
 } catch {
-    Write-Host "ERRO: $($_.Exception.Message)"
-    Write-Host 'O PlayRec DAW funciona sem os stems. Depois: Menu Iniciar, "Instalar ou reparar separação de stems".'
-    Sair 1
+    $motivo = $_.Exception.Message
+    Limpar $temp
+    if ($motivo -eq 'CANCELADO') {
+        Limpar $python
+        Remove-Item -LiteralPath $cancelar -Force -ErrorAction SilentlyContinue
+        Anotar 'Cancelado pelo usuário.'
+        exit 2
+    }
+    Anotar "ERRO: $motivo"
+    Emitir "@@ERRO $motivo"
+    exit 1
 }
