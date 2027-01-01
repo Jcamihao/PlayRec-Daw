@@ -15,7 +15,7 @@ juce::PropertiesFile::Options settingsOptions()
 
 const std::vector<juce::String>& themeIds()
 {
-    static const std::vector<juce::String> ids{"espaco", "realeza", "marinho", "royal"};
+    static const std::vector<juce::String> ids{"prata", "espaco", "realeza", "marinho", "royal"};
     return ids;
 }
 }  // namespace
@@ -35,6 +35,7 @@ ThemeStore::ThemeStore() : settings_(settingsOptions())
 
 juce::String ThemeStore::description(const juce::String& id)
 {
+    if (id == "prata") return "Prata, preto e laranja";
     if (id == "espaco") return "Preto, branco e laranja";
     if (id == "realeza") return "Roxo, branco e ouro";
     if (id == "marinho") return "Azul, branco e pera neon";
@@ -84,7 +85,7 @@ void ThemeStore::select(const juce::String& id, bool persist)
 
 void ThemeStore::loadSaved()
 {
-    select(settings_.getValue("tema", "espaco"), false);
+    select(settings_.getValue("tema", "prata"), false);
 }
 
 juce::Colour token(const juce::String& name)

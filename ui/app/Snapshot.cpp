@@ -63,7 +63,7 @@ std::filesystem::path toPath(const juce::File& file)
 
 std::vector<Shot> shotList()
 {
-    const std::vector<juce::String> themes{"espaco", "realeza", "marinho", "royal"};
+    const std::vector<juce::String> themes{"prata", "espaco", "realeza", "marinho", "royal"};
     const std::vector<std::pair<int, int>> sizes{{1920, 1080}, {1280, 720}};
     std::vector<Shot> shots;
     for (const auto& theme : themes) {
