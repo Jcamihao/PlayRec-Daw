@@ -290,7 +290,6 @@ public:
             auto* box = add(Button::Style::check, utf(row_.label), 0);
             box->on = row_.on;
             name_ = std::make_unique<juce::TextEditor>();
-            name_->setText(utf(row_.value), false);
             name_->setFont(fonts::text(13.0f, 400));
             name_->setTextToShowWhenEmpty("Sem nome", token("texto-desabilitado"));
             name_->setInputRestrictions(40);
@@ -298,6 +297,7 @@ public:
             name_->setColour(juce::TextEditor::textColourId, token("texto"));
             name_->setColour(juce::TextEditor::outlineColourId, token("borda"));
             name_->setColour(juce::TextEditor::focusedOutlineColourId, token("foco"));
+            name_->setText(utf(row_.value), false);  // depois das cores: o texto guarda a cor de quando entrou
             const auto commit = [this] {
                 if (name_->getText() != utf(row_.value)) {
                     row_.value = name_->getText().toStdString();

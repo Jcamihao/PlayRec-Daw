@@ -1,5 +1,36 @@
 # Handoff
 
+## Janela Opções, janela de atualização e tela de inicialização (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/janela-opcoes` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Já contém o merge de `feat/exportar-mercurio`. Sem tag nem release.
+- `feat/opcoes-motor` (fases 3 e 4, outro agente) parte desta branch.
+- Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
+
+### O que mudou
+
+- Opções (`ui/options/`): oito seções do design, abertas pelo menu Opções, Ctrl+, e Ajuda. Substitui Áudio e MIDI, o seletor de tema e o diálogo de atualização. Preferências em `core/Preferences.h`.
+- Cópia automática em `<pasta do projeto>/Cópias` (10 mais recentes); nunca grava por cima do projeto (`IProject::saveCopy`). Fade de 5 ms em áudio importado e gravado. Scan de plugins em segundo plano com Cancelar.
+- Atualização: janela `ui/update/UpdateWindow` (textos em `UpdateModel.h`), mesmo estado que a seção Sobre. Manifesto e assinatura inalterados.
+- Abertura: `ui/splash/`.
+
+### Como verificar
+
+- `tests/preferences_test.cpp`, `options_model_test.cpp`, `update_model_test.cpp`, `splash_model_test.cpp`.
+- Snapshot: `DAW_SNAPSHOT_SOMENTE=opcoes-`, `atualizacao-` ou `abertura-`.
+
+### "Em breve" (sem suporte no motor nesta branch)
+
+Saída principal (escolha de canais), pasta de Gravações, controles MIDI por porta, tocar pelo teclado do computador, mapeamento, esperar o valor, acertar o MIDI, seguir o andamento, próxima cena, tom, escala, fórmula de compasso, registros do app.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: nenhum clique ou tecla no app aberto; som de teste; scan real; download, instalação e reabertura reais; abertura real (o motor abre áudio, MIDI e lista de plugins de uma vez, então esses três sulcos fecham juntos; o sulco não gira enquanto o motor carrega).
+- A contagem de entrada vai até 2 compassos (o design prevê 4). Não há "Localizar" para plugin ausente. Entrada desmarcada só some da escolha da faixa.
+- Monitor e cor da faixa nova criam passos a mais no desfazer.
+- "App já aberto" não mudou: o app continua permitindo duas instâncias, então a abertura aparece de novo.
+
 ## Exportar áudio e tema Mercúrio (2027-01-01)
 
 ### Branch de trabalho
