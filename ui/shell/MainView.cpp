@@ -684,6 +684,9 @@ void MainView::resized()
     themePicker_.setSize(ThemePicker::kWidth, themePicker_.preferredHeight());
     scrim_.setBounds(getLocalBounds());
     if (modal_ != nullptr) {
+        if (auto* window = exportWindow()) {
+            window->fit(h - 40);  // design: 20 px de folga em cima e embaixo; o meio rola
+        }
         modal_->setBounds(juce::Rectangle<int>{modal_->getWidth(), modal_->getHeight()}.withCentre(getLocalBounds().getCentre()));
         // Diálogo mais alto que a tela (muitas entradas MIDI) encolhe em vez de ser cortado.
         const float fit = std::min(1.0f, static_cast<float>(h - 16) / static_cast<float>(std::max(1, modal_->getHeight())));
@@ -744,6 +747,10 @@ bool MainView::keyPressed(const juce::KeyPress& key)
             return timeline.keyPressed(key);
         }
         closePopovers();
+        if (auto* window = exportWindow()) {
+            window->escape();  // Esc na exportação: fecha a lista, cancela ou fecha a janela
+            return true;
+        }
         closeModal();
         return true;
     }
@@ -859,7 +866,7 @@ void MainView::handleAction(TransportBar::Action action)
             reportStatus(transport.setLoopEnabled(!view_.loop.enabled));
             break;
         case TransportBar::Action::tap: tapTempo(); break;
-        case TransportBar::Action::exportWav: chooseExportPath(); break;
+        case TransportBar::Action::exportWav: openExport(); break;
         case TransportBar::Action::devices: openDevices(); break;
         case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
         case TransportBar::Action::timeline: timelineView_ = true; setMixerFull(false); break;
@@ -1071,6 +1078,7 @@ void MainView::startSave(const juce::File& path, bool overwrite, std::function<v
 
 void MainView::runIfSaved(std::function<void()> action)
 {
+    abortExport();  // antes de fechar ou trocar de projeto
     // Parar antes: a gravação em curso vira clipe e o "Salvar" do diálogo funciona.
     if (const auto state = backend_.transport().state(); state.ok() && state.value() == TransportState::recording) {
         reportStatus(backend_.transport().stop());
@@ -1132,50 +1140,61 @@ void MainView::requestQuit()
     });
 }
 
-void MainView::chooseExportPath()
+void MainView::openExport()
 {
-    if (!view_.projectOpen) {
+    if (!view_.projectOpen || view_.state == TransportState::recording) {
         return;
     }
-    // Destino padrão: a pasta Exportações do projeto (sai de novo se nada for exportado nela).
-    juce::File start, created;
-    if (const auto folder = backend_.project().exportFolder(); folder.ok()) {
-        const auto exports = toFile(folder.value());
-        if (!exports.isDirectory() && exports.createDirectory().wasOk()) {
-            created = exports;
-        }
-        start = exports.getChildFile(view_.projectName + ".wav");
+    closePopovers();
+    // O som para: exportar exige o transporte parado.
+    if (view_.state == TransportState::playing) {
+        reportStatus(backend_.transport().stop());
+        refresh();
     }
-    chooser_ = std::make_unique<juce::FileChooser>("Exportar WAV", start, "*.wav", true);
-    chooser_->launchAsync(kSaveFlags, [this, created](const juce::FileChooser& chosen) {
-        auto file = chosen.getResult();
-        if (created != juce::File{} && !file.isAChildOf(created)
-            && created.getNumberOfChildFiles(juce::File::findFilesAndDirectories) == 0) {
-            created.deleteFile();  // criada há pouco e vazia
-        }
-        if (file == juce::File{}) {
-            return;
-        }
-        if (!file.hasFileExtension(".wav")) {
-            file = file.withFileExtension(".wav");
-        }
-        startExport(file);
-    });
+    backend_.preview().stop();
+    auto window = std::make_unique<ExportWindow>(
+        ExportWindow::read(backend_, view_.projectName, central_.timeline().markedTracks()), &backend_.exporter());
+    window->onClose = [this] {
+        // o botão que chamou morre junto com a janela
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainView>{this}] {
+            if (safe != nullptr && safe->exportWindow() != nullptr) {
+                safe->closeModal();
+                safe->refresh();
+            }
+        });
+    };
+    showModal(std::move(window));
 }
 
-void MainView::startExport(const juce::File& file)
+// Snapshot: o projeto de exemplo dos mockups Exp*, sem motor por trás.
+void MainView::showExportExample(ExportWindow::Preview preview)
 {
-    showModal(std::make_unique<ExportDialog>(file.getFileName()));
-    // A janela desenha o diálogo antes de a exportação travar a thread.
-    juce::Timer::callAfterDelay(kPaintBeforeExportMs, [safe = juce::Component::SafePointer<MainView>{this}, file] {
-        if (safe == nullptr) {
-            return;
-        }
-        const auto status = safe->backend_.exporter().exportWav(toPath(file));
-        safe->closeModal();
-        safe->reportStatus(status);
-        safe->refresh();
-    });
+    ExportWindow::Data data;
+    data.projectName = juce::String::fromUTF8(preview == ExportWindow::Preview::exists ? "Estrada à noite v1" : "Estrada à noite");
+    int number = 0;
+    for (const auto* track : {"Bateria", "Baixo", "Teclado", "Guitarra", "Pad", "Voz", "Coro"}) {
+        ++number;
+        data.tracks.push_back({static_cast<Id>(number), number, track});
+    }
+    data.marked = {1, 2};
+    data.endBeats = 120.0;
+    data.loopFrom = 16.0;
+    data.loopTo = 48.0;
+    data.tempo = 96.0;
+    data.sampleRate = 48000;
+    data.folder = juce::File{juce::String::fromUTF8("D:\\Música\\PlayRec\\Projetos\\Estrada à noite\\Exportações")};
+    auto window = std::make_unique<ExportWindow>(std::move(data), nullptr);
+    auto* shown = window.get();
+    showModal(std::move(window));
+    shown->applyPreview(preview);
+    resized();
+}
+
+void MainView::abortExport()
+{
+    if (auto* window = exportWindow()) {
+        window->abort();
+    }
 }
 
 void MainView::openDevices()
@@ -1189,6 +1208,7 @@ void MainView::openDevices()
 void MainView::showModal(std::unique_ptr<juce::Component> component)
 {
     closePopovers();
+    abortExport();
     if (modal_ != nullptr) {
         removeChildComponent(modal_.get());
         retired_.push_back(std::move(modal_));
@@ -1203,6 +1223,7 @@ void MainView::showModal(std::unique_ptr<juce::Component> component)
 
 void MainView::closeModal()
 {
+    abortExport();
     if (modal_ != nullptr) {
         removeChildComponent(modal_.get());
         retired_.push_back(std::move(modal_));
@@ -1529,7 +1550,28 @@ void MainView::applyPreview(Preview preview)
         case Preview::unsaved: showUnsaved([] {}); break;
         case Preview::devices: openDevices(); break;
         case Preview::theme: openThemePicker(); break;
-        case Preview::exporting: showModal(std::make_unique<ExportDialog>(juce::String::fromUTF8("Estrada à noite.wav"))); break;
+        case Preview::exporting:
+            showModal(std::make_unique<ExportDialog>(juce::String::fromUTF8("Estrada à noite.wav"), "Salvando o projeto"));
+            break;
+        case Preview::exportMenu: {
+            openMenu(0);
+            auto rows = menuRows(0);
+            for (auto& row : rows) {
+                row.highlighted = row.label == juce::String::fromUTF8("Exportar áudio");
+            }
+            menu_.setRows(std::move(rows));
+            break;
+        }
+        case Preview::exportSetup: showExportExample(ExportWindow::Preview::setup); break;
+        case Preview::exportOrigin: showExportExample(ExportWindow::Preview::originList); break;
+        case Preview::exportMp3: showExportExample(ExportWindow::Preview::mp3); break;
+        case Preview::exportCd: showExportExample(ExportWindow::Preview::cd); break;
+        case Preview::exportChoose: showExportExample(ExportWindow::Preview::choose); break;
+        case Preview::exportExists: showExportExample(ExportWindow::Preview::exists); break;
+        case Preview::exportTracks: showExportExample(ExportWindow::Preview::tracks); break;
+        case Preview::exportRunning: showExportExample(ExportWindow::Preview::running); break;
+        case Preview::exportDone: showExportExample(ExportWindow::Preview::done); break;
+        case Preview::exportFailed: showExportExample(ExportWindow::Preview::failed); break;
         case Preview::error:
             errorBanner_.setMessage(kErrorPreview);
             errorBanner_.setVisible(true);

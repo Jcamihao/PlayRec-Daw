@@ -79,6 +79,20 @@ std::vector<Shot> shotList()
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
     }
+    // Exportar áudio (mockups Exp* e FolhaExportar)
+    const std::vector<std::pair<Preview, juce::String>> exports{
+        {Preview::exportMenu, "menu"},     {Preview::exportSetup, "janela"},  {Preview::exportOrigin, "origem"},
+        {Preview::exportMp3, "mp3"},       {Preview::exportCd, "cd"},         {Preview::exportChoose, "escolher"},
+        {Preview::exportExists, "existe"}, {Preview::exportTracks, "faixas"}, {Preview::exportRunning, "varias"},
+        {Preview::exportDone, "pronto"},   {Preview::exportFailed, "erro"}};
+    for (const auto& [preview, name] : exports) {
+        shots.push_back({"espaco", 1920, 1080, preview, "exp-" + name});
+    }
+    for (const auto* theme : {"mercurio", "realeza", "marinho", "royal"}) {
+        shots.push_back({theme, 1920, 1080, Preview::exportSetup, juce::String{"exp-janela-"} + theme});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::exportSetup, "exp-janela-1024x600"});
+    shots.push_back({"espaco", 1024, 600, Preview::exportDone, "exp-pronto-1024x600"});
     // barra de menus e transporte: o quadro principal a 1920x1032 (área útil) e nas larguras em que a barra aperta
     for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1920, 1032}, {1280, 720}, {1024, 600}}) {
         const auto size = juce::String{width} + "x" + juce::String{height};

@@ -65,7 +65,7 @@ void UnsavedDialog::resized()
     cancel_.setBounds(save_.getX() - 8 - cancel_.preferredWidth(), y, cancel_.preferredWidth(), 36);
 }
 
-// ---------- Exportando WAV ----------
+// ---------- Trabalho longo (salvar) ----------
 
 ExportDialog::ExportDialog(const juce::String& fileName, const juce::String& title)
     : fileName_(fileName), title_(title), cancel_("Cancelar")
