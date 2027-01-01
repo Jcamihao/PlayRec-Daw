@@ -55,10 +55,12 @@ juce::File testSound()
     }
     file.deleteFile();
     juce::WavAudioFormat format;
-    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    auto stream = file.createOutputStream();
     if (stream != nullptr) {
-        const std::unique_ptr<juce::AudioFormatWriter> writer{format.createWriterFor(stream, rate, 2, 16, {}, 0)};
+        const std::unique_ptr<juce::AudioFormatWriter> writer{
+            format.createWriterFor(stream.get(), rate, 2, 16, {}, 0)};
         if (writer != nullptr) {
+            stream.release();  // o escritor passa a ser o dono
             writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
         }
     }

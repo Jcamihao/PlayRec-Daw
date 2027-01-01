@@ -2,6 +2,7 @@
 
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/widgets/Icons.h"
 #include "ui/widgets/Text.h"
 
 #include <array>

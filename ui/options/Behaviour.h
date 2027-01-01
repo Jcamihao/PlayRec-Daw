@@ -69,7 +69,7 @@ inline int clipColourIndex(daw::Id clip, int trackIndex)
 inline daw::Status showPluginWindow(daw::Backend& backend, daw::Id plugin, bool inserting = false)
 {
     if (inserting && !preferences().openPluginWindow) {
-        return daw::success();
+        return daw::Status{std::monostate{}};
     }
     const auto status = backend.plugins().showWindow(plugin);
     if (status.ok() && !preferences().manyPluginWindows) {
