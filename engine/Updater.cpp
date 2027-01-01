@@ -101,7 +101,7 @@ Status get(const std::string& address, bool allowLocalHttp, const std::atomic<bo
             return Error{"a conexão caiu durante o download"};
         }
         if (read == 0) {
-            return success();
+            return std::monostate{};
         }
         if (!sink(block.data(), read)) {
             return Error{"resposta maior que o esperado"};
@@ -289,6 +289,6 @@ Status Updater::launch(const update::Manifest& manifest, const std::filesystem::
     if (!ShellExecuteExW(&info)) {
         return Error{"a atualização não foi iniciada (permissão negada?)"};
     }
-    return success();
+    return std::monostate{};
 }
 }  // namespace daw
