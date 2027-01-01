@@ -91,7 +91,7 @@ add_library(daw_engine STATIC
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine nam_core)
 
 # Atualização do app: o manifesto assinado da última release. Único lugar com o endereço.
-set(DAW_UPDATE_URL "https://github.com/Jcamihao/myDAW/releases/latest/download/playrec-update.txt")
+set(DAW_UPDATE_URL "https://github.com/Jcamihao/PlayRec-Daw/releases/latest/download/playrec-update.txt")
 
 # Teste da atualização contra um servidor local falso (tests/update/teste_updater.py).
 add_executable(daw_update_probe tests/update/updater_probe.cpp engine/Updater.cpp)
