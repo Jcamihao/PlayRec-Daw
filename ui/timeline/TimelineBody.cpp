@@ -397,7 +397,7 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     } else {
     // coluna da cor: número (ou seta do grupo) e ícone, centrados
     const juce::Colour colourBg = muted ? token("faixa-muda") : row.tint.bg;
-    const juce::Colour ink = muted ? token("texto-inverso") : row.tint.ink;
+    const juce::Colour ink = muted ? token("faixa-muda-texto") : row.tint.ink;
     const juce::Colour fio = muted ? token("faixa-muda") : row.tint.fio;
     g.setColour(colourBg);
     g.fillRect(shift, top, kColourW, height - 1.0f);
@@ -715,7 +715,7 @@ void TimelineBody::paintTrackHeader(juce::Graphics& g, const TimelineView::RowPa
     const auto borda = token("borda");
     const float blockW = narrow ? draw::kBlockNarrow : wide ? draw::kBlockWide : draw::kBlockDefault;
     const juce::Colour colourBg = muted ? token("faixa-muda") : row.tint.bg;
-    const juce::Colour ink = muted ? token("texto-inverso") : row.tint.ink;
+    const juce::Colour ink = muted ? token("faixa-muda-texto") : row.tint.ink;
     const juce::Colour fio = muted ? token("faixa-muda") : row.tint.fio;
     const float y1 = top + 10.0f;   // linha 1: entrada, número, S, R
     const float y2 = top + 42.0f;   // linha 2: monitor, dB, pan
@@ -1040,6 +1040,17 @@ void TimelineBody::paintWave(juce::Graphics& g, Id clip, juce::Rectangle<float> 
         const float bottom = mid - std::max(-1.0f, peak.min) * half;
         columns.addWithoutMerging({x, top, 1.0f, std::max(1.0f, bottom - top)});
         x += 1.0f;
+    }
+    // tema claro: a onda ganha contorno (transparente nos temas escuros)
+    if (const auto edge = token("contorno-onda"); !edge.isTransparent()) {
+        juce::RectangleList<float> outline;
+        for (const auto& column : columns) {
+            outline.addWithoutMerging(column.expanded(0.0f, 1.0f));
+        }
+        g.saveState();
+        g.setColour(edge);
+        g.fillRectList(outline);
+        g.restoreState();
     }
     g.fillRectList(columns);
 }

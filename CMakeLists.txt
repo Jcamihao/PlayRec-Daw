@@ -138,6 +138,7 @@ juce_add_gui_app(PlayRecDAW
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-256.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-32.png")
 juce_add_binary_data(PlayRecDAWAssets SOURCES
+    assets/temas/tema-prata.json
     assets/temas/tema-espaco.json
     assets/temas/tema-realeza.json
     assets/temas/tema-marinho.json

@@ -460,7 +460,7 @@ void ClipEditor::paintRoll(juce::Graphics& g, juce::Rectangle<float> box)
         g.fillRect(key);
         if (rowH >= 9.0f && (fold_ || rowH >= 13.0f || pitch % 12 == 0)) {
             drawText(g, pitchName(pitch), key.withTrimmedLeft(7.0f), fonts::text(11.0f, 600),
-                     token(isBlack(pitch) ? "texto-apoio" : "tecla-texto"), juce::Justification::centredLeft);
+                     token(isBlack(pitch) ? "tecla-preta-texto" : "tecla-texto"), juce::Justification::centredLeft);
         }
         if (highlight_ && inScale(pitch, root_, scaleType_)) {
             g.setColour(token("superficie"));
