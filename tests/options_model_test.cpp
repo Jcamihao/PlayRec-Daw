@@ -69,14 +69,12 @@ int main()
     app.update.version = "0.1.1";
     app.update.notes = {"a"};
     assert((detail::updateCard(app).options == std::vector<std::string>{"Baixar", "Ver o que muda"}));
-    assert(detail::updateCard(app).label.empty());
-    app.showNotes = true;
-    assert(!detail::updateCard(app).label.empty());
     app.update.state = UpdateState::ready;
+    assert((detail::updateCard(app).options == std::vector<std::string>{"Ver o que muda", "Instalar e reabrir"}));
     app.recording = true;
-    assert(detail::updateCard(app).button.empty() && detail::updateCard(app).selected == 1);
+    assert((detail::updateCard(app).options == std::vector<std::string>{"Abrir janela"}));
     app.update.state = UpdateState::downloading;
-    assert(detail::updateCard(app).selected == 1 && detail::updateCard(app).on);
+    assert(detail::updateCard(app).on);
     app.update.percent = 100;
     assert(detail::updateCard(app).value == "Conferindo a assinatura");
     app.update.state = UpdateState::error;

@@ -25,6 +25,7 @@ public:
         std::function<std::vector<std::filesystem::path>()> userFolders;  // Lugares do navegador
         std::function<juce::String()> projectName;
         std::function<Updates&()> updates;
+        std::function<void()> showUpdate;  // a janela de atualização
         std::function<void()> changed;  // algo que o resto da tela mostra mudou
         std::function<void()> close;
     };

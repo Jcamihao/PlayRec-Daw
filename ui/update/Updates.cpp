@@ -1,6 +1,7 @@
 #include "ui/update/Updates.h"
 
 #include "core/UpdateKey.h"
+#include "ui/options/PreferencesStore.h"
 
 #include <atomic>
 
@@ -63,6 +64,7 @@ void Updates::preview(options::UpdateFact fact)
 
 void Updates::check(bool manual)
 {
+    asking_ = false;
     if (worker_ != nullptr && worker_->isThreadRunning()) {
         return;
     }
@@ -111,15 +113,41 @@ void Updates::check(bool manual)
 
 void Updates::press(const std::string& button)
 {
-    if (button == "Procurar agora" || button == "Procurar de novo" || button == "Tentar de novo") {
+    const bool broken = fact_.state == UpdateState::failed || fact_.state == UpdateState::signature;
+    if (button == "Procurar agora" || button == "Procurar de novo") {
         check(true);
-    } else if (button == "Baixar" || button == "Baixar de novo") {
+    } else if (button == "Baixar" || (button == "Tentar de novo" && broken)) {
         download();
+    } else if (button == "Tentar de novo") {
+        check(true);
     } else if (button == "Cancelar") {
         worker_.reset();
-        set(UpdateState::available);
+        set(fact_.state == UpdateState::checking ? UpdateState::unchecked : UpdateState::available);
     } else if (button == "Instalar e reabrir") {
+        // Antes do "salvar?": salvar pararia a gravação em curso.
+        if (host_.busy()) {
+            host_.changed();
+        } else if (host_.unsaved()) {
+            asking_ = true;
+            host_.changed();
+        } else {
+            install();
+        }
+    } else if (button == "Voltar") {
+        asking_ = false;
+        host_.changed();
+    } else if (button == "Instalar sem salvar") {
+        asking_ = false;
         install();
+    } else if (button == "Salvar e instalar") {
+        asking_ = false;
+        host_.changed();
+        const juce::WeakReference<Updates> self{this};
+        host_.save([self] {
+            if (self != nullptr) {
+                self->install();
+            }
+        });
     }
 }
 
@@ -160,7 +188,9 @@ void Updates::download()
             }
             if (!result.ok()) {
                 self->fact_.message = result.error().message;
-                self->set(UpdateState::failed);
+                // tamanho ou hash diferente do manifesto assinado: o arquivo já foi apagado
+                const bool wrong = self->fact_.message.find("não confere") != std::string::npos;
+                self->set(wrong ? UpdateState::signature : UpdateState::failed);
                 return;
             }
             self->setup_ = juce::File{juce::String{result.value().wstring().c_str()}};
@@ -171,25 +201,36 @@ void Updates::download()
 
 void Updates::install()
 {
-    // Antes do "salvar?": ele pararia a gravação em curso.
+    if (!found_ || fact_.state != UpdateState::ready) {
+        return;
+    }
     if (host_.busy()) {
         host_.notice(utf8("Atualização não instalada"), utf8("Pare a reprodução ou a gravação para instalar."), true);
         return;
     }
-    const juce::WeakReference<Updates> self{this};
-    host_.runIfSaved([self] {
-        if (self == nullptr) {
-            return;
+    // Gravado antes de executar: o instalador pode fechar o app logo em seguida.
+    PreferencesStore::instance().update([this](Preferences& p) {
+        std::string notes;
+        for (const auto& line : fact_.notes) {
+            notes += (notes.empty() ? "" : "\n") + line;
         }
-        const auto status = self->updater_.launch(
-            *self->found_, std::filesystem::path{self->setup_.getFullPathName().toWideCharPointer()},
-            L"/SILENT /NORESTART /NOCLOSEAPPLICATIONS /REABRIR=1");
-        if (status.ok()) {
-            self->host_.quit();
-        } else {
-            self->host_.notice(utf8("Atualização não instalada"), utf(status.error().message), true);
-        }
+        p.installedVersion = found_->version;
+        p.installedNotes = notes;
+        p.reopenProject = host_.projectPath();
     });
+    const auto status = updater_.launch(*found_, std::filesystem::path{setup_.getFullPathName().toWideCharPointer()},
+                                        L"/SILENT /NORESTART /NOCLOSEAPPLICATIONS /REABRIR=1");
+    if (status.ok()) {
+        host_.quit();
+        return;
+    }
+    PreferencesStore::instance().update([](Preferences& p) { p.reopenProject.clear(); });
+    fact_.message = status.error().message;
+    if (fact_.message.find("alterada") != std::string::npos) {
+        setup_.deleteFile();
+        set(UpdateState::signature);
+    } else {
+        host_.notice(utf8("Atualização não instalada"), utf(status.error().message), true);
+    }
 }
-
 }  // namespace daw::ui

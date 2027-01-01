@@ -181,6 +181,7 @@ void OptionsController::refresh()
     if (!previewing_) {
         const auto state = backend_.transport().state();
         facts_.recording = state.ok() && state.value() == daw::TransportState::recording;
+        facts_.playing = state.ok() && state.value() == daw::TransportState::playing;
         const auto status = backend_.devices().status();
         facts_.output = status.output;
         facts_.input = status.input;
@@ -433,10 +434,12 @@ void OptionsController::act(const Row& row, int arg, const juce::String& text)
     } else if (id == "licencas") {
         facts_.showLicences = !facts_.showLicences;
     } else if (row.type == options::RowType::update) {
-        const auto& pressed = row.options[static_cast<std::size_t>(arg)];
-        if (pressed == "Ver o que muda") {
-            facts_.showNotes = !facts_.showNotes;
-        } else {
+        const auto pressed = row.options[static_cast<std::size_t>(arg)];
+        const bool window = pressed == "Ver o que muda" || pressed == "Abrir janela" || pressed == "Ver detalhes";
+        if (window || pressed == "Instalar e reabrir") {
+            host_.showUpdate();
+        }
+        if (!window) {
             host_.updates().press(pressed);
         }
     }

@@ -3,6 +3,7 @@
 #include "ui/shell/ThemePicker.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/widgets/Disc.h"
 #include "ui/widgets/Icons.h"
 
 #include <algorithm>
@@ -66,21 +67,6 @@ void strokeSvg(juce::Graphics& g, const char* data, juce::Rectangle<float> area,
 void warningIcon(juce::Graphics& g, float x, float y)
 {
     strokeSvg(g, "M7 1.5 13 12.3H1zM7 5.6v3M7 10.5v0.1", {x, y, 14.0f, 14.0f}, 14.0f, 1.6f, token("aviso"));
-}
-
-void drawMark(juce::Graphics& g, juce::Rectangle<float> area)
-{
-    const auto part = [&](const char* data, const char* colour, bool evenOdd) {
-        auto path = juce::Drawable::parseSVGPath(data);
-        path.setUsingNonZeroWinding(!evenOdd);
-        path.applyTransform(juce::AffineTransform::scale(area.getWidth() / 64.0f).translated(area.getX(), area.getY()));
-        g.setColour(token(colour));
-        g.fillPath(path);
-    };
-    part("M2 6h8v52H2z", "faixa-1", false);
-    part("M13 58h8L32 6h-8z", "faixa-2", false);
-    part("M30 41a17 17 0 1 0 34 0a17 17 0 1 0 -34 0zM39.8 41a7.2 7.2 0 1 0 14.4 0a7.2 7.2 0 1 0 -14.4 0z", "faixa-1", true);
-    part("M39.8 41a7.2 7.2 0 1 0 14.4 0a7.2 7.2 0 1 0 -14.4 0zM45 41a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z", "gravacao", true);
 }
 }  // namespace
 
@@ -530,7 +516,7 @@ public:
             }
             return;
         case RowType::brand: {
-            drawMark(g, {0.0f, 6.0f, 52.0f, 52.0f});
+            paintMark(g, {0.0f, 6.0f, 52.0f, 52.0f});
             g.setColour(token("marca"));
             g.setFont(fonts::title(24.0f));
             g.drawText("PlayRec", juce::Rectangle<float>{68.0f, 10.0f, 300.0f, 30.0f}, juce::Justification::centredLeft, false);

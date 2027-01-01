@@ -4,6 +4,7 @@
 #include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
 #include "ui/options/OptionsModel.h"
+#include "ui/update/UpdateModel.h"
 #include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
 #include "ui/instrument/DragTag.h"
@@ -43,6 +44,7 @@ enum class Preview { none, menu, unsaved, exporting, error, noInput, groupOpen, 
 
 class Updates;
 class OptionsController;
+class UpdateWindow;
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -61,6 +63,10 @@ public:
     void openOptions(const std::string& section = {});  // vazio: a última seção usada
     void closeOptions();
     void startUp(bool openedFile);       // o que as preferências pedem ao abrir o app (não no snapshot)
+    void openUpdate();                   // janela de atualização
+    void closeUpdate();
+    bool asking() const { return modal_ != nullptr; }  // uma pergunta está na tela
+    void showUpdateDemo(const std::string& installed, update_window::Screen screen);  // só o snapshot
     // só para o snapshot: a janela Opções com fatos de exemplo, sem tocar nas preferências
     void showOptionsDemo(const std::string& section, options::Facts facts, const std::string& openList);
     void applyPreview(Preview preview);  // só para o snapshot
@@ -134,6 +140,8 @@ private:
     void startExport(const juce::File& file);
     OptionsController& options();
     Updates& updates();
+    void announceUpdate();
+    void refreshUpdate();
     void optionsTick();          // cópia automática, janelas de plugin, fim do scan, Opções
     void autosave();
     void applyInstrumentPreview(Preview preview);
@@ -175,6 +183,8 @@ private:
     InstrumentController instrumentController_{backend_};
     std::unique_ptr<Updates> updates_;
     std::unique_ptr<OptionsController> options_;
+    std::unique_ptr<UpdateWindow> updateWindow_;
+    std::string updateKey_;  // o que a janela de atualização está mostrando
     juce::uint32 lastCopyMs_ = 0;
     std::optional<Id> windowsTrack_;  // faixa cujas janelas de plugin estão à mostra
     bool scanWasRunning_ = false;

@@ -49,6 +49,11 @@ struct Preferences {
     std::string lastUpdateCheck;  // data AAAA-MM-DD: uma verificação por dia
     // Janela
     std::string section = "audio";  // última seção aberta (Ctrl+,)
+    // Atualização
+    std::string updateSeenVersion;  // a janela já abriu sozinha para esta versão
+    std::string reopenProject;      // projeto a reabrir depois de instalar
+    std::string installedVersion;   // novidades guardadas da versão que o usuário instalou
+    std::string installedNotes;     // uma por linha
 };
 
 struct NumberRange {
@@ -102,6 +107,10 @@ inline const std::vector<PreferenceField>& preferenceFields()
         {"verificarAtualizacao", &P::checkUpdatesOnStart},
         {"ultimaVerificacao", &P::lastUpdateCheck},
         {"secaoOpcoes", &P::section},
+        {"atualizacaoVista", &P::updateSeenVersion},
+        {"reabrirProjeto", &P::reopenProject},
+        {"versaoInstalada", &P::installedVersion},
+        {"notasInstaladas", &P::installedNotes},
     };
     return fields;
 }

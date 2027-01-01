@@ -18,7 +18,9 @@ public:
         std::function<bool()> busy;  // tocando ou gravando
         std::function<void()> changed;
         std::function<void()> found;  // há versão nova (a verificação automática avisa)
-        std::function<void(std::function<void()>)> runIfSaved;
+        std::function<bool()> unsaved;  // há mudanças por salvar
+        std::function<void(std::function<void()>)> save;  // chama a continuação só se salvar
+        std::function<std::string()> projectPath;         // para reabrir depois de instalar; "" sem arquivo
         std::function<void()> quit;
         std::function<void(const juce::String& title, const juce::String& detail, bool alert)> notice;
     };
@@ -29,7 +31,8 @@ public:
     // manual: pedido pelo usuário, mostra os erros. Ao abrir o app, silêncio.
     void check(bool manual);
     const options::UpdateFact& fact() const { return fact_; }
-    void press(const std::string& button);  // o texto do botão do cartão
+    void press(const std::string& button);  // o texto do botão do cartão ou da janela
+    bool asking() const { return asking_; }  // "salvar antes de instalar?" na janela
     void preview(options::UpdateFact fact);  // só o snapshot
 
 private:
@@ -41,6 +44,7 @@ private:
 
     Host host_;
     Updater updater_;
+    bool asking_ = false;
     std::optional<update::Manifest> found_;
     juce::File setup_;
     options::UpdateFact fact_;

@@ -1,6 +1,7 @@
 // Barra de menus da MainView: os itens de cada menu (mockup Main, lista MI) e o que cada um faz.
 // Item sem ação aparece desabilitado: ainda não há motor para ele.
 #include "ui/shell/MainView.h"
+#include "ui/update/Updates.h"
 
 #include "engine/Backend.h"
 #include "ui/theme/ThemeStore.h"
@@ -111,7 +112,8 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
             return {row("Áudio", rate, "audio"), row("MIDI e teclado", {}, "midi"),
                     row("Aparência", ThemeStore::instance().current().name(), "aparencia"),
                     row("Gravação e clipes", {}, "gravacao"), row("Arquivos", {}, "arquivos"),
-                    row("Plugins VST", {}, "plugins"), project, row("Sobre", DAW_VERSION, "sobre")};
+                    row("Plugins VST", {}, "plugins"), project, row("Sobre", updates_ != nullptr && updates_->fact().state == options::UpdateState::available
+                                                  ? utf8("versão nova") : juce::String{DAW_VERSION}, "sobre")};
         }
         default:
             return {{"Atalhos de teclado", {}, [this] { openShortcuts(); }},

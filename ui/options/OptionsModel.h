@@ -71,7 +71,7 @@ struct FolderFact {
     bool missing = false;
 };
 
-enum class UpdateState { unchecked, current, checking, available, downloading, ready, error, failed };
+enum class UpdateState { unchecked, current, checking, available, downloading, ready, error, failed, signature };
 
 struct UpdateFact {
     UpdateState state = UpdateState::unchecked;
@@ -125,7 +125,8 @@ struct Facts {
     // Sobre
     std::string version;
     UpdateFact update;
-    bool copied = false, showLicences = false, showNotes = false;
+    bool copied = false, showLicences = false;
+    bool playing = false;
 };
 
 inline std::string comma(std::string text)
@@ -463,12 +464,8 @@ inline Row updateCard(const Facts& f)
         row.id = "at-nova";
         row.value = named + " disponível";
         row.note = "Download de " + std::to_string(u.sizeMb) + " MB. Você tem a " + f.version + ".";
-        row.options = {"Baixar"};
-        row.button = "Baixar";
-        if (!u.notes.empty()) {
-            row.options.push_back("Ver o que muda");
-            row.button = "Ver o que muda";
-        }
+        row.options = {"Baixar", "Ver o que muda"};
+        row.button = "Ver o que muda";
         break;
     case UpdateState::downloading:
         // O download confere o arquivo antes de terminar: em 100% é isso que está acontecendo.
@@ -482,21 +479,21 @@ inline Row updateCard(const Facts& f)
         row.value = "Baixando a versão " + u.version;
         row.note = std::to_string(u.sizeMb * u.percent / 100) + " de " + std::to_string(u.sizeMb)
                    + " MB. Pode continuar trabalhando.";
-        row.options = {"Cancelar", "Abrir janela (em breve)"};
-        row.selected = 1;  // a janela de atualização ainda não existe
+        row.options = {"Cancelar", "Abrir janela"};
         row.on = true;
         row.index = u.percent;
         break;
     case UpdateState::ready:
         row.id = "at-pronta";
         row.value = named + " pronta para instalar";
-        row.note = f.recording ? "Pare a gravação para instalar." : "O app fecha, instala e abre de novo.";
-        if (!u.notes.empty()) {
-            row.options = {"Ver o que muda"};
+        if (f.recording || f.playing) {
+            row.note = f.recording ? "Pare a gravação para instalar." : "Pare a música para instalar.";
+            row.options = {"Abrir janela"};
+        } else {
+            row.note = "O app fecha, instala e abre de novo.";
+            row.options = {"Ver o que muda", "Instalar e reabrir"};
+            row.button = "Instalar e reabrir";
         }
-        row.options.push_back("Instalar e reabrir");
-        row.button = f.recording ? "" : "Instalar e reabrir";
-        row.selected = f.recording ? static_cast<int>(row.options.size()) - 1 : -1;
         break;
     case UpdateState::error: {
         // "não foi possível conectar" e "rede indisponível" são falta de internet; o resto diz o que foi.
@@ -509,17 +506,13 @@ inline Row updateCard(const Facts& f)
         break;
     }
     case UpdateState::failed:
+    case UpdateState::signature:
         row.id = "at-erro";
-        row.value = "O download parou";
-        row.note = u.message + ". Nada foi instalado.";
-        row.options = {"Baixar de novo"};
+        row.value = u.state == UpdateState::failed ? "O download parou" : "O arquivo não passou na conferência";
+        row.note = u.state == UpdateState::failed ? u.message + ". Nada foi instalado."
+                                                  : "Ele foi apagado, e nada foi instalado.";
+        row.options = {"Ver detalhes", "Tentar de novo"};
         break;
-    }
-    const bool notes = u.state == UpdateState::available || u.state == UpdateState::ready;
-    if (notes && f.showNotes) {
-        for (const auto& line : u.notes) {
-            row.label += (row.label.empty() ? "" : "\n") + std::string{"· "} + line;
-        }
     }
     return row;
 }

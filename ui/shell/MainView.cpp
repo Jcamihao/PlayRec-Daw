@@ -3,6 +3,7 @@
 #include "ui/options/Behaviour.h"
 #include "ui/shell/ProjectsFolder.h"
 #include "ui/options/OptionsController.h"
+#include "ui/update/UpdateWindow.h"
 #include "ui/update/Updates.h"
 
 #include "ui/fx/amp/AmpWindow.h"
@@ -673,6 +674,10 @@ void MainView::resized()
                      h - (mixerFull_ ? 48 : panel_.getHeight() + 72) - Toast::kHeight, Toast::kWidth, Toast::kHeight);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
     scrim_.setBounds(getLocalBounds());
+    if (updateWindow_ != nullptr && updateWindow_->isVisible()) {
+        updateWindow_->setBounds(getLocalBounds().withSizeKeepingCentre(std::min(UpdateWindow::kWidth, w - 32),
+                                                                        std::min(UpdateWindow::kHeight, h - 56)));
+    }
     if (options_ != nullptr && options_->view().isVisible()) {
         auto& view = options_->view();
         // No centro; em tela menor que a janela, a altura encolhe e só o conteúdo rola.
@@ -738,6 +743,10 @@ bool MainView::keyPressed(const juce::KeyPress& key)
     if (key == juce::KeyPress::escapeKey) {
         if (modal_ == nullptr && timeline.isVisible() && (timeline.overlayOpen() || timeline.noticeOpen())) {
             return timeline.keyPressed(key);
+        }
+        if (openMenu_ < 0 && modal_ == nullptr && updateWindow_ != nullptr && updateWindow_->isVisible()) {
+            closeUpdate();
+            return true;
         }
         if (openMenu_ < 0 && modal_ == nullptr && options_ != nullptr && options_->view().isVisible()) {
             return options_->view().keyPressed(key);
