@@ -13,6 +13,7 @@ namespace daw {
 // Projeto com pasta própria (salvo como <Nome>/<Nome>.prc, ou rascunho): recebe cópias de tudo que usa.
 bool isStructured(const juce::ValueTree& state);
 void setStructured(juce::ValueTree state);
+void setFlat(juce::ValueTree state);
 
 // Subpasta do projeto (core/ProjectLayout.h), sem criar.
 juce::File projectSubfolder(const juce::File& root, const char* utf8Name);

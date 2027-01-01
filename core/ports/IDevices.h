@@ -19,5 +19,8 @@ public:
     virtual Status selectOutput(const std::string& name) = 0;
     virtual Status selectInput(const std::string& name) = 0;
     virtual Status enableMidiInput(const std::string& name) = 0;
+    virtual Status disableMidiInput(const std::string& name) = 0;
+    // 16, 24 ou 32 (ponto flutuante); vale para as próximas gravações.
+    virtual void setRecordBits(int bits) = 0;
 };
 }  // namespace daw

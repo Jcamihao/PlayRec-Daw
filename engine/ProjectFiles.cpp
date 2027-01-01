@@ -183,6 +183,11 @@ void setStructured(juce::ValueTree state)
     state.setProperty(layoutProperty, 1, nullptr);
 }
 
+void setFlat(juce::ValueTree state)
+{
+    state.removeProperty(layoutProperty, nullptr);
+}
+
 juce::File projectSubfolder(const juce::File& root, const char* utf8Name)
 {
     return root.getChildFile(juce::String::fromUTF8(utf8Name));

@@ -16,6 +16,8 @@ public:
     Status selectOutput(const std::string& name) override;
     Status selectInput(const std::string& name) override;
     Status enableMidiInput(const std::string& name) override;
+    Status disableMidiInput(const std::string& name) override;
+    void setRecordBits(int bits) override;
 
 private:
     Status selectAudioDevice(const std::string& name, bool input);
@@ -23,6 +25,9 @@ private:
     Status checkIdle();  // erro se há gravação em curso
     void changeListenerCallback(juce::ChangeBroadcaster*) override;
 
+    void applyRecordBits();
+
     EngineContext& context_;
+    int recordBits_ = 0;  // 0: o que o motor já usa
 };
 }  // namespace daw
