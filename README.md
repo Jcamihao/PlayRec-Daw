@@ -2,6 +2,13 @@
 
 DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `PlayRecDAW`; o console continua `daw_console`.
 
+## Instalar, projetos e atualização
+
+- **Instalador:** `tools\installer\build-setup.bat` gera `build\installer\PlayRecDAW-Setup-<versão>.exe`. O assistente pergunta a pasta do app, a pasta dos projetos, se instala a separação de stems (NVIDIA ou processador, com Python próprio) e se associa o `.prc`.
+- **Projetos:** cada projeto é uma pasta `Nome/Nome.prc` com `Gravações`, `Áudio`, `Samples`, `Modelos`, `Exportações` e `stems`. Os arquivos usados são copiados para dentro; projetos `.tracktionedit` antigos continuam abrindo.
+- **Atualização:** o app procura versão nova na última Release do GitHub e só instala manifesto assinado (detalhes em `docs/HANDOFF.md`).
+- **Antes de distribuir:** conferir `tools/installer/AVISOS-DE-TERCEIROS.txt` (licenças) e assinar com certificado.
+
 ## Requisitos
 
 - Windows 10/11

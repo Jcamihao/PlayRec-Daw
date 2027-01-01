@@ -1,5 +1,14 @@
 # Handoff
 
+## Versão 0.1.0: develop e master (2027-01-01)
+
+- O dono pediu o merge de `feat/telas-completas` em `develop` e em `master`, com a tag `v0.1.0`. A branch de trabalho foi apagada depois do merge.
+- Branch de trabalho: nenhuma. Próxima tarefa abre `feat/` ou `fix/` a partir de `develop`.
+- Clone Windows principal: `C:\Users\johnm\dev\myDAW`.
+- Aprovado pelo dono: agulha, editor de clipe, duas entradas, ASIO4ALL e o instalador (abriu e instalou).
+- Entrou sem teste do dono: timbres, drum rack, sampler, amp, pasta do projeto, atualização pelo app, stems pelo assistente, medidor de grupo, pan e volume na faixa recolhida.
+- Pendentes: timbre salvo depois do projeto aponta para a cópia dentro da pasta (quebra ao mover); nenhuma Release publicada; licenças e certificado; chave de atualização em `%USERPROFILE%\.playrec\release` precisa de backup.
+
 ## Atualização pelo próprio app (2027-01-01)
 
 - Ao abrir (em segundo plano, silêncio em falha) e em Ajuda, "Procurar atualizações". Fonte: `playrec-update.txt` e `.sig` da última GitHub Release de `Jcamihao/myDAW` (repositório **público**). O endereço fica só em `DAW_UPDATE_URL` no `CMakeLists.txt`; a versão só em `project(daw VERSION ...)`.
