@@ -1,5 +1,11 @@
 # Handoff
 
+## Repositório renomeado e tema Prata (2027-01-01)
+
+- Repositório: `Jcamihao/PlayRec-Daw`. Tema Prata é o padrão. Os dois itens estão em `develop`, ainda fora da `master` (a tag `v0.1.0` usa o endereço antigo, que o GitHub redireciona).
+- Clone Windows único: `C:\Users\johnm\dev\myDAW`, em `develop`. Não há branch de trabalho aberta.
+- `git submodule update` retornou erro nesse clone; o build passou mesmo assim. Não investigado.
+
 ## Versão 0.1.0: develop e master (2027-01-01)
 
 - O dono pediu o merge de `feat/telas-completas` em `develop` e em `master`, com a tag `v0.1.0`. A branch de trabalho foi apagada depois do merge.
