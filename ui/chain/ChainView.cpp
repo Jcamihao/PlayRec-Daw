@@ -1,4 +1,5 @@
 #include "ui/chain/ChainView.h"
+#include "ui/options/Behaviour.h"
 
 #include "ui/chain/ChainOrder.h"
 
@@ -506,7 +507,7 @@ std::unique_ptr<InstrumentCard> ChainView::makeCard()
     card->onCancel = [this, track] { controller_->cancel(track); };
     card->onRetry = [this, track] { controller_->retry(track); };
     card->onOpenWindow = [this, id = current.id] {
-        const auto status = backend_.plugins().showWindow(id);
+        const auto status = showPluginWindow(backend_, id);
         if (onStatus) {
             onStatus(status);
         }

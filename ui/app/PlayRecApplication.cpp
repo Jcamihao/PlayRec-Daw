@@ -41,10 +41,11 @@ public:
         window_->setVisible(true);
         // "Abrir com" ou duplo clique num projeto: o caminho chega na linha de comando.
         const juce::File project{juce::File::isAbsolutePath(commandLine.unquoted()) ? commandLine.unquoted() : juce::String{}};
-        if (project.existsAsFile() && project.hasFileExtension("prc;tracktionedit")) {
+        const bool opened = project.existsAsFile() && project.hasFileExtension("prc;tracktionedit");
+        if (opened) {
             window_->openProjectFile(project);
         }
-        window_->checkForUpdates();
+        window_->startUp(opened);
     }
 
     void shutdown() override

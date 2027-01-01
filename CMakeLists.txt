@@ -191,6 +191,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/stems/StemsBar.cpp
     ui/stems/StemsDialog.cpp
     ui/shell/MainView.cpp
+    ui/shell/MainViewOptions.cpp
     ui/shell/navigator/NavContent.cpp
     ui/shell/navigator/NavData.cpp
     ui/shell/navigator/NavFooter.cpp

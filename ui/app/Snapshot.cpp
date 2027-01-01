@@ -1,4 +1,5 @@
 #include "ui/app/Snapshot.h"
+#include "ui/options/OptionsModel.h"
 
 #include "core/Automation.h"
 #include "core/Beats.h"
@@ -53,7 +54,62 @@ struct Shot {
     int inst = 0;           // instrumento na única faixa (ver setInstrument)
     bool signal = false;    // a tela do efeito nasce com um sinal de exemplo (gate e amp)
     bool loading = false;   // o amp aparece carregando
+    std::string options{};  // seção da janela Opções ("" = fechada)
+    std::string state{};    // estado de exemplo: gravando, desligado, escaneando, nova, baixando, pronta, erro, lista
 };
+
+// Fatos de exemplo dos mockups Op*: nada vem do motor.
+options::Facts demoFacts(const std::string& state)
+{
+    options::Facts f;
+    f.drivers = {"ASIO", "WASAPI", "WASAPI baixa latência"};
+    f.driver = 0;
+    f.outputs = {"Behringer UMC2", "Alto-falantes Realtek"};
+    f.output = "Behringer UMC2";
+    f.rates = {44100.0, 48000.0, 88200.0, 96000.0};
+    f.rate = 48000.0;
+    f.buffers = {64, 128, 256, 512, 1024};
+    f.buffer = 256;
+    f.driverPanel = true;
+    f.inputs = {{"Entrada 1", "Voz", true}, {"Entrada 2", "Guitarra", true}, {"Entrada 1+2", "Estéreo", false}};
+    f.midi = {{"Teclado USB", true}, {"Pads USB", false}};
+    f.countIn = 1;
+    f.quantisation = 2;
+    f.projectsFolder = "D:\\Música\\PlayRec\\Projetos";
+    f.libraryFolder = "D:\\Música\\PlayRec\\Biblioteca";
+    f.pluginFolders = {{"C:\\Program Files\\Common Files\\VST3", 14, false, false},
+                       {"D:\\Plugins", 3, true, false},
+                       {"E:\\VST3", 0, true, true}};
+    f.scan.known = 17;
+    f.blocked = {"C:\\Program Files\\Common Files\\VST3\\Eco de fita.vst3"};
+    f.projectName = "Estrada à noite";
+    f.bpm = 96.0;
+    f.version = DAW_VERSION;
+    f.update.state = options::UpdateState::current;
+    f.update.version = "9.9.0";
+    f.update.sizeMb = 84;
+    f.update.percent = 46;
+    f.update.notes = {"Tema Mercúrio, claro, como padrão.", "Exportar uma faixa por arquivo.",
+                      "Correção: o medidor não trava mais ao trocar de dispositivo."};
+    f.update.message = "Sem conexão com a internet. O app funciona sem ela.";
+    if (state == "gravando") {
+        f.recording = true;
+    } else if (state == "desligado") {
+        f.missingDevice = "Behringer UMC2";
+        f.output.clear();
+    } else if (state == "escaneando") {
+        f.scan = {true, "Sintetizador.vst3", 8, 17, 17};
+    } else if (state == "nova") {
+        f.update.state = options::UpdateState::available;
+    } else if (state == "baixando") {
+        f.update.state = options::UpdateState::downloading;
+    } else if (state == "pronta") {
+        f.update.state = options::UpdateState::ready;
+    } else if (state == "erro") {
+        f.update.state = options::UpdateState::error;
+    }
+    return f;
+}
 
 std::filesystem::path toPath(const juce::File& file)
 {
@@ -73,8 +129,7 @@ std::vector<Shot> shotList()
         }
     }
     const std::vector<std::pair<Preview, juce::String>> dialogs{
-        {Preview::menu, "menu-projeto"}, {Preview::unsaved, "nao-salvo"}, {Preview::devices, "audio-midi"},
-        {Preview::theme, "seletor-tema"}, {Preview::exporting, "exportando"}, {Preview::error, "erro"},
+        {Preview::menu, "menu-projeto"}, {Preview::unsaved, "nao-salvo"}, {Preview::exporting, "exportando"}, {Preview::error, "erro"},
         {Preview::noInput, "sem-entrada"}};
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
@@ -233,7 +288,27 @@ std::vector<Shot> shotList()
         shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-recolhido", 0});
         shots.push_back({"espaco", width, height, Preview::none, "tela-" + size + "-padrao"});
     }
-    shots.push_back({"espaco", 960, 540, Preview::devices, "tela-960x540-audio-midi"});
+    // Janela Opções: cada seção, os estados dos mockups Op*, os temas e a tela mínima.
+    const auto optionsShot = [&shots](const juce::String& theme, int width, int height, const std::string& section,
+                                      const std::string& state, const juce::String& name) {
+        Shot shot{theme, width, height, Preview::none, name};
+        shot.options = section;
+        shot.state = state;
+        shots.push_back(shot);
+    };
+    for (const auto& section : options::sections) {
+        optionsShot("espaco", 1920, 1080, section.id, "", juce::String{"opcoes-"} + section.id);
+        optionsShot("espaco", 1024, 600, section.id, "", juce::String{"opcoes-minima-"} + section.id);
+    }
+    const std::pair<const char*, const char*> states[]{
+        {"audio", "gravando"}, {"audio", "desligado"}, {"audio", "lista"},  {"gravacao", "gravando"},
+        {"plugins", "escaneando"}, {"sobre", "nova"},  {"sobre", "baixando"}, {"sobre", "pronta"}, {"sobre", "erro"}};
+    for (const auto& [section, state] : states) {
+        optionsShot("espaco", 1920, 1080, section, state, juce::String{"opcoes-"} + section + "-" + state);
+    }
+    for (const auto& theme : themes) {
+        optionsShot(theme, 1280, 720, "aparencia", "", "opcoes-tema-" + theme);
+    }
     // Session: estados da grade nos 4 temas (1920x1080 e 1280x720), menus de slot, navegador recolhido e tamanhos extremos
     for (const auto& theme : themes) {
         for (const auto& [width, height] : sizes) {
@@ -1484,6 +1559,9 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
             applyDesignDemo(backend, fit.view(), shot.preview);
         }
         fit.view().applyPreview(shot.preview);
+        if (!shot.options.empty()) {
+            fit.view().showOptionsDemo(shot.options, demoFacts(shot.state), shot.state == "lista" ? "buffer" : "");
+        }
         if (shot.preview == Preview::clipAudio) {  // os picos são lidos em segundo plano
             fit.createComponentSnapshot(fit.getLocalBounds(), false);
             for (std::int64_t last = -1; backend.waveforms().revision() != last;) {

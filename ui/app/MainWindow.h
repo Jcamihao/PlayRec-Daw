@@ -16,7 +16,7 @@ public:
 
     void closeButtonPressed() override;
     void requestQuit();
-    void checkForUpdates();  // ao abrir: em segundo plano e em silêncio
+    void startUp(bool openedFile) { view_->startUp(openedFile); }
     void openProjectFile(const juce::File& file) { view_->openProjectFile(file); }
 
 private:

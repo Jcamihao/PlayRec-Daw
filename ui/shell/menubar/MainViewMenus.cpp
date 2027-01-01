@@ -99,23 +99,23 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                     {"Buscar no navegador", "Ctrl+F", press('F', ctrl), false, true}};
         }
         case kOptionsMenu: {
-            auto& themes = ThemeStore::instance();
-            return {{utf8("Áudio e MIDI"), {}, act(TransportBar::Action::devices)},
-                    {"Tema", themes.current().name(), [this] { openThemePicker(); }},
-                    {utf8("Animações"), {},
-                     [] {
-                         auto& store = ThemeStore::instance();
-                         store.setAnimationsEnabled(!store.animationsChosen());
-                     },
-                     themes.animationsChosen()},
-                    {"Tom do projeto", "C menor", noEngine, false, true},
-                    {"Teclado como MIDI", {}, noEngine},
-                    {"Mapear teclas", {}, noEngine},
-                    {"Mapear controles MIDI", {}, noEngine}};
+            // Cada item abre a janela Opções na seção dele (mockup OpMenu).
+            const auto row = [this](const char* title, juce::String detail, const char* section) {
+                return AppMenuRow{utf8(title), std::move(detail), [this, section] { openOptions(section); }};
+            };
+            const auto setup = backend_.audioSetup().current();
+            const auto rate = setup.ok() ? juce::String::fromUTF8(options::rateLabel(setup.value().sampleRate).c_str())
+                                         : juce::String{};
+            auto project = row("Projeto", {}, "projeto");
+            project.gapBefore = true;
+            return {row("Áudio", rate, "audio"), row("MIDI e teclado", {}, "midi"),
+                    row("Aparência", ThemeStore::instance().current().name(), "aparencia"),
+                    row("Gravação e clipes", {}, "gravacao"), row("Arquivos", {}, "arquivos"),
+                    row("Plugins VST", {}, "plugins"), project, row("Sobre", DAW_VERSION, "sobre")};
         }
         default:
-            return {{"Atalhos de teclado", {}, [this] { openShortcuts(); }}, {utf8("Procurar atualizações"), {}, [this] { checkForUpdates(true); }},
-                    {"Sobre o PlayRec DAW", {}, noEngine}};
+            return {{"Atalhos de teclado", {}, [this] { openShortcuts(); }},
+                    {"Sobre o PlayRec DAW", {}, [this] { openOptions("sobre"); }}};
     }
 }
 
@@ -141,23 +141,10 @@ void MainView::openMenu(int menu)
     repaint();
 }
 
-void MainView::openThemePicker()
-{
-    closePopovers();
-    themesOpen_ = true;
-    themePicker_.refresh();
-    themePicker_.setTopLeftPosition(title_.menuX(kOptionsMenu), kMenuY);
-    themePicker_.setVisible(true);
-    title_.setOpenMenu(kOptionsMenu);
-    repaint();
-}
-
 void MainView::closePopovers()
 {
     openMenu_ = -1;
-    themesOpen_ = false;
     menu_.setVisible(false);
-    themePicker_.setVisible(false);
     title_.setOpenMenu(-1);
     repaint();
 }

@@ -3,6 +3,7 @@
 #include "core/Id.h"
 #include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
+#include "ui/options/OptionsModel.h"
 #include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
 #include "ui/instrument/DragTag.h"
@@ -15,7 +16,7 @@
 #include "ui/shell/CentralView.h"
 #include "ui/shell/menubar/AppMenu.h"
 #include "ui/shell/navigator/Navigator.h"
-#include "ui/shell/ThemePicker.h"
+#include <string>
 #include "core/ports/IChangeListener.h"
 #include "ui/shell/timbres/TimbreDragGhost.h"
 #include "ui/shell/timbres/TimbresPanel.h"
@@ -38,9 +39,10 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
+enum class Preview { none, menu, unsaved, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
 
 class Updates;
+class OptionsController;
 
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
@@ -55,7 +57,12 @@ public:
     void start();                        // liga o refresco e o teclado
     void openProjectFile(const juce::File& file);  // diálogo Abrir ou arquivo passado na linha de comando
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
-    void checkForUpdates(bool manual);   // manual: pelo menu (responde mesmo sem novidade)
+    void checkForUpdates(bool manual);   // manual: abre Opções > Sobre
+    void openOptions(const std::string& section = {});  // vazio: a última seção usada
+    void closeOptions();
+    void startUp(bool openedFile);       // o que as preferências pedem ao abrir o app (não no snapshot)
+    // só para o snapshot: a janela Opções com fatos de exemplo, sem tocar nas preferências
+    void showOptionsDemo(const std::string& section, options::Facts facts, const std::string& openList);
     void applyPreview(Preview preview);  // só para o snapshot
     SessionView& session() { return central_.session(); }  // só para o snapshot
     TimelineView& timeline() { return central_.timeline(); }  // só para o snapshot
@@ -111,7 +118,6 @@ private:
     void toggleMenu(int menu);
     void openMenu(int menu);
     void openCountInMenu();
-    void openThemePicker();
     void closePopovers();
 
     void requestNew();
@@ -126,7 +132,10 @@ private:
     void showUnsaved(std::function<void()> action);
     void chooseExportPath();
     void startExport(const juce::File& file);
-    void openDevices();
+    OptionsController& options();
+    Updates& updates();
+    void optionsTick();          // cópia automática, janelas de plugin, fim do scan, Opções
+    void autosave();
     void applyInstrumentPreview(Preview preview);
     void applyNavigatorPreview(Preview preview);
     void placeInstrument(const InstrumentChoice& choice);   // na faixa escolhida (ou numa nova)
@@ -165,6 +174,10 @@ private:
     Backend& backend_;
     InstrumentController instrumentController_{backend_};
     std::unique_ptr<Updates> updates_;
+    std::unique_ptr<OptionsController> options_;
+    juce::uint32 lastCopyMs_ = 0;
+    std::optional<Id> windowsTrack_;  // faixa cujas janelas de plugin estão à mostra
+    bool scanWasRunning_ = false;
     Toast toast_;
     juce::LookAndFeel_V4 lookAndFeel_;
     TitleRow title_;
@@ -183,7 +196,6 @@ private:
     Banner statusBanner_{Banner::Kind::status};
     Banner errorBanner_{Banner::Kind::alert};
     AppMenu menu_;
-    ThemePicker themePicker_;
     std::unique_ptr<FxGlue> effectWindow_;
     std::unique_ptr<InstrumentView> instrumentWindow_;  // Drum rack ou Sampler SFZ em janela
     bool openInstrument(Id instrument);
@@ -197,7 +209,6 @@ private:
     std::function<void(TransportView&)> demoTransport_;
     bool timelineView_ = true;
     int openMenu_ = -1;
-    bool themesOpen_ = false;
     bool forcedNoInput_ = false;
     bool noInputDismissed_ = false;
     bool smallScreen_ = false;

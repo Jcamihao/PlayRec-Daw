@@ -336,7 +336,7 @@ public:
         }
         case RowType::themes:
             for (int i = 0; i < ThemeStore::instance().count(); ++i) {
-                auto card = std::make_unique<ThemePicker::Card>(i);
+                auto card = std::make_unique<ThemeCard>(i);
                 card->setSelected(ThemeStore::instance().theme(i).id() == ThemeStore::instance().current().id());
                 addAndMakeVisible(*card);
                 cards_.push_back(std::move(card));
@@ -385,7 +385,7 @@ public:
         switch (row_.type) {
         case RowType::themes: {
             const int cardWidth = (width - 4) / 2;
-            const int cardHeight = 82;
+            const int cardHeight = 74;
             for (std::size_t i = 0; i < cards_.size(); ++i) {
                 const int index = static_cast<int>(i);
                 cards_[i]->setBounds((index % 2) * (cardWidth + 4), (index / 2) * (cardHeight + 4), cardWidth, cardHeight);
@@ -681,7 +681,7 @@ private:
     OptionsView& owner_;
     Row row_;
     std::vector<std::unique_ptr<Button>> buttons_;
-    std::vector<std::unique_ptr<ThemePicker::Card>> cards_;
+    std::vector<std::unique_ptr<ThemeCard>> cards_;
     std::unique_ptr<juce::TextEditor> name_;
     juce::TextLayout note_, news_;
     int control_ = 0;
