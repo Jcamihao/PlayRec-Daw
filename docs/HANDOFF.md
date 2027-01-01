@@ -1,5 +1,32 @@
 # Handoff
 
+## Janelas Separar Stems e Detalhar (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/tela-stems` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Worktree `/home/caminhao/coding/myDAW-efeitos`. Sem tag nem release.
+- Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
+
+### O que mudou
+
+- `ui/stems/StemsWindow` substitui o diálogo e a barra antigos (mockups `docs/design/mockups/Separar`, `FolhaStems`, `St*`, `Dt*`). Regras puras em `core/StemWindow.h`.
+- Modos: 4 (`htdemucs`, novo no `separar_stems.py`) e 6 (`htdemucs_6s`). O de 12 fica desligado: o DeFormer pede mais de 22 GB de placa. `roformer_hybrid` continua só no console.
+- Faixas no grupo "Stems de <clipe>" no fim da lista, com cor e ícone por instrumento; arquivos `<clipe>_voz.wav`; um só passo de desfazer. Faixa com `dawStem` ganha "Detalhar" no menu.
+- Andamento no rodapé; gravar pausa o separador (arquivo `pausa` na pasta do job).
+- Detalhar: janela pronta, Separar desligado ("em breve"); não há modelo integrado.
+
+### Como verificar
+
+- `tests/stem_window_test.cpp`, `stem_job_test.cpp`, `edit_rules_test.cpp`, `tests/stems/teste_separar_stems.py` (separadores falsos).
+- Snapshot: `DAW_SNAPSHOT_SOMENTE=stems-` com `--snapshot <pasta> --sem-audio`.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: separação real (GPU ou processador) por esta janela, cliques no app aberto, som, pausa durante gravação real (no Windows usa `NtSuspendProcess`), memória da placa esgotada de verdade.
+- Sem suporte: download de modelo de dentro do app (a janela manda ao instalador dos stems), "Localizar arquivo" (o motor não religa o áudio de um clipe), atalhos de teclado além de Esc dentro da janela.
+- Os tempos previstos são os números do design, não medidos nesta placa; o tempo restante vem da velocidade real.
+- A janela é modal (escurece o fundo); o design a mostra solta sobre o app.
+
 ## Janela Opções, janela de atualização e tela de inicialização (2027-01-01)
 
 ### Branch de trabalho

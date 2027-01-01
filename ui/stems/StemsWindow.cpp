@@ -440,8 +440,6 @@ void StemsWindow::resized()
     }
 }
 
-void StemsWindow::mouseUp(const juce::MouseEvent&) {}
-
 void StemsWindow::paint(juce::Graphics& g)
 {
     const auto area = getLocalBounds();
@@ -465,8 +463,11 @@ void StemsWindow::paint(juce::Graphics& g)
     if (target_.kind != Kind::stems) {
         info = target_.group + ", " + info;
     } else {
-        if (source.channels > 0) info << (source.channels == 1 ? ", mono" : ", estéreo");
-        if (source.sampleRate > 0) info << ", " << juce::String{source.sampleRate / 1000.0, source.sampleRate % 1000 == 0 ? 0 : 1}.replace(".", ",") << " kHz";
+        if (source.channels > 0) info << utf8(source.channels == 1 ? ", mono" : ", estéreo");
+        if (const int rate = source.sampleRate; rate > 0) {
+            info << ", " << (rate % 1000 == 0 ? juce::String{rate / 1000} : juce::String{rate / 1000.0, 1}.replace(".", ","))
+                 << " kHz";
+        }
     }
     const int infoW = static_cast<int>(fonts::text(12.0f).getStringWidthFloat(info)) + 2;
     line(g, text(source.name), 15.0f, 700, "texto", {kSide, kTitle + 14, getWidth() - 2 * kSide - infoW - 16, 18});
@@ -666,7 +667,7 @@ int StemsWindow::setupContent(juce::Graphics& g)
         const char* labels[] = {first, second};
         for (int i = 0; i < 2; ++i) {
             const bool on = i == selected;
-            const bool neutral = juce::String{labels[i]} == "Desligado";
+            const bool neutral = std::string_view{labels[i]} == "Desligado";
             if (on) {
                 g.setColour(token(neutral ? "controle-ativo" : "ligado"));
                 g.fillRoundedRectangle(areas[i].toFloat(), 1.0f);
