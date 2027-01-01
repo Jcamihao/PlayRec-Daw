@@ -1104,9 +1104,6 @@ void MainView::showUnsaved(std::function<void()> action)
 void MainView::requestQuit()
 {
     runIfSaved([this] {
-        if (updates_ != nullptr) {
-            updates_->installScheduled();  // atualização marcada para "ao fechar o app"
-        }
         if (onQuitAllowed) {
             onQuitAllowed();
         }

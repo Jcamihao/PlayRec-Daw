@@ -62,6 +62,27 @@ int main()
     facts.missingDevice = "UMC2";
     assert(find(buildSection("audio", prefs, facts), "disp")->value == "UMC2 (desligada)");
 
+    // cartão da atualização (mockups OpSobre*)
+    Facts app;
+    app.version = "0.1.0";
+    app.update.state = UpdateState::available;
+    app.update.version = "0.1.1";
+    app.update.notes = {"a"};
+    assert((detail::updateCard(app).options == std::vector<std::string>{"Baixar", "Ver o que muda"}));
+    assert(detail::updateCard(app).label.empty());
+    app.showNotes = true;
+    assert(!detail::updateCard(app).label.empty());
+    app.update.state = UpdateState::ready;
+    app.recording = true;
+    assert(detail::updateCard(app).button.empty() && detail::updateCard(app).selected == 1);
+    app.update.state = UpdateState::downloading;
+    assert(detail::updateCard(app).selected == 1 && detail::updateCard(app).on);
+    app.update.percent = 100;
+    assert(detail::updateCard(app).value == "Conferindo a assinatura");
+    app.update.state = UpdateState::error;
+    app.update.message = "rede indisponível";
+    assert(detail::updateCard(app).value == "Sem conexão com a internet");
+
     assert(sectionIndex("sobre") == 7 && sectionIndex("nada") == 0);
     for (const auto& section : sections) {
         assert(!buildSection(section.id, prefs, facts).empty());

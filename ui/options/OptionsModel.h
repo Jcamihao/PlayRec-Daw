@@ -71,7 +71,7 @@ struct FolderFact {
     bool missing = false;
 };
 
-enum class UpdateState { unchecked, current, checking, available, later, downloading, ready, scheduled, error };
+enum class UpdateState { unchecked, current, checking, available, downloading, ready, error, failed };
 
 struct UpdateFact {
     UpdateState state = UpdateState::unchecked;
@@ -79,7 +79,8 @@ struct UpdateFact {
     int sizeMb = 0;
     int percent = 0;
     std::vector<std::string> notes;
-    std::string message;  // erro
+    std::string message;    // erro
+    std::string checkedAt;  // hora da última verificação que deu certo, "18:40"
 };
 
 struct ScanFact {
@@ -124,7 +125,7 @@ struct Facts {
     // Sobre
     std::string version;
     UpdateFact update;
-    bool copied = false, showLicences = false;
+    bool copied = false, showLicences = false, showNotes = false;
 };
 
 inline std::string comma(std::string text)
@@ -445,13 +446,13 @@ inline Row updateCard(const Facts& f)
     case UpdateState::unchecked:
         row.value = "Procurar uma versão nova";
         row.note = "Nada é baixado sem você mandar.";
-        row.options = {"Verificar agora"};
+        row.options = {"Procurar agora"};
         break;
     case UpdateState::current:
         row.id = "at-emdia";
-        row.value = "O PlayRec está em dia";
-        row.note = "Você tem a versão mais nova.";
-        row.options = {"Verificar agora"};
+        row.value = "Você está na versão mais nova";
+        row.note = u.checkedAt.empty() ? "" : "Verificado hoje às " + u.checkedAt + ".";
+        row.options = {"Procurar de novo"};
         break;
     case UpdateState::checking:
         row.id = "at-vendo";
@@ -462,48 +463,63 @@ inline Row updateCard(const Facts& f)
         row.id = "at-nova";
         row.value = named + " disponível";
         row.note = "Download de " + std::to_string(u.sizeMb) + " MB. Você tem a " + f.version + ".";
-        row.options = {"Agora não", "Baixar"};
+        row.options = {"Baixar"};
         row.button = "Baixar";
-        for (const auto& line : u.notes) {
-            row.label += (row.label.empty() ? "" : "\n") + std::string{"· "} + line;
+        if (!u.notes.empty()) {
+            row.options.push_back("Ver o que muda");
+            row.button = "Ver o que muda";
         }
         break;
-    case UpdateState::later:
-        row.id = "at-adiada";
-        row.value = named + " disponível";
-        row.note = "Você deixou para depois.";
-        row.options = {"Ver de novo"};
-        break;
     case UpdateState::downloading:
+        // O download confere o arquivo antes de terminar: em 100% é isso que está acontecendo.
+        if (u.percent >= 100) {
+            row.id = "at-vendo";
+            row.value = "Conferindo a assinatura";
+            row.note = "O app confere se o arquivo veio do PlayRec.";
+            break;
+        }
         row.id = "at-baixando";
         row.value = "Baixando a versão " + u.version;
         row.note = std::to_string(u.sizeMb * u.percent / 100) + " de " + std::to_string(u.sizeMb)
                    + " MB. Pode continuar trabalhando.";
-        row.options = {"Cancelar"};
+        row.options = {"Cancelar", "Abrir janela (em breve)"};
+        row.selected = 1;  // a janela de atualização ainda não existe
         row.on = true;
         row.index = u.percent;
         break;
     case UpdateState::ready:
         row.id = "at-pronta";
         row.value = named + " pronta para instalar";
-        row.note = f.recording ? "Pare a gravação para instalar."
-                               : "O app pergunta se quer salvar o projeto, fecha e abre de novo.";
-        row.options = {"Ao fechar o app", "Instalar e reabrir"};
+        row.note = f.recording ? "Pare a gravação para instalar." : "O app fecha, instala e abre de novo.";
+        if (!u.notes.empty()) {
+            row.options = {"Ver o que muda"};
+        }
+        row.options.push_back("Instalar e reabrir");
         row.button = f.recording ? "" : "Instalar e reabrir";
-        row.selected = f.recording ? 1 : -1;
+        row.selected = f.recording ? static_cast<int>(row.options.size()) - 1 : -1;
         break;
-    case UpdateState::scheduled:
-        row.id = "at-agendada";
-        row.value = "Instala quando você fechar o app";
-        row.note = "Na próxima vez, já abre a versão " + u.version + ".";
-        row.options = {"Instalar agora"};
-        break;
-    case UpdateState::error:
+    case UpdateState::error: {
+        // "não foi possível conectar" e "rede indisponível" são falta de internet; o resto diz o que foi.
+        const bool offline = u.message.find("conectar") != std::string::npos
+                             || u.message.find("rede ") != std::string::npos;
         row.id = "at-erro";
-        row.value = "Não deu para verificar";
-        row.note = u.message;
+        row.value = offline ? "Sem conexão com a internet" : "Não deu para verificar";
+        row.note = offline ? "O app funciona normalmente sem ela." : u.message;
         row.options = {"Tentar de novo"};
         break;
+    }
+    case UpdateState::failed:
+        row.id = "at-erro";
+        row.value = "O download parou";
+        row.note = u.message + ". Nada foi instalado.";
+        row.options = {"Baixar de novo"};
+        break;
+    }
+    const bool notes = u.state == UpdateState::available || u.state == UpdateState::ready;
+    if (notes && f.showNotes) {
+        for (const auto& line : u.notes) {
+            row.label += (row.label.empty() ? "" : "\n") + std::string{"· "} + line;
+        }
     }
     return row;
 }

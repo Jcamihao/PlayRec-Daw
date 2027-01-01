@@ -651,7 +651,7 @@ private:
         g.fillRoundedRectangle(bounds, 2.0f);
         g.setColour(token(highlight ? "lampada" : "borda"));
         g.drawRoundedRectangle(bounds.reduced(0.5f), 2.0f, 1.0f);
-        const bool ok = row_.id == "at-emdia" || row_.id == "at-pronta" || row_.id == "at-agendada";
+        const bool ok = row_.id == "at-emdia" || row_.id == "at-pronta";
         const char* icon = ok ? "M3.5 10.5 8 15 16.5 5.5"
                            : row_.id == "at-erro" ? "M10 3 18 16.5H2zM10 8v4M10 14.3v0.1"
                            : row_.id == "at-vendo" || row_.id == "at-nunca" ? "M16.5 10a6.5 6.5 0 1 1-2-4.7M16.5 2.5v4h-4"

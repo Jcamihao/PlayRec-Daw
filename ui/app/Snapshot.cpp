@@ -107,6 +107,7 @@ options::Facts demoFacts(const std::string& state)
         f.update.state = options::UpdateState::ready;
     } else if (state == "erro") {
         f.update.state = options::UpdateState::error;
+        f.update.message = "não foi possível conectar ao servidor de atualização";
     }
     return f;
 }

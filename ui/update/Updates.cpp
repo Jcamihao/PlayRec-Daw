@@ -66,8 +66,8 @@ void Updates::check(bool manual)
     if (worker_ != nullptr && worker_->isThreadRunning()) {
         return;
     }
-    // Já baixada (ou marcada para o fechar): não perde o que foi feito.
-    if (fact_.state == UpdateState::ready || fact_.state == UpdateState::scheduled) {
+    // Já baixada: não perde o que foi feito.
+    if (fact_.state == UpdateState::ready) {
         return;
     }
     if (manual) {
@@ -86,6 +86,7 @@ void Updates::check(bool manual)
                     self->set(UpdateState::error);
                 }
             } else if (!result.value()) {
+                self->fact_.checkedAt = juce::Time::getCurrentTime().formatted("%H:%M").toStdString();
                 self->set(UpdateState::current);
             } else {
                 self->found_ = result.value();
@@ -110,23 +111,15 @@ void Updates::check(bool manual)
 
 void Updates::press(const std::string& button)
 {
-    if (button == "Verificar agora" || button == "Tentar de novo") {
+    if (button == "Procurar agora" || button == "Procurar de novo" || button == "Tentar de novo") {
         check(true);
-    } else if (button == "Agora não") {
-        set(UpdateState::later);
-    } else if (button == "Ver de novo") {
-        set(UpdateState::available);
-    } else if (button == "Baixar") {
+    } else if (button == "Baixar" || button == "Baixar de novo") {
         download();
     } else if (button == "Cancelar") {
         worker_.reset();
         set(UpdateState::available);
-    } else if (button == "Ao fechar o app") {
-        set(UpdateState::scheduled);
-    } else if (button == "Instalar agora") {
-        set(UpdateState::ready);
     } else if (button == "Instalar e reabrir") {
-        install(true);
+        install();
     }
 }
 
@@ -167,7 +160,7 @@ void Updates::download()
             }
             if (!result.ok()) {
                 self->fact_.message = result.error().message;
-                self->set(UpdateState::error);
+                self->set(UpdateState::failed);
                 return;
             }
             self->setup_ = juce::File{juce::String{result.value().wstring().c_str()}};
@@ -176,7 +169,7 @@ void Updates::download()
     });
 }
 
-void Updates::install(bool reopen)
+void Updates::install()
 {
     // Antes do "salvar?": ele pararia a gravação em curso.
     if (host_.busy()) {
@@ -184,13 +177,13 @@ void Updates::install(bool reopen)
         return;
     }
     const juce::WeakReference<Updates> self{this};
-    host_.runIfSaved([self, reopen] {
+    host_.runIfSaved([self] {
         if (self == nullptr) {
             return;
         }
         const auto status = self->updater_.launch(
             *self->found_, std::filesystem::path{self->setup_.getFullPathName().toWideCharPointer()},
-            reopen ? L"/SILENT /NORESTART /NOCLOSEAPPLICATIONS /REABRIR=1" : L"/SILENT /NORESTART /NOCLOSEAPPLICATIONS");
+            L"/SILENT /NORESTART /NOCLOSEAPPLICATIONS /REABRIR=1");
         if (status.ok()) {
             self->host_.quit();
         } else {
@@ -199,13 +192,4 @@ void Updates::install(bool reopen)
     });
 }
 
-void Updates::installScheduled()
-{
-    if (fact_.state != UpdateState::scheduled || !found_) {
-        return;
-    }
-    fact_.state = UpdateState::current;  // uma vez só
-    updater_.launch(*found_, std::filesystem::path{setup_.getFullPathName().toWideCharPointer()},
-                    L"/SILENT /NORESTART /NOCLOSEAPPLICATIONS");
-}
 }  // namespace daw::ui

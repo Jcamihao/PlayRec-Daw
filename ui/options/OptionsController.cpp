@@ -433,7 +433,12 @@ void OptionsController::act(const Row& row, int arg, const juce::String& text)
     } else if (id == "licencas") {
         facts_.showLicences = !facts_.showLicences;
     } else if (row.type == options::RowType::update) {
-        host_.updates().press(row.options[static_cast<std::size_t>(arg)]);
+        const auto& pressed = row.options[static_cast<std::size_t>(arg)];
+        if (pressed == "Ver o que muda") {
+            facts_.showNotes = !facts_.showNotes;
+        } else {
+            host_.updates().press(pressed);
+        }
     }
     reload();
     refresh();

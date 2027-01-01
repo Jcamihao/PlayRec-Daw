@@ -30,14 +30,13 @@ public:
     void check(bool manual);
     const options::UpdateFact& fact() const { return fact_; }
     void press(const std::string& button);  // o texto do botão do cartão
-    void installScheduled();                // o app está fechando: instala se ficou marcado
     void preview(options::UpdateFact fact);  // só o snapshot
 
 private:
     class Worker;
 
     void download();
-    void install(bool reopen);
+    void install();
     void set(options::UpdateState state);
 
     Host host_;
