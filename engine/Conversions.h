@@ -8,10 +8,6 @@
 
 // Interno ao engine/: não incluir de app/.
 namespace daw {
-inline Status success()
-{
-    return Status{std::monostate{}};
-}
 
 inline juce::String toJuceString(const std::string& utf8)
 {
