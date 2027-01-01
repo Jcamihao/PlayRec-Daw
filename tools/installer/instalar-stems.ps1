@@ -146,17 +146,24 @@ try {
     Etapa 1 'Instalando Python'
     $zip = Join-Path $temp 'python.zip'
     Baixar $PythonUrl $zip $PythonSha
-    if (Test-Path -LiteralPath $python) { Remove-Item -LiteralPath $python -Recurse -Force }
+    # Apagar uma instalação antiga demora: por fora, para a janela continuar recebendo sinal de vida.
+    if (Test-Path -LiteralPath $python) {
+        Anotar 'Removendo o Python anterior...'
+        Rodar "$env:SystemRoot\System32\cmd.exe" "/d /c rmdir /s /q `"$python`"" { $false }
+        if (Test-Path -LiteralPath $python) { throw 'não foi possível apagar o Python anterior (feche o PlayRec DAW e tente de novo)' }
+    }
     Expand-Archive -LiteralPath $zip -DestinationPath $python
     Set-Content -LiteralPath (Join-Path $python 'python312._pth') -Encoding ascii -Value 'python312.zip', '.', 'Lib\site-packages', 'import site'
     # O pip é um wheel (zip) só de Python: extraído direto no site-packages, depois de conferido.
     $roda = Join-Path $temp 'pip.zip'
     Baixar $PipUrl $roda $PipSha
-    Expand-Archive -LiteralPath $roda -DestinationPath (Join-Path $python 'Lib\site-packages')
+    $exe = Join-Path $python 'python.exe'
+    $pacotes = Join-Path $python 'Lib\site-packages'
+    New-Item -ItemType Directory -Force -Path $pacotes | Out-Null
+    Rodar $exe "-m zipfile -e `"$roda`" `"$pacotes`"" { $false }
     ConferirCancelamento
 
     Etapa 2 'Baixando bibliotecas'
-    $exe = Join-Path $python 'python.exe'
     $total = $TotalBibliotecas[$Variante]
     $pip = @{ feitos = [long]0; atual = [long]0; total = [long]0 }
     $pedidos = Join-Path $PSScriptRoot "requisitos-$Variante.txt"
