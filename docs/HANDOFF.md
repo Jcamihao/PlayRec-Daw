@@ -2,7 +2,8 @@
 
 ## Versão 0.1.1 preparada (2027-01-01)
 
-- `develop` está em 0.1.1. Falta o merge em `master`, a tag `v0.1.1` e a Release (só com ordem do dono).
+- 0.1.1 publicada a pedido do dono: merge em `master`, tag `v0.1.1` e Release pública no GitHub (Setup, `playrec-update.txt` e `.sig`). Inclui tema Prata, detecção de stems instalados e ícone na pasta do projeto (não conferido no Explorer).
+- A atualização de 0.1.0 para 0.1.1 pelo app ainda não foi confirmada pelo dono.
 
 ## Repositório renomeado e tema Prata (2027-01-01)
 
