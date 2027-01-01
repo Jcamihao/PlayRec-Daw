@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(daw VERSION 0.1.0 LANGUAGES C CXX)
+project(daw VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -74,6 +74,7 @@ add_library(daw_engine STATIC
     engine/TracktionNotes.cpp
     engine/TracktionPlugins.cpp
     engine/TracktionPreview.cpp
+    engine/FolderIcon.cpp
     engine/TracktionProject.cpp
     engine/TracktionSession.cpp
     engine/TracktionStepClips.cpp
@@ -91,7 +92,7 @@ add_library(daw_engine STATIC
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine nam_core)
 
 # Atualização do app: o manifesto assinado da última release. Único lugar com o endereço.
-set(DAW_UPDATE_URL "https://github.com/Jcamihao/myDAW/releases/latest/download/playrec-update.txt")
+set(DAW_UPDATE_URL "https://github.com/Jcamihao/PlayRec-Daw/releases/latest/download/playrec-update.txt")
 
 # Teste da atualização contra um servidor local falso (tests/update/teste_updater.py).
 add_executable(daw_update_probe tests/update/updater_probe.cpp engine/Updater.cpp)
@@ -138,6 +139,7 @@ juce_add_gui_app(PlayRecDAW
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-256.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-32.png")
 juce_add_binary_data(PlayRecDAWAssets SOURCES
+    assets/temas/tema-prata.json
     assets/temas/tema-espaco.json
     assets/temas/tema-realeza.json
     assets/temas/tema-marinho.json

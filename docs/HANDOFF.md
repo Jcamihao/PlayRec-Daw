@@ -1,5 +1,16 @@
 # Handoff
 
+## Versão 0.1.1 preparada (2027-01-01)
+
+- 0.1.1 publicada a pedido do dono: merge em `master`, tag `v0.1.1` e Release pública no GitHub (Setup, `playrec-update.txt` e `.sig`). Inclui tema Prata, detecção de stems instalados e ícone na pasta do projeto (não conferido no Explorer).
+- A atualização de 0.1.0 para 0.1.1 pelo app ainda não foi confirmada pelo dono.
+
+## Repositório renomeado e tema Prata (2027-01-01)
+
+- Repositório: `Jcamihao/PlayRec-Daw`. Tema Prata é o padrão. Os dois itens estão em `develop`, ainda fora da `master` (a tag `v0.1.0` usa o endereço antigo, que o GitHub redireciona).
+- Clone Windows único: `C:\Users\johnm\dev\myDAW`, em `develop`. Não há branch de trabalho aberta.
+- `git submodule update` retornou erro nesse clone; o build passou mesmo assim. Não investigado.
+
 ## Versão 0.1.0: develop e master (2027-01-01)
 
 - O dono pediu o merge de `feat/telas-completas` em `develop` e em `master`, com a tag `v0.1.0`. A branch de trabalho foi apagada depois do merge.
