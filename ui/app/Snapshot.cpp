@@ -1,5 +1,6 @@
 #include "ui/app/Snapshot.h"
 #include "ui/options/OptionsModel.h"
+#include "ui/splash/Splash.h"
 #include "ui/update/UpdateModel.h"
 
 #include "core/Automation.h"
@@ -1667,6 +1668,44 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
         }
         if (shot.preview == Preview::timbreNavVazio) {
             seedTimbres(backend, outputDir);
+        }
+    }
+    // Tela de inicialização (mockups Ab*): não faz parte da janela principal.
+    struct SplashShot {
+        juce::String theme, name;
+        splash::Stage stage;
+        bool noAudio;
+        int side;
+        const char* project;
+    };
+    std::vector<SplashShot> splashes{
+        {"espaco", "abertura-audio", splash::Stage::audio, false, 560, "Estrada à noite"},
+        {"espaco", "abertura-midi", splash::Stage::midi, false, 560, "Estrada à noite"},
+        {"espaco", "abertura-plugins", splash::Stage::plugins, false, 560, "Estrada à noite"},
+        {"espaco", "abertura-projeto", splash::Stage::project, false, 560, "Estrada à noite"},
+        {"espaco", "abertura-vazio", splash::Stage::project, false, 560, ""},
+        {"espaco", "abertura-aviso", splash::Stage::project, true, 560, "Estrada à noite"},
+        {"espaco", "abertura-minima-aviso", splash::Stage::project, true, 480, "Estrada à noite"}};
+    for (const auto* theme : {"prata", "realeza", "marinho", "royal"}) {
+        splashes.push_back({theme, juce::String{"abertura-tema-"} + theme, splash::Stage::plugins, false, 560, ""});
+    }
+    for (const auto& scene : splashes) {
+        if (only.isNotEmpty() && !scene.name.startsWith(only)) {
+            continue;
+        }
+        ThemeStore::instance().select(scene.theme, false);
+        Splash view{scene.project};
+        view.setSize(scene.side, scene.side);
+        view.setStage(scene.stage);
+        if (scene.noAudio) {
+            view.setNoAudio();
+        }
+        const auto file = outputDir.getChildFile(scene.name + ".png");
+        file.deleteFile();
+        juce::FileOutputStream stream{file};
+        juce::PNGImageFormat png;
+        if (stream.openedOk() && png.writeImageToStream(view.createComponentSnapshot(view.getLocalBounds(), false), stream)) {
+            ++written;
         }
     }
     // a cena "vazio" tira as faixas: devolve o exemplo para o próximo snapshot

@@ -228,6 +228,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/Toast.cpp
     ui/update/Updates.cpp
     ui/update/UpdateWindow.cpp
+    ui/splash/Splash.cpp
     ui/widgets/Disc.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # A versão do app sai só do project() acima.

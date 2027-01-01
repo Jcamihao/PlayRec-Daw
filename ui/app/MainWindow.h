@@ -17,6 +17,7 @@ public:
     void closeButtonPressed() override;
     void requestQuit();
     void startUp(bool openedFile) { view_->startUp(openedFile); }
+    bool asking() const { return view_->asking(); }
     void openProjectFile(const juce::File& file) { view_->openProjectFile(file); }
 
 private:
