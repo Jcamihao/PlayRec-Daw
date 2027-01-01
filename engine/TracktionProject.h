@@ -13,6 +13,7 @@ public:
     Status create(const std::filesystem::path& path) override;
     Status open(const std::filesystem::path& path) override;
     Status save() override;
+    Status saveCopy(const std::filesystem::path& file) override;
     Status createUntitled() override;
     Status saveAs(const std::filesystem::path& path, bool overwrite) override;
     bool isUntitled() const override;

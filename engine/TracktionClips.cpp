@@ -4,6 +4,7 @@
 #include "engine/ProjectFiles.h"
 #include "engine/Clips.h"
 #include "engine/Colours.h"
+#include "engine/EdgeFade.h"
 #include "engine/Slots.h"
 #include "engine/Takes.h"
 #include "engine/Tracks.h"
@@ -124,8 +125,16 @@ Result<Id> TracktionClips::importAudio(Id trackId, const std::filesystem::path& 
         context_.beginChange(edit);
         const auto clip = track.value()->insertWaveClip(file.getFileNameWithoutExtension(), file,
                                                         {{start, end}, {}}, false);
+        if (clip != nullptr && context_.edgeFade()) {
+            fadeEdges(*clip);
+        }
         return idOf(clip.get(), "não foi possível importar o áudio");
     });
+}
+
+void TracktionClips::setEdgeFade(bool enabled)
+{
+    context_.setEdgeFade(enabled);
 }
 
 Result<Id> TracktionClips::addMidi(Id trackId, Beats at, Beats length)

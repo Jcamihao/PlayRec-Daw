@@ -166,6 +166,9 @@ target_sources(PlayRecDAW PRIVATE
     ui/instrument/InstrumentMenu.cpp
     ui/instrument/InstrumentView.cpp
     ui/instrument/InstrumentViews.cpp
+    ui/options/OptionsController.cpp
+    ui/options/OptionsView.cpp
+    ui/options/PreferencesStore.cpp
     ui/sampler/SamplerView.cpp
     ui/fx/FxEq.cpp
     ui/fx/FxGlue.cpp
@@ -191,6 +194,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/stems/StemsBar.cpp
     ui/stems/StemsDialog.cpp
     ui/shell/MainView.cpp
+    ui/shell/MainViewOptions.cpp
     ui/shell/navigator/NavContent.cpp
     ui/shell/navigator/NavData.cpp
     ui/shell/navigator/NavFooter.cpp
@@ -225,7 +229,10 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/Scrim.cpp
     ui/widgets/Text.cpp
     ui/widgets/Toast.cpp
-    ui/update/Updates.cpp)
+    ui/update/Updates.cpp
+    ui/update/UpdateWindow.cpp
+    ui/splash/Splash.cpp
+    ui/widgets/Disc.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # A versão do app sai só do project() acima.
 target_compile_definitions(PlayRecDAW PRIVATE DAW_VERSION="${PROJECT_VERSION}" DAW_UPDATE_URL="${DAW_UPDATE_URL}")

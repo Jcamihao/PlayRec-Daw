@@ -1,6 +1,9 @@
 #include "core/PluginFolders.h"
 #include "ui/shell/MainView.h"
+#include "ui/options/Behaviour.h"
 #include "ui/shell/ProjectsFolder.h"
+#include "ui/options/OptionsController.h"
+#include "ui/update/UpdateWindow.h"
 #include "ui/update/Updates.h"
 
 #include "ui/fx/amp/AmpWindow.h"
@@ -121,7 +124,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
     central_.timeline().onStatus = [this](const daw::Status& status) { reportStatus(status); };
     panel_.onStatus = [this](const daw::Status& status) { reportStatus(status); };
     // rodapé: cada botão abre a sua parte; no que já está aberto, recolhe o painel
-    footer_.onDevices = [this] { openDevices(); };
+    footer_.onDevices = [this] { openOptions("audio"); };
     footer_.onFull = [this] { setMixerFull(!mixerFull_); };
     footer_.onMixer = [this] { showPanelPart(false); };
     footer_.onPlugins = [this] { showPanelPart(true); };
@@ -192,7 +195,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
 
     statusBanner_.setMessage(kNoInputText);
     statusBanner_.setActionText("Escolher entrada");
-    statusBanner_.onAction = [this] { openDevices(); };
+    statusBanner_.onAction = [this] { openOptions("audio"); };
     statusBanner_.onClose = [this] {
         noInputDismissed_ = true;
         statusBanner_.setVisible(false);
@@ -256,7 +259,6 @@ MainView::MainView(Backend& backend) : backend_(backend)
         closePopovers();
         action();
     };
-    themePicker_.onClose = [this] { closePopovers(); };
 
     addAndMakeVisible(title_);
     addAndMakeVisible(bar_);
@@ -288,17 +290,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
         });
     };
     navigator_.onScanPlugins = [this] {
-        juce::MouseCursor::showWaitCursor();
-        const auto found = backend_.plugins().scan(navigator_.data().userFolders());
-        juce::MouseCursor::hideWaitCursor();
-        if (!found.ok()) {
-            reportStatus(daw::Error{found.error().message});
-            return;
-        }
-        const auto text = scanSummary(found.value().size(), navigator_.data().vst2Folders());
-        toast_.onAction = {};
-        toast_.show("Scan de plugins", juce::String::fromUTF8(text.c_str()), {}, {}, false);
-        resized();
+        openOptions("plugins");
+        options().startScan();
+        scanWasRunning_ = true;
     };
     navigator_.onPlaceInstrument = [this](const InstrumentChoice& choice) { placeInstrument(choice); };
     navigator_.onCreateTrack = [this](const InstrumentChoice& choice) { createInstrumentTrack(choice); };
@@ -309,9 +303,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
         dragEffect(row, screen, released);
     };
     addChildComponent(menu_);
-    addAndMakeVisible(themePicker_);
     addAndMakeVisible(scrim_);
-    themePicker_.setVisible(false);
     scrim_.setVisible(false);
     statusBanner_.setVisible(false);
     errorBanner_.setVisible(false);
@@ -342,7 +334,6 @@ void MainView::paint(juce::Graphics& g)
 
 void MainView::changeListenerCallback(juce::ChangeBroadcaster*)
 {
-    themePicker_.refresh();
     applyThemeColours();
     repaint();
 }
@@ -400,6 +391,7 @@ void MainView::timerCallback()
 {
     retired_.clear();
     refresh();
+    optionsTick();
 }
 
 namespace {
@@ -506,7 +498,7 @@ void MainView::openEffect(Id effect)
         for (const auto& info : effects.value()) {
             const auto* spec = fx::specOf(info.kind);
             if (info.id == effect && info.kind == EffectKind::vst) {
-                reportStatus(backend_.plugins().showWindow(effect));  // a tela é a do próprio plugin
+                reportStatus(showPluginWindow(backend_, effect));  // a tela é a do próprio plugin
                 return;
             }
             if (info.id != effect || spec == nullptr) {
@@ -612,7 +604,7 @@ void MainView::showInstrumentMenu(Id track, juce::Point<int> at, const juce::Str
     };
     menu->onOpenWindow = [this, id = backend_.instruments().current(track).id] {
         closeOverlay();
-        reportStatus(backend_.plugins().showWindow(id));
+        reportStatus(showPluginWindow(backend_, id));
     };
     menu->onDismiss = [this] { closeOverlay(); };
     menu->showOver(*this, at);
@@ -681,8 +673,17 @@ void MainView::resized()
     toast_.setBounds((w - Toast::kWidth) / 2,
                      h - (mixerFull_ ? 48 : panel_.getHeight() + 72) - Toast::kHeight, Toast::kWidth, Toast::kHeight);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
-    themePicker_.setSize(ThemePicker::kWidth, themePicker_.preferredHeight());
     scrim_.setBounds(getLocalBounds());
+    if (updateWindow_ != nullptr && updateWindow_->isVisible()) {
+        updateWindow_->setBounds(getLocalBounds().withSizeKeepingCentre(std::min(UpdateWindow::kWidth, w - 32),
+                                                                        std::min(UpdateWindow::kHeight, h - 56)));
+    }
+    if (options_ != nullptr && options_->view().isVisible()) {
+        auto& view = options_->view();
+        // No centro; em tela menor que a janela, a altura encolhe e só o conteúdo rola.
+        view.setBounds(getLocalBounds().withSizeKeepingCentre(std::min(OptionsView::kWidth, w - 16),
+                                                              std::min(OptionsView::kHeight, h - 16)));
+    }
     if (modal_ != nullptr) {
         if (auto* window = exportWindow()) {
             window->fit(h - 40);  // design: 20 px de folga em cima e embaixo; o meio rola
@@ -746,6 +747,13 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         if (modal_ == nullptr && timeline.isVisible() && (timeline.overlayOpen() || timeline.noticeOpen())) {
             return timeline.keyPressed(key);
         }
+        if (openMenu_ < 0 && modal_ == nullptr && updateWindow_ != nullptr && updateWindow_->isVisible()) {
+            closeUpdate();
+            return true;
+        }
+        if (openMenu_ < 0 && modal_ == nullptr && options_ != nullptr && options_->view().isVisible()) {
+            return options_->view().keyPressed(key);
+        }
         closePopovers();
         if (auto* window = exportWindow()) {
             window->escape();  // Esc na exportação: fecha a lista, cancela ou fecha a janela
@@ -756,6 +764,10 @@ bool MainView::keyPressed(const juce::KeyPress& key)
     }
     if (modal_ != nullptr) {
         return false;
+    }
+    if (key == juce::KeyPress{',', juce::ModifierKeys::commandModifier, 0}) {
+        openOptions();
+        return true;
     }
     // Tab alterna Session e Timeline (não enquanto se digita num campo de nome)
     if (key == juce::KeyPress::tabKey
@@ -832,11 +844,11 @@ void MainView::mouseDown(const juce::MouseEvent& e)
     if (bar_.tempoEditing() && !bar_.isTempoField(e.eventComponent)) {
         bar_.commitTempo();
     }
-    if (openMenu_ < 0 && !themesOpen_) {
+    if (openMenu_ < 0) {
         return;
     }
     const auto* target = e.eventComponent;
-    if (isInside(menu_, target) || isInside(themePicker_, target) || isInside(title_, target)) {
+    if (isInside(menu_, target) || isInside(title_, target)) {
         return;
     }
     closePopovers();
@@ -867,7 +879,7 @@ void MainView::handleAction(TransportBar::Action action)
             break;
         case TransportBar::Action::tap: tapTempo(); break;
         case TransportBar::Action::exportWav: openExport(); break;
-        case TransportBar::Action::devices: openDevices(); break;
+        case TransportBar::Action::devices: openOptions("audio"); break;
         case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
         case TransportBar::Action::timeline: timelineView_ = true; setMixerFull(false); break;
         case TransportBar::Action::session: timelineView_ = false; setMixerFull(false); break;
@@ -1106,31 +1118,6 @@ void MainView::showUnsaved(std::function<void()> action)
     showModal(std::move(dialog));
 }
 
-void MainView::checkForUpdates(bool manual)
-{
-    if (updates_ == nullptr) {
-        updates_ = std::make_unique<Updates>(Updates::Host{
-            [this] {
-                const auto state = backend_.transport().state();
-                return state.ok() && (state.value() == TransportState::playing || state.value() == TransportState::recording);
-            },
-            [this] { return modal_ != nullptr; },
-            [this](std::unique_ptr<juce::Component> dialog) { showModal(std::move(dialog)); },
-            [this] { closeModal(); },
-            [this](std::function<void()> action) { runIfSaved(std::move(action)); },
-            [this] {
-                if (onQuitAllowed) {
-                    onQuitAllowed();
-                }
-            },
-            [this](const juce::String& title, const juce::String& detail, bool alert) {
-                toast_.show(title, detail, {}, {}, alert);
-                resized();
-            }});
-    }
-    updates_->check(manual);
-}
-
 void MainView::requestQuit()
 {
     runIfSaved([this] {
@@ -1197,14 +1184,6 @@ void MainView::abortExport()
     }
 }
 
-void MainView::openDevices()
-{
-    closePopovers();
-    auto dialog = std::make_unique<DevicesDialog>(backend_, [this](const daw::Status& status) { reportStatus(status); });
-    dialog->onDone = [this] { closeModal(); };
-    showModal(std::move(dialog));
-}
-
 void MainView::showModal(std::unique_ptr<juce::Component> component)
 {
     closePopovers();
@@ -1246,7 +1225,7 @@ void MainView::createInstrumentTrack(const InstrumentChoice& choice)
 {
     const auto tracks = backend_.tracks().list();
     const auto name = "MIDI " + std::to_string(tracks.ok() ? tracks.value().size() + 1 : 1);
-    const auto added = backend_.tracks().add(TrackKind::midi, name);
+    const auto added = addTrackWithDefaults(backend_, TrackKind::midi, name);
     if (!added.ok()) {
         reportStatus(daw::Error{added.error().message});
         return;
@@ -1320,7 +1299,7 @@ void MainView::insertRow(Id track, const nav::Row& row)
         reportStatus(daw::Error{loaded.error().message});
     } else {
         showChainFor(track);
-        reportStatus(backend_.plugins().showWindow(loaded.value()));
+        reportStatus(showPluginWindow(backend_, loaded.value(), true));
         return;
     }
     showChainFor(track);
@@ -1361,7 +1340,7 @@ void MainView::dragEffect(const nav::Row& row, juce::Point<int> screen, bool rel
     if (empty) {
         const auto tracks = backend_.tracks().list();
         const auto name = "Track " + std::to_string(tracks.ok() ? tracks.value().size() + 1 : 1);
-        const auto added = backend_.tracks().add(TrackKind::audio, name);
+        const auto added = addTrackWithDefaults(backend_, TrackKind::audio, name);
         if (!added.ok()) {
             reportStatus(daw::Error{added.error().message});
             return;
@@ -1548,8 +1527,6 @@ void MainView::applyPreview(Preview preview)
             break;
         }
         case Preview::unsaved: showUnsaved([] {}); break;
-        case Preview::devices: openDevices(); break;
-        case Preview::theme: openThemePicker(); break;
         case Preview::exporting:
             showModal(std::make_unique<ExportDialog>(juce::String::fromUTF8("Estrada à noite.wav"), "Salvando o projeto"));
             break;

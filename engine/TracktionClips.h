@@ -13,6 +13,7 @@ public:
 
     Result<Id> importAudio(Id track, const std::filesystem::path& file, Beats at) override;
     Result<Id> addMidi(Id track, Beats at, Beats length) override;
+    void setEdgeFade(bool enabled) override;
     Status move(Id clip, Id track, Beats at) override;
     Result<Id> split(Id clip, Beats at) override;
     Status remove(Id clip) override;

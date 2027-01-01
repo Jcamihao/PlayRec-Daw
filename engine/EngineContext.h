@@ -67,6 +67,10 @@ public:
     void markSaved() { changed_ = false; }
     bool hasUnsavedChanges() const;
 
+    // Fade curto nas bordas do áudio novo (preferência do app).
+    bool edgeFade() const { return edgeFade_; }
+    void setEdgeFade(bool enabled) { edgeFade_ = enabled; }
+
     juce::File file() const { return file_; }
     void setFile(juce::File file) { file_ = std::move(file); }
 
@@ -90,6 +94,7 @@ private:
     void cleanDrafts(bool hadChanges);
 
     std::string warning_;
+    bool edgeFade_ = false;
     juce::File file_;  // arquivo do projeto aberto (vazio sem projeto)
     juce::File draft_;
     juce::File retired_;

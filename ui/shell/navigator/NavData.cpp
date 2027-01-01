@@ -112,8 +112,8 @@ Data::Data()
     settingsFile_ = folderFromEnv("DAW_NAVIGATOR_DIR", appData()).getChildFile("navegador.txt");
     settings_ = library::read(settingsFile_.loadFileAsString().toStdString());
     const auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
-    const auto libraryFolder = folderFromEnv("DAW_LIBRARY_DIR", documents().getChildFile("Samples"));
-    const Place defaults[] = {{"Biblioteca", libraryFolder},
+    const auto library = daw::ui::libraryFolder();
+    const Place defaults[] = {{"Biblioteca", library},
                               {juce::String::fromUTF8("Gravações"), appData().getChildFile("rascunhos")},
                               {"Downloads", home.getChildFile("Downloads")}};
     if (!settings_.places) {

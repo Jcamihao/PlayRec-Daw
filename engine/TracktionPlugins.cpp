@@ -13,6 +13,11 @@ namespace {
 const juce::String vst3{"VST3"};
 constexpr std::chrono::seconds scanLimitPerFile{300};
 
+juce::File crashedFile(tracktion::Engine& engine)
+{
+    return engine.getPropertyStorage().getAppPrefsFolder().getChildFile("plugin-scan-crashed.txt");
+}
+
 juce::AudioPluginFormat* findVst3Format(tracktion::PluginManager& manager)
 {
     for (auto* format : manager.pluginFormatManager.getFormats()) {
@@ -23,11 +28,13 @@ juce::AudioPluginFormat* findVst3Format(tracktion::PluginManager& manager)
     return nullptr;
 }
 
-// Arquivo que trava é abandonado após o prazo e entra na lista negra do JUCE.
-void scanFiles(tracktion::Engine& engine, juce::AudioPluginFormat& format, const std::vector<std::filesystem::path>& extra)
+// onFile(feitos, total, próximo) roda antes de cada arquivo; false interrompe. Arquivo que trava é abandonado
+// após o prazo e entra na lista negra do JUCE.
+void scanFiles(tracktion::Engine& engine, juce::AudioPluginFormat& format, const std::vector<std::filesystem::path>& extra,
+               const std::function<bool(int, int, const juce::String&)>& onFile = {})
 {
     auto& manager = engine.getPluginManager();
-    const auto crashed = engine.getPropertyStorage().getAppPrefsFolder().getChildFile("plugin-scan-crashed.txt");
+    const auto crashed = crashedFile(engine);
     juce::PluginDirectoryScanner::applyBlacklistingsFromDeadMansPedal(manager.knownPluginList, crashed);
     auto folders = format.getDefaultLocationsToSearch();
     folders.addIfNotAlreadyThere(juce::File::getSpecialLocation(juce::File::globalApplicationsDirectory).getChildFile("VSTPlugins"));
@@ -35,10 +42,14 @@ void scanFiles(tracktion::Engine& engine, juce::AudioPluginFormat& format, const
         folders.addIfNotAlreadyThere(toJuceFile(folder));
     }
     folders.removeRedundantPaths();
+    const int total = onFile ? format.searchPathsForPlugins(folders, true, true).size() : 0;
     juce::PluginDirectoryScanner scanner(manager.knownPluginList, format, folders, true, crashed);
     juce::String name;
     bool more = true;
-    while (more) {
+    for (int done = 0; more; ++done) {
+        if (onFile && !onFile(done, total, scanner.getNextPluginFileThatWillBeScanned())) {
+            break;
+        }
         ScanDeadline deadline(scanLimitPerFile, [&manager] { manager.abortCurrentPluginScan(); });
         more = scanner.scanNextFile(true, name);
         if (deadline.finish()) {
@@ -105,8 +116,135 @@ int insertionIndex(tracktion::Track& track, bool instrument)
 }
 }  // namespace
 
+TracktionPlugins::~TracktionPlugins()
+{
+    cancelScan();
+    if (scanThread_.joinable()) {
+        scanThread_.join();
+    }
+}
+
+Status TracktionPlugins::startScan(const std::vector<std::filesystem::path>& extra)
+{
+    if (scanning_) {
+        return Error{"já há um escaneamento em andamento"};
+    }
+    auto* format = findVst3Format(context_.engine().getPluginManager());
+    if (format == nullptr) {
+        return Error{"suporte a VST3 não compilado"};
+    }
+    if (scanThread_.joinable()) {
+        scanThread_.join();
+    }
+    cancel_ = false;
+    scanning_ = true;
+    {
+        const std::lock_guard lock(progressMutex_);
+        progress_ = {true, 0, 0, {}};
+    }
+    scanThread_ = std::thread([this, format, extra] {
+        auto& manager = context_.engine().getPluginManager();
+        const auto before = manager.knownPluginList.getBlacklistedFiles();
+        scanFiles(context_.engine(), *format, extra, [this](int done, int total, const juce::String& next) {
+            const std::lock_guard lock(progressMutex_);
+            progress_ = {true, done, total, toUtf8(juce::File::createFileWithoutCheckingPath(next).getFileName())};
+            return !cancel_.load();
+        });
+        logNewBlacklisted(before, manager.knownPluginList.getBlacklistedFiles());
+        scanning_ = false;
+    });
+    return success();
+}
+
+ScanProgress TracktionPlugins::scanProgress() const
+{
+    const std::lock_guard lock(progressMutex_);
+    auto result = progress_;
+    result.running = scanning_;
+    return result;
+}
+
+void TracktionPlugins::cancelScan()
+{
+    if (scanning_) {
+        cancel_ = true;
+        context_.engine().getPluginManager().abortCurrentPluginScan();
+    }
+}
+
+std::vector<std::filesystem::path> TracktionPlugins::blocked() const
+{
+    std::vector<std::filesystem::path> result;
+    if (scanning_) {
+        return result;  // a lista está sendo escrita pela thread do scan
+    }
+    for (const auto& file : context_.engine().getPluginManager().knownPluginList.getBlacklistedFiles()) {
+        const auto text = toUtf8(file);
+        result.emplace_back(std::u8string{text.begin(), text.end()});
+    }
+    return result;
+}
+
+void TracktionPlugins::unblock(const std::filesystem::path& file)
+{
+    if (scanning_) {
+        return;
+    }
+    const auto path = toJuceFile(file).getFullPathName();
+    context_.engine().getPluginManager().knownPluginList.removeFromBlacklist(path);
+    const auto crashed = crashedFile(context_.engine());
+    juce::StringArray lines;
+    crashed.readLines(lines);
+    lines.removeString(path);
+    lines.removeEmptyStrings();
+    crashed.replaceWithText(lines.joinIntoString("\n"));
+}
+
+void TracktionPlugins::showOnlyTrackWindows(Id trackId)
+{
+    context_.withEdit([this, trackId](tracktion::Edit& edit) {
+        for (auto* track : tracktion::getAllTracks(edit)) {
+            for (auto* plugin : track->pluginList) {
+                auto* external = dynamic_cast<tracktion::ExternalPlugin*>(plugin);
+                if (external == nullptr) {
+                    continue;
+                }
+                const Id id{external->itemID.getRawID()};
+                if (track->itemID.getRawID() != trackId) {
+                    if (external->windowState->isWindowShowing()) {
+                        external->windowState->closeWindowExplicitly();
+                        hiddenWindows_.insert(id);
+                    }
+                } else if (hiddenWindows_.erase(id) > 0) {
+                    external->showWindowExplicitly();
+                }
+            }
+        }
+        return success();
+    });
+}
+
+void TracktionPlugins::closeOtherWindows(Id keep)
+{
+    context_.withEdit([this, keep](tracktion::Edit& edit) {
+        for (auto* track : tracktion::getAllTracks(edit)) {
+            for (auto* plugin : track->pluginList) {
+                auto* external = dynamic_cast<tracktion::ExternalPlugin*>(plugin);
+                if (external != nullptr && external->itemID.getRawID() != keep && external->windowState->isWindowShowing()) {
+                    external->windowState->closeWindowExplicitly();
+                }
+            }
+        }
+        hiddenWindows_.clear();
+        return success();
+    });
+}
+
 Result<std::vector<PluginDesc>> TracktionPlugins::scan(const std::vector<std::filesystem::path>& extra)
 {
+    if (scanning_) {
+        return Error{"já há um escaneamento em andamento"};
+    }
     auto& manager = context_.engine().getPluginManager();
     auto* format = findVst3Format(manager);
     if (format == nullptr) {

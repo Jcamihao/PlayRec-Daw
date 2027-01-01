@@ -1,41 +1,20 @@
 #pragma once
 
 #include "ui/theme/Theme.h"
-#include "ui/widgets/KeyButton.h"
 
-#include <functional>
-#include <memory>
-#include <vector>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace daw::ui {
-// Seletor de tema (380 px) aberto pelo menu do projeto. Trocar é ao vivo.
-class ThemePicker : public juce::Component {
+// Cartão de um tema (prévia, nome e descrição) na seção Aparência das Opções. Escolher vale na hora.
+class ThemeCard : public juce::Component {
 public:
-    static constexpr int kWidth = 380;
-
-    ThemePicker();
-    int preferredHeight() const;
-    void refresh();
-
-    std::function<void()> onClose;
-
+    explicit ThemeCard(int themeIndex);
     void paint(juce::Graphics& g) override;
-    void resized() override;
-
-    class Card : public juce::Component {
-    public:
-        Card(int themeIndex);
-        void paint(juce::Graphics& g) override;
-        void mouseUp(const juce::MouseEvent& e) override;
-        void setSelected(bool selected) { selected_ = selected; repaint(); }
-
-    private:
-        int index_;
-        bool selected_ = false;
-    };
+    void mouseUp(const juce::MouseEvent& e) override;
+    void setSelected(bool selected) { selected_ = selected; repaint(); }
 
 private:
-    KeyButton close_;
-    std::vector<std::unique_ptr<Card>> cards_;
+    int index_;
+    bool selected_ = false;
 };
 }  // namespace daw::ui

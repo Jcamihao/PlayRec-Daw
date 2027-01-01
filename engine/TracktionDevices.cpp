@@ -103,6 +103,39 @@ Status TracktionDevices::enableMidiInput(const std::string& name)
     return Error{"entrada MIDI não encontrada"};
 }
 
+Status TracktionDevices::disableMidiInput(const std::string& name)
+{
+    auto& manager = context_.engine().getDeviceManager();
+    manager.dispatchPendingUpdates();
+    const auto idle = checkIdle();
+    if (!idle.ok()) {
+        return idle;
+    }
+    for (const auto& midi : manager.getMidiInDevices()) {
+        if (midi->getName() == toJuceString(name)) {
+            midi->setEnabled(false);
+            return reconnectArmedTracks();
+        }
+    }
+    return Error{"entrada MIDI não encontrada"};
+}
+
+void TracktionDevices::setRecordBits(int bits)
+{
+    recordBits_ = bits;
+    applyRecordBits();
+}
+
+void TracktionDevices::applyRecordBits()
+{
+    if (recordBits_ == 0) {
+        return;
+    }
+    for (auto* input : context_.engine().getDeviceManager().getWaveInputDevices()) {
+        input->setBitDepth(recordBits_);
+    }
+}
+
 // Trocar de dispositivo recria o contexto do motor e descarta o que está sendo gravado.
 Status TracktionDevices::checkIdle()
 {
@@ -131,12 +164,14 @@ void TracktionDevices::changeListenerCallback(juce::ChangeBroadcaster* source)
     auto& manager = context_.engine().getDeviceManager();
     if (source == &manager.deviceManager) {
         manager.dispatchPendingUpdates();  // termina o reinício, que recria as instâncias de entrada
+        applyRecordBits();
         context_.withEdit([](tracktion::Edit& edit) {
             syncMonitors(edit);
             return success();
         });
         return;
     }
+    applyRecordBits();  // entradas recriadas
     // Uma falha aqui reaparece no rec, que religa e informa o erro.
     reconnectArmedTracks();
 }
