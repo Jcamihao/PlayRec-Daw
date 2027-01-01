@@ -1,2 +1,3 @@
 Tema Prata, o novo padrão.
 O instalador reconhece a separação de stems já instalada e não a baixa de novo.
+A pasta de cada projeto salvo mostra o ícone do app.

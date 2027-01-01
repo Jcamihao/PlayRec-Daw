@@ -74,6 +74,7 @@ add_library(daw_engine STATIC
     engine/TracktionNotes.cpp
     engine/TracktionPlugins.cpp
     engine/TracktionPreview.cpp
+    engine/FolderIcon.cpp
     engine/TracktionProject.cpp
     engine/TracktionSession.cpp
     engine/TracktionStepClips.cpp
