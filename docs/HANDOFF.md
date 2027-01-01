@@ -1,5 +1,15 @@
 # Handoff
 
+## Atualização pelo próprio app (2027-01-01)
+
+- Ao abrir (em segundo plano, silêncio em falha) e em Ajuda, "Procurar atualizações". Fonte: `playrec-update.txt` e `.sig` da última GitHub Release de `Jcamihao/myDAW` (repositório **público**). O endereço fica só em `DAW_UPDATE_URL` no `CMakeLists.txt`; a versão só em `project(daw VERSION ...)`.
+- Segurança: manifesto assinado com ECDSA P-256 (CNG do Windows, sem biblioteca extra), chave pública em `core/UpdateKey.h`; o manifesto fixa versão, nome, tamanho e SHA-256 do Setup. Só HTTPS, só versão maior; o hash é reconferido com o arquivo travado antes de executar. A assinatura própria vale com ou sem certificado Authenticode.
+- **Chave privada:** `%USERPROFILE%\.playrec\release\update-key.bin` na máquina do dono, fora do repositório. Precisa de cópia de segurança: sem ela, os apps instalados não aceitam mais atualização. Quem a tiver publica atualizações.
+- Fluxo: aviso com versão e novidades, baixar, "Instalar e reabrir" (recusado tocando ou gravando), diálogo de salvar, Setup com `/SILENT /NOCLOSEAPPLICATIONS /REABRIR=1`.
+- Publicar (agente principal): subir a versão no CMake, escrever `tools/installer/NOTAS.txt`, rodar `build-setup.bat` e anexar à release o Setup, `playrec-update.txt` e `playrec-update.txt.sig` de `build\installer`. A release precisa ser a "latest" (não pré-release).
+- Testes: `tests/update_test.cpp`; `python tests/update/teste_updater.py build\Release\daw_update_probe.exe <pasta vazia>` (11 casos com servidor local e o script de assinatura real).
+- NÃO verificado: nada disso no app aberto (aviso, botões), atualização real de ponta a ponta, reabertura, redirecionamento real do GitHub, redirecionamento HTTPS para HTTP (depende da política do WinHTTP e da checagem da URL final). Se o usuário negar o UAC depois do app fechar, nada é instalado e ele reabre o app.
+
 ## Instalador (Inno Setup) (2026-12-31)
 
 Branch de trabalho: `feat/telas-completas` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono.
