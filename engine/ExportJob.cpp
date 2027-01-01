@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <set>
 
 namespace daw {
@@ -297,8 +298,8 @@ private:
             return Error{toUtf8(message)};
         }
         const auto rate = static_cast<double>(request_.encoding.sampleRate);
-        nominal_ = juce::roundToInt64((to_ - from_).inSeconds() * rate);
-        const auto expected = juce::roundToInt64(((to_ - from_).inSeconds() + tailSeconds()) * rate);
+        nominal_ = std::llround((to_ - from_).inSeconds() * rate);
+        const auto expected = std::llround(((to_ - from_).inSeconds() + tailSeconds()) * rate);
         reader_ = openFloat();
         const auto blockSize = juce::jmax(512, edit_.engine.getDeviceManager().getBlockSize());
         if (reader_ == nullptr || reader_->lengthInSamples < expected - blockSize) {

@@ -70,7 +70,10 @@ inline std::optional<Format> formatFromName(std::string_view name)
     return std::nullopt;
 }
 
-// Combinações que o formato não aceita: MP3 vai até 48 kHz; FLAC até 24 bits.
+// Combinações que o formato não aceita: MP3 vai até 48 kHz e, em mono, até 128 kbps (limite do codificador do
+// Windows); FLAC até 24 bits.
+inline constexpr int kMp3MonoKbps = 128;
+
 inline Encoding sanitised(Encoding e)
 {
     if (e.bits != 16 && e.bits != 24 && e.bits != 32) {
@@ -86,6 +89,9 @@ inline Encoding sanitised(Encoding e)
         e.bits = 16;
         if (e.sampleRate > 48000) {
             e.sampleRate = 48000;
+        }
+        if (e.mono) {
+            e.kbps = kMp3MonoKbps;
         }
     } else if (e.format == Format::flac && e.bits == 32) {
         e.bits = 24;

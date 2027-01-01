@@ -94,7 +94,7 @@ Status addItems(Options& options, const std::filesystem::path& file, ITracks& tr
     auto& request = options.request;
     if (options.origin == "master") {
         request.items.push_back({std::nullopt, file});
-        return success();
+        return Status{std::monostate{}};
     }
     std::vector<Id> wanted;
     if (options.origin != "todas") {
@@ -122,7 +122,7 @@ Status addItems(Options& options, const std::filesystem::path& file, ITracks& tr
             request.items.push_back({track.id, file.parent_path() / toPath(name)});
         }
     }
-    return request.items.empty() ? Status{Error{"faixa não encontrada"}} : success();
+    return request.items.empty() ? Status{Error{"faixa não encontrada"}} : Status{std::monostate{}};
 }
 
 Status run(IExporter& exporter, const Options& options)
@@ -138,7 +138,7 @@ Status run(IExporter& exporter, const Options& options)
                 if (options.cancelAt && progress.fraction >= *options.cancelAt) {
                     exporter.cancel();
                     std::cout << "cancelado" << std::endl;
-                    return success();
+                    return Status{std::monostate{}};
                 }
                 break;
             case ExportProgress::State::done:
@@ -147,7 +147,7 @@ Status run(IExporter& exporter, const Options& options)
                 }
                 std::cout << "bytes: " << progress.bytes << std::endl;
                 std::cout << "pontos acima de 0 dB: " << progress.overPoints << std::endl;
-                return success();
+                return Status{std::monostate{}};
             case ExportProgress::State::failed: return Error{progress.error};
             case ExportProgress::State::idle: return Error{"exportação interrompida"};
         }

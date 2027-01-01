@@ -47,6 +47,10 @@ int main()
     Encoding bad{Format::mp3, 32, 100, 96000};
     bad = sanitised(bad);
     assert(bad.bits == 16 && bad.kbps == 320 && bad.sampleRate == 48000);
+    Encoding mono;
+    mono.format = Format::mp3;
+    mono.mono = true;
+    assert(sanitised(mono).kbps == kMp3MonoKbps);
     assert(sanitised(Encoding{Format::flac, 32}).bits == 24);
     assert(sanitised(Encoding{Format::wav, 32, 320, 12345}).sampleRate == 48000);
 
