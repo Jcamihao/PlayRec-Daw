@@ -5,33 +5,71 @@
 #include "core/Result.h"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace daw {
-enum class StemModel { roformerHybrid, htdemucs6 };
+enum class StemModel { roformerHybrid, htdemucs4, htdemucs6 };
 
 // Nomes usados no console e no separador (tools/stems/separar_stems.py).
 inline std::string stemModelName(StemModel model)
 {
-    return model == StemModel::htdemucs6 ? "htdemucs_6s" : "roformer_hybrid";
+    switch (model) {
+    case StemModel::htdemucs4: return "htdemucs";
+    case StemModel::htdemucs6: return "htdemucs_6s";
+    case StemModel::roformerHybrid: break;
+    }
+    return "roformer_hybrid";
 }
 
 inline std::optional<StemModel> stemModelFromName(std::string_view name)
 {
     if (name == "roformer_hybrid") return StemModel::roformerHybrid;
+    if (name == "htdemucs") return StemModel::htdemucs4;
     if (name == "htdemucs_6s") return StemModel::htdemucs6;
     return std::nullopt;
 }
 
+// Ordem das faixas criadas (a do design): bateria, baixo, voz, piano, guitarra, outros.
 inline std::vector<std::string> stemsOf(StemModel model)
 {
     if (model == StemModel::htdemucs6) {
-        return {"vocals", "drums", "bass", "other", "guitar", "piano"};
+        return {"drums", "bass", "vocals", "piano", "guitar", "other"};
     }
-    return {"vocals", "drums", "bass", "other"};
+    return {"drums", "bass", "vocals", "other"};
+}
+
+// Nome, ícone (core/TrackIcon.h) e cor da paleta do tema de cada instrumento.
+struct StemLook {
+    std::string_view id, name, icon;
+    int palette;
+};
+
+inline constexpr StemLook kStemLooks[] = {
+    {"drums", "Bateria", "bateria", 17},     {"bass", "Baixo", "baixo", 18},
+    {"vocals", "Voz", "microfone-de-estudio", 24}, {"piano", "Piano", "piano", 22},
+    {"guitar", "Guitarra", "guitarra", 11},  {"other", "Outros", "colcheias", 12},
+};
+
+inline StemLook stemLook(std::string_view id)
+{
+    for (const auto& look : kStemLooks) {
+        if (look.id == id) return look;
+    }
+    return {id, id, "colcheias", 12};
+}
+
+// "Voz" -> "voz": sufixo do arquivo e do clipe (ensaio_voz).
+inline std::string stemFileName(const std::string& source, std::string_view id)
+{
+    std::string suffix{stemLook(id).name};
+    for (auto& c : suffix) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return source + "_" + suffix;
 }
 
 struct StemOptions {
@@ -39,6 +77,10 @@ struct StemOptions {
     std::vector<std::string> keep;  // vazio = todos os stems do modelo
     bool muteOriginal = true;
     bool gpu = false;
+    bool skipSilent = false;
+    std::string name;                            // nome do áudio; vazio = nome da faixa
+    std::map<std::string, std::string> colours;  // stem -> "#RRGGBB" da faixa
+    std::string groupColour;                     // cor da faixa original
 };
 
 // Confere e completa as opções: stem que não existe no modelo é erro; lista vazia vira todos.
@@ -102,15 +144,9 @@ inline std::optional<StemEvent> parseStemEvent(std::string_view line)
     return event;
 }
 
-// Nomes das faixas criadas: grupo "<origem> (stems)" e uma faixa "<origem> - <stem>".
 inline std::string stemGroupName(const std::string& source)
 {
-    return source + " (stems)";
-}
-
-inline std::string stemTrackName(const std::string& source, const std::string& stem)
-{
-    return source + " - " + stem;
+    return "Stems de " + source;
 }
 
 enum class StemState { idle, running, done, failed, cancelled };

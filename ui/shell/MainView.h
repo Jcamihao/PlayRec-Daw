@@ -6,6 +6,7 @@
 #include "ui/options/OptionsModel.h"
 #include "ui/update/UpdateModel.h"
 #include "ui/dialogs/ExportWindow.h"
+#include "ui/stems/StemsWindow.h"
 #include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
 #include "ui/instrument/DragTag.h"
@@ -41,7 +42,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, exporting, error, noInput, exportMenu, exportSetup, exportOrigin, exportMp3, exportCd, exportChoose, exportExists, exportTracks, exportRunning, exportDone, exportFailed, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
+enum class Preview { none, menu, unsaved, exporting, error, noInput, exportMenu, exportSetup, exportOrigin, exportMp3, exportCd, exportChoose, exportExists, exportTracks, exportRunning, exportDone, exportFailed, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu, stemsJanela, stemsQuatro, stemsSemModelo, stemsGravando, stemsSeparando, stemsPausa, stemsPronto, stemsMemoria, stemsDisco, stemsAudio, stemsBateria, stemsVoz, stemsRodape };
 
 class Updates;
 class OptionsController;
@@ -146,6 +147,16 @@ private:
     void openExport();          // Arquivo > Exportar áudio
     void abortExport();         // o projeto vai mudar, fechar, ou a janela vai sair
     void showExportExample(ExportWindow::Preview preview);  // snapshot
+    // Separar Stems e Detalhar (ui/stems)
+    void openStems(Id clip);
+    void openDetail(Id track);
+    void reopenStems();
+    void reopenStemsFailure();
+    void showStems(std::unique_ptr<StemsWindow> window);
+    void showStemsExample(StemsWindow::Kind kind, std::optional<StemsWindow::Preview> preview);  // snapshot
+    void stemsTick();  // rodapé e aviso de pronto ou falha
+    StemsWindow* stemsWindow() const { return dynamic_cast<StemsWindow*>(modal_.get()); }
+    StemState stemsSeen_ = StemState::idle;
     ExportWindow* exportWindow() const { return dynamic_cast<ExportWindow*>(modal_.get()); }
     void applyInstrumentPreview(Preview preview);
     void applyNavigatorPreview(Preview preview);

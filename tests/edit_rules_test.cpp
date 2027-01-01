@@ -35,7 +35,7 @@ int main()
     MenuContext clip;
     clip.where = "8.2.1";
     auto items = menuFor(clip);
-    check(items.size() == 8, "clipe MIDI: oito itens, sem Separar Stems");
+    check(items.size() == 9 && !find(items, Action::stems)->enabled, "sem áudio: Separar Stems apagado");
     check(!find(items, Action::paste)->enabled && find(items, Action::paste)->note == "nada copiado ainda", "colar sem nada");
     check(find(items, Action::split)->note == "em 8.2.1", "cortar diz onde");
     check(find(items, Action::join)->note == "marque 2 ou mais com Ctrl+clique", "consolidar um só");
@@ -44,6 +44,17 @@ int main()
     check(!find(menuFor(clip), Action::cut)->enabled, "MIDI não recorta");
     check(find(menuFor(clip), Action::copy)->enabled, "MIDI copia");
 
+    MenuContext audio;
+    audio.audio = true;
+    audio.recording = true;
+    check(find(menuFor(audio), Action::stems)->enabled, "gravando a janela ainda abre");
+    MenuContext stem;
+    stem.kind = MenuCase::track;
+    check(find(menuFor(stem), Action::detail) == nullptr, "faixa comum sem Detalhar");
+    stem.stem = "drums";
+    check(find(menuFor(stem), Action::detail)->enabled, "Detalhar na bateria");
+    stem.stem = "bass";
+    check(find(menuFor(stem), Action::detail)->note == "só Bateria e Voz", "Detalhar apagado no baixo");
     MenuContext clips;
     clips.kind = MenuCase::clips;
     clips.count = 3;

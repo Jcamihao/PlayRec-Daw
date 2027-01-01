@@ -13,7 +13,7 @@ enum class MenuCase { clip, clips, empty, track, tracks, group };
 
 enum class Action {
     editor, copy, duplicate, cut, paste, split, join, colour, stems, remove,
-    rename, group, ungroup, leaveGroup, expand, collapse, instrument, input, automation, icon, timbre
+    rename, group, ungroup, leaveGroup, expand, collapse, instrument, input, automation, icon, timbre, detail
 };
 
 struct MenuContext {
@@ -29,6 +29,7 @@ struct MenuContext {
     bool collapsed = false;     // faixa recolhida ou grupo fechado
     std::string where;          // posição da marca, "8.2.1"
     std::string input;          // entrada da faixa
+    std::string stem;           // faixa vinda de uma separação ("drums", "vocals"...)
 };
 
 struct MenuItem {
@@ -82,10 +83,13 @@ inline std::vector<MenuItem> menuFor(const MenuContext& c)
         } else if (c.tracksSpanned > 1) {
             off(join, "estão em faixas diferentes");
         }
-        add(Action::colour, "Cor", ">").separated = true;
-        if (c.kind == MenuCase::clip && c.audio) {
-            add(Action::stems, "Separar Stems");
+        auto& stems = add(Action::stems, "Separar Stems");
+        if (c.kind == MenuCase::clips) {
+            off(stems, "um clipe por vez");
+        } else if (!c.audio) {
+            off(stems, "só clipe de áudio");
         }
+        add(Action::colour, "Cor", ">").separated = true;
         add(Action::remove, "Apagar " + noun, "Del");
     };
 
@@ -121,6 +125,12 @@ inline std::vector<MenuItem> menuFor(const MenuContext& c)
                 off(ungroup, "não está em grupo");
             } else {
                 add(Action::leaveGroup, "Tirar do grupo");
+            }
+            if (!c.stem.empty()) {
+                auto& detail = add(Action::detail, "Detalhar");
+                if (c.stem != "drums" && c.stem != "vocals") {
+                    off(detail, "só Bateria e Voz");
+                }
             }
             add(Action::expand, c.expanded ? "Altura normal" : "Expandir").separated = true;
             add(Action::collapse, c.collapsed ? "Altura normal" : "Recolher");
@@ -177,7 +187,9 @@ inline std::vector<MenuItem> menuFor(const MenuContext& c)
                 case Action::icon:
                 case Action::expand:
                 case Action::collapse:
-                case Action::automation: break;
+                case Action::automation:
+                case Action::detail:
+                case Action::stems: break;  // a janela abre; o Separar de dentro é que trava
                 default: item.enabled = false; item.note.clear();
             }
         }

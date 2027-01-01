@@ -91,12 +91,16 @@ bool StemRunner::handleLine(const std::string& line, StemRunResult& result)
     }
     switch (event->kind) {
     case StemEventKind::progress:
+        fraction_ = event->pct / 100.0;
         if (progress_) {
-            progress_(event->pct / 100.0, event->message);
+            progress_(fraction_, event->message, {});
         }
         break;
     case StemEventKind::stem:
         result.paths[event->name] = event->path;
+        if (progress_) {
+            progress_(fraction_, {}, event->name);
+        }
         break;
     case StemEventKind::error:
         result.message = event->message;

@@ -3,6 +3,7 @@
 
 Modelos:
   roformer_hybrid (padrão): voz pelo Mel-Band RoFormer (roformer.py); bateria, baixo e outros pelo htdemucs.
+  htdemucs: 4 stems (bateria, baixo, voz, outros) só pelo htdemucs.
   htdemucs_6s: 6 stems pelo htdemucs_6s (inclui guitarra e piano).
 
 Protocolo: uma linha JSON por evento na saída padrão:
@@ -34,6 +35,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEMS_POR_MODELO = {
     "roformer_hybrid": ["vocals", "drums", "bass", "other"],
+    "htdemucs": ["vocals", "drums", "bass", "other"],
     "htdemucs_6s": ["vocals", "drums", "bass", "other", "guitar", "piano"],
 }
 CKPT_NOME = "MelBandRoformer.ckpt"
@@ -118,6 +120,22 @@ def matar_filhos_junto():
     return job  # o handle fica aberto até o processo morrer
 
 
+def suspender(processo, parar):
+    """Congela ou retoma o processo filho sem perder o que ele já fez."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        ntdll = ctypes.WinDLL("ntdll")
+        funcao = ntdll.NtSuspendProcess if parar else ntdll.NtResumeProcess
+        funcao.argtypes = [wintypes.HANDLE]
+        funcao(int(processo._handle))
+    else:
+        import signal
+
+        processo.send_signal(signal.SIGSTOP if parar else signal.SIGCONT)
+
+
 def rodar(args, pasta_saida, mapear):
     """Roda um separador como processo filho, repassa o progresso e devolve os erros reportados."""
     processo = subprocess.Popen([sys.executable] + args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -135,10 +153,15 @@ def rodar(args, pasta_saida, mapear):
 
     # O filho pode ficar minutos sem escrever (carregando o modelo): o cancelamento é vigiado à parte.
     def vigiar():
+        pausado = False
         while processo.poll() is None:
             if cancelado(pasta_saida):
                 processo.kill()
                 return
+            # O app cria o arquivo "pausa" enquanto grava: o separador espera.
+            if os.path.exists(os.path.join(pasta_saida, "pausa")) != pausado:
+                pausado = not pausado
+                suspender(processo, pausado)
             time.sleep(0.2)
 
     threading.Thread(target=vigiar, daemon=True).start()
@@ -224,8 +247,8 @@ def main():
                 for nome in resto:
                     origem[nome] = os.path.join(pasta_dem, nome + ".wav")
         else:
-            pasta_6 = os.path.join(temp, "htdemucs_6s")
-            rodar([args.separador_demucs, "--input", args.input, "--out", pasta_6, "--model", "htdemucs_6s",
+            pasta_6 = os.path.join(temp, args.model)
+            rodar([args.separador_demucs, "--input", args.input, "--out", pasta_6, "--model", args.model,
                    "--device", args.device, "--only", ",".join(escolhidos)],
                   args.out, lambda p: escala(p, 0, 100))
             for nome in escolhidos:

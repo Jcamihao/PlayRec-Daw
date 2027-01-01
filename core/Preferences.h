@@ -26,6 +26,7 @@ struct Preferences {
     // Áudio: nomes ("Entrada 1=Voz") e entradas fora da escolha da faixa; uma por linha
     std::string inputNames;
     std::string hiddenInputs;
+    int stemsMode = 6;  // Separar Stems: último modo usado (4 ou 6)
     // Gravação e clipes
     int recordBits = 24;       // 16, 24 ou 32 (ponto flutuante)
     int newTrackMonitor = 0;   // 0 = off, 1 = auto, 2 = on (MonitorMode)
@@ -92,6 +93,7 @@ inline const std::vector<PreferenceField>& preferenceFields()
         {"pastasVst", &P::vstFolders},
         {"formatoBits", &P::recordBits, 16, 32, recordBitChoices.data(), recordBitChoices.size()},
         {"monitorFaixaNova", &P::newTrackMonitor, 0, 2},
+        {"modoStems", &P::stemsMode, 4, 6},
         {"armarUma", &P::armExclusive},
         {"soloUma", &P::soloExclusive},
         {"fadeBordas", &P::edgeFade},

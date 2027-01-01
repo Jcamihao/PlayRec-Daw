@@ -70,6 +70,29 @@ def main():
         check(code == 0 and sorted(os.listdir(saida)) == ["guitar.wav", "piano.wav"],
               "6s com dois stems deixa só os dois")
 
+        # 2b. htdemucs (modo 4 instrumentos)
+        saida = os.path.join(tmp, "s2b")
+        code, ev = executar(base_args(saida, entrada, ["--model", "htdemucs"]))
+        check(code == 0 and sorted(os.listdir(saida)) == ["bass.wav", "drums.wav", "other.wav", "vocals.wav"],
+              "htdemucs entrega 4 arquivos")
+
+        # 2c. arquivo "pausa" (gravando) segura o separador; tirar o arquivo retoma
+        saida = os.path.join(tmp, "s2c")
+        os.makedirs(saida)
+        open(os.path.join(saida, "pausa"), "w").close()
+        p = subprocess.Popen([sys.executable, ORQUESTRADOR] + base_args(saida, entrada, ["--model", "htdemucs"]),
+                             stdout=subprocess.PIPE, text=True, env=dict(os.environ, FALSO_SILENCIO="1.5"))
+        try:
+            time.sleep(4)
+            check(p.poll() is None, "em pausa não termina")
+            os.remove(os.path.join(saida, "pausa"))
+            p.communicate(timeout=TIMEOUT)
+            check(p.returncode == 0, "retoma depois da pausa")
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+
         # 3. stem desconhecido para o modelo: recusa antes de separar
         code, ev = executar(base_args(os.path.join(tmp, "s3"), entrada, ["--model", "roformer_hybrid", "--stems", "guitar"]))
         check(code == 1 and any(e.get("type") == "error" for e in ev), "guitarra no roformer_hybrid recusada")

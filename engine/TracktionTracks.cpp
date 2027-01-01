@@ -47,7 +47,8 @@ TrackInfo describe(tracktion::Track& track, std::optional<Id> group)
                      colourOf(track.state),
                      inputOf(track),
                      monitorOf(track),
-                     iconOf(track.state)};
+                     iconOf(track.state),
+                     toUtf8(track.state.getProperty(juce::Identifier{"dawStem"}).toString())};
 }
 
 // Ordem de árvore: cada faixa seguida dos membros, se for grupo.

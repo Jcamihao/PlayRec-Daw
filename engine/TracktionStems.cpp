@@ -1,11 +1,15 @@
 #include "engine/TracktionStems.h"
 
 #include "engine/Clips.h"
+#include "engine/Colours.h"
 #include "engine/Conversions.h"
 #include "engine/EngineContext.h"
 #include "engine/TracktionMonitor.h"
 #include "engine/Tracks.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
+#include <algorithm>
 #include <filesystem>
 
 namespace daw {
@@ -63,6 +67,26 @@ juce::String findPython()
                          .getSiblingFile("stems/python/python.exe");
     return own.existsAsFile() ? own.getFullPathName() : juce::String{"python"};
 }
+
+// Estéreo em silêncio: pico abaixo de -60 dB no arquivo inteiro.
+bool isSilent(const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> reader{formats.createReaderFor(file)};
+    if (reader == nullptr) {
+        return false;
+    }
+    float leftLow = 0.0f, leftHigh = 0.0f, rightLow = 0.0f, rightHigh = 0.0f;
+    reader->readMaxLevels(0, reader->lengthInSamples, leftLow, leftHigh, rightLow, rightHigh);
+    return std::max({-leftLow, leftHigh, -rightLow, rightHigh}) < 0.001f;
+}
+
+// Arquivo de cada checkpoint (tools/stems/separate.py, roformer.py).
+juce::String checkpointOf(StemModel model)
+{
+    return model == StemModel::htdemucs6 ? "5c90dfd2-34c22ccb.th" : "955717e8-8726e21a.th";
+}
 }  // namespace
 
 TracktionStems::TracktionStems(EngineContext& context) : context_(context)
@@ -72,6 +96,7 @@ TracktionStems::TracktionStems(EngineContext& context) : context_(context)
 
 TracktionStems::~TracktionStems()
 {
+    stopTimer();
     context_.removeListener(*this);
     alive_.reset();  // finish() que ainda estiver na fila não roda mais
     std::unique_ptr<StemRunner> runner;
@@ -118,6 +143,19 @@ Status TracktionStems::start(Id clipId, const StemOptions& requested)
         if (status_.state == StemState::running) {
             return Error{"já há uma separação em andamento"};
         }
+        status_ = StemStatus{};
+        status_.clip = clipId;
+        status_.options = options;
+    }
+    if (const auto info = inspect(clipId); info.ok()) {
+        if (!juce::File{toJuceString(info.value().file)}.existsAsFile()) {
+            return fail(StemFailure::audio, "arquivo de áudio do clipe não encontrado");
+        }
+        const double needed = stemNeededMb(options.model, info.value().seconds);
+        if (info.value().freeMb > 0.0 && info.value().freeMb < needed) {
+            return fail(StemFailure::disk, "As faixas precisam de " + stemSizeText(needed) + ", e há " +
+                                               stemSizeText(info.value().freeMb) + " livres no disco do projeto.");
+        }
     }
     const auto script = [this] {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -131,7 +169,7 @@ Status TracktionStems::start(Id clipId, const StemOptions& requested)
     juce::File input;
     juce::File folder;
     std::string source;
-    const auto prepared = context_.withEdit([this, clipId, &input, &folder, &source](tracktion::Edit& edit) -> Status {
+    const auto prepared = context_.withEdit([this, clipId, &options, &input, &folder, &source](tracktion::Edit& edit) -> Status {
         auto* wave = dynamic_cast<tracktion::WaveAudioClip*>(findClip(edit, clipId));
         if (wave == nullptr) {
             return Error{"clipe de áudio não encontrado"};
@@ -152,12 +190,12 @@ Status TracktionStems::start(Id clipId, const StemOptions& requested)
             return Error{"salve o projeto antes de separar stems (a pasta dos stems fica nele)"};
         }
         const auto trackName = wave->getClipTrack() != nullptr ? wave->getClipTrack()->getName() : juce::String{};
-        source = toUtf8(trackName.isEmpty() ? juce::String{"faixa"} : trackName);
+        source = !options.name.empty() ? options.name : toUtf8(trackName.isEmpty() ? juce::String{"faixa"} : trackName);
         const auto root = base->getChildFile("stems");
         if (!root.createDirectory()) {
             return Error{"não foi possível criar a pasta stems no projeto"};
         }
-        folder = uniqueFolder(root, safeFolderName(trackName));
+        folder = uniqueFolder(root, safeFolderName(toJuceString(source)));
         if (!folder.createDirectory()) {
             return Error{"não foi possível criar a pasta da separação"};
         }
@@ -182,14 +220,17 @@ Status TracktionStems::start(Id clipId, const StemOptions& requested)
     status_ = StemStatus{};
     status_.state = StemState::running;
     status_.clip = clipId;
+    status_.options = options;
     status_.message = "separando stems";
+    eta_ = StemEta{};
+    startedAt_ = juce::Time::getMillisecondCounter();
     std::weak_ptr<int> alive = alive_;
     StemRunRequest request{python_.empty() ? findPython() : juce::String::fromUTF8(python_.c_str()), script.getFullPathName(), input, folder, options};
     runner_ = std::make_unique<StemRunner>(
         std::move(request),
-        [this, alive](double fraction, std::string message) {
+        [this, alive](double fraction, std::string message, std::string saved) {
             if (!alive.expired()) {
-                updateProgress(fraction, message);
+                updateProgress(fraction, message, saved);
             }
         },
         [this, alive](StemRunResult result) {
@@ -198,16 +239,109 @@ Status TracktionStems::start(Id clipId, const StemOptions& requested)
             }
         });
     runner_->start();
+    startTimer(500);
     return success();
 }
 
-void TracktionStems::updateProgress(double fraction, const std::string& message)
+Status TracktionStems::fail(StemFailure failure, std::string message)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (status_.state == StemState::running) {
-        status_.progress = fraction;
+    status_.state = StemState::failed;
+    status_.failure = failure;
+    status_.message = message;
+    return Error{std::move(message)};
+}
+
+void TracktionStems::timerCallback()
+{
+    juce::File folder;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (status_.state != StemState::running) {
+            stopTimer();
+            return;
+        }
+        folder = outDir_;
+    }
+    const bool recording = !context_.withEdit([](tracktion::Edit& edit) { return checkNotRecording(edit); }).ok();
+    const auto flag = folder.getChildFile("pausa");
+    if (recording && !flag.existsAsFile()) {
+        flag.create();
+    } else if (!recording && flag.existsAsFile()) {
+        flag.deleteFile();
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    status_.paused = recording;
+    if (recording) {
+        eta_ = StemEta{};  // a pausa não conta na velocidade
+    }
+}
+
+void TracktionStems::dismiss()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (status_.state != StemState::running) {
+        status_ = StemStatus{};
+    }
+}
+
+Result<StemSource> TracktionStems::inspect(Id clipId) const
+{
+    return context_.withEdit([this, clipId](tracktion::Edit& edit) -> Result<StemSource> {
+        auto* wave = dynamic_cast<tracktion::WaveAudioClip*>(findClip(edit, clipId));
+        if (wave == nullptr) {
+            return Error{"clipe de áudio não encontrado"};
+        }
+        const auto file = wave->getCurrentSourceFile();
+        StemSource source;
+        source.name = toUtf8(wave->getName());
+        source.file = toUtf8(file.getFullPathName());
+        source.seconds = wave->getPosition().getLength().inSeconds();
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        const std::unique_ptr<juce::AudioFormatReader> reader{formats.createReaderFor(file)};
+        if (reader != nullptr && reader->sampleRate > 0) {
+            source.seconds = static_cast<double>(reader->lengthInSamples) / reader->sampleRate;
+            source.sampleRate = static_cast<int>(reader->sampleRate);
+            source.channels = static_cast<int>(reader->numChannels);
+        }
+        if (const auto base = projectFolder(context_)) {
+            source.freeMb = static_cast<double>(base->getBytesFreeOnVolume()) / 1.0e6;
+        }
+        return source;
+    });
+}
+
+bool TracktionStems::installed(StemModel model) const
+{
+    const auto app = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+    // Instalado junto do app, ou já baixado pelo demucs no perfil (desenvolvimento).
+    const auto name = checkpointOf(model);
+    return app.getChildFile("stems/modelos/torch/hub/checkpoints").getChildFile(name).existsAsFile()
+           || juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                  .getChildFile(".cache/torch/hub/checkpoints")
+                  .getChildFile(name)
+                  .existsAsFile();
+}
+
+void TracktionStems::updateProgress(double fraction, const std::string& message, const std::string& saved)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (status_.state != StemState::running) {
+        return;
+    }
+    status_.progress = fraction;
+    if (!message.empty()) {
         status_.message = message;
     }
+    if (!saved.empty()) {
+        status_.saved.push_back(saved);
+        status_.stage = StemStage::creating;
+    } else if (fraction > 0.0 && status_.stage == StemStage::preparing) {
+        status_.stage = StemStage::separating;
+    }
+    eta_.add((juce::Time::getMillisecondCounter() - startedAt_) / 1000.0, fraction);
+    status_.remaining = fraction > 0.0 ? eta_.remaining() : std::nullopt;
 }
 
 Status TracktionStems::cancel()
@@ -298,16 +432,28 @@ void TracktionStems::finish(StemRunResult result)
             options = options_;
             source = source_;
         }
-        const auto group = followProject() ? apply(next.clip, options, source, result.paths)
-                                           : Result<Id>{Error{"não foi possível mover os stems para a pasta do projeto"}};
+        std::vector<std::string> created;
+        std::vector<std::string> silent;
+        auto group = Result<Id>{Error{"não foi possível mover os stems para a pasta do projeto"}};
+        if (followProject()) {
+            const auto files = prepareFiles(options, source, result.paths, created, silent);
+            group = files.ok() ? apply(next.clip, options, source, created) : Result<Id>{files.error()};
+        }
         if (group.ok()) {
             next.state = StemState::done;
             next.group = group.value();
             next.message = "stems prontos";
+            next.created = created;
+            next.silent = silent;
         } else {
             next.message = group.error().message;
         }
     }
+    if (next.state == StemState::failed) {
+        next.failure = stemFailureOf(next.message);
+    }
+    next.paused = false;
+    next.remaining.reset();
     juce::File folder;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -318,6 +464,7 @@ void TracktionStems::finish(StemRunResult result)
             folder.deleteRecursively();  // separação incompleta não fica no projeto
         }
     } else {
+        folder.getChildFile("pausa").deleteFile();
         folder.getChildFile("_entrada.wav").deleteFile();
         folder.getChildFile("cancelar").deleteFile();
     }
@@ -325,26 +472,54 @@ void TracktionStems::finish(StemRunResult result)
     status_ = next;
 }
 
-// Tudo numa transação de undo: grupo, faixas, clipes e mute da original. Falhou no meio: desfaz.
-Result<Id> TracktionStems::apply(Id clipId, const StemOptions& options, const std::string& source,
-                                 const std::map<std::string, std::string>& paths)
+Status TracktionStems::prepareFiles(const StemOptions& options, const std::string& source,
+                                    const std::map<std::string, std::string>& paths, std::vector<std::string>& created,
+                                    std::vector<std::string>& silent)
 {
     juce::File folder;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         folder = outDir_;
     }
-    return context_.withEdit([this, clipId, &options, &source, &paths, &folder](tracktion::Edit& edit) -> Result<Id> {
+    for (const auto& stem : options.keep) {
+        // Só arquivos da própria pasta da separação, não o caminho que o processo informar.
+        const auto raw = folder.getChildFile(toJuceString(stem + ".wav"));
+        if (paths.count(stem) == 0 || !raw.existsAsFile()) {
+            return Error{"o separador não entregou " + stem};
+        }
+        const bool quiet = isSilent(raw);
+        if (quiet) {
+            silent.push_back(stem);
+        }
+        if (quiet && options.skipSilent) {
+            raw.deleteFile();  // criado por este job
+            continue;
+        }
+        if (!raw.moveFileTo(folder.getChildFile(safeFolderName(toJuceString(stemFileName(source, stem))) + ".wav"))) {
+            return Error{"não foi possível nomear o arquivo de " + stem};
+        }
+        created.push_back(stem);
+    }
+    if (created.empty()) {
+        return Error{"o áudio está em silêncio: nenhuma faixa para criar"};
+    }
+    return success();
+}
+
+// Tudo numa transação de undo: grupo, faixas, clipes e mute da original. Falhou no meio: desfaz.
+Result<Id> TracktionStems::apply(Id clipId, const StemOptions& options, const std::string& source,
+                                 const std::vector<std::string>& stems)
+{
+    juce::File folder;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        folder = outDir_;
+    }
+    return context_.withEdit([this, clipId, &options, &source, &stems, &folder](tracktion::Edit& edit) -> Result<Id> {
         auto* wave = dynamic_cast<tracktion::WaveAudioClip*>(findClip(edit, clipId));
         auto* original = wave != nullptr ? dynamic_cast<tracktion::AudioTrack*>(wave->getClipTrack()) : nullptr;
         if (original == nullptr) {
             return Error{"o clipe sumiu durante a separação; nada foi alterado"};
-        }
-        for (const auto& stem : options.keep) {
-            // Só arquivos da própria pasta da separação, não o caminho que o processo informar.
-            if (paths.count(stem) == 0 || !folder.getChildFile(juce::String{stem} + ".wav").existsAsFile()) {
-                return Error{"o separador não entregou " + stem};
-            }
         }
         const auto position = wave->getPosition();
         context_.beginChange(edit);
@@ -353,23 +528,33 @@ Result<Id> TracktionStems::apply(Id clipId, const StemOptions& options, const st
             undo->undoCurrentTransactionOnly();
             return Error{std::move(message)};
         };
-        auto group = edit.insertNewFolderTrack(tracktion::TrackInsertPoint(*original, false), nullptr, true);
+        const auto look = [undo](tracktion::Track& track, const std::string& colour, std::string_view icon) {
+            writeColour(track.state, Colour::from(colour), *undo);
+            track.state.setProperty(juce::Identifier{"dawIcon"}, toJuceString(std::string{icon}), undo);
+        };
+        auto group = edit.insertNewFolderTrack(tracktion::TrackInsertPoint::getEndOfTracks(edit), nullptr, true);
         if (group == nullptr) {
             return rollback("não foi possível criar o grupo");
         }
         group->setName(toJuceString(stemGroupName(source)));
+        writeColour(group->state, Colour::from(options.groupColour), *undo);
         int index = 0;
-        for (const auto& stem : options.keep) {
+        for (const auto& stem : stems) {
             auto track = edit.insertNewAudioTrack(tracktion::TrackInsertPoint::getEndOfTracks(edit), nullptr);
             if (track == nullptr) {
                 return rollback("não foi possível criar a faixa do stem " + stem);
             }
-            track->setName(toJuceString(stemTrackName(source, stem)));
+            const auto info = stemLook(stem);
+            track->setName(toJuceString(std::string{info.name}));
+            const auto colour = options.colours.find(stem);
+            look(*track, colour != options.colours.end() ? colour->second : std::string{}, info.icon);
+            track->state.setProperty(juce::Identifier{"dawStem"}, toJuceString(stem), undo);
             track->getClipSlotList();
             ensureMonitorPlugin(edit, *track, undo);
             placeTrack(edit, *track, group.get(), index++);
-            const auto file = folder.getChildFile(juce::String{stem} + ".wav");
-            const auto clip = track->insertWaveClip(toJuceString(stem), file, position, false);
+            const auto name = stemFileName(source, stem);
+            const auto file = folder.getChildFile(safeFolderName(toJuceString(name)) + ".wav");
+            const auto clip = track->insertWaveClip(toJuceString(name), file, position, false);
             if (clip == nullptr) {
                 return rollback("não foi possível criar o clipe do stem " + stem);
             }

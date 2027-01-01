@@ -191,8 +191,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/session/SessionModel.cpp
     ui/session/SessionView.cpp
     ui/shell/CentralView.cpp
-    ui/stems/StemsBar.cpp
-    ui/stems/StemsDialog.cpp
+    ui/stems/StemsWindow.cpp
     ui/shell/MainView.cpp
     ui/shell/MainViewOptions.cpp
     ui/shell/navigator/NavContent.cpp

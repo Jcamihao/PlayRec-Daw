@@ -19,6 +19,8 @@
 #include "ui/dialogs/timbres/TimbreDialogs.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/timeline/TimelineDraw.h"
+#include "ui/widgets/Tint.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -130,6 +132,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
     footer_.onPlugins = [this] { showPanelPart(true); };
     footer_.onClip = [this] { showClipPanel(); };
     central_.timeline().onOpenEditor = [this](Id clip) { openClipEditor(clip); };
+    central_.timeline().onSeparateStems = [this](Id clip) { openStems(clip); };
+    central_.timeline().onDetailStem = [this](Id track) { openDetail(track); };
+    footer_.onJob = [this] { reopenStems(); };
     central_.session().grid().onOpenEditor = [this](Id clip) { openClipEditor(clip); };
     panel_.onChanged = [this] { refresh(); };
     panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
@@ -392,6 +397,7 @@ void MainView::timerCallback()
     retired_.clear();
     refresh();
     optionsTick();
+    stemsTick();
 }
 
 namespace {
@@ -687,6 +693,9 @@ void MainView::resized()
     if (modal_ != nullptr) {
         if (auto* window = exportWindow()) {
             window->fit(h - 40);  // design: 20 px de folga em cima e embaixo; o meio rola
+        }
+        if (auto* window = stemsWindow()) {
+            window->fit(h - 56);  // design: no máximo 544 em 600 de altura
         }
         modal_->setBounds(juce::Rectangle<int>{modal_->getWidth(), modal_->getHeight()}.withCentre(getLocalBounds().getCentre()));
         // Diálogo mais alto que a tela (muitas entradas MIDI) encolhe em vez de ser cortado.
@@ -1153,6 +1162,194 @@ void MainView::openExport()
     showModal(std::move(window));
 }
 
+namespace {
+// Cor e número da faixa, como a timeline mostra.
+Tint tintOfTrack(const std::vector<TrackInfo>& tracks, Id track)
+{
+    int number = 0;
+    for (const auto& info : tracks) {
+        if (info.kind != TrackKind::group) {
+            ++number;
+        }
+        if (info.id == track) {
+            return info.colour ? tintOfHex(info.colour->hex())
+                               : tintOfToken("faixa", (std::max(1, number) - 1) % 8 + 1);
+        }
+    }
+    return tintOfToken("faixa", 1);
+}
+}  // namespace
+
+void MainView::openStems(Id clip)
+{
+    if (!view_.projectOpen) {
+        return;
+    }
+    // Uma de cada vez: pedir outra abre a que está rodando.
+    const auto status = backend_.stems().status();
+    if (status.state == StemState::running) {
+        clip = status.clip;
+    } else {
+        backend_.stems().dismiss();
+    }
+    StemsWindow::Target target;
+    target.clip = clip;
+    if (const auto source = backend_.stems().inspect(clip); source.ok()) {
+        target.source = source.value();
+    } else if (status.state == StemState::running) {
+        target.source.name = status.options.name;
+    } else {
+        reportStatus(daw::Error{source.error().message});
+        return;
+    }
+    const auto clips = backend_.clips().list();
+    const auto tracks = backend_.tracks().list();
+    if (clips.ok() && tracks.ok()) {
+        for (const auto& info : clips.value()) {
+            if (info.id == clip) {
+                const auto tint = tintOfTrack(tracks.value(), info.track);
+                target.wave = tint.bg;
+                target.colourHex = draw::hexOf(tint.bg);
+            }
+        }
+    }
+    showStems(std::make_unique<StemsWindow>(&backend_, std::move(target)));
+}
+
+void MainView::openDetail(Id track)
+{
+    const auto tracks = backend_.tracks().list();
+    const auto clips = backend_.clips().list();
+    if (!tracks.ok() || !clips.ok()) {
+        return;
+    }
+    StemsWindow::Target target;
+    std::optional<Id> group;
+    for (const auto& info : tracks.value()) {
+        if (info.id == track) {
+            target.kind = info.stem == "vocals" ? StemsWindow::Kind::voice : StemsWindow::Kind::drums;
+            target.source.name = info.name;
+            group = info.group;
+        }
+    }
+    for (const auto& info : tracks.value()) {
+        if (group && info.id == *group) {
+            target.group = juce::String::fromUTF8(info.name.c_str());
+        }
+    }
+    target.wave = tintOfTrack(tracks.value(), track).bg;
+    for (const auto& info : clips.value()) {
+        if (info.track == track && !info.scene) {
+            target.clip = info.id;
+            if (const auto source = backend_.stems().inspect(info.id); source.ok()) {
+                target.source.seconds = source.value().seconds;
+            }
+            break;
+        }
+    }
+    showStems(std::make_unique<StemsWindow>(&backend_, std::move(target)));
+}
+
+void MainView::reopenStems()
+{
+    openStems(backend_.stems().status().clip);
+}
+
+void MainView::showStems(std::unique_ptr<StemsWindow> window)
+{
+    // o botão que chamou morre junto com a janela: fecha depois do clique
+    window->onClose = [this] {
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainView>{this}] {
+            if (safe != nullptr && safe->stemsWindow() != nullptr) {
+                safe->closeModal();
+                safe->refresh();
+                safe->central_.timeline().refresh();
+            }
+        });
+    };
+    window->onFolders = [this] {
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainView>{this}] {
+            if (safe != nullptr) {
+                safe->openOptions("arquivos");
+            }
+        });
+    };
+    showModal(std::move(window));
+}
+
+void MainView::stemsTick()
+{
+    const auto status = backend_.stems().status();
+    const int percent = static_cast<int>(status.progress * 100.0);
+    if (status.state == StemState::running) {
+        footer_.setJob(status.paused ? juce::String{"Em pausa"}
+                                     : "Separando " + juce::String::fromUTF8(status.options.name.c_str()),
+                       percent);
+    } else {
+        footer_.setJob({}, 0);
+    }
+    const bool ended = stemsSeen_ == StemState::running && status.state != StemState::running;
+    stemsSeen_ = status.state;
+    if (!ended) {
+        return;
+    }
+    central_.timeline().refresh();
+    if (stemsWindow() != nullptr) {
+        return;  // a janela mostra o resultado
+    }
+    if (status.state == StemState::done) {
+        const auto count = static_cast<int>(status.created.size());
+        const auto group = juce::String::fromUTF8(stemGroupName(status.options.name).c_str());
+        toast_.onAction = [this] {
+            reportStatus(backend_.history().undo());
+            refresh();
+            central_.timeline().refresh();
+        };
+        toast_.show(juce::String{count} + (count == 1 ? " faixa criada" : " faixas criadas"),
+                    "No grupo " + group + juce::String::fromUTF8(". O original ficou mudo."), "Desfazer", "Ctrl+Z", false);
+        backend_.stems().dismiss();
+    } else if (status.state == StemState::failed) {
+        toast_.onAction = [this] { reopenStemsFailure(); };
+        toast_.show(juce::String::fromUTF8("A separação parou"), juce::String::fromUTF8("Abra a janela para ver o motivo."),
+                    "Ver", {}, true);
+    }
+    resized();
+}
+
+// Reabre a janela com a falha guardada (openStems descartaria o resultado).
+void MainView::reopenStemsFailure()
+{
+    const auto status = backend_.stems().status();
+    StemsWindow::Target target;
+    target.clip = status.clip;
+    if (const auto source = backend_.stems().inspect(status.clip); source.ok()) {
+        target.source = source.value();
+    }
+    target.wave = token("faixa-1");
+    showStems(std::make_unique<StemsWindow>(&backend_, std::move(target)));
+}
+
+// Snapshot: o áudio de exemplo dos mockups St* e Dt*, sem motor por trás.
+void MainView::showStemsExample(StemsWindow::Kind kind, std::optional<StemsWindow::Preview> preview)
+{
+    StemsWindow::Target target;
+    target.kind = kind;
+    target.source.name = kind == StemsWindow::Kind::drums ? "Bateria" : kind == StemsWindow::Kind::voice ? "Voz" : "ensaio";
+    target.source.file = "ensaio.wav";
+    target.source.seconds = 75.0;
+    target.source.sampleRate = 48000;
+    target.source.channels = 2;
+    target.group = "Stems de ensaio";
+    target.wave = token("faixa-1");
+    auto window = std::make_unique<StemsWindow>(nullptr, std::move(target));
+    auto* shown = window.get();
+    showModal(std::move(window));
+    if (preview) {
+        shown->applyPreview(*preview);
+    }
+    resized();
+}
+
 // Snapshot: o projeto de exemplo dos mockups Exp*, sem motor por trás.
 void MainView::showExportExample(ExportWindow::Preview preview)
 {
@@ -1539,6 +1736,19 @@ void MainView::applyPreview(Preview preview)
             menu_.setRows(std::move(rows));
             break;
         }
+        case Preview::stemsJanela: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::twelveOff); break;
+        case Preview::stemsQuatro: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::four); break;
+        case Preview::stemsSemModelo: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::noModel); break;
+        case Preview::stemsGravando: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::recording); break;
+        case Preview::stemsSeparando: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::running); break;
+        case Preview::stemsPausa: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::paused); break;
+        case Preview::stemsPronto: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::done); break;
+        case Preview::stemsMemoria: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::memory); break;
+        case Preview::stemsDisco: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::disk); break;
+        case Preview::stemsAudio: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::audio); break;
+        case Preview::stemsBateria: showStemsExample(StemsWindow::Kind::drums, std::nullopt); break;
+        case Preview::stemsVoz: showStemsExample(StemsWindow::Kind::voice, std::nullopt); break;
+        case Preview::stemsRodape: footer_.setJob("Separando ensaio", 42); break;
         case Preview::exportSetup: showExportExample(ExportWindow::Preview::setup); break;
         case Preview::exportOrigin: showExportExample(ExportWindow::Preview::originList); break;
         case Preview::exportMp3: showExportExample(ExportWindow::Preview::mp3); break;

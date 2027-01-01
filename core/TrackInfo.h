@@ -24,5 +24,6 @@ struct TrackInfo {
     std::optional<std::string> input;  // entrada desta faixa; nullopt = padrão
     MonitorMode monitor = MonitorMode::off;  // monitor de entrada
     std::optional<std::string> icon;         // id do ícone (core/TrackIcon.h); nullopt = sem ícone
+    std::string stem;                        // instrumento, se veio de uma separação ("drums", "vocals"...)
 };
 }  // namespace daw

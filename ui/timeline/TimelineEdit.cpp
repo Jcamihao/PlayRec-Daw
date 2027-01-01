@@ -163,6 +163,13 @@ void TimelineView::openContextMenu(edit::MenuCase kind, Id target, juce::Point<i
             context.expanded = row.mode == 2;
             context.collapsed = row.type == RowType::group ? row.shut : row.mode == 0;
             context.input = row.hasInput ? row.input.toStdString() : std::string{};
+            if (const auto tracks = backend_.tracks().list(); tracks.ok()) {
+                for (const auto& track : tracks.value()) {
+                    if (track.id == target) {
+                        context.stem = track.stem;
+                    }
+                }
+            }
             context.midi = row.type == RowType::track && row.kind == TrackKind::midi;
             title = kind == edit::MenuCase::empty && mark_ ? row.name + ", " + utf8(context.where) : row.name;
         }
@@ -208,7 +215,16 @@ void TimelineView::runMenuAction(edit::Action action, Id target)
         case Action::colour:
             openOverlay(indexOfClipRow(target) >= 0 ? Overlay::colourClip : Overlay::colourTrack, target);
             break;
-        case Action::stems: openStemsDialog(target); break;
+        case Action::stems:
+            if (onSeparateStems) {
+                onSeparateStems(target);
+            }
+            break;
+        case Action::detail:
+            if (onDetailStem) {
+                onDetailStem(target);
+            }
+            break;
         case Action::remove: deleteSelection(); break;
         case Action::rename: beginRename(target); break;
         case Action::group: groupSelection(); break;
