@@ -3,6 +3,7 @@
 #include "core/ProjectLayout.h"
 #include "core/RecordQuantise.h"
 #include "engine/ProjectFiles.h"
+#include "engine/EdgeFade.h"
 #include "engine/EngineContext.h"
 #include "engine/NoteIds.h"
 #include "engine/RecordingInputs.h"
@@ -87,10 +88,26 @@ private:
         if (!recorded_.empty()) {
             quantiseRecorded(*edit_);
             captureRecording(*edit_, recorded_);
+            if (context_.edgeFade()) {
+                fadeRecorded();
+            }
             assignMissingNoteIds(*edit_);
             context_.markChanged();
         }
         detach();
+    }
+
+    void fadeRecorded()
+    {
+        for (auto* track : tracktion::getAudioTracks(*edit_)) {
+            for (auto* clip : track->getClips()) {
+                auto* audio = dynamic_cast<tracktion::AudioClipBase*>(clip);
+                if (audio != nullptr
+                    && std::find(recorded_.begin(), recorded_.end(), Id{clip->itemID.getRawID()}) != recorded_.end()) {
+                    fadeEdges(*audio);
+                }
+            }
+        }
     }
 
     EngineContext& context_;

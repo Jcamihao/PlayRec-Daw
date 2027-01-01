@@ -19,6 +19,8 @@ public:
     Status selectInput(const std::string& name) override;
     Status enableMidiInput(const std::string& name) override;
     void setMidiListener(std::function<void(const MidiEvent&)> listener) override;
+    Status disableMidiInput(const std::string& name) override;
+    void setRecordBits(int bits) override;
 
 private:
     Status selectAudioDevice(const std::string& name, bool input);
@@ -28,8 +30,10 @@ private:
 
     class MidiTap;
     void attachMidiTap();
+    void applyRecordBits();
 
     EngineContext& context_;
     std::unique_ptr<MidiTap> tap_;
+    int recordBits_ = 0;  // 0: o que o motor já usa
 };
 }  // namespace daw

@@ -17,6 +17,8 @@ class IClips {
 public:
     virtual ~IClips() = default;
     virtual Result<Id> importAudio(Id track, const std::filesystem::path& file, Beats at) = 0;
+    // Fade curto nas bordas do áudio que entrar daqui em diante (importado ou gravado).
+    virtual void setEdgeFade(bool enabled) = 0;
     virtual Result<Id> addMidi(Id track, Beats at, Beats length) = 0;
     virtual Status move(Id clip, Id track, Beats at) = 0;
     virtual Result<Id> split(Id clip, Beats at) = 0;

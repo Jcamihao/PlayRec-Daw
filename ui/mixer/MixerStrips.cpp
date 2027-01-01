@@ -1,4 +1,6 @@
 #include "ui/mixer/MixerStrips.h"
+#include "ui/options/InputNames.h"
+#include "ui/options/Behaviour.h"
 
 #include "core/GainDb.h"
 #include "core/Pan.h"
@@ -294,8 +296,8 @@ void MixerStrips::onClick(const MixHit& hit)
     }
     switch (hit.act) {
         case MixAct::mute: report(backend_.mixer().setMute(hit.row, !found->muted)); break;
-        case MixAct::solo: report(backend_.mixer().setSolo(hit.row, !found->solo)); break;
-        case MixAct::arm: report(backend_.tracks().arm(hit.row, !found->armed)); break;
+        case MixAct::solo: report(soloTrack(backend_, hit.row, !found->solo)); break;
+        case MixAct::arm: report(armTrack(backend_, hit.row, !found->armed)); break;
         case MixAct::monitor:
             report(backend_.tracks().setMonitor(hit.row, static_cast<MonitorMode>(static_cast<int>(hit.value))));
             break;
@@ -310,8 +312,10 @@ void MixerStrips::chooseInput(const MixHit& hit)
     menu.addItem(1, juce::String::fromUTF8("Padr\xc3\xa3o"));
     std::vector<std::string> keys;
     for (const auto& channel : backend_.devices().inputChannels()) {
-        keys.push_back(channel.key);
-        menu.addItem(static_cast<int>(keys.size()) + 1, juce::String::fromUTF8(channel.label.c_str()));
+        if (const auto label = inputMenuLabel(channel)) {
+            keys.push_back(channel.key);
+            menu.addItem(static_cast<int>(keys.size()) + 1, juce::String::fromUTF8(label->c_str()));
+        }
     }
     const auto area = localAreaToGlobal(hit.area.getSmallestIntegerContainer());
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(area),

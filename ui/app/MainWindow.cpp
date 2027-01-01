@@ -37,11 +37,6 @@ MainWindow::MainWindow(Backend& backend)
     view_->start();
 }
 
-void MainWindow::checkForUpdates()
-{
-    view_->checkForUpdates(false);
-}
-
 void MainWindow::closeButtonPressed()
 {
     requestQuit();

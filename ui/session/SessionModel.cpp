@@ -1,4 +1,5 @@
 #include "ui/session/SessionModel.h"
+#include "ui/options/Behaviour.h"
 
 #include "engine/Backend.h"
 #include "ui/theme/ThemeStore.h"
@@ -110,7 +111,7 @@ SessionModel readSession(Backend& backend, bool hasInput)
                 slot.tint = tintOfHex(own->second->hex());
             } else {
                 const int number = channel != nullptr ? channel->number : 1;
-                slot.tint = tintOfToken("clipe", (number - 1) % kDefaultTints + 1);
+                slot.tint = tintOfToken("clipe", clipColourIndex(clip.id, (number - 1) % kDefaultTints + 1));
             }
             model.clips[{clip.track, *clip.scene}] = std::move(slot);
         }

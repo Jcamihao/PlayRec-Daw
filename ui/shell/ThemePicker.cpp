@@ -2,18 +2,15 @@
 
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/widgets/Icons.h"
 #include "ui/widgets/Text.h"
 
 #include <array>
 
 namespace daw::ui {
 namespace {
-constexpr int kPad = 10;
-constexpr int kTitleHeight = 40;  // cabeçalho 36 + espaço 4
-constexpr int kCardHeight = 88;
-constexpr int kCardGap = 4;
-constexpr int kPreviewWidth = 136;
-constexpr int kPreviewHeight = 68;
+constexpr int kPreviewWidth = 104;
+constexpr int kPreviewHeight = 62;
 
 // Linhas da miniatura: (folga antes, largura) em % do espaço da linha, sempre da cor de clipe da faixa.
 struct PreviewClip {
@@ -64,11 +61,11 @@ void paintPreview(juce::Graphics& g, juce::Rectangle<float> area, const Theme& t
 }
 }  // namespace
 
-ThemePicker::Card::Card(int themeIndex) : index_(themeIndex)
+ThemeCard::ThemeCard(int themeIndex) : index_(themeIndex)
 {
 }
 
-void ThemePicker::Card::paint(juce::Graphics& g)
+void ThemeCard::paint(juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
     auto& store = ThemeStore::instance();
@@ -79,15 +76,15 @@ void ThemePicker::Card::paint(juce::Graphics& g)
         g.setColour(token("destaque"));
         g.drawRoundedRectangle(bounds.reduced(1.0f), 4.0f, 2.0f);
     }
-    paintPreview(g, {10.0f, 10.0f, kPreviewWidth, kPreviewHeight}, theme);
+    paintPreview(g, {8.0f, 6.0f, kPreviewWidth, kPreviewHeight}, theme);
 
-    const float textX = 10.0f + kPreviewWidth + 14.0f;
+    const float textX = 8.0f + kPreviewWidth + 11.0f;
     g.setColour(token("texto"));
     g.setFont(fonts::text(15.0f, 600));
-    g.drawText(theme.name(), juce::Rectangle<float>{textX, 23.0f, bounds.getWidth() - textX - 40.0f, 20.0f},
+    g.drawText(theme.name(), juce::Rectangle<float>{textX, 14.0f, bounds.getWidth() - textX - 40.0f, 20.0f},
                juce::Justification::centredLeft, false);
     drawWrapped(g, ThemeStore::description(theme.id()), fonts::text(12.0f, 400), token("texto-apoio"),
-                {textX, 46.0f, bounds.getWidth() - textX - 40.0f, 34.0f}, 1.35f);
+                {textX, 35.0f, bounds.getWidth() - textX - 40.0f, 34.0f}, 1.35f);
     if (selected_) {
         const juce::Rectangle<float> badge{bounds.getRight() - 36.0f, bounds.getCentreY() - 10.0f, 20.0f, 20.0f};
         g.setColour(token("destaque"));
@@ -96,58 +93,9 @@ void ThemePicker::Card::paint(juce::Graphics& g)
     }
 }
 
-void ThemePicker::Card::mouseUp(const juce::MouseEvent&)
+void ThemeCard::mouseUp(const juce::MouseEvent&)
 {
     ThemeStore::instance().select(ThemeStore::instance().theme(index_).id(), true);
 }
 
-ThemePicker::ThemePicker() : close_("Fechar seletor de tema")
-{
-    close_.setParts({KeyButton::Part::ofIcon(Icon::close, 10.0f)});
-    close_.setFixedWidth(28);
-    setSize(kWidth, preferredHeight());
-    close_.onClick = [this] { if (onClose) onClose(); };
-    addAndMakeVisible(close_);
-    for (int i = 0; i < ThemeStore::instance().count(); ++i) {
-        cards_.push_back(std::make_unique<Card>(i));
-        addAndMakeVisible(*cards_.back());
-    }
-    refresh();
-}
-
-int ThemePicker::preferredHeight() const
-{
-    const int count = static_cast<int>(cards_.size());
-    return 2 * kPad + 2 + kTitleHeight + count * kCardHeight + (count - 1) * kCardGap;
-}
-
-void ThemePicker::refresh()
-{
-    const auto& current = ThemeStore::instance().current().id();
-    for (size_t i = 0; i < cards_.size(); ++i) {
-        cards_[i]->setSelected(ThemeStore::instance().theme(static_cast<int>(i)).id() == current);
-    }
-}
-
-void ThemePicker::paint(juce::Graphics& g)
-{
-    auto bounds = getLocalBounds().toFloat();
-    g.setColour(token("superficie-2"));
-    g.fillRoundedRectangle(bounds, 6.0f);
-    g.setColour(token("borda"));
-    g.drawRoundedRectangle(bounds.reduced(0.5f), 6.0f, 1.0f);
-    g.setColour(token("texto"));
-    g.setFont(fonts::title(16.0f));
-    g.drawText("Tema", juce::Rectangle<float>{kPad + 9.0f, kPad + 1.0f, 200.0f, 28.0f}, juce::Justification::centredLeft, false);
-}
-
-void ThemePicker::resized()
-{
-    close_.setBounds(getWidth() - kPad - 1 - 2 - 28, kPad + 3, 28, 28);
-    int y = kPad + 1 + kTitleHeight;
-    for (auto& card : cards_) {
-        card->setBounds(kPad + 1, y, getWidth() - 2 * kPad - 2, kCardHeight);
-        y += kCardHeight + kCardGap;
-    }
-}
 }  // namespace daw::ui

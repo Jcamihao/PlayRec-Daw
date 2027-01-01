@@ -1,4 +1,6 @@
 #include "ui/timeline/TimelineView.h"
+#include "ui/options/InputNames.h"
+#include "ui/options/Behaviour.h"
 #include "ui/timeline/AutomationLane.h"
 
 #include "core/Beats.h"
@@ -251,7 +253,7 @@ void TimelineView::refresh()
                         paint.startBars = clip.start.value / kBeatsPerBar;
                         paint.lengthBars = clip.length.value / kBeatsPerBar;
                         paint.name = juce::String::fromUTF8(clip.name.c_str());
-                        paint.tint = clip.colour ? tintOfHex(clip.colour->hex()) : tintOfToken("clipe", defaultIndex);
+                        paint.tint = clip.colour ? tintOfHex(clip.colour->hex()) : tintOfToken("clipe", clipColourIndex(clip.id, defaultIndex));
                         paint.muted = track.mute;
                         paint.selected = (selectedClip_ && *selectedClip_ == clip.id) || clipMarks_.count(clip.id) > 0;
                         const auto kind = shapeKindFor(row.name, track.kind == TrackKind::midi);
@@ -1345,7 +1347,7 @@ void TimelineView::addTrack(TrackKind kind)
 {
     const int count = static_cast<int>(rows_.size()) + 1;
     const std::string name = (kind == TrackKind::midi ? "MIDI " : "\xc3\x81udio ") + std::to_string(count);
-    if (const auto added = backend_.tracks().add(kind, name); added.ok()) {
+    if (const auto added = addTrackWithDefaults(backend_, kind, name); added.ok()) {
         selectedRow_ = added.value();
         selectedClip_.reset();
         marked_.clear();
@@ -1388,7 +1390,7 @@ void TimelineView::chooseFile()
 void TimelineView::importFile(const juce::File& file, std::optional<Id> track, double bars)
 {
     if (!track) {
-        const auto added = backend_.tracks().add(TrackKind::audio, file.getFileNameWithoutExtension().toStdString());
+        const auto added = addTrackWithDefaults(backend_, TrackKind::audio, file.getFileNameWithoutExtension().toStdString());
         if (!added.ok()) {
             report(Error{added.error().message});
             return;
@@ -1495,13 +1497,13 @@ void TimelineView::setMonitor(Id track, MonitorMode mode)
 
 void TimelineView::setSolo(Id track, bool solo)
 {
-    report(backend_.mixer().setSolo(track, solo));
+    report(soloTrack(backend_, track, solo));
     refresh();
 }
 
 void TimelineView::arm(Id track, bool armed)
 {
-    report(backend_.tracks().arm(track, armed));
+    report(armTrack(backend_, track, armed));
     refresh();
 }
 
@@ -1881,7 +1883,9 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         std::vector<std::pair<std::string, std::string>> choices;  // o que grava e o que aparece
         if (!midi) {
             for (const auto& channel : backend_.devices().inputChannels()) {
-                choices.emplace_back(channel.key, channel.label);
+                if (const auto label = inputMenuLabel(channel)) {
+                    choices.emplace_back(channel.key, *label);
+                }
             }
         } else if (const auto devices = backend_.devices().list(); devices.ok()) {
             for (const auto& device : devices.value()) {

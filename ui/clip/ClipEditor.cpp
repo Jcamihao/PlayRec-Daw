@@ -326,8 +326,9 @@ void ClipEditor::paintAudioPanel(juce::Graphics& g, juce::Rectangle<float> box)
         box.removeFromTop(small ? 3.0f : 7.0f);
         return out;
     };
-    // sem motor: aparência do design, sem ação
-    button(g, row(kRow), "Seguir o andamento", Act::none);
+    // clipe da Session sempre segue; Modo e BPM original ainda são só aparência
+    const bool inSlot = clip_->scene.has_value();
+    button(g, row(kRow), "Seguir o andamento", Act::follow, inSlot || detail_.followsTempo, !inSlot);
     auto pair = halves(row(kLabel + kRow), 74.0f);
     choice(g, pair.first, "Modo", "Ritmo", Act::none);
     field(g, pair.second, "BPM original", "--", Act::none);
@@ -866,6 +867,10 @@ void ClipEditor::press(Act act, juce::Rectangle<float> area)
             break;
         case Act::loop:
             report(backend_.clips().setLooped(id, !detail_.looped));
+            changed();
+            break;
+        case Act::follow:
+            report(backend_.clips().setFollowsTempo(id, !detail_.followsTempo));
             changed();
             break;
         case Act::key:
