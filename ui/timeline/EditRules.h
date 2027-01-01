@@ -12,7 +12,7 @@ namespace daw::ui::edit {
 enum class MenuCase { clip, clips, empty, track, tracks, group };
 
 enum class Action {
-    editor, copy, cut, paste, split, join, colour, stems, remove,
+    editor, copy, duplicate, cut, paste, split, join, colour, stems, remove,
     rename, group, ungroup, leaveGroup, expand, collapse, instrument, input, automation, icon, timbre
 };
 
@@ -108,6 +108,7 @@ inline std::vector<MenuItem> menuFor(const MenuContext& c)
         case MenuCase::track: {
             add(Action::rename, "Renomear", "F2");
             add(Action::copy, "Copiar faixa", "Ctrl+C").separated = true;
+            add(Action::duplicate, "Duplicar faixa", "Ctrl+D");
             auto& item = add(Action::paste, clipBoard ? "Colar clipe" : "Colar faixa", "Ctrl+V");
             if (nothing) {
                 off(item, "nada copiado ainda");
@@ -136,6 +137,7 @@ inline std::vector<MenuItem> menuFor(const MenuContext& c)
         }
         case MenuCase::tracks: {
             add(Action::copy, "Copiar " + many + " faixas", "Ctrl+C");
+            add(Action::duplicate, "Duplicar " + many + " faixas", "Ctrl+D");
             auto& item = add(Action::paste, clipBoard ? "Colar clipe" : "Colar faixa", "Ctrl+V");
             if (nothing) {
                 off(item, "nada copiado ainda");
