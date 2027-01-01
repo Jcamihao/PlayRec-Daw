@@ -5,6 +5,7 @@
 #include "ui/dialogs/Dialogs.h"
 #include "ui/options/OptionsModel.h"
 #include "ui/update/UpdateModel.h"
+#include "ui/dialogs/ExportWindow.h"
 #include "ui/chain/AddMenu.h"
 #include "ui/fx/FxView.h"
 #include "ui/instrument/DragTag.h"
@@ -40,7 +41,7 @@ class Backend;
 
 namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
-enum class Preview { none, menu, unsaved, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
+enum class Preview { none, menu, unsaved, exporting, error, noInput, exportMenu, exportSetup, exportOrigin, exportMp3, exportCd, exportChoose, exportExists, exportTracks, exportRunning, exportDone, exportFailed, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
 
 class Updates;
 class OptionsController;
@@ -136,14 +137,16 @@ private:
     void startSave(const juce::File& path, bool overwrite, std::function<void()> then);
     void runIfSaved(std::function<void()> action);
     void showUnsaved(std::function<void()> action);
-    void chooseExportPath();
-    void startExport(const juce::File& file);
     OptionsController& options();
     Updates& updates();
     void announceUpdate();
     void refreshUpdate();
     void optionsTick();          // cópia automática, janelas de plugin, fim do scan, Opções
     void autosave();
+    void openExport();          // Arquivo > Exportar áudio
+    void abortExport();         // o projeto vai mudar, fechar, ou a janela vai sair
+    void showExportExample(ExportWindow::Preview preview);  // snapshot
+    ExportWindow* exportWindow() const { return dynamic_cast<ExportWindow*>(modal_.get()); }
     void applyInstrumentPreview(Preview preview);
     void applyNavigatorPreview(Preview preview);
     void placeInstrument(const InstrumentChoice& choice);   // na faixa escolhida (ou numa nova)

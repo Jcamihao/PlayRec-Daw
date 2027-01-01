@@ -1,9 +1,37 @@
 # Handoff
 
+## Exportar áudio e tema Mercúrio (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/exportar-mercurio` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Nada de tag nem release.
+- Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
+
+### O que mudou
+
+- Tema Prata passou a se chamar Mercúrio (mesmas cores). É o padrão; quem tinha "prata" salvo passa para "mercurio". O tema Espaço foi atualizado conforme o design.
+- Arquivo > Exportar áudio abre a janela nova (`ui/dialogs/ExportWindow.{h,cpp}`), igual aos mockups `docs/design/mockups/Exp*.dc.html` e à FolhaExportar: WAV, FLAC e MP3; profundidade ou qualidade; taxa; Master, uma por faixa, só marcadas ou uma faixa; projeto inteiro, loop ou trecho; fim dos efeitos (até 30 s); dither; mono; normalizar; Substituir; progresso com Cancelar; aviso de pico.
+- Regras puras em `core/AudioExport.h`; motor em `engine/ExportJob.cpp` e `engine/Mp3Writer.cpp` (Media Foundation, sem dependência nova). Os arquivos são escritos como provisórios na pasta de destino e trocados no fim.
+- Console: `export` ganhou opções (ver README); a forma antiga continua igual.
+
+### Como verificar
+
+- `tests/audio_export_test.cpp` (núcleo) e `tests/console/teste_exportar.py` (ponta a ponta, 0 falhas em 2027-01-01).
+- Snapshot: `DAW_SNAPSHOT_SOMENTE=exp-` com `--snapshot <pasta> --sem-audio`.
+- Mockups renderizados: `tools/mockserve/server.py` e `shim.html?board:ExpJanela`.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: a janela com cliques reais (exportar, cancelar, trocar pasta, Abrir pasta, Esc), som dos arquivos ouvido por alguém, disco cheio de verdade, projeto grande, plugins VST no export.
+- MP3 em mono vai até 128 kbps (limite do codificador do Windows); a janela mostra só essa qualidade em mono.
+- No trecho escolhido, um clipe que atravessa o fim continua tocando dentro da cauda. Clipes que começam depois do fim não entram.
+- Uma por faixa: sem os efeitos do Master e do grupo; mute e solo não contam.
+- A pasta padrão é `Exportações` (a do projeto); o mockup mostra "Exportados".
+
 ## Versão 0.1.1 preparada (2027-01-01)
 
 - 0.1.1 publicada a pedido do dono: merge em `master`, tag `v0.1.1` e Release pública no GitHub (Setup, `playrec-update.txt` e `.sig`). Inclui tema Prata, detecção de stems instalados e ícone na pasta do projeto (não conferido no Explorer).
-- A atualização de 0.1.0 para 0.1.1 pelo app ainda não foi confirmada pelo dono.
+- O dono confirmou em 2027-01-01 que a atualização automática de 0.1.0 para 0.1.1 pelo app funcionou.
 
 ## Repositório renomeado e tema Prata (2027-01-01)
 

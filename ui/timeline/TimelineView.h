@@ -155,6 +155,7 @@ public:
     bool groupShut(Id group) const { return collapsedGroups_.count(group) > 0; }  // mixer usa o mesmo estado
     float bodyHeight() const;
     std::optional<Id> selectedRow() const { return selectedRow_; }
+    const std::set<Id>& markedTracks() const { return marked_; }  // faixas marcadas (Ctrl e Shift somam)
     std::optional<Id> selectedClip() const { return selectedClip_; }
     bool pastedClip(Id clip) const { return pastedClips_.count(clip) > 0; }    // selo "Colado" (2,5 s)
     bool pastedTrack(Id track) const { return pastedTracks_.count(track) > 0; }  // selo "Nova" (2,5 s)

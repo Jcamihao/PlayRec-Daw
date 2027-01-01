@@ -177,7 +177,7 @@ std::filesystem::path toPath(const juce::File& file)
 
 std::vector<Shot> shotList()
 {
-    const std::vector<juce::String> themes{"prata", "espaco", "realeza", "marinho", "royal"};
+    const std::vector<juce::String> themes{"mercurio", "espaco", "realeza", "marinho", "royal"};
     const std::vector<std::pair<int, int>> sizes{{1920, 1080}, {1280, 720}};
     std::vector<Shot> shots;
     for (const auto& theme : themes) {
@@ -192,6 +192,20 @@ std::vector<Shot> shotList()
     for (const auto& [preview, name] : dialogs) {
         shots.push_back({"espaco", 1920, 1080, preview, "dialogo-" + name});
     }
+    // Exportar áudio (mockups Exp* e FolhaExportar)
+    const std::vector<std::pair<Preview, juce::String>> exports{
+        {Preview::exportMenu, "menu"},     {Preview::exportSetup, "janela"},  {Preview::exportOrigin, "origem"},
+        {Preview::exportMp3, "mp3"},       {Preview::exportCd, "cd"},         {Preview::exportChoose, "escolher"},
+        {Preview::exportExists, "existe"}, {Preview::exportTracks, "faixas"}, {Preview::exportRunning, "varias"},
+        {Preview::exportDone, "pronto"},   {Preview::exportFailed, "erro"}};
+    for (const auto& [preview, name] : exports) {
+        shots.push_back({"espaco", 1920, 1080, preview, "exp-" + name});
+    }
+    for (const auto* theme : {"mercurio", "realeza", "marinho", "royal"}) {
+        shots.push_back({theme, 1920, 1080, Preview::exportSetup, juce::String{"exp-janela-"} + theme});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::exportSetup, "exp-janela-1024x600"});
+    shots.push_back({"espaco", 1024, 600, Preview::exportDone, "exp-pronto-1024x600"});
     // barra de menus e transporte: o quadro principal a 1920x1032 (área útil) e nas larguras em que a barra aperta
     for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1920, 1032}, {1280, 720}, {1024, 600}}) {
         const auto size = juce::String{width} + "x" + juce::String{height};
@@ -355,14 +369,14 @@ std::vector<Shot> shotList()
         shots.push_back(shot);
     };
     for (const auto& section : options::sections) {
-        optionsShot("espaco", 1920, 1080, section.id, "", juce::String{"opcoes-"} + section.id);
-        optionsShot("espaco", 1024, 600, section.id, "", juce::String{"opcoes-minima-"} + section.id);
+        optionsShot("mercurio", 1920, 1080, section.id, "", juce::String{"opcoes-"} + section.id);
+        optionsShot("mercurio", 1024, 600, section.id, "", juce::String{"opcoes-minima-"} + section.id);
     }
     const std::pair<const char*, const char*> states[]{
         {"audio", "gravando"}, {"audio", "desligado"}, {"audio", "lista"},  {"gravacao", "gravando"},
         {"plugins", "escaneando"}, {"sobre", "nova"},  {"sobre", "baixando"}, {"sobre", "pronta"}, {"sobre", "erro"}};
     for (const auto& [section, state] : states) {
-        optionsShot("espaco", 1920, 1080, section, state, juce::String{"opcoes-"} + section + "-" + state);
+        optionsShot("mercurio", 1920, 1080, section, state, juce::String{"opcoes-"} + section + "-" + state);
     }
     for (const auto& theme : themes) {
         optionsShot(theme, 1280, 720, "aparencia", "", "opcoes-tema-" + theme);
@@ -376,10 +390,10 @@ std::vector<Shot> shotList()
     };
     for (const auto* state : {"disponivel", "muitas", "baixando", "conferindo", "pronta", "gravando", "tocando",
                               "naosalvo", "internet", "interrompido", "assinatura", "emdia", "procurando"}) {
-        updateShot("espaco", 1920, 1080, state, juce::String{"atualizacao-"} + state);
+        updateShot("mercurio", 1920, 1080, state, juce::String{"atualizacao-"} + state);
     }
-    updateShot("espaco", 1024, 600, "disponivel", "atualizacao-minima");
-    updateShot("espaco", 1024, 600, "gravando", "atualizacao-minima-gravando");
+    updateShot("mercurio", 1024, 600, "disponivel", "atualizacao-minima");
+    updateShot("mercurio", 1024, 600, "gravando", "atualizacao-minima-gravando");
     for (const auto& theme : themes) {
         updateShot(theme, 1280, 720, "disponivel", "atualizacao-tema-" + theme);
     }
@@ -1679,14 +1693,14 @@ int runSnapshot(const juce::File& outputDir, bool openAudio)
         const char* project;
     };
     std::vector<SplashShot> splashes{
-        {"espaco", "abertura-audio", splash::Stage::audio, false, 560, "Estrada à noite"},
-        {"espaco", "abertura-midi", splash::Stage::midi, false, 560, "Estrada à noite"},
-        {"espaco", "abertura-plugins", splash::Stage::plugins, false, 560, "Estrada à noite"},
-        {"espaco", "abertura-projeto", splash::Stage::project, false, 560, "Estrada à noite"},
-        {"espaco", "abertura-vazio", splash::Stage::project, false, 560, ""},
-        {"espaco", "abertura-aviso", splash::Stage::project, true, 560, "Estrada à noite"},
-        {"espaco", "abertura-minima-aviso", splash::Stage::project, true, 480, "Estrada à noite"}};
-    for (const auto* theme : {"prata", "realeza", "marinho", "royal"}) {
+        {"mercurio", "abertura-audio", splash::Stage::audio, false, 560, "Estrada à noite"},
+        {"mercurio", "abertura-midi", splash::Stage::midi, false, 560, "Estrada à noite"},
+        {"mercurio", "abertura-plugins", splash::Stage::plugins, false, 560, "Estrada à noite"},
+        {"mercurio", "abertura-projeto", splash::Stage::project, false, 560, "Estrada à noite"},
+        {"mercurio", "abertura-vazio", splash::Stage::project, false, 560, ""},
+        {"mercurio", "abertura-aviso", splash::Stage::project, true, 560, "Estrada à noite"},
+        {"mercurio", "abertura-minima-aviso", splash::Stage::project, true, 480, "Estrada à noite"}};
+    for (const auto* theme : {"espaco", "realeza", "marinho", "royal"}) {
         splashes.push_back({theme, juce::String{"abertura-tema-"} + theme, splash::Stage::plugins, false, 560, ""});
     }
     for (const auto& scene : splashes) {

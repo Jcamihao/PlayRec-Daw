@@ -23,12 +23,11 @@ private:
     KeyButton discard_, cancel_, save_;
 };
 
-// Diálogo "Exportando WAV" (460 px). A exportação roda na thread da janela: sem barra de progresso real.
+// Aviso de trabalho longo na thread da janela (460 px): salvar copiando os arquivos do projeto.
 class ExportDialog : public juce::Component {
 public:
-    // Também serve de aviso do salvar, com outro título.
-    explicit ExportDialog(const juce::String& fileName, const juce::String& title = "Exportando WAV");
-    std::function<void()> onCancel;  // o motor não cancela: o botão fica desabilitado
+    ExportDialog(const juce::String& fileName, const juce::String& title);
+    std::function<void()> onCancel;  // o salvar não cancela: o botão fica desabilitado
     void paint(juce::Graphics& g) override;
     void resized() override;
 

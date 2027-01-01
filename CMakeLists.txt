@@ -48,6 +48,8 @@ add_library(daw_engine STATIC
     engine/Backend.cpp
     engine/EngineContext.cpp
     engine/EventLoop.cpp
+    engine/ExportJob.cpp
+    engine/Mp3Writer.cpp
     engine/MixerParameters.cpp
     engine/MonitorPlugin.cpp
     engine/NoteIds.cpp
@@ -139,7 +141,7 @@ juce_add_gui_app(PlayRecDAW
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-256.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-32.png")
 juce_add_binary_data(PlayRecDAWAssets SOURCES
-    assets/temas/tema-prata.json
+    assets/temas/tema-mercurio.json
     assets/temas/tema-espaco.json
     assets/temas/tema-realeza.json
     assets/temas/tema-marinho.json
@@ -175,6 +177,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/fx/FxKnob.cpp
     ui/fx/FxView.cpp
     ui/dialogs/Dialogs.cpp
+    ui/dialogs/ExportWindow.cpp
     ui/footer/FooterBar.cpp
     ui/mixer/BottomPanel.cpp
     ui/mixer/EffectsPopup.cpp

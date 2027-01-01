@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Tema Prata</title>
+<title>Exportar áudio: escolha da origem</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="./tokens.css">
 </head>
@@ -23,7 +23,7 @@ h1,h2,h3,p{margin:0}
 .compacta .larga{display:none!important}
 </style>
 </helmet>
-<div style="position: relative; width: 100%; height: 100vh; min-height: 720px; background: var(--fundo)"><dc-import name="Main" tema="prata" zoom="0|32" hint-size="100%,100%"></dc-import></div>
+<div style="position: relative; width: 100%; height: 100vh; min-height: 720px; background: var(--fundo)"><dc-import name="Main" grava="nao" exporta="ajuste" expcaso="abre=ori" zoom="0|32" hint-size="100%,100%"></dc-import></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1920, "height": 1080}}'>
 class Component extends DCLogic {
@@ -35,4 +35,3 @@ return {};
 </script>
 </body>
 </html>
-

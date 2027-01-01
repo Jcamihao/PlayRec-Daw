@@ -4,6 +4,7 @@
 #include "core/ports/IChangeListener.h"
 #include "engine/Conversions.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -53,6 +54,9 @@ public:
 
     // Troca o Edit atual; nullptr fecha o projeto.
     void replaceEdit(std::unique_ptr<tracktion::Edit> edit);
+
+    // Chamado antes de o Edit atual ser destruído: quem segura referências para ele solta aqui.
+    std::function<void()> beforeClose;
 
     // Sobe a cada troca ou fechamento do projeto: trabalho em segundo plano confere se o Edit é o mesmo.
     unsigned long long generation() const { return generation_; }

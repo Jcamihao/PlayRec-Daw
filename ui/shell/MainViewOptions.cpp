@@ -231,7 +231,9 @@ void MainView::autosave()
 {
     const auto now = juce::Time::getMillisecondCounter();
     auto& project = backend_.project();
-    if (!view_.projectOpen || project.isUntitled() || !project.hasUnsavedChanges() || lastCopyMs_ == 0) {
+    // Com uma janela aberta (salvando, exportando) o motor não é incomodado.
+    if (!view_.projectOpen || modal_ != nullptr || project.isUntitled() || !project.hasUnsavedChanges()
+        || lastCopyMs_ == 0) {
         lastCopyMs_ = now;  // o prazo conta a partir da primeira mudança
         return;
     }
