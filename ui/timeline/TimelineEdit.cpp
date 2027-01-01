@@ -200,6 +200,7 @@ void TimelineView::runMenuAction(edit::Action action, Id target)
             }
             break;
         case Action::copy: copySelection(); break;
+        case Action::duplicate: duplicateSelection(); break;
         case Action::cut: cutSelection(); break;
         case Action::paste: pasteAtMark(); break;
         case Action::split: splitAtMark(); break;
