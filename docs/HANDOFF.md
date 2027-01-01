@@ -1,5 +1,28 @@
 # Handoff
 
+## Uma faixa por canal de entrada (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/faixa-por-canal` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Sem tag nem release.
+- Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
+
+### O que mudou
+
+- Botão "Criar faixas" em Opções > Áudio > Entradas em uso e item "Uma faixa por canal de entrada" no menu Faixa. Cria, num só desfazer, uma faixa de áudio por canal mono aberto ainda sem faixa, com a entrada escolhida e o nome dado nas Opções (ou o do driver). Não arma nem liga monitor. Canal desmarcado nas Opções fica de fora.
+- Regra em `core/ChannelTracks.h`; motor em `ITracks::addForInputs`; console `track canais`.
+- Sem placa de áudio, `DAW_SIM_INPUTS=32` finge 32 canais (até 256).
+- Correção: o menu de entrada da faixa na timeline cortava a lista (32 canais dão 49 linhas); agora rola. Mixer e Opções já rolavam.
+
+### Como verificar
+
+- `tests/channel_tracks_test.cpp` e `tests/console/teste_canais.py <daw_console.exe>`.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: mesa real (X32), cliques no app aberto, rolagem do menu com o mouse.
+- No WASAPI o Windows pode expor menos canais que a mesa tem; para os 32, usar o driver ASIO da mesa.
+
 ## Janela Opções, janela de atualização e tela de inicialização (2027-01-01)
 
 ### Branch de trabalho
