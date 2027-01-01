@@ -1,6 +1,7 @@
 #include "core/PluginFolders.h"
 #include "ui/shell/MainView.h"
 #include "ui/shell/ProjectsFolder.h"
+#include "ui/update/Updates.h"
 
 #include "ui/fx/amp/AmpWindow.h"
 
@@ -1095,6 +1096,31 @@ void MainView::showUnsaved(std::function<void()> action)
     };
     dialog->onCancel = [this] { closeModal(); };
     showModal(std::move(dialog));
+}
+
+void MainView::checkForUpdates(bool manual)
+{
+    if (updates_ == nullptr) {
+        updates_ = std::make_unique<Updates>(Updates::Host{
+            [this] {
+                const auto state = backend_.transport().state();
+                return state.ok() && (state.value() == TransportState::playing || state.value() == TransportState::recording);
+            },
+            [this] { return modal_ != nullptr; },
+            [this](std::unique_ptr<juce::Component> dialog) { showModal(std::move(dialog)); },
+            [this] { closeModal(); },
+            [this](std::function<void()> action) { runIfSaved(std::move(action)); },
+            [this] {
+                if (onQuitAllowed) {
+                    onQuitAllowed();
+                }
+            },
+            [this](const juce::String& title, const juce::String& detail, bool alert) {
+                toast_.show(title, detail, {}, {}, alert);
+                resized();
+            }});
+    }
+    updates_->check(manual);
 }
 
 void MainView::requestQuit()

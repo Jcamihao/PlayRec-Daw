@@ -86,8 +86,16 @@ add_library(daw_engine STATIC
     engine/TracktionTimbres.cpp
     engine/TracktionTransport.cpp
     engine/Takes.cpp
-    engine/TracktionTakes.cpp)
+    engine/TracktionTakes.cpp
+    engine/Updater.cpp)
 target_link_libraries(daw_engine PUBLIC daw_core PRIVATE tracktion::tracktion_engine nam_core)
+
+# Atualização do app: o manifesto assinado da última release. Único lugar com o endereço.
+set(DAW_UPDATE_URL "https://github.com/Jcamihao/myDAW/releases/latest/download/playrec-update.txt")
+
+# Teste da atualização contra um servidor local falso (tests/update/teste_updater.py).
+add_executable(daw_update_probe tests/update/updater_probe.cpp engine/Updater.cpp)
+target_link_libraries(daw_update_probe PRIVATE daw_core)
 
 # Teste do modelo .nam, sem dispositivo de áudio: daw_amp_test <pasta example_models do NAM>
 add_executable(daw_amp_test tests/nam/amp_model_test.cpp engine/AmpModel.cpp)
@@ -211,8 +219,11 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/MenuList.cpp
     ui/widgets/Scrim.cpp
     ui/widgets/Text.cpp
-    ui/widgets/Toast.cpp)
+    ui/widgets/Toast.cpp
+    ui/update/Updates.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# A versão do app sai só do project() acima.
+target_compile_definitions(PlayRecDAW PRIVATE DAW_VERSION="${PROJECT_VERSION}" DAW_UPDATE_URL="${DAW_UPDATE_URL}")
 target_link_libraries(PlayRecDAW PRIVATE daw_engine nam_core PlayRecDAWAssets juce::juce_gui_basics)
 set_target_properties(PlayRecDAW PROPERTIES OUTPUT_NAME "PlayRecDAW")
 target_compile_options(PlayRecDAW PRIVATE "/utf-8")

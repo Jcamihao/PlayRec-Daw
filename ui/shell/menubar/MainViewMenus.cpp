@@ -114,7 +114,8 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                     {"Mapear controles MIDI", {}, noEngine}};
         }
         default:
-            return {{"Atalhos de teclado", {}, [this] { openShortcuts(); }}, {"Sobre o PlayRec DAW", {}, noEngine}};
+            return {{"Atalhos de teclado", {}, [this] { openShortcuts(); }}, {utf8("Procurar atualizações"), {}, [this] { checkForUpdates(true); }},
+                    {"Sobre o PlayRec DAW", {}, noEngine}};
     }
 }
 

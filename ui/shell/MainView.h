@@ -40,6 +40,8 @@ namespace daw::ui {
 // Estados que o snapshot mostra sem interação (mesmos do mockup).
 enum class Preview { none, menu, unsaved, devices, theme, exporting, error, noInput, groupOpen, groupCollapsed, groupMenu, colourTrack, colourClip, timelineEmpty, heights, selection, panelClosed, mixerFull, mixerSolo, mixerFullSolo, mixerFullGroup, mixerFullGroupShut, mixerFullEmpty, session, sessionMidi, sessionMenu, sessionColour, sessionMany, sessionEmpty, autoW, autoH, autoWH, iconTrack, autoLane, autoLaneTall, trackMenu, zoomOut, zoomOutLong, fxChain, fxWindow, effectList, mixerFullEffects, instrumentMenu, instrumentPick, instrumentList, instrumentDrag, instrumentDragNew, instrumentMixerLoading, instrumentMixerFailed, instrumentSearch, instrumentNotFound, instrumentLoading, instrumentSlow, instrumentFailed, noticePlaced, noticeRemoved, noticeFailed, noticeAudio, timbreNavegador, timbreNavBusca, timbreNavFavoritos, timbreNavNada, timbreNavVazio, timbreNavAusente, timbreSalva, timbreSalvaIgual, timbreTroca, timbreTrocaAusente, timbreApaga, timbreMinimaSalva, timbreMinimaTroca, timbreMenu, timbreRenomeia, timbreFaixa, timbreFaixaAlterada, timbreFaixaAusente, timbreFaixaMenu, timbreArrasta, timbreSoltaMixer, timbreSoltaCheio, timbreSoltaSession, timbreSoltaNao, timbreMixer, timbreAplicado, timbreTema, timbreAlturas, timbreMinima, timbreTiraMenu, editClip, editClips, editEmpty, editNotice, editPasted, shortcuts, editRecording, editCutNotice, editCut, editJoined, editClipsMin, editClipsTheme, editTracksMin, editMarkMin, clipAudio, clipMidi, clipEmpty, navSamples, navLargura, navEstreito, navTodos, navPlugins, navInstrumentos, navEfeitos, navClipes, navProjetos, navLugar, navSemResultado, navVazio, navMenu };
 
+class Updates;
+
 // Tela inteira: título, barra de transporte, área central e as camadas de diálogo.
 // Todo estado vem das portas do Backend; a interface só guarda o que é de tela (vista, menus).
 class MainView : public juce::Component,
@@ -53,6 +55,7 @@ public:
     void start();                        // liga o refresco e o teclado
     void openProjectFile(const juce::File& file);  // diálogo Abrir ou arquivo passado na linha de comando
     void requestQuit();                  // janela fechando: pergunta antes se há alterações
+    void checkForUpdates(bool manual);   // manual: pelo menu (responde mesmo sem novidade)
     void applyPreview(Preview preview);  // só para o snapshot
     SessionView& session() { return central_.session(); }  // só para o snapshot
     TimelineView& timeline() { return central_.timeline(); }  // só para o snapshot
@@ -161,6 +164,7 @@ private:
 
     Backend& backend_;
     InstrumentController instrumentController_{backend_};
+    std::unique_ptr<Updates> updates_;
     Toast toast_;
     juce::LookAndFeel_V4 lookAndFeel_;
     TitleRow title_;

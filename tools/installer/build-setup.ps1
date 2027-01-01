@@ -112,4 +112,13 @@ Write-Host ''
 Write-Host "Gerado: $setup"
 Write-Host ("Tamanho: {0:N1} MB" -f ((Get-Item $setup).Length / 1MB))
 Write-Host "SHA-256: $((Get-FileHash $setup).Hash)"
+
+# Manifesto assinado que o app procura na release: anexar playrec-update.txt, .sig e o Setup.
+$chave = $env:PLAYREC_UPDATE_KEY
+if (-not $chave) { $chave = Join-Path $env:USERPROFILE '.playrec\release\update-key.bin' }
+if (Test-Path -LiteralPath $chave) {
+    & (Join-Path $PSScriptRoot 'assinar-release.ps1') -Setup $setup -Versao $versao -Notas (Join-Path $PSScriptRoot 'NOTAS.txt')
+} else {
+    Write-Warning "sem a chave de atualização ($chave): manifesto não gerado, apps instalados não aceitam este Setup"
+}
 if (-not $comCertificado) { Write-Warning 'sem certificado: exe e Setup NÃO assinados (o Windows SmartScreen vai avisar)' }

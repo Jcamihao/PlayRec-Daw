@@ -17,6 +17,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 ChangesAssociations=yes
+; O instalador nunca fecha o app sozinho: poderia haver projeto sem salvar.
+CloseApplications=no
 OutputDir={#Saida}
 OutputBaseFilename=PlayRecDAW-Setup-{#Versao}
 Compression=lzma2/max
@@ -53,6 +55,8 @@ Root: HKA; Subkey: "Software\Classes\PlayRecDAW.Projeto\DefaultIcon"; ValueType:
 Root: HKA; Subkey: "Software\Classes\PlayRecDAW.Projeto\shell\open\command"; ValueType: string; ValueData: """{app}\PlayRecDAW.exe"" ""%1"""; Tasks: prc
 
 [Run]
+; Atualização pedida de dentro do app (/SILENT /REABRIR=1): abre de novo no fim.
+Filename: "{app}\PlayRecDAW.exe"; Flags: nowait runasoriginaluser; Check: QuerReabrir
 Filename: "{app}\PlayRecDAW.exe"; Description: "Abrir o PlayRec DAW"; Flags: postinstall nowait skipifsilent runasoriginaluser
 Filename: "https://asio4all.org/"; Description: "Abrir a página do ASIO4ALL (driver de baixa latência, não incluído)"; Flags: postinstall shellexec nowait skipifsilent runasoriginaluser unchecked
 
@@ -78,6 +82,11 @@ ptbr.FinishedLabel=O PlayRec DAW foi instalado.%n%nPara baixa latência com plac
 var
   PaginaProjetos: TInputDirWizardPage;
   PrecisaReiniciar, StemsFalharam: Boolean;
+
+function QuerReabrir: Boolean;
+begin
+  Result := ExpandConstant('{param:REABRIR|0}') = '1';
+end;
 
 function PastaProjetosPadrao: String;
 begin

@@ -12,7 +12,7 @@ namespace {
 class PlayRecApplication : public juce::JUCEApplication {
 public:
     const juce::String getApplicationName() override { return "PlayRec DAW"; }
-    const juce::String getApplicationVersion() override { return "0.1.0"; }
+    const juce::String getApplicationVersion() override { return DAW_VERSION; }
     bool moreThanOneInstanceAllowed() override { return true; }
 
     void initialise(const juce::String& commandLine) override
@@ -44,6 +44,7 @@ public:
         if (project.existsAsFile() && project.hasFileExtension("prc;tracktionedit")) {
             window_->openProjectFile(project);
         }
+        window_->checkForUpdates();
     }
 
     void shutdown() override
