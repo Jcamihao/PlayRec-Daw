@@ -101,6 +101,18 @@ std::vector<LevelInfo> TracktionLevels::levels() const
             channel.attach(plugin != nullptr ? &plugin->measurer : nullptr);
             out.push_back(makeInfo(id, channel.levelDb()));
         }
+        // Grupos são pastas em submix: o medidor fica na lista de plugins delas.
+        for (auto* track : tracktion::getAllTracks(edit)) {
+            if (!track->isFolderTrack()) {
+                continue;
+            }
+            const auto id = track->itemID.getRawID();
+            alive.push_back(id);
+            auto* plugin = track->pluginList.findFirstPluginOfType<tracktion::LevelMeterPlugin>();
+            auto& channel = channelFor(id);
+            channel.attach(plugin != nullptr ? &plugin->measurer : nullptr);
+            out.push_back(makeInfo(id, channel.levelDb()));
+        }
         auto* playback = edit.getTransport().getCurrentPlaybackContext();
         const auto master = masterIdOf(edit);
         alive.push_back(master);

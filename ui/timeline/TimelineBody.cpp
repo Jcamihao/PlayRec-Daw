@@ -484,7 +484,8 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
     if (compact) {
         // recolhida: M, S, R, dB, pico e um medidor fino na mesma linha
         const float dbX = right - 97.0f;
-        float x = dbX - (group ? 26.0f : 52.0f);
+        const juce::Rectangle<float> pan{dbX - 34.0f, y1, 30.0f, 22.0f};
+        float x = pan.getX() - (group ? 26.0f : 52.0f);
         // recolhida: ícone de 16 px antes do nome (design FolhaIcoFaixa)
         float nameStart = nameX;
         if (row.icon && !group) {
@@ -499,7 +500,15 @@ void TimelineBody::paintRow(juce::Graphics& g, const TimelineView::RowPaint& row
         if (!group) {
             armButton({x + 26.0f, y1 + 1.0f, 22.0f, 20.0f});
         }
+        // pan e volume: arrastar na vertical muda, duplo clique zera
+        g.setColour(token("visor"));
+        g.fillRoundedRectangle(pan, 2.0f);
+        const int p = juce::roundToInt(row.pan * 100.0);
+        drawText(g, p < 0 ? "E" + juce::String(-p) : p > 0 ? "D" + juce::String(p) : juce::String{"C"}, pan,
+                 fonts::number(14.0f, 500), token("lampada"), juce::Justification::centred);
+        hits_.push_back({pan, Act::pan, row.id, 0});
         dbBox({dbX, y1, 45.0f, 22.0f});
+        hits_.push_back({{dbX, y1, 45.0f, 22.0f}, Act::gain, row.id, 0});
         peakBox({right - 48.0f, y1 + 1.0f, 48.0f, 20.0f});
         for (const float columnX : {hw - 18.0f, hw - 11.0f}) {
             meter(columnX, 5.0f, 3.0f, top + 3.0f, top + 8.0f, top + height - 4.0f);
