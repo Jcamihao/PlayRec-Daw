@@ -2,6 +2,7 @@
 
 #include "core/ProjectLayout.h"
 #include "engine/EngineContext.h"
+#include "engine/FolderIcon.h"
 #include "engine/NoteIds.h"
 #include "engine/ProjectFiles.h"
 #include "engine/Slots.h"
@@ -136,6 +137,7 @@ Status TracktionProject::saveAs(const std::filesystem::path& path, bool overwrit
         context_.setFile(file);
         edit.restartPlayback();
         markSaved(edit);
+        markProjectFolder(folder);
         return success();
     });
 }
@@ -214,6 +216,9 @@ Status TracktionProject::save()
         const auto saved = write(edit, context_.file(), isStructured(edit.state));
         if (saved.ok()) {
             markSaved(edit);
+            if (isStructured(edit.state)) {
+                markProjectFolder(context_.file().getParentDirectory());
+            }
         }
         return saved;
     });
