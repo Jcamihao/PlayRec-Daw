@@ -434,6 +434,80 @@ inline std::vector<Group> project(const Facts& f)
               soon(choice("comp", "Fórmula de compasso", {"4/4"}, 0))}}};
 }
 
+// Cartão da atualização: value = título, note = detalhe, options = botões (button = o de destaque),
+// selected = botão preso, on/index = barra, label = novidades.
+inline Row updateCard(const Facts& f)
+{
+    const auto& u = f.update;
+    auto row = plain(RowType::update, "at-nunca");
+    const auto named = "Versão " + u.version;
+    switch (u.state) {
+    case UpdateState::unchecked:
+        row.value = "Procurar uma versão nova";
+        row.note = "Nada é baixado sem você mandar.";
+        row.options = {"Verificar agora"};
+        break;
+    case UpdateState::current:
+        row.id = "at-emdia";
+        row.value = "O PlayRec está em dia";
+        row.note = "Você tem a versão mais nova.";
+        row.options = {"Verificar agora"};
+        break;
+    case UpdateState::checking:
+        row.id = "at-vendo";
+        row.value = "Procurando uma versão nova";
+        row.note = "Leva poucos segundos.";
+        break;
+    case UpdateState::available:
+        row.id = "at-nova";
+        row.value = named + " disponível";
+        row.note = "Download de " + std::to_string(u.sizeMb) + " MB. Você tem a " + f.version + ".";
+        row.options = {"Agora não", "Baixar"};
+        row.button = "Baixar";
+        for (const auto& line : u.notes) {
+            row.label += (row.label.empty() ? "" : "\n") + std::string{"· "} + line;
+        }
+        break;
+    case UpdateState::later:
+        row.id = "at-adiada";
+        row.value = named + " disponível";
+        row.note = "Você deixou para depois.";
+        row.options = {"Ver de novo"};
+        break;
+    case UpdateState::downloading:
+        row.id = "at-baixando";
+        row.value = "Baixando a versão " + u.version;
+        row.note = std::to_string(u.sizeMb * u.percent / 100) + " de " + std::to_string(u.sizeMb)
+                   + " MB. Pode continuar trabalhando.";
+        row.options = {"Cancelar"};
+        row.on = true;
+        row.index = u.percent;
+        break;
+    case UpdateState::ready:
+        row.id = "at-pronta";
+        row.value = named + " pronta para instalar";
+        row.note = f.recording ? "Pare a gravação para instalar."
+                               : "O app pergunta se quer salvar o projeto, fecha e abre de novo.";
+        row.options = {"Ao fechar o app", "Instalar e reabrir"};
+        row.button = f.recording ? "" : "Instalar e reabrir";
+        row.selected = f.recording ? 1 : -1;
+        break;
+    case UpdateState::scheduled:
+        row.id = "at-agendada";
+        row.value = "Instala quando você fechar o app";
+        row.note = "Na próxima vez, já abre a versão " + u.version + ".";
+        row.options = {"Instalar agora"};
+        break;
+    case UpdateState::error:
+        row.id = "at-erro";
+        row.value = "Não deu para verificar";
+        row.note = u.message;
+        row.options = {"Tentar de novo"};
+        break;
+    }
+    return row;
+}
+
 inline std::vector<Group> about(const Preferences& p, const Facts& f)
 {
     auto brand = plain(RowType::brand, "marca");
@@ -450,7 +524,7 @@ inline std::vector<Group> about(const Preferences& p, const Facts& f)
     }
     return {{"PlayRec DAW", {brand}},
             {"Atualização",
-             {plain(RowType::update, "atualiza"),
+             {updateCard(f),
               toggle("veratual", "Verificar ao abrir o app", p.checkUpdatesOnStart,
                      "Uma vez por dia. Só baixa quando você mandar.")}},
             help};

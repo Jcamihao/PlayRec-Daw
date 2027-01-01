@@ -164,6 +164,9 @@ target_sources(PlayRecDAW PRIVATE
     ui/instrument/InstrumentMenu.cpp
     ui/instrument/InstrumentView.cpp
     ui/instrument/InstrumentViews.cpp
+    ui/options/OptionsController.cpp
+    ui/options/OptionsView.cpp
+    ui/options/PreferencesStore.cpp
     ui/sampler/SamplerView.cpp
     ui/fx/FxEq.cpp
     ui/fx/FxGlue.cpp

@@ -22,13 +22,16 @@ public:
     void loadSaved();  // aplica o tema gravado (ou o padrão Espaço)
 
     // Animações da interface (estilo.json animacao.ligada). Gravado nas preferências; padrão ligado.
-    bool animationsEnabled() const;
+    bool animationsEnabled() const;  // a escolha e, se pedido, o que o Windows permite
+    bool animationsChosen() const;
     void setAnimationsEnabled(bool enabled);
 
     // Larguras de painel (navegador, cabeçalho da timeline). setLayoutWidth só guarda na memória; saveSettings grava.
     int layoutWidth(const juce::String& key, int fallback) const;
     void setLayoutWidth(const juce::String& key, int width);
     void saveSettings();
+    // O arquivo de configurações é um só: as preferências (ui/options) usam este.
+    juce::PropertiesFile& settings() { return settings_; }
 
 private:
     ThemeStore();

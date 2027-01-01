@@ -22,6 +22,10 @@ struct Preferences {
     int gridStrength = 100;    // %
     int newTrackColour = 0;    // 0 = uma diferente por faixa; 1 = sempre a cor 1
     int newClipColour = 0;     // 0 = a da faixa; 1 = uma diferente por clipe
+    bool followWindows = true;  // para as animações quando o Windows pede menos movimento
+    // Áudio: nomes ("Entrada 1=Voz") e entradas fora da escolha da faixa; uma por linha
+    std::string inputNames;
+    std::string hiddenInputs;
     // Gravação e clipes
     int recordBits = 24;       // 16, 24 ou 32 (ponto flutuante)
     int newTrackMonitor = 0;   // 0 = off, 1 = auto, 2 = on (MonitorMode)
@@ -35,6 +39,7 @@ struct Preferences {
     bool openLastProject = true;
     std::string lastProject;
     // Plugins
+    std::string vstFolders;  // pastas a mais, uma por linha
     bool scanOnStart = true;
     bool openPluginWindow = true;
     bool manyPluginWindows = false;
@@ -76,6 +81,10 @@ inline const std::vector<PreferenceField>& preferenceFields()
         {"grade", &P::gridStrength, gridStrengthRange.min, gridStrengthRange.max},
         {"corFaixaNova", &P::newTrackColour, 0, 1},
         {"corClipeNovo", &P::newClipColour, 0, 1},
+        {"seguirWindows", &P::followWindows},
+        {"entradasNomes", &P::inputNames},
+        {"entradasFora", &P::hiddenInputs},
+        {"pastasVst", &P::vstFolders},
         {"formatoBits", &P::recordBits, 16, 32, recordBitChoices.data(), recordBitChoices.size()},
         {"monitorFaixaNova", &P::newTrackMonitor, 0, 2},
         {"armarUma", &P::armExclusive},
@@ -140,6 +149,68 @@ inline void savePreferences(const Preferences& preferences,
             write(field.key, preferences.*std::get<std::string Preferences::*>(field.member));
         }
     }
+}
+
+// Listas de uma linha por item.
+inline std::vector<std::string> splitLines(std::string_view text)
+{
+    std::vector<std::string> lines;
+    while (!text.empty()) {
+        const auto end = text.find('\n');
+        if (const auto line = text.substr(0, end); !line.empty()) {
+            lines.emplace_back(line);
+        }
+        text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+    }
+    return lines;
+}
+
+inline std::string joinLines(const std::vector<std::string>& lines)
+{
+    std::string text;
+    for (const auto& line : lines) {
+        text += line + '\n';
+    }
+    return text;
+}
+
+// Nome que o usuário deu à entrada; vazio sem nome.
+inline std::string inputName(const Preferences& preferences, std::string_view channel)
+{
+    for (const auto& line : splitLines(preferences.inputNames)) {
+        const auto equals = line.find('=');
+        if (equals != std::string::npos && std::string_view{line}.substr(0, equals) == channel) {
+            return line.substr(equals + 1);
+        }
+    }
+    return {};
+}
+
+inline void setInputName(Preferences& preferences, const std::string& channel, std::string name)
+{
+    std::erase(name, '\n');
+    auto lines = splitLines(preferences.inputNames);
+    std::erase_if(lines, [&](const std::string& line) { return line.starts_with(channel + "="); });
+    if (!name.empty()) {
+        lines.push_back(channel + "=" + name);
+    }
+    preferences.inputNames = joinLines(lines);
+}
+
+inline bool inputHidden(const Preferences& preferences, std::string_view channel)
+{
+    const auto lines = splitLines(preferences.hiddenInputs);
+    return std::find(lines.begin(), lines.end(), channel) != lines.end();
+}
+
+inline void setInputHidden(Preferences& preferences, const std::string& channel, bool hidden)
+{
+    auto lines = splitLines(preferences.hiddenInputs);
+    std::erase(lines, channel);
+    if (hidden) {
+        lines.push_back(channel);
+    }
+    preferences.hiddenInputs = joinLines(lines);
 }
 
 // Cópia automática: arquivo próprio na pasta "Cópias" ao lado do projeto. Nunca é o arquivo do projeto.

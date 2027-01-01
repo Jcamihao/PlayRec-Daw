@@ -1,5 +1,7 @@
 #include "ui/theme/ThemeStore.h"
 
+#include "ui/options/PreferencesStore.h"
+
 namespace daw::ui {
 namespace {
 juce::PropertiesFile::Options settingsOptions()
@@ -43,6 +45,11 @@ juce::String ThemeStore::description(const juce::String& id)
 }
 
 bool ThemeStore::animationsEnabled() const
+{
+    return animationsChosen() && !(preferences().followWindows && windowsReducesAnimations());
+}
+
+bool ThemeStore::animationsChosen() const
 {
     return settings_.getBoolValue("animacao", true);
 }
@@ -90,6 +97,12 @@ void ThemeStore::loadSaved()
 
 juce::Colour token(const juce::String& name)
 {
-    return ThemeStore::instance().current().colour(name);
+    const auto& theme = ThemeStore::instance().current();
+    const auto colour = theme.colour(name);
+    // "Força da grade": as linhas de grade se aproximam do fundo.
+    if (name.startsWith("grade") && preferences().gridStrength < 100) {
+        return theme.colour("fundo").interpolatedWith(colour, static_cast<float>(preferences().gridStrength) / 100.0f);
+    }
+    return colour;
 }
 }  // namespace daw::ui

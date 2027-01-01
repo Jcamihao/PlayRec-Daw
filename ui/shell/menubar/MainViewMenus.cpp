@@ -105,9 +105,9 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
                     {utf8("Animações"), {},
                      [] {
                          auto& store = ThemeStore::instance();
-                         store.setAnimationsEnabled(!store.animationsEnabled());
+                         store.setAnimationsEnabled(!store.animationsChosen());
                      },
-                     themes.animationsEnabled()},
+                     themes.animationsChosen()},
                     {"Tom do projeto", "C menor", noEngine, false, true},
                     {"Teclado como MIDI", {}, noEngine},
                     {"Mapear teclas", {}, noEngine},

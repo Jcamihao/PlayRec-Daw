@@ -33,6 +33,18 @@ int main()
     assert(stepped(gridStrengthRange, 100, 1) == 100);
     assert(stepped(interfaceScaleRange, 100, -1) == 90);
 
+    Preferences inputs;
+    setInputName(inputs, "Entrada 1", "Voz");
+    setInputName(inputs, "Entrada 12", "Sala");
+    setInputName(inputs, "Entrada 1", "Violão");
+    assert(inputName(inputs, "Entrada 1") == "Violão" && inputName(inputs, "Entrada 12") == "Sala");
+    setInputName(inputs, "Entrada 1", "");
+    assert(inputName(inputs, "Entrada 1").empty() && inputName(inputs, "Entrada 12") == "Sala");
+    setInputHidden(inputs, "Entrada 2", true);
+    assert(inputHidden(inputs, "Entrada 2") && !inputHidden(inputs, "Entrada 1"));
+    setInputHidden(inputs, "Entrada 2", false);
+    assert(!inputHidden(inputs, "Entrada 2"));
+
     assert(!autosaveDue(0, 9999, true, false));
     assert(!autosaveDue(5, 299, true, false));
     assert(!autosaveDue(5, 300, false, false));
