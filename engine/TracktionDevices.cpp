@@ -16,6 +16,35 @@ juce::StringArray audioDeviceNames(juce::AudioDeviceManager& audio, bool input)
 }
 }  // namespace
 
+// Recebe na thread MIDI e repassa na de mensagens.
+class TracktionDevices::MidiTap : public tracktion::PhysicalMidiInputDevice::Listener {
+public:
+    using Callback = std::function<void(const MidiEvent&)>;
+    explicit MidiTap(Callback callback) : callback_(std::make_shared<Callback>(std::move(callback))) {}
+
+    void handleIncomingMidiMessage(const juce::MidiMessage& message) override
+    {
+        MidiEvent event;
+        if (message.isController()) {
+            event = {false, message.getChannel(), message.getControllerNumber(), message.getControllerValue()};
+        } else if (message.isNoteOnOrOff()) {
+            event = {true, message.getChannel(), message.getNoteNumber(),
+                     message.isNoteOn() ? static_cast<int>(message.getVelocity()) : 0};
+        } else {
+            return;
+        }
+        // Fraco: um aviso pendente não chama depois de o tap sair.
+        juce::MessageManager::callAsync([weak = std::weak_ptr<Callback>(callback_), event] {
+            if (const auto callback = weak.lock()) {
+                (*callback)(event);
+            }
+        });
+    }
+
+private:
+    std::shared_ptr<Callback> callback_;
+};
+
 TracktionDevices::TracktionDevices(EngineContext& context) : context_(context)
 {
     context_.engine().getDeviceManager().addChangeListener(this);
@@ -25,8 +54,38 @@ TracktionDevices::TracktionDevices(EngineContext& context) : context_(context)
 
 TracktionDevices::~TracktionDevices()
 {
+    setMidiListener({});
     context_.engine().getDeviceManager().deviceManager.removeChangeListener(this);
     context_.engine().getDeviceManager().removeChangeListener(this);
+}
+
+void TracktionDevices::setMidiListener(std::function<void(const MidiEvent&)> listener)
+{
+    if (tap_ != nullptr) {
+        for (const auto& midi : context_.engine().getDeviceManager().getMidiInDevices()) {
+            if (auto* physical = dynamic_cast<tracktion::PhysicalMidiInputDevice*>(midi.get())) {
+                physical->removeListener(tap_.get());
+            }
+        }
+        tap_.reset();
+    }
+    if (listener) {
+        tap_ = std::make_unique<MidiTap>(std::move(listener));
+        attachMidiTap();
+    }
+}
+
+// Porta nova ou recriada precisa do tap de novo; ligar duas vezes não repete.
+void TracktionDevices::attachMidiTap()
+{
+    if (tap_ == nullptr) {
+        return;
+    }
+    for (const auto& midi : context_.engine().getDeviceManager().getMidiInDevices()) {
+        if (auto* physical = dynamic_cast<tracktion::PhysicalMidiInputDevice*>(midi.get())) {
+            physical->addListener(tap_.get());
+        }
+    }
 }
 
 Result<std::vector<DeviceInfo>> TracktionDevices::list() const
@@ -137,6 +196,7 @@ void TracktionDevices::changeListenerCallback(juce::ChangeBroadcaster* source)
         });
         return;
     }
+    attachMidiTap();
     // Uma falha aqui reaparece no rec, que religa e informa o erro.
     reconnectArmedTracks();
 }

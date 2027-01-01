@@ -18,6 +18,7 @@ const std::string renameUsage = "clip nome <clipe> <nome>";
 const std::string audioUsage = "clip audio <clipe> <ganho dB> <fade entrada s> <fade saída s>";
 const std::string loopUsage = "clip loop <clipe> on|off";
 const std::string trimUsage = "clip borda <clipe> <início> <duração>";
+const std::string followUsage = "clip follow <clipe> on|off | clip follow import on|off";
 
 std::optional<Beats> parseBeats(const std::string& text)
 {
@@ -95,7 +96,7 @@ Status clipInfo(IClips& clips, const Arguments& args)
     }
     const auto& d = detail.value();
     std::cout << (d.midi ? "midi" : "audio") << " loop " << d.looped << " ganho " << d.gainDb << " fade " << d.fadeIn << ' '
-              << d.fadeOut << ' ' << d.sampleRate << " Hz " << d.bits << " bits " << d.channels << " canais\n";
+              << d.fadeOut << ' ' << d.sampleRate << " Hz " << d.bits << " bits " << d.channels << " canais segue " << d.followsTempo << '\n';
     return Status{std::monostate{}};
 }
 
@@ -118,6 +119,20 @@ Status loopClip(IClips& clips, const Arguments& args)
 {
     const auto clip = args.size() == 2 ? parseId(args[0]) : std::nullopt;
     return clip && (args[1] == "on" || args[1] == "off") ? clips.setLooped(*clip, args[1] == "on") : usageError(loopUsage);
+}
+
+Status followClip(IClips& clips, const Arguments& args)
+{
+    const auto on = args.size() == 2 ? parseSwitch(args[1]) : std::nullopt;
+    if (!on) {
+        return usageError(followUsage);
+    }
+    if (args[0] == "import") {
+        clips.setImportFollowsTempo(*on);
+        return success();
+    }
+    const auto clip = parseId(args[0]);
+    return clip ? clips.setFollowsTempo(*clip, *on) : usageError(followUsage);
 }
 
 Status trimClip(IClips& clips, const Arguments& args)
@@ -159,7 +174,7 @@ void registerClipCommands(CommandRegistry& registry, IClips& clips)
 {
     const auto help = importUsage + " | " + midiUsage + " | " + moveUsage + " | " + splitUsage + " | " + removeUsage
                       + " | " + listUsage + " | " + joinUsage + " | " + infoUsage + " | " + renameUsage + " | " + audioUsage + " | "
-                      + loopUsage + " | " + trimUsage;
+                      + loopUsage + " | " + trimUsage + " | " + followUsage;
     addSubcommands<IClips>(registry, "clip", help, clips,
                            {{"import", importClip},
                             {"midi", addMidiClip},
@@ -172,6 +187,7 @@ void registerClipCommands(CommandRegistry& registry, IClips& clips)
                             {"nome", renameClip},
                             {"audio", audioClip},
                             {"loop", loopClip},
-                            {"borda", trimClip}});
+                            {"borda", trimClip},
+                            {"follow", followClip}});
 }
 }  // namespace daw

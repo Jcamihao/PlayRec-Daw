@@ -25,6 +25,7 @@ class ITakes;
 class ITimbres;
 class ITracks;
 class ITransport;
+class MapRouter;
 
 void registerProjectCommands(CommandRegistry& registry, IProject& project);
 void registerTransportCommands(CommandRegistry& registry, ITransport& transport);
@@ -50,4 +51,5 @@ void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"
 void registerTimbreCommands(CommandRegistry& registry, ITimbres& timbres);  // "timbre ls|show|apply|save|..."
 void registerExportCommands(CommandRegistry& registry, IExporter& exporter);
+void registerMappingCommands(CommandRegistry& registry, MapRouter& router, ITransport& transport);  // "map|midi|key|recq"
 }  // namespace daw

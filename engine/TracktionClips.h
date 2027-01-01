@@ -25,8 +25,11 @@ public:
     Status setAudio(Id clip, double gainDb, double fadeInSeconds, double fadeOutSeconds) override;
     Status setLooped(Id clip, bool looped) override;
     Status trim(Id clip, Beats start, Beats length) override;
+    Status setFollowsTempo(Id clip, bool follows) override;
+    void setImportFollowsTempo(bool follows) override { importFollows_ = follows; }
 
 private:
     EngineContext& context_;
+    bool importFollows_ = false;
 };
 }  // namespace daw

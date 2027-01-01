@@ -3,8 +3,10 @@
 #include "core/DeviceInfo.h"
 #include "core/DeviceStatus.h"
 #include "core/InputChannels.h"
+#include "core/MidiEvent.h"
 #include "core/Result.h"
 #include "core/Status.h"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -19,5 +21,7 @@ public:
     virtual Status selectOutput(const std::string& name) = 0;
     virtual Status selectInput(const std::string& name) = 0;
     virtual Status enableMidiInput(const std::string& name) = 0;
+    // CC e notas das portas ativas, entregues na thread de mensagens (mapa de controles). Vazio desliga.
+    virtual void setMidiListener(std::function<void(const MidiEvent&)> listener) = 0;
 };
 }  // namespace daw
