@@ -299,7 +299,7 @@ Fontes embutidas (SIL OFL, licenças em `assets/fonts`): IBM Plex Sans, Doto e A
 Ícone do app: `assets/icon/playrec-256.png` e `playrec-32.png` (símbolo do FolhaLogo com as cores do tema espaco).
 
 Lacunas conhecidas:
-- Exportação sem barra de progresso (o motor não reporta progresso); o diálogo fica bloqueado durante a exportação.
+- Exportação em MP3 mono vai até 128 kbps (limite do codificador do Windows).
 - Diálogo Áudio e MIDI sem medidor de entrada ("Sinal").
 - CPU e taxa de amostragem não são lidas do motor (aparecem desativadas/em branco).
 - Aviso "Ausente" (plugin faltando) não ligado: não há porta para isso.
