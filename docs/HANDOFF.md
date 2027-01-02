@@ -20,7 +20,7 @@
 
 ### Branch de trabalho
 
-- Branch atual: `feat/detalhar` (tipo feat, base `develop`). Commits locais (Python e C++), **não enviada ao remoto, sem merge em `develop`**: falta o build Windows (ver "Onde parou").
+- Branch atual: `feat/detalhar` (tipo feat, base `develop`). Implementada e revisada (2027-01-01), **não enviada ao remoto, sem merge em `develop`**.
 - Contrato da fase: `.superpowers/sdd/detalhar/contrato.md` (arquivo não commitado).
 
 ### O que faz
@@ -33,29 +33,27 @@
 - Pesos: `tools/stems/baixar_modelos.py --detalhe` grava `stems/modelos/detalhe/` (drumsep.ckpt, voz.ckpt, guitarra.ckpt) com SHA-256 fixado. O instalador (`instalar-stems.ps1`) passa a chamar com `--detalhe`. Nenhum peso no repositório.
 - Licenças: DrumSep (licença desconhecida, só uso não comercial), voz anvuew (GPL-3.0), guitarra listra92 (OpenRAIL++). Registrado em `AVISOS-DE-TERCEIROS.txt` e `vendor/README.md`.
 
-### Verificado
+### Verificado (2027-01-01, revisão)
 
-- SDR contra a referência da música de teste (Aleluia, GPU, comparação em 44,1 kHz ou na taxa da referência), limiar 25 dB: kick 56,0; snare 54,4; toms 55,3; hihat 31,1; ride 33,2; crash 44,8; lead 38,0; back 36,4; solo 36,2; base 39,2.
-- O orquestrador `separar_stems.py` com os três modelos e pesos de teste (ponta a ponta, sem o app): código 0, peças certas.
-- Testes Python `tests/stems/teste_separar_stems.py`: todos passam (com as três partes no separador falso).
-- Testes C++ puros: 45 de 46 compilam e passam com `-Werror`. `channel_tracks_test` já falhava antes (`missing-field-initializers`), não foi mexido; sem `-Werror` passa.
-- Download dos três pesos com as URLs e SHA-256 de `baixar_modelos.py`: tamanhos e hashes conferem.
-- Ajuste no BS-RoFormer: `vendor/models/bs_roformer/attend.py` trocado pelo do MSST (o `bs_roformer.py` precisa de `rotate_queries_and_keys`). A guitarra mudou de 36,19 para 36,18 dB.
+- Build Windows Release do clone `C:\Users\johnm\dev\myDAW`: verde.
+- Testes C++ puros: 46 de 46. `tests/stems/teste_separar_stems.py`: todos passam.
+- Console sem áudio (`tests/console/teste_stems.py`, separador falso): 41 checagens, 0 falhas, incluindo o Detalhar solto e dentro de um grupo (sem grupo aninhado, um desfazer).
+- Snapshots `stems-*` e `opcoes-modelos` gerados; bateria, voz, guitarra e Modelos de IA conferidos no olho.
+- `detalhar.py` na GPU sobre a música Aleluia (48 kHz, 262 s): cada saída com 48 kHz e o mesmo número de amostras da entrada. SDR contra a referência (dB): kick 57,9; snare 56,2; toms 56,6; hihat 33,0; ride 34,9; crash 45,7; lead 38,2; back 36,3; solo 36,4; base 39,7.
+- `roformer_hybrid` (voz pelo console): saída idêntica amostra a amostra antes e depois da mudança em `attend.py` (trecho de 40 s).
+- A memória de vídeo não cresce com a duração: só o trecho em processamento vai para a placa.
 
 ### Não verificado
 
-- **Build Windows**: não feito. O checkout `C:\Users\johnm\dev\myDAW` está em `master` com todos os arquivos em CRLF (diferença só de fim de linha, com stash do dono). O `git switch` exigido para o build reescreveria esses arquivos, então não foi feito. Decisão do dono.
-- Compilação de `engine/`, `ui/` e `app/` (precisa de JUCE e Tracktion, sem X11/ALSA no WSL).
-- Console sem áudio (`DAW_NO_AUDIO=1`) com o separador falso, incluindo a seção 1b de `tests/console/teste_stems.py` (Detalhar: peças abaixo da origem, sem grupo, um desfazer).
-- Snapshots (`stems-guitarra`, `stems-bateria`, `stems-voz`): não gerados.
-- Escuta: DrumSep já aprovado no ouvido pelo dono; voz e guitarra ainda em avaliação.
-- Referência: a pasta "2 - bateria em pecas" tem cabeçalho de 48 kHz, mas o conteúdo está em 44,1 kHz (o mdxnet-infer grava com a taxa errada). Por isso o SDR da bateria foi medido em 44,1 kHz.
+- Cliques no app, som, Detalhar pelo app com os modelos reais.
+- Instalador dos stems e `build-setup.ps1` (não rodados; só leitura e teste isolado da expressão PowerShell corrigida).
+- Detalhar no processador e em placa com pouca memória.
+- Escuta: DrumSep já aprovado pelo dono; voz e guitarra em avaliação.
 
 ### Onde parou / próximo passo
 
-1. Decidir com o dono como fazer o build Windows (ex.: ele guarda o EOL do checkout, ou autorizo `git switch` em cima do stash).
-2. Rodar `build-final.bat` com o bundle `feat/detalhar`, depois o teste de console (DAW_NO_AUDIO=1) e os snapshots.
-3. Se tudo verde: merge `--no-ff` em `develop`, apagar a branch. Sem push de merge para `master` sem pedido.
+1. Teste do dono no app (ouvir voz e guitarra).
+2. Se aprovado: merge `--no-ff` em `develop` e apagar a branch. Licenças DrumSep (não comercial) e GPL-3.0 continuam a decidir antes de distribuir.
 
 ## Janelas Separar Stems e Detalhar (2027-01-01)
 
