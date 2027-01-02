@@ -17,6 +17,9 @@ public:
     Status stopTrack(Id track) override;
     Status stopAll() override;
     Status setQuantisation(Quantisation quantisation) override;
+    void setAdvanceOnLaunch(bool advance) override { advance_ = advance; }
+    int selectedScene() const override { return selected_; }
+    Status launchSelectedScene() override { return launchScene(selected_); }
     Result<int> sceneCount() const override;
     Result<Quantisation> quantisation() const override;
     Result<std::vector<SlotLaunch>> launches() const override;
@@ -24,5 +27,7 @@ public:
 
 private:
     EngineContext& context_;
+    bool advance_ = false;
+    int selected_ = 0;
 };
 }  // namespace daw

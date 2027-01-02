@@ -68,8 +68,8 @@ void testOptions()
 
 void testNames()
 {
-    check(daw::stemGroupName("Guitarra base") == "Guitarra base (stems)", "nome do grupo");
-    check(daw::stemTrackName("Guitarra base", "vocals") == "Guitarra base - vocals", "nome da faixa");
+    check(daw::stemGroupName("ensaio") == "Stems de ensaio", "nome do grupo");
+    check(daw::stemFileName("ensaio", "drums") == "ensaio_bateria", "nome do arquivo");
 }
 }  // namespace
 

@@ -1,4 +1,5 @@
 #include "ui/session/SessionView.h"
+#include "ui/options/Behaviour.h"
 
 #include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
@@ -204,7 +205,7 @@ void SessionView::addTrack(TrackKind kind)
         return;
     }
     const int count = static_cast<int>(grid_.model().tracks.size()) + 1;
-    const auto added = backend_.tracks().add(kind, trackName(kind, count).toStdString());
+    const auto added = addTrackWithDefaults(backend_, kind, trackName(kind, count).toStdString());
     if (!added.ok()) {
         report(Error{added.error().message});
     }

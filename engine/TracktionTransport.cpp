@@ -1,13 +1,16 @@
 #include "engine/TracktionTransport.h"
 
 #include "core/ProjectLayout.h"
+#include "core/RecordQuantise.h"
 #include "engine/ProjectFiles.h"
+#include "engine/EdgeFade.h"
 #include "engine/EngineContext.h"
 #include "engine/NoteIds.h"
 #include "engine/RecordingInputs.h"
 #include "engine/Slots.h"
 #include "engine/Takes.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace daw {
@@ -27,7 +30,33 @@ public:
         edit.getTransport().addListener(this);  // a lista ignora repetidos
     }
 
+    void setQuantiseGrid(double beats) { grid_ = beats; }
+
 private:
+    // "Acertar o MIDI ao gravar": antes de virar take, no mesmo passo de desfazer.
+    void quantiseRecorded(tracktion::Edit& edit)
+    {
+        if (!(grid_ > 0.0)) {
+            return;
+        }
+        for (auto* track : tracktion::getAudioTracks(edit)) {
+            for (auto* clip : track->getClips()) {
+                auto* midi = dynamic_cast<tracktion::MidiClip*>(clip);
+                if (midi == nullptr
+                    || std::find(recorded_.begin(), recorded_.end(), clipIdOf(*clip)) == recorded_.end()) {
+                    continue;
+                }
+                const double offset = midi->getOffsetInBeats().inBeats();
+                const double origin = toBeats(edit, midi->getPosition().time.getStart()).value - offset;
+                for (auto* note : midi->getSequence().getNotes()) {
+                    const double start = snapRecordedStart(note->getStartBeat().inBeats(), origin, offset, grid_);
+                    note->setStartAndLength(tracktion::BeatPosition::fromBeats(start), note->getLengthBeats(),
+                                            &edit.getUndoManager());
+                }
+            }
+        }
+    }
+
     void detach()
     {
         if (edit_ != nullptr) {
@@ -57,17 +86,35 @@ private:
     void recordingStopped(tracktion::SyncPoint, bool) override
     {
         if (!recorded_.empty()) {
+            quantiseRecorded(*edit_);
             captureRecording(*edit_, recorded_);
+            if (context_.edgeFade()) {
+                fadeRecorded();
+            }
             assignMissingNoteIds(*edit_);
             context_.markChanged();
         }
         detach();
     }
 
+    void fadeRecorded()
+    {
+        for (auto* track : tracktion::getAudioTracks(*edit_)) {
+            for (auto* clip : track->getClips()) {
+                auto* audio = dynamic_cast<tracktion::AudioClipBase*>(clip);
+                if (audio != nullptr
+                    && std::find(recorded_.begin(), recorded_.end(), Id{clip->itemID.getRawID()}) != recorded_.end()) {
+                    fadeEdges(*audio);
+                }
+            }
+        }
+    }
+
     EngineContext& context_;
     tracktion::SafeSelectable<tracktion::Edit> edit_;  // fraca: um rec que falha pode deixar o ouvinte num Edit já fechado
     std::vector<Id> recorded_;
     bool stopping_ = false;
+    double grid_ = 0.0;  // em tempos; 0 = desligado
 };
 
 namespace {
@@ -254,6 +301,11 @@ Status TracktionTransport::setMetronome(bool enabled)
         edit.clickTrackEnabled = enabled;
         return success();
     });
+}
+
+void TracktionTransport::setRecordQuantise(int division)
+{
+    capture_->setQuantiseGrid(recordGridBeats(division));
 }
 
 Status TracktionTransport::setCountIn(CountIn countIn)

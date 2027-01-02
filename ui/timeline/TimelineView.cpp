@@ -1,4 +1,6 @@
 #include "ui/timeline/TimelineView.h"
+#include "ui/options/InputNames.h"
+#include "ui/options/Behaviour.h"
 #include "ui/timeline/AutomationLane.h"
 
 #include "core/Beats.h"
@@ -12,7 +14,6 @@
 #include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
-#include "ui/stems/StemsDialog.h"
 #include "ui/timeline/TimelineBody.h"
 #include "ui/timeline/TimelineDraw.h"
 #include "ui/timeline/TimelinePopups.h"
@@ -135,8 +136,6 @@ TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::mak
     headerW_ = headerPref_;
     edge_ = std::make_unique<HeaderEdge>(*this);
     addAndMakeVisible(*edge_);  // por cima da viewport: é ela que recebe o arrasto
-    stemsBar_ = std::make_unique<ui::StemsBar>(backend_);
-    addChildComponent(*stemsBar_);  // nasce escondida; a própria barra se mostra
 }
 
 TimelineView::~TimelineView()
@@ -251,7 +250,7 @@ void TimelineView::refresh()
                         paint.startBars = clip.start.value / kBeatsPerBar;
                         paint.lengthBars = clip.length.value / kBeatsPerBar;
                         paint.name = juce::String::fromUTF8(clip.name.c_str());
-                        paint.tint = clip.colour ? tintOfHex(clip.colour->hex()) : tintOfToken("clipe", defaultIndex);
+                        paint.tint = clip.colour ? tintOfHex(clip.colour->hex()) : tintOfToken("clipe", clipColourIndex(clip.id, defaultIndex));
                         paint.muted = track.mute;
                         paint.selected = (selectedClip_ && *selectedClip_ == clip.id) || clipMarks_.count(clip.id) > 0;
                         const auto kind = shapeKindFor(row.name, track.kind == TrackKind::midi);
@@ -908,11 +907,6 @@ void TimelineView::resized()
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
     edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerX()) - 3, 0, 6, getHeight()});
     placeNotice();
-    if (stemsBar_ != nullptr) {
-        stemsBar_->setBounds(juce::Rectangle<int>{getWidth() - ui::StemsBar::kWidth - 16,
-                                                  getHeight() - bottom - ui::StemsBar::kHeight - 16, ui::StemsBar::kWidth,
-                                                  ui::StemsBar::kHeight});
-    }
 }
 
 void TimelineView::setHeaderWidth(float width, bool persist)
@@ -1345,7 +1339,7 @@ void TimelineView::addTrack(TrackKind kind)
 {
     const int count = static_cast<int>(rows_.size()) + 1;
     const std::string name = (kind == TrackKind::midi ? "MIDI " : "\xc3\x81udio ") + std::to_string(count);
-    if (const auto added = backend_.tracks().add(kind, name); added.ok()) {
+    if (const auto added = addTrackWithDefaults(backend_, kind, name); added.ok()) {
         selectedRow_ = added.value();
         selectedClip_.reset();
         marked_.clear();
@@ -1388,7 +1382,7 @@ void TimelineView::chooseFile()
 void TimelineView::importFile(const juce::File& file, std::optional<Id> track, double bars)
 {
     if (!track) {
-        const auto added = backend_.tracks().add(TrackKind::audio, file.getFileNameWithoutExtension().toStdString());
+        const auto added = addTrackWithDefaults(backend_, TrackKind::audio, file.getFileNameWithoutExtension().toStdString());
         if (!added.ok()) {
             report(Error{added.error().message});
             return;
@@ -1495,13 +1489,13 @@ void TimelineView::setMonitor(Id track, MonitorMode mode)
 
 void TimelineView::setSolo(Id track, bool solo)
 {
-    report(backend_.mixer().setSolo(track, solo));
+    report(soloTrack(backend_, track, solo));
     refresh();
 }
 
 void TimelineView::arm(Id track, bool armed)
 {
-    report(backend_.tracks().arm(track, armed));
+    report(armTrack(backend_, track, armed));
     refresh();
 }
 
@@ -1735,6 +1729,9 @@ void TimelineView::showOverlay(std::unique_ptr<juce::Component> component, juce:
     // nunca sai da tela (janelas pequenas, linhas do fim); mais alto que a timeline (menu da faixa em 1024x600),
     // passa para a janela inteira em vez de sair cortado
     juce::Component* host = added.getHeight() > getHeight() ? getTopLevelComponent() : this;
+    if (auto* menu = dynamic_cast<MenuPanel*>(&added)) {
+        menu->fit(host->getHeight());
+    }
     const auto spot = host->getLocalPoint(this, at);
     added.setTopLeftPosition(juce::jlimit(0, std::max(0, host->getWidth() - added.getWidth()), spot.x),
                              juce::jlimit(0, std::max(0, host->getHeight() - added.getHeight()), spot.y));
@@ -1881,7 +1878,9 @@ void TimelineView::openOverlay(Overlay kind, Id target)
         std::vector<std::pair<std::string, std::string>> choices;  // o que grava e o que aparece
         if (!midi) {
             for (const auto& channel : backend_.devices().inputChannels()) {
-                choices.emplace_back(channel.key, channel.label);
+                if (const auto label = inputMenuLabel(channel)) {
+                    choices.emplace_back(channel.key, *label);
+                }
             }
         } else if (const auto devices = backend_.devices().list(); devices.ok()) {
             for (const auto& device : devices.value()) {
@@ -1966,23 +1965,6 @@ void TimelineView::setDropTrack(std::optional<Id> track)
         dropTrack_ = track;
         body_->repaint();
     }
-}
-
-void TimelineView::openStemsDialog(Id clip)
-{
-    auto dialog = std::make_unique<ui::StemsDialog>(backend_, clip);
-    auto* raw = dialog.get();
-    dialog->setSize(320, dialog->getHeight());
-    juce::Component::SafePointer<juce::Component> safe{raw};
-    juce::Component::SafePointer<TimelineView> self{this};
-    dialog->onDone = [self, safe] {
-        juce::MessageManager::callAsync([self, safe] {
-            if (self != nullptr && safe != nullptr) {
-                self->closeOverlay(safe.getComponent());
-            }
-        });
-    };
-    showOverlay(std::move(dialog), {80, 60});
 }
 
 juce::String TimelineView::clipName(Id clip) const

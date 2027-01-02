@@ -13,6 +13,7 @@ public:
 
     Result<Id> importAudio(Id track, const std::filesystem::path& file, Beats at) override;
     Result<Id> addMidi(Id track, Beats at, Beats length) override;
+    void setEdgeFade(bool enabled) override;
     Status move(Id clip, Id track, Beats at) override;
     Result<Id> split(Id clip, Beats at) override;
     Status remove(Id clip) override;
@@ -25,8 +26,11 @@ public:
     Status setAudio(Id clip, double gainDb, double fadeInSeconds, double fadeOutSeconds) override;
     Status setLooped(Id clip, bool looped) override;
     Status trim(Id clip, Beats start, Beats length) override;
+    Status setFollowsTempo(Id clip, bool follows) override;
+    void setImportFollowsTempo(bool follows) override { importFollows_ = follows; }
 
 private:
     EngineContext& context_;
+    bool importFollows_ = false;
 };
 }  // namespace daw

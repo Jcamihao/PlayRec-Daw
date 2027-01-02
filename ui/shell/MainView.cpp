@@ -1,6 +1,10 @@
+#include "core/ChannelTracks.h"
 #include "core/PluginFolders.h"
 #include "ui/shell/MainView.h"
+#include "ui/options/Behaviour.h"
 #include "ui/shell/ProjectsFolder.h"
+#include "ui/options/OptionsController.h"
+#include "ui/update/UpdateWindow.h"
 #include "ui/update/Updates.h"
 
 #include "ui/fx/amp/AmpWindow.h"
@@ -16,6 +20,8 @@
 #include "ui/dialogs/timbres/TimbreDialogs.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
+#include "ui/timeline/TimelineDraw.h"
+#include "ui/widgets/Tint.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -121,12 +127,15 @@ MainView::MainView(Backend& backend) : backend_(backend)
     central_.timeline().onStatus = [this](const daw::Status& status) { reportStatus(status); };
     panel_.onStatus = [this](const daw::Status& status) { reportStatus(status); };
     // rodapé: cada botão abre a sua parte; no que já está aberto, recolhe o painel
-    footer_.onDevices = [this] { openDevices(); };
+    footer_.onDevices = [this] { openOptions("audio"); };
     footer_.onFull = [this] { setMixerFull(!mixerFull_); };
     footer_.onMixer = [this] { showPanelPart(false); };
     footer_.onPlugins = [this] { showPanelPart(true); };
     footer_.onClip = [this] { showClipPanel(); };
     central_.timeline().onOpenEditor = [this](Id clip) { openClipEditor(clip); };
+    central_.timeline().onSeparateStems = [this](Id clip) { openStems(clip); };
+    central_.timeline().onDetailStem = [this](Id track) { openDetail(track); };
+    footer_.onJob = [this] { reopenStems(); };
     central_.session().grid().onOpenEditor = [this](Id clip) { openClipEditor(clip); };
     panel_.onChanged = [this] { refresh(); };
     panel_.onAddTrack = [this](daw::TrackKind kind) { addTrack(kind); };
@@ -192,7 +201,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
 
     statusBanner_.setMessage(kNoInputText);
     statusBanner_.setActionText("Escolher entrada");
-    statusBanner_.onAction = [this] { openDevices(); };
+    statusBanner_.onAction = [this] { openOptions("audio"); };
     statusBanner_.onClose = [this] {
         noInputDismissed_ = true;
         statusBanner_.setVisible(false);
@@ -256,7 +265,6 @@ MainView::MainView(Backend& backend) : backend_(backend)
         closePopovers();
         action();
     };
-    themePicker_.onClose = [this] { closePopovers(); };
 
     addAndMakeVisible(title_);
     addAndMakeVisible(bar_);
@@ -288,17 +296,9 @@ MainView::MainView(Backend& backend) : backend_(backend)
         });
     };
     navigator_.onScanPlugins = [this] {
-        juce::MouseCursor::showWaitCursor();
-        const auto found = backend_.plugins().scan(navigator_.data().userFolders());
-        juce::MouseCursor::hideWaitCursor();
-        if (!found.ok()) {
-            reportStatus(daw::Error{found.error().message});
-            return;
-        }
-        const auto text = scanSummary(found.value().size(), navigator_.data().vst2Folders());
-        toast_.onAction = {};
-        toast_.show("Scan de plugins", juce::String::fromUTF8(text.c_str()), {}, {}, false);
-        resized();
+        openOptions("plugins");
+        options().startScan();
+        scanWasRunning_ = true;
     };
     navigator_.onPlaceInstrument = [this](const InstrumentChoice& choice) { placeInstrument(choice); };
     navigator_.onCreateTrack = [this](const InstrumentChoice& choice) { createInstrumentTrack(choice); };
@@ -309,9 +309,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
         dragEffect(row, screen, released);
     };
     addChildComponent(menu_);
-    addAndMakeVisible(themePicker_);
     addAndMakeVisible(scrim_);
-    themePicker_.setVisible(false);
     scrim_.setVisible(false);
     statusBanner_.setVisible(false);
     errorBanner_.setVisible(false);
@@ -320,6 +318,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
 
 MainView::~MainView()
 {
+    backend_.devices().setMidiListener({});
     stopTimer();
     meterTimer_.stopTimer();
     backend_.project().removeListener(*this);
@@ -342,7 +341,6 @@ void MainView::paint(juce::Graphics& g)
 
 void MainView::changeListenerCallback(juce::ChangeBroadcaster*)
 {
-    themePicker_.refresh();
     applyThemeColours();
     repaint();
 }
@@ -400,6 +398,8 @@ void MainView::timerCallback()
 {
     retired_.clear();
     refresh();
+    optionsTick();
+    stemsTick();
 }
 
 namespace {
@@ -506,7 +506,7 @@ void MainView::openEffect(Id effect)
         for (const auto& info : effects.value()) {
             const auto* spec = fx::specOf(info.kind);
             if (info.id == effect && info.kind == EffectKind::vst) {
-                reportStatus(backend_.plugins().showWindow(effect));  // a tela é a do próprio plugin
+                reportStatus(showPluginWindow(backend_, effect));  // a tela é a do próprio plugin
                 return;
             }
             if (info.id != effect || spec == nullptr) {
@@ -612,7 +612,7 @@ void MainView::showInstrumentMenu(Id track, juce::Point<int> at, const juce::Str
     };
     menu->onOpenWindow = [this, id = backend_.instruments().current(track).id] {
         closeOverlay();
-        reportStatus(backend_.plugins().showWindow(id));
+        reportStatus(showPluginWindow(backend_, id));
     };
     menu->onDismiss = [this] { closeOverlay(); };
     menu->showOver(*this, at);
@@ -681,9 +681,24 @@ void MainView::resized()
     toast_.setBounds((w - Toast::kWidth) / 2,
                      h - (mixerFull_ ? 48 : panel_.getHeight() + 72) - Toast::kHeight, Toast::kWidth, Toast::kHeight);
     errorBanner_.setBounds((w - kErrorWidth) / 2, h - kErrorBottom - kErrorHeight, kErrorWidth, kErrorHeight);
-    themePicker_.setSize(ThemePicker::kWidth, themePicker_.preferredHeight());
     scrim_.setBounds(getLocalBounds());
+    if (updateWindow_ != nullptr && updateWindow_->isVisible()) {
+        updateWindow_->setBounds(getLocalBounds().withSizeKeepingCentre(std::min(UpdateWindow::kWidth, w - 32),
+                                                                        std::min(UpdateWindow::kHeight, h - 56)));
+    }
+    if (options_ != nullptr && options_->view().isVisible()) {
+        auto& view = options_->view();
+        // No centro; em tela menor que a janela, a altura encolhe e só o conteúdo rola.
+        view.setBounds(getLocalBounds().withSizeKeepingCentre(std::min(OptionsView::kWidth, w - 16),
+                                                              std::min(OptionsView::kHeight, h - 16)));
+    }
     if (modal_ != nullptr) {
+        if (auto* window = exportWindow()) {
+            window->fit(h - 40);  // design: 20 px de folga em cima e embaixo; o meio rola
+        }
+        if (auto* window = stemsWindow()) {
+            window->fit(h - 56);  // design: no máximo 544 em 600 de altura
+        }
         modal_->setBounds(juce::Rectangle<int>{modal_->getWidth(), modal_->getHeight()}.withCentre(getLocalBounds().getCentre()));
         // Diálogo mais alto que a tela (muitas entradas MIDI) encolhe em vez de ser cortado.
         const float fit = std::min(1.0f, static_cast<float>(h - 16) / static_cast<float>(std::max(1, modal_->getHeight())));
@@ -705,7 +720,8 @@ void MainView::openQuantiseMenu()
     }
     juce::PopupMenu menu;
     menu.setLookAndFeel(&lookAndFeel_);
-    for (const auto value : {Quantisation::none, Quantisation::beat, Quantisation::bar}) {
+    for (const auto value : {Quantisation::none, Quantisation::beat, Quantisation::bar, Quantisation::twoBars,
+                             Quantisation::fourBars}) {
         menu.addItem(static_cast<int>(value) + 1, quantisationLabel(value), true, value == current.value());
     }
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(bar_.quantiseButton()),
@@ -743,12 +759,27 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         if (modal_ == nullptr && timeline.isVisible() && (timeline.overlayOpen() || timeline.noticeOpen())) {
             return timeline.keyPressed(key);
         }
+        if (openMenu_ < 0 && modal_ == nullptr && updateWindow_ != nullptr && updateWindow_->isVisible()) {
+            closeUpdate();
+            return true;
+        }
+        if (openMenu_ < 0 && modal_ == nullptr && options_ != nullptr && options_->view().isVisible()) {
+            return options_->view().keyPressed(key);
+        }
         closePopovers();
+        if (auto* window = exportWindow()) {
+            window->escape();  // Esc na exportação: fecha a lista, cancela ou fecha a janela
+            return true;
+        }
         closeModal();
         return true;
     }
     if (modal_ != nullptr) {
         return false;
+    }
+    if (key == juce::KeyPress{',', juce::ModifierKeys::commandModifier, 0}) {
+        openOptions();
+        return true;
     }
     // Tab alterna Session e Timeline (não enquanto se digita num campo de nome)
     if (key == juce::KeyPress::tabKey
@@ -792,6 +823,11 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         return true;
     }
     if (!modifiers.isCtrlDown()) {
+        // tecla que nenhum atalho usou: vai para o mapa (mapas.txt), se houver
+        const auto name = key.getTextDescription().removeCharacters(" ").toLowerCase().toStdString();
+        if (mapRouter_ != nullptr) {
+            reportStatus(mapRouter_->key(name));
+        }
         return false;
     }
     const auto letter = juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode()));
@@ -825,11 +861,11 @@ void MainView::mouseDown(const juce::MouseEvent& e)
     if (bar_.tempoEditing() && !bar_.isTempoField(e.eventComponent)) {
         bar_.commitTempo();
     }
-    if (openMenu_ < 0 && !themesOpen_) {
+    if (openMenu_ < 0) {
         return;
     }
     const auto* target = e.eventComponent;
-    if (isInside(menu_, target) || isInside(themePicker_, target) || isInside(title_, target)) {
+    if (isInside(menu_, target) || isInside(title_, target)) {
         return;
     }
     closePopovers();
@@ -859,8 +895,8 @@ void MainView::handleAction(TransportBar::Action action)
             reportStatus(transport.setLoopEnabled(!view_.loop.enabled));
             break;
         case TransportBar::Action::tap: tapTempo(); break;
-        case TransportBar::Action::exportWav: chooseExportPath(); break;
-        case TransportBar::Action::devices: openDevices(); break;
+        case TransportBar::Action::exportWav: openExport(); break;
+        case TransportBar::Action::devices: openOptions("audio"); break;
         case TransportBar::Action::navigator: setNavigatorOpen(!navigatorOpen()); break;
         case TransportBar::Action::timeline: timelineView_ = true; setMixerFull(false); break;
         case TransportBar::Action::session: timelineView_ = false; setMixerFull(false); break;
@@ -979,6 +1015,13 @@ void MainView::addTrack(daw::TrackKind kind)
     central_.timeline().addTrack(kind);
 }
 
+void MainView::addChannelTracks()
+{
+    const auto created = daw::createChannelTracks(backend_.devices(), backend_.tracks(), preferences(), newTrackColour());
+    reportStatus(created.ok() ? daw::Status{std::monostate{}} : daw::Status{created.error()});
+    refresh();
+}
+
 void MainView::requestOpen()
 {
     runIfSaved([this] { chooseOpenPath(); });
@@ -1071,6 +1114,7 @@ void MainView::startSave(const juce::File& path, bool overwrite, std::function<v
 
 void MainView::runIfSaved(std::function<void()> action)
 {
+    abortExport();  // antes de fechar ou trocar de projeto
     // Parar antes: a gravação em curso vira clipe e o "Salvar" do diálogo funciona.
     if (const auto state = backend_.transport().state(); state.ok() && state.value() == TransportState::recording) {
         reportStatus(backend_.transport().stop());
@@ -1098,31 +1142,6 @@ void MainView::showUnsaved(std::function<void()> action)
     showModal(std::move(dialog));
 }
 
-void MainView::checkForUpdates(bool manual)
-{
-    if (updates_ == nullptr) {
-        updates_ = std::make_unique<Updates>(Updates::Host{
-            [this] {
-                const auto state = backend_.transport().state();
-                return state.ok() && (state.value() == TransportState::playing || state.value() == TransportState::recording);
-            },
-            [this] { return modal_ != nullptr; },
-            [this](std::unique_ptr<juce::Component> dialog) { showModal(std::move(dialog)); },
-            [this] { closeModal(); },
-            [this](std::function<void()> action) { runIfSaved(std::move(action)); },
-            [this] {
-                if (onQuitAllowed) {
-                    onQuitAllowed();
-                }
-            },
-            [this](const juce::String& title, const juce::String& detail, bool alert) {
-                toast_.show(title, detail, {}, {}, alert);
-                resized();
-            }});
-    }
-    updates_->check(manual);
-}
-
 void MainView::requestQuit()
 {
     runIfSaved([this] {
@@ -1132,63 +1151,255 @@ void MainView::requestQuit()
     });
 }
 
-void MainView::chooseExportPath()
+void MainView::openExport()
+{
+    if (!view_.projectOpen || view_.state == TransportState::recording) {
+        return;
+    }
+    closePopovers();
+    // O som para: exportar exige o transporte parado.
+    if (view_.state == TransportState::playing) {
+        reportStatus(backend_.transport().stop());
+        refresh();
+    }
+    backend_.preview().stop();
+    auto window = std::make_unique<ExportWindow>(
+        ExportWindow::read(backend_, view_.projectName, central_.timeline().markedTracks()), &backend_.exporter());
+    window->onClose = [this] {
+        // o botão que chamou morre junto com a janela
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainView>{this}] {
+            if (safe != nullptr && safe->exportWindow() != nullptr) {
+                safe->closeModal();
+                safe->refresh();
+            }
+        });
+    };
+    showModal(std::move(window));
+}
+
+namespace {
+// Cor e número da faixa, como a timeline mostra.
+Tint tintOfTrack(const std::vector<TrackInfo>& tracks, Id track)
+{
+    int number = 0;
+    for (const auto& info : tracks) {
+        if (info.kind != TrackKind::group) {
+            ++number;
+        }
+        if (info.id == track) {
+            return info.colour ? tintOfHex(info.colour->hex())
+                               : tintOfToken("faixa", (std::max(1, number) - 1) % 8 + 1);
+        }
+    }
+    return tintOfToken("faixa", 1);
+}
+}  // namespace
+
+void MainView::openStems(Id clip)
 {
     if (!view_.projectOpen) {
         return;
     }
-    // Destino padrão: a pasta Exportações do projeto (sai de novo se nada for exportado nela).
-    juce::File start, created;
-    if (const auto folder = backend_.project().exportFolder(); folder.ok()) {
-        const auto exports = toFile(folder.value());
-        if (!exports.isDirectory() && exports.createDirectory().wasOk()) {
-            created = exports;
-        }
-        start = exports.getChildFile(view_.projectName + ".wav");
+    // Uma de cada vez: pedir outra abre a que está rodando.
+    const auto status = backend_.stems().status();
+    if (status.state == StemState::running) {
+        clip = status.clip;
+    } else {
+        backend_.stems().dismiss();
     }
-    chooser_ = std::make_unique<juce::FileChooser>("Exportar WAV", start, "*.wav", true);
-    chooser_->launchAsync(kSaveFlags, [this, created](const juce::FileChooser& chosen) {
-        auto file = chosen.getResult();
-        if (created != juce::File{} && !file.isAChildOf(created)
-            && created.getNumberOfChildFiles(juce::File::findFilesAndDirectories) == 0) {
-            created.deleteFile();  // criada há pouco e vazia
+    StemsWindow::Target target;
+    target.clip = clip;
+    if (const auto source = backend_.stems().inspect(clip); source.ok()) {
+        target.source = source.value();
+    } else if (status.state == StemState::running) {
+        target.source.name = status.options.name;
+    } else {
+        reportStatus(daw::Error{source.error().message});
+        return;
+    }
+    const auto clips = backend_.clips().list();
+    const auto tracks = backend_.tracks().list();
+    if (clips.ok() && tracks.ok()) {
+        for (const auto& info : clips.value()) {
+            if (info.id == clip) {
+                const auto tint = tintOfTrack(tracks.value(), info.track);
+                target.wave = tint.bg;
+                target.colourHex = draw::hexOf(tint.bg);
+            }
         }
-        if (file == juce::File{}) {
-            return;
-        }
-        if (!file.hasFileExtension(".wav")) {
-            file = file.withFileExtension(".wav");
-        }
-        startExport(file);
-    });
+    }
+    showStems(std::make_unique<StemsWindow>(&backend_, std::move(target)));
 }
 
-void MainView::startExport(const juce::File& file)
+void MainView::openDetail(Id track)
 {
-    showModal(std::make_unique<ExportDialog>(file.getFileName()));
-    // A janela desenha o diálogo antes de a exportação travar a thread.
-    juce::Timer::callAfterDelay(kPaintBeforeExportMs, [safe = juce::Component::SafePointer<MainView>{this}, file] {
-        if (safe == nullptr) {
-            return;
+    const auto tracks = backend_.tracks().list();
+    const auto clips = backend_.clips().list();
+    if (!tracks.ok() || !clips.ok()) {
+        return;
+    }
+    StemsWindow::Target target;
+    std::optional<Id> group;
+    for (const auto& info : tracks.value()) {
+        if (info.id == track) {
+            target.kind = info.stem == "vocals" ? StemsWindow::Kind::voice : StemsWindow::Kind::drums;
+            target.source.name = info.name;
+            group = info.group;
         }
-        const auto status = safe->backend_.exporter().exportWav(toPath(file));
-        safe->closeModal();
-        safe->reportStatus(status);
-        safe->refresh();
-    });
+    }
+    for (const auto& info : tracks.value()) {
+        if (group && info.id == *group) {
+            target.group = juce::String::fromUTF8(info.name.c_str());
+        }
+    }
+    target.wave = tintOfTrack(tracks.value(), track).bg;
+    for (const auto& info : clips.value()) {
+        if (info.track == track && !info.scene) {
+            target.clip = info.id;
+            if (const auto source = backend_.stems().inspect(info.id); source.ok()) {
+                target.source.seconds = source.value().seconds;
+            }
+            break;
+        }
+    }
+    showStems(std::make_unique<StemsWindow>(&backend_, std::move(target)));
 }
 
-void MainView::openDevices()
+void MainView::reopenStems()
 {
-    closePopovers();
-    auto dialog = std::make_unique<DevicesDialog>(backend_, [this](const daw::Status& status) { reportStatus(status); });
-    dialog->onDone = [this] { closeModal(); };
-    showModal(std::move(dialog));
+    openStems(backend_.stems().status().clip);
+}
+
+void MainView::showStems(std::unique_ptr<StemsWindow> window)
+{
+    // o botão que chamou morre junto com a janela: fecha depois do clique
+    window->onClose = [this] {
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainView>{this}] {
+            if (safe != nullptr && safe->stemsWindow() != nullptr) {
+                safe->closeModal();
+                safe->refresh();
+                safe->central_.timeline().refresh();
+            }
+        });
+    };
+    window->onFolders = [this] {
+        juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainView>{this}] {
+            if (safe != nullptr) {
+                safe->openOptions("arquivos");
+            }
+        });
+    };
+    showModal(std::move(window));
+}
+
+void MainView::stemsTick()
+{
+    const auto status = backend_.stems().status();
+    const int percent = static_cast<int>(status.progress * 100.0);
+    if (status.state == StemState::running) {
+        footer_.setJob(status.paused ? juce::String{"Em pausa"}
+                                     : "Separando " + juce::String::fromUTF8(status.options.name.c_str()),
+                       percent);
+    } else {
+        footer_.setJob({}, 0);
+    }
+    const bool ended = stemsSeen_ == StemState::running && status.state != StemState::running;
+    stemsSeen_ = status.state;
+    if (!ended) {
+        return;
+    }
+    central_.timeline().refresh();
+    if (stemsWindow() != nullptr) {
+        return;  // a janela mostra o resultado
+    }
+    if (status.state == StemState::done) {
+        const auto count = static_cast<int>(status.created.size());
+        const auto group = juce::String::fromUTF8(stemGroupName(status.options.name).c_str());
+        toast_.onAction = [this] {
+            reportStatus(backend_.history().undo());
+            refresh();
+            central_.timeline().refresh();
+        };
+        toast_.show(juce::String{count} + (count == 1 ? " faixa criada" : " faixas criadas"),
+                    "No grupo " + group + juce::String::fromUTF8(". O original ficou mudo."), "Desfazer", "Ctrl+Z", false);
+        backend_.stems().dismiss();
+    } else if (status.state == StemState::failed) {
+        toast_.onAction = [this] { reopenStemsFailure(); };
+        toast_.show(juce::String::fromUTF8("A separação parou"), juce::String::fromUTF8("Abra a janela para ver o motivo."),
+                    "Ver", {}, true);
+    }
+    resized();
+}
+
+// Reabre a janela com a falha guardada (openStems descartaria o resultado).
+void MainView::reopenStemsFailure()
+{
+    const auto status = backend_.stems().status();
+    StemsWindow::Target target;
+    target.clip = status.clip;
+    if (const auto source = backend_.stems().inspect(status.clip); source.ok()) {
+        target.source = source.value();
+    }
+    target.wave = token("faixa-1");
+    showStems(std::make_unique<StemsWindow>(&backend_, std::move(target)));
+}
+
+// Snapshot: o áudio de exemplo dos mockups St* e Dt*, sem motor por trás.
+void MainView::showStemsExample(StemsWindow::Kind kind, std::optional<StemsWindow::Preview> preview)
+{
+    StemsWindow::Target target;
+    target.kind = kind;
+    target.source.name = kind == StemsWindow::Kind::drums ? "Bateria" : kind == StemsWindow::Kind::voice ? "Voz" : "ensaio";
+    target.source.file = "ensaio.wav";
+    target.source.seconds = 75.0;
+    target.source.sampleRate = 48000;
+    target.source.channels = 2;
+    target.group = "Stems de ensaio";
+    target.wave = token("faixa-1");
+    auto window = std::make_unique<StemsWindow>(nullptr, std::move(target));
+    auto* shown = window.get();
+    showModal(std::move(window));
+    if (preview) {
+        shown->applyPreview(*preview);
+    }
+    resized();
+}
+
+// Snapshot: o projeto de exemplo dos mockups Exp*, sem motor por trás.
+void MainView::showExportExample(ExportWindow::Preview preview)
+{
+    ExportWindow::Data data;
+    data.projectName = juce::String::fromUTF8(preview == ExportWindow::Preview::exists ? "Estrada à noite v1" : "Estrada à noite");
+    int number = 0;
+    for (const auto* track : {"Bateria", "Baixo", "Teclado", "Guitarra", "Pad", "Voz", "Coro"}) {
+        ++number;
+        data.tracks.push_back({static_cast<Id>(number), number, track});
+    }
+    data.marked = {1, 2};
+    data.endBeats = 120.0;
+    data.loopFrom = 16.0;
+    data.loopTo = 48.0;
+    data.tempo = 96.0;
+    data.sampleRate = 48000;
+    data.folder = juce::File{juce::String::fromUTF8("D:\\Música\\PlayRec\\Projetos\\Estrada à noite\\Exportações")};
+    auto window = std::make_unique<ExportWindow>(std::move(data), nullptr);
+    auto* shown = window.get();
+    showModal(std::move(window));
+    shown->applyPreview(preview);
+    resized();
+}
+
+void MainView::abortExport()
+{
+    if (auto* window = exportWindow()) {
+        window->abort();
+    }
 }
 
 void MainView::showModal(std::unique_ptr<juce::Component> component)
 {
     closePopovers();
+    abortExport();
     if (modal_ != nullptr) {
         removeChildComponent(modal_.get());
         retired_.push_back(std::move(modal_));
@@ -1203,6 +1414,7 @@ void MainView::showModal(std::unique_ptr<juce::Component> component)
 
 void MainView::closeModal()
 {
+    abortExport();
     if (modal_ != nullptr) {
         removeChildComponent(modal_.get());
         retired_.push_back(std::move(modal_));
@@ -1225,7 +1437,7 @@ void MainView::createInstrumentTrack(const InstrumentChoice& choice)
 {
     const auto tracks = backend_.tracks().list();
     const auto name = "MIDI " + std::to_string(tracks.ok() ? tracks.value().size() + 1 : 1);
-    const auto added = backend_.tracks().add(TrackKind::midi, name);
+    const auto added = addTrackWithDefaults(backend_, TrackKind::midi, name);
     if (!added.ok()) {
         reportStatus(daw::Error{added.error().message});
         return;
@@ -1299,7 +1511,7 @@ void MainView::insertRow(Id track, const nav::Row& row)
         reportStatus(daw::Error{loaded.error().message});
     } else {
         showChainFor(track);
-        reportStatus(backend_.plugins().showWindow(loaded.value()));
+        reportStatus(showPluginWindow(backend_, loaded.value(), true));
         return;
     }
     showChainFor(track);
@@ -1340,7 +1552,7 @@ void MainView::dragEffect(const nav::Row& row, juce::Point<int> screen, bool rel
     if (empty) {
         const auto tracks = backend_.tracks().list();
         const auto name = "Track " + std::to_string(tracks.ok() ? tracks.value().size() + 1 : 1);
-        const auto added = backend_.tracks().add(TrackKind::audio, name);
+        const auto added = addTrackWithDefaults(backend_, TrackKind::audio, name);
         if (!added.ok()) {
             reportStatus(daw::Error{added.error().message});
             return;
@@ -1527,9 +1739,42 @@ void MainView::applyPreview(Preview preview)
             break;
         }
         case Preview::unsaved: showUnsaved([] {}); break;
-        case Preview::devices: openDevices(); break;
-        case Preview::theme: openThemePicker(); break;
-        case Preview::exporting: showModal(std::make_unique<ExportDialog>(juce::String::fromUTF8("Estrada à noite.wav"))); break;
+        case Preview::exporting:
+            showModal(std::make_unique<ExportDialog>(juce::String::fromUTF8("Estrada à noite.wav"), "Salvando o projeto"));
+            break;
+        case Preview::exportMenu: {
+            openMenu(0);
+            auto rows = menuRows(0);
+            for (auto& row : rows) {
+                row.highlighted = row.label == juce::String::fromUTF8("Exportar áudio");
+            }
+            menu_.setRows(std::move(rows));
+            break;
+        }
+        case Preview::stemsJanela: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::twelveOff); break;
+        case Preview::stemsQuatro: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::four); break;
+        case Preview::stemsSemModelo: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::noModel); break;
+        case Preview::stemsSemFission: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::noFission); break;
+        case Preview::stemsGravando: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::recording); break;
+        case Preview::stemsSeparando: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::running); break;
+        case Preview::stemsPausa: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::paused); break;
+        case Preview::stemsPronto: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::done); break;
+        case Preview::stemsMemoria: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::memory); break;
+        case Preview::stemsDisco: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::disk); break;
+        case Preview::stemsAudio: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::audio); break;
+        case Preview::stemsBateria: showStemsExample(StemsWindow::Kind::drums, std::nullopt); break;
+        case Preview::stemsVoz: showStemsExample(StemsWindow::Kind::voice, std::nullopt); break;
+        case Preview::stemsRodape: footer_.setJob("Separando ensaio", 42); break;
+        case Preview::exportSetup: showExportExample(ExportWindow::Preview::setup); break;
+        case Preview::exportOrigin: showExportExample(ExportWindow::Preview::originList); break;
+        case Preview::exportMp3: showExportExample(ExportWindow::Preview::mp3); break;
+        case Preview::exportCd: showExportExample(ExportWindow::Preview::cd); break;
+        case Preview::exportChoose: showExportExample(ExportWindow::Preview::choose); break;
+        case Preview::exportExists: showExportExample(ExportWindow::Preview::exists); break;
+        case Preview::exportTracks: showExportExample(ExportWindow::Preview::tracks); break;
+        case Preview::exportRunning: showExportExample(ExportWindow::Preview::running); break;
+        case Preview::exportDone: showExportExample(ExportWindow::Preview::done); break;
+        case Preview::exportFailed: showExportExample(ExportWindow::Preview::failed); break;
         case Preview::error:
             errorBanner_.setMessage(kErrorPreview);
             errorBanner_.setVisible(true);

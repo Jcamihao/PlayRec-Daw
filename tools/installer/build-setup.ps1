@@ -54,7 +54,7 @@ New-Item -ItemType Directory -Force -Path $cache | Out-Null
 function Copiar($origem, $destino) { Copy-Item -LiteralPath (Join-Path $raiz $origem) -Destination (Join-Path $stage $destino) }
 
 Copy-Item $exe (Join-Path $stage 'PlayRecDAW.exe')
-foreach ($f in 'separar_stems.py', 'separate.py', 'roformer.py', 'wav_io.py', 'baixar_modelos.py', 'LICENSE-stem-machine.txt') {
+foreach ($f in 'separar_stems.py', 'separate.py', 'roformer.py', 'fission.py', 'wav_io.py', 'baixar_modelos.py', 'LICENSE-stem-machine.txt', 'LICENSE-stem-fission.txt', 'LICENSE-PupuM2D.txt') {
     Copiar "tools\stems\$f" 'tools\stems'
 }
 foreach ($f in 'README.md', 'mel_bank_44100_2048_60.npy', 'LICENSE-BS-RoFormer.txt', 'LICENSE-Music-Source-Separation-Training.txt') {
@@ -72,6 +72,8 @@ $licencas = @{
     'third_party\NeuralAmpModelerCore\LICENSE'                          = 'NeuralAmpModelerCore.txt'
     'third_party\NeuralAmpModelerCore\Dependencies\eigen\COPYING.MPL2'  = 'Eigen-MPL2.txt'
     'tools\stems\LICENSE-stem-machine.txt'                              = 'Stem-Machine.txt'
+    'tools\stems\LICENSE-stem-fission.txt'                              = 'Stem-Fission.txt'
+    'tools\stems\LICENSE-PupuM2D.txt'                                   = 'PupuM2D.txt'
     'tools\stems\vendor\LICENSE-BS-RoFormer.txt'                        = 'BS-RoFormer.txt'
     'tools\stems\vendor\LICENSE-Music-Source-Separation-Training.txt'   = 'Music-Source-Separation-Training.txt'
     'assets\fonts\OFL-Archivo.txt'                                       = 'OFL-Archivo.txt'

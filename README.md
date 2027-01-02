@@ -9,6 +9,15 @@ DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `Pla
 - **Atualização:** o app procura versão nova na última Release do GitHub e só instala manifesto assinado (detalhes em `docs/HANDOFF.md`).
 - **Antes de distribuir:** conferir `tools/installer/AVISOS-DE-TERCEIROS.txt` (licenças) e assinar com certificado.
 
+## Novidades da 0.2.0
+
+- **Opções** (`Ctrl+,`): áudio, MIDI, aparência, gravação e clipes, arquivos, plugins, projeto e sobre. Por padrão o app procura plugins, reabre o último projeto, verifica atualização e faz cópia automática; tudo se desliga ali.
+- **Arquivo > Exportar áudio:** WAV, FLAC ou MP3; música toda ou trecho; master ou uma faixa por arquivo.
+- **Separar Stems:** 4 instrumentos com o Stem Fission (reserva `htdemucs`) ou 6 com o `htdemucs_6s`.
+- **Uma faixa por canal de entrada**, **Duplicar faixa** no menu, telas novas de inicialização e atualização.
+- Áudio seguindo o andamento, acerto do MIDI ao gravar, quantização dos disparos e "ir para a próxima cena".
+- Mapeamento de MIDI e teclas só por arquivo `mapas.txt` (a tela ainda não foi desenhada).
+
 ## Requisitos
 
 - Windows 10/11
@@ -93,6 +102,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `track in <id> <nome>\|padrao` | Entrada desta faixa: canal mono ("Entrada 1", "Entrada 2") ou par ("Entrada 1+2") da placa aberta (o erro lista as disponíveis) ou entrada MIDI (faixas MIDI). Sem escolha: áudio usa a porta padrão e MIDI, todas as ativas. Tem undo |
 | `track monitor <id> off\|auto\|on` | Ouve a entrada da faixa pelo software, passando pelos efeitos dela (padrão `off`). `auto` silencia enquanto toca um clipe de áudio da faixa. Tem undo. Com caixa de som, `on` causa microfonia |
 | `track icon <id> <nome>\|none` | Põe o ícone do catálogo do design (FolhaMusica) na faixa ou no grupo; `none` tira. Aceita o nome ou o id sem acento (`violao`). Tem undo |
+| `track canais ["Entrada N=nome"...]` | Cria, num só desfazer, uma faixa de áudio por canal de entrada aberto ainda sem faixa (entrada escolhida, sem armar nem monitor). Sem placa, `DAW_SIM_INPUTS=32` simula os canais |
 | `track ls` | Lista em árvore: cada grupo seguido dos membros, recuados. O número é a posição entre irmãos; mostra a cor quando há |
 | `group add <nome> <faixa> [faixa...]` | Cria grupo (submix) com as faixas, na ordem atual, na posição da primeira; mostra o id. Faixa já em grupo ou id repetido recusa |
 | `group rm <grupo>` | Desagrupa: as faixas voltam ao nível de cima, na mesma posição e ordem; o grupo some |
@@ -154,6 +164,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `level ls` | Nível e pico em dB por faixa e master. O nível se mexe com o transporte tocando; o pico fica até `level reset` |
 | `level reset <id\|master>` | Zera o pico de uma faixa ou do master |
 | `export <arquivo.wav>` | Exporta a timeline em WAV 24 bits (sem os slots; não sobrescreve; transporte parado) |
+| `export <arquivo> [opções]` | `--formato wav\|flac\|mp3`, `--bits 16\|24\|32`, `--kbps`, `--taxa`, `--origem master\|todas\|id,id`, `--trecho 1.1.1 3.1.1`, `--cauda`, `--mono`, `--normalizar`, `--sem-dither`, `--substituir`, `--cancelar-em 0..1` |
 | `undo` | Desfaz |
 | `redo` | Refaz |
 | `devices` | Lista dispositivos de áudio e entradas MIDI |
@@ -289,7 +300,7 @@ Build: o target `PlayRecDAW` sai em `build\Release\PlayRecDAW.exe` (ou `build\Pl
 
 Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta> --sem-audio` grava os PNGs de todas as cenas (temas, tamanhos, diálogos e telas) e sai com código 0. `--sem-audio` (ou `DAW_NO_AUDIO=1`, que também vale no `daw_console`) não abre nenhum dispositivo. `DAW_SNAPSHOT_SOMENTE=<prefixo>` roda só parte das cenas (algumas dependem do estado deixado pelas anteriores) e `DAW_SNAPSHOT_NAM=<modelo.nam>` gera as cenas do amp com modelo.
 
-Temas: espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `espaco`.
+Temas: mercurio, espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `mercurio`.
 
 Atalhos: ver [Atalhos do app](#atalhos-do-app).
 
@@ -298,7 +309,7 @@ Fontes embutidas (SIL OFL, licenças em `assets/fonts`): IBM Plex Sans, Doto e A
 Ícone do app: `assets/icon/playrec-256.png` e `playrec-32.png` (símbolo do FolhaLogo com as cores do tema espaco).
 
 Lacunas conhecidas:
-- Exportação sem barra de progresso (o motor não reporta progresso); o diálogo fica bloqueado durante a exportação.
+- Exportação em MP3 mono vai até 128 kbps (limite do codificador do Windows).
 - Diálogo Áudio e MIDI sem medidor de entrada ("Sinal").
 - CPU e taxa de amostragem não são lidas do motor (aparecem desativadas/em branco).
 - Aviso "Ausente" (plugin faltando) não ligado: não há porta para isso.

@@ -63,6 +63,8 @@ juce::String quantisationLabel(Quantisation quantisation)
     switch (quantisation) {
         case Quantisation::none: return "Nenhuma";
         case Quantisation::beat: return "Tempo";
+        case Quantisation::twoBars: return "2 compassos";
+        case Quantisation::fourBars: return "4 compassos";
         case Quantisation::bar: break;
     }
     return "Compasso";

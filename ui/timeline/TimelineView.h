@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/LevelInfo.h"
-#include "ui/stems/StemsBar.h"
 
 #include "ui/timeline/EditRules.h"
 
@@ -155,6 +154,7 @@ public:
     bool groupShut(Id group) const { return collapsedGroups_.count(group) > 0; }  // mixer usa o mesmo estado
     float bodyHeight() const;
     std::optional<Id> selectedRow() const { return selectedRow_; }
+    const std::set<Id>& markedTracks() const { return marked_; }  // faixas marcadas (Ctrl e Shift somam)
     std::optional<Id> selectedClip() const { return selectedClip_; }
     bool pastedClip(Id clip) const { return pastedClips_.count(clip) > 0; }    // selo "Colado" (2,5 s)
     bool pastedTrack(Id track) const { return pastedTracks_.count(track) > 0; }  // selo "Nova" (2,5 s)
@@ -211,6 +211,8 @@ public:
     std::function<void(Id track, juce::Point<int> at)> onInstrumentMenu;
     std::function<void(Id track)> onShowChain;
     std::function<void(Id clip)> onOpenEditor;  // duplo clique no clipe e "Abrir no editor"
+    std::function<void(Id clip)> onSeparateStems;  // menu do clipe
+    std::function<void(Id track)> onDetailStem;    // menu da faixa Bateria ou Voz
 
     void setMute(Id track, bool muted);
     void setMonitor(Id track, MonitorMode mode);
@@ -266,7 +268,6 @@ public:
     void moveClip(Id clip, Id track, double startBars);
     void ungroupTrack(Id track);
     void openOverlay(Overlay kind, Id target);
-    void openStemsDialog(Id clip);  // "Separar Stems": janelinha de opções sobre a timeline
     void applyScene(Scene scene);
     void closeOverlay(juce::Component* which = nullptr);  // nullptr = todas as camadas
     bool overlayOpen() const { return !overlays_.empty(); }
@@ -351,7 +352,6 @@ private:
     void importFile(const juce::File& file, std::optional<Id> track, double bars);
 
     Backend& backend_;
-    std::unique_ptr<ui::StemsBar> stemsBar_;  // progresso da separação, canto inferior direito
     std::vector<RowPaint> rows_;
     std::set<Id> collapsedGroups_;
     std::map<Id, int> modes_;

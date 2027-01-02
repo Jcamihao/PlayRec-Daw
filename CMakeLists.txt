@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(daw VERSION 0.1.1 LANGUAGES C CXX)
+project(daw VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,6 +48,8 @@ add_library(daw_engine STATIC
     engine/Backend.cpp
     engine/EngineContext.cpp
     engine/EventLoop.cpp
+    engine/ExportJob.cpp
+    engine/Mp3Writer.cpp
     engine/MixerParameters.cpp
     engine/MonitorPlugin.cpp
     engine/NoteIds.cpp
@@ -129,7 +131,8 @@ add_executable(daw_console
     app/commands/takes.cpp
     app/commands/timbres.cpp
     app/commands/tracks.cpp
-    app/commands/transport.cpp)
+    app/commands/transport.cpp
+    app/commands/mapping.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine nam_core)
 
 # Interface gráfica PlayRec DAW (ui/): camada de apresentação, só usa core/ e o Backend.
@@ -139,7 +142,7 @@ juce_add_gui_app(PlayRecDAW
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-256.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/playrec-32.png")
 juce_add_binary_data(PlayRecDAWAssets SOURCES
-    assets/temas/tema-prata.json
+    assets/temas/tema-mercurio.json
     assets/temas/tema-espaco.json
     assets/temas/tema-realeza.json
     assets/temas/tema-marinho.json
@@ -164,6 +167,9 @@ target_sources(PlayRecDAW PRIVATE
     ui/instrument/InstrumentMenu.cpp
     ui/instrument/InstrumentView.cpp
     ui/instrument/InstrumentViews.cpp
+    ui/options/OptionsController.cpp
+    ui/options/OptionsView.cpp
+    ui/options/PreferencesStore.cpp
     ui/sampler/SamplerView.cpp
     ui/fx/FxEq.cpp
     ui/fx/FxGlue.cpp
@@ -172,6 +178,7 @@ target_sources(PlayRecDAW PRIVATE
     ui/fx/FxKnob.cpp
     ui/fx/FxView.cpp
     ui/dialogs/Dialogs.cpp
+    ui/dialogs/ExportWindow.cpp
     ui/footer/FooterBar.cpp
     ui/mixer/BottomPanel.cpp
     ui/mixer/EffectsPopup.cpp
@@ -185,9 +192,9 @@ target_sources(PlayRecDAW PRIVATE
     ui/session/SessionModel.cpp
     ui/session/SessionView.cpp
     ui/shell/CentralView.cpp
-    ui/stems/StemsBar.cpp
-    ui/stems/StemsDialog.cpp
+    ui/stems/StemsWindow.cpp
     ui/shell/MainView.cpp
+    ui/shell/MainViewOptions.cpp
     ui/shell/navigator/NavContent.cpp
     ui/shell/navigator/NavData.cpp
     ui/shell/navigator/NavFooter.cpp
@@ -222,7 +229,10 @@ target_sources(PlayRecDAW PRIVATE
     ui/widgets/Scrim.cpp
     ui/widgets/Text.cpp
     ui/widgets/Toast.cpp
-    ui/update/Updates.cpp)
+    ui/update/Updates.cpp
+    ui/update/UpdateWindow.cpp
+    ui/splash/Splash.cpp
+    ui/widgets/Disc.cpp)
 target_include_directories(PlayRecDAW PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # A versão do app sai só do project() acima.
 target_compile_definitions(PlayRecDAW PRIVATE DAW_VERSION="${PROJECT_VERSION}" DAW_UPDATE_URL="${DAW_UPDATE_URL}")

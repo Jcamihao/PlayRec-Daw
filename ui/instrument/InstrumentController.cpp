@@ -1,4 +1,5 @@
 #include "ui/instrument/InstrumentController.h"
+#include "ui/options/Behaviour.h"
 
 #include "engine/Backend.h"
 
@@ -99,7 +100,7 @@ void InstrumentController::apply(Id track, const InstrumentChoice& choice)
         loads_.erase(track);
         notify(choice.source == InstrumentSource::none ? noticeRemoved(name) : noticePlaced(choice.name, name, previous));
         if (choice.source == InstrumentSource::vst) {  // abre a tela do próprio plugin
-            const auto window = backend_.plugins().showWindow(backend_.instruments().current(track).id);
+            const auto window = showPluginWindow(backend_, backend_.instruments().current(track).id, true);
             if (!window.ok() && onError) {
                 onError(window.error().message);
             }
@@ -143,7 +144,7 @@ void InstrumentController::runNotice(InstrumentNotice::Action action)
     } else if (action == InstrumentNotice::Action::createTrack) {
         const auto tracks = backend_.tracks().list();
         const auto name = "MIDI " + std::to_string(tracks.ok() ? tracks.value().size() + 1 : 1);
-        if (const auto added = backend_.tracks().add(TrackKind::midi, name); added.ok()) {
+        if (const auto added = addTrackWithDefaults(backend_, TrackKind::midi, name); added.ok()) {
             choose(added.value(), retryChoice_);
         }
     }

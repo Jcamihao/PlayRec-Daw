@@ -9,7 +9,7 @@
 
 namespace daw {
 namespace {
-const std::string sepUsage = "stems sep <clipe> [model=roformer_hybrid|htdemucs_6s] [keep=vocals,drums,...] [mute=on|off] [gpu=on|off]";
+const std::string sepUsage = "stems sep <clipe> [model=roformer_hybrid|htdemucs|htdemucs_6s|stem_fission] [keep=vocals,drums,...] [mute=on|off] [gpu=on|off]";
 const std::string statusUsage = "stems status";
 const std::string cancelUsage = "stems cancel";
 const std::string configUsage = "stems config [python=<caminho>] [script=<caminho do separar_stems.py>]";

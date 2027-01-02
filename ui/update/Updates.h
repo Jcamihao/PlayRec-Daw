@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/Updater.h"
+#include "ui/options/OptionsModel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -8,41 +9,45 @@
 #include <memory>
 
 namespace daw::ui {
-class UpdateDialog;
-
-// Atualização do app: procura em segundo plano, avisa, baixa e abre o instalador com um clique.
-// Nunca interrompe quem está tocando ou gravando e nunca fecha sem passar pelo "salvar?".
-class Updates : private juce::Timer {
+// Atualização do app: procura e baixa em segundo plano e abre o instalador quando o usuário manda.
+// O estado aparece em Opções > Sobre. Nunca interrompe quem toca ou grava nem fecha sem o "salvar?".
+class Updates {
 public:
     // O que a tela empresta: tudo chamado na thread da janela.
     struct Host {
-        std::function<bool()> busy;       // tocando ou gravando
-        std::function<bool()> modalOpen;  // outro diálogo na tela
-        std::function<void(std::unique_ptr<juce::Component>)> show;
-        std::function<void()> close;
-        std::function<void(std::function<void()>)> runIfSaved;
+        std::function<bool()> busy;  // tocando ou gravando
+        std::function<void()> changed;
+        std::function<void()> found;  // há versão nova (a verificação automática avisa)
+        std::function<bool()> unsaved;  // há mudanças por salvar
+        std::function<void(std::function<void()>)> save;  // chama a continuação só se salvar
+        std::function<std::string()> projectPath;         // para reabrir depois de instalar; "" sem arquivo
         std::function<void()> quit;
         std::function<void(const juce::String& title, const juce::String& detail, bool alert)> notice;
     };
 
     explicit Updates(Host host);
-    ~Updates() override;
+    ~Updates();
 
-    // manual: pedido no menu, responde também "sem novidade" e os erros. Ao abrir o app, silêncio.
+    // manual: pedido pelo usuário, mostra os erros. Ao abrir o app, silêncio.
     void check(bool manual);
+    const options::UpdateFact& fact() const { return fact_; }
+    void press(const std::string& button);  // o texto do botão do cartão ou da janela
+    bool asking() const { return asking_; }  // "salvar antes de instalar?" na janela
+    void preview(options::UpdateFact fact);  // só o snapshot
 
 private:
     class Worker;
 
-    void timerCallback() override;
-    void offer();
     void download();
-    void install(const juce::File& setup);
+    void install();
+    void set(options::UpdateState state);
 
     Host host_;
     Updater updater_;
+    bool asking_ = false;
     std::optional<update::Manifest> found_;
-    juce::Component::SafePointer<UpdateDialog> dialog_;
+    juce::File setup_;
+    options::UpdateFact fact_;
     std::unique_ptr<Worker> worker_;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE(Updates)

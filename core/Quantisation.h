@@ -1,6 +1,6 @@
 #pragma once
 
-
 namespace daw {
-enum class Quantisation { none, beat, bar };
+// Quantização dos disparos na Session. Valores novos entram no fim.
+enum class Quantisation { none, beat, bar, twoBars, fourBars };
 }  // namespace daw

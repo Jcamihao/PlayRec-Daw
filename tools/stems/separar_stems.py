@@ -2,7 +2,9 @@
 """Separa stems de um áudio para o PlayRec DAW (processo separado do app).
 
 Modelos:
-  roformer_hybrid (padrão): voz pelo Mel-Band RoFormer (roformer.py); bateria, baixo e outros pelo htdemucs.
+  stem_fission: 4 stems pelo Stem Fission v1-Small (fission.py); o padrão da janela de 4 instrumentos.
+  roformer_hybrid (padrão do console): voz pelo Mel-Band RoFormer (roformer.py); bateria, baixo e outros pelo htdemucs.
+  htdemucs: 4 stems (bateria, baixo, voz, outros) só pelo htdemucs.
   htdemucs_6s: 6 stems pelo htdemucs_6s (inclui guitarra e piano).
 
 Protocolo: uma linha JSON por evento na saída padrão:
@@ -14,7 +16,7 @@ Protocolo: uma linha JSON por evento na saída padrão:
 Códigos de saída: 0 ok; 1 erro; 2 dependência ausente; 3 cancelado.
 Cancelar: criar o arquivo "cancelar" dentro da pasta de saída; o script mata os processos filhos.
 
-Não instala nada. Baixa sozinho só o checkpoint do RoFormer (~913 MB), na primeira vez que o modo
+Não instala nada. O Stem Fission nunca baixa pesos. Baixa sozinho só o checkpoint do RoFormer (~913 MB), na primeira vez que o modo
 roformer_hybrid roda com voz, e avisa antes pelo protocolo (progress com message).
 
 Código de terceiros copiado do Stem-Machine (MIT, ver LICENSE-stem-machine.txt): separate.py, roformer.py.
@@ -33,7 +35,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEMS_POR_MODELO = {
+    "stem_fission": ["vocals", "drums", "bass", "other"],
     "roformer_hybrid": ["vocals", "drums", "bass", "other"],
+    "htdemucs": ["vocals", "drums", "bass", "other"],
     "htdemucs_6s": ["vocals", "drums", "bass", "other", "guitar", "piano"],
 }
 CKPT_NOME = "MelBandRoformer.ckpt"
@@ -65,7 +69,7 @@ def faltando(modulos):
 
 
 def checar_dependencias(modelo):
-    precisa = ["numpy", "torch", "torchaudio", "demucs"]
+    precisa = ["numpy", "torch", "torchaudio", "stem_fission" if modelo == "stem_fission" else "demucs"]
     if modelo == "roformer_hybrid":
         precisa += ["einops", "beartype", "rotary_embedding_torch", "packaging"]
     falta = faltando(precisa)
@@ -118,6 +122,22 @@ def matar_filhos_junto():
     return job  # o handle fica aberto até o processo morrer
 
 
+def suspender(processo, parar):
+    """Congela ou retoma o processo filho sem perder o que ele já fez."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        ntdll = ctypes.WinDLL("ntdll")
+        funcao = ntdll.NtSuspendProcess if parar else ntdll.NtResumeProcess
+        funcao.argtypes = [wintypes.HANDLE]
+        funcao(int(processo._handle))
+    else:
+        import signal
+
+        processo.send_signal(signal.SIGSTOP if parar else signal.SIGCONT)
+
+
 def rodar(args, pasta_saida, mapear):
     """Roda um separador como processo filho, repassa o progresso e devolve os erros reportados."""
     processo = subprocess.Popen([sys.executable] + args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -135,10 +155,15 @@ def rodar(args, pasta_saida, mapear):
 
     # O filho pode ficar minutos sem escrever (carregando o modelo): o cancelamento é vigiado à parte.
     def vigiar():
+        pausado = False
         while processo.poll() is None:
             if cancelado(pasta_saida):
                 processo.kill()
                 return
+            # O app cria o arquivo "pausa" enquanto grava: o separador espera.
+            if os.path.exists(os.path.join(pasta_saida, "pausa")) != pausado:
+                pausado = not pausado
+                suspender(processo, pausado)
             time.sleep(0.2)
 
     threading.Thread(target=vigiar, daemon=True).start()
@@ -175,6 +200,8 @@ def main():
     ap.add_argument("--pasta-modelos", default=pasta_modelos_padrao())
     # Testes: trocam os separadores por falsos. Não usar no dia a dia.
     ap.add_argument("--separador-demucs", default=os.path.join(HERE, "separate.py"), help=argparse.SUPPRESS)
+    ap.add_argument("--pasta-fission", default=os.path.join(MODELOS_INSTALADOS, "fission"))
+    ap.add_argument("--separador-fission", default=os.path.join(HERE, "fission.py"), help=argparse.SUPPRESS)
     ap.add_argument("--separador-voz", default=os.path.join(HERE, "roformer.py"), help=argparse.SUPPRESS)
     ap.add_argument("--sem-verificacao", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
@@ -223,9 +250,16 @@ def main():
                       args.out, lambda p: escala(p, 35 if com_voz else 0, 100))
                 for nome in resto:
                     origem[nome] = os.path.join(pasta_dem, nome + ".wav")
+        elif args.model == "stem_fission":
+            pasta_fis = os.path.join(temp, args.model)
+            rodar([args.separador_fission, "--input", args.input, "--out", pasta_fis,
+                   "--weights-dir", args.pasta_fission, "--device", args.device, "--only", ",".join(escolhidos)],
+                  args.out, lambda p: escala(p, 0, 100))
+            for nome in escolhidos:
+                origem[nome] = os.path.join(pasta_fis, nome + ".wav")
         else:
-            pasta_6 = os.path.join(temp, "htdemucs_6s")
-            rodar([args.separador_demucs, "--input", args.input, "--out", pasta_6, "--model", "htdemucs_6s",
+            pasta_6 = os.path.join(temp, args.model)
+            rodar([args.separador_demucs, "--input", args.input, "--out", pasta_6, "--model", args.model,
                    "--device", args.device, "--only", ",".join(escolhidos)],
                   args.out, lambda p: escala(p, 0, 100))
             for nome in escolhidos:

@@ -3,8 +3,8 @@
 Uso (Windows): python tests/console/teste_stems.py <daw_console> <pasta de trabalho>
 
 Confere o grupo criado, o desfazer único, cancelar, fechar o projeto e o console no meio (os processos
-filhos têm de morrer e a pasta sumir) e as mensagens de erro. O console abre o dispositivo de áudio
-padrão: para rodar sem tocar em dispositivo real, compile com um patch temporário.
+filhos têm de morrer e a pasta sumir) e as mensagens de erro. Rode com DAW_NO_AUDIO=1 para o console não abrir
+dispositivo de áudio.
 """
 import math
 import os
@@ -108,9 +108,9 @@ tracks = console.run("track ls")
 clips = console.run("clip ls")
 after = tracks + clips
 text = "\n".join(tracks)
-check("Guitarra ção (stems)" in text and "Guitarra ção - guitar" in text and "Guitarra ção - piano" in text,
-      "grupo e faixas criados: " + text)
-check("drums" not in text, "só os stems escolhidos")
+check("Stems de Guitarra ção" in text and any("Piano" in l for l in tracks)
+      and sum("Guitarra" in l for l in tracks) == 3, "grupo e faixas criados: " + text)
+check("Bateria" not in text, "só os stems escolhidos")
 check(sum(" início " in line for line in clips) == 3, "um clipe por stem: " + str(clips))
 console.run("undo")
 check(console.run("track ls") + console.run("clip ls") == before, "um undo remove tudo e tira o mute")
@@ -151,7 +151,7 @@ result = finished(console)
 check(result.startswith("cancelado"), "trocar de projeto cancela: " + result)
 check(pid and wait_for(lambda: not alive(pid)), "trocar de projeto mata o neto")
 time.sleep(1)
-check("stems)" not in "\n".join(console.run("track ls")), "nada entra no projeto novo")
+check("Stems de" not in "\n".join(console.run("track ls")), "nada entra no projeto novo")
 check(stem_folders() == folders, "trocar de projeto apaga a pasta")
 
 # 5. sair do console no meio
@@ -176,7 +176,7 @@ console.run(f'saveas "{saved}"')
 result = finished(console)
 check(result.startswith("pronto"), "salvar no meio conclui: " + result)
 target = os.path.join(os.path.dirname(saved), "p", "stems")  # <Nome>/<Nome>.prc
-check(os.path.isdir(target) and any("vocals.wav" in os.listdir(os.path.join(target, d)) for d in os.listdir(target)),
+check(os.path.isdir(target) and any("Voz_voz.wav" in os.listdir(os.path.join(target, d)) for d in os.listdir(target)),
       "stems foram para a pasta do projeto salvo")
 check(os.path.isdir(target) and len(os.listdir(target)) == 1, "não sobra cópia parcial da separação")
 console.run("save")
@@ -224,7 +224,7 @@ if probe == "True":
     console.run(f"stems sep {clip}")
     result = finished(console)
     check(result.startswith("erro") and "demucs" in result, "sem demucs: " + result)
-check("stems)" not in "\n".join(console.run("track ls")), "erros não mexem no projeto")
+check("Stems de" not in "\n".join(console.run("track ls")), "erros não mexem no projeto")
 console.close()
 
 for failure in failures:

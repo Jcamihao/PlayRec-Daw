@@ -43,37 +43,6 @@ bool preparePlaybackFile(tracktion::AudioClipBase& clip)
     return false;
 }
 
-// Com um arquivo ausente ou incompleto o render do Tracktion pode esperar por ele para sempre,
-// travando a thread de mensagens (que é quem dispara a geração do proxy).
-Status checkAudioFilesReady(tracktion::Edit& edit)
-{
-    juce::String missing;
-    bool preparing = false;
-    const auto check = [&missing, &preparing](tracktion::Clip& clip) {
-        if (auto* audio = dynamic_cast<tracktion::AudioClipBase*>(&clip)) {
-            if (!audio->getOriginalFile().existsAsFile()) {
-                missing = audio->getName();
-            } else if (!preparePlaybackFile(*audio)) {
-                preparing = true;
-            }
-        }
-    };
-    for (auto* track : tracktion::getAudioTracks(edit)) {
-        for (auto* clip : track->getClips()) {
-            check(*clip);
-        }
-        // Os slots não soam no arquivo, mas os nós deles também são esperados pelo render.
-        forEachSlotClip(*track, [&check](tracktion::Clip& clip, int) { check(clip); });
-    }
-    if (missing.isNotEmpty()) {
-        return Error{"áudio ausente no clipe: " + toUtf8(missing)};
-    }
-    if (preparing) {
-        return Error{"áudio ainda sendo preparado, tente de novo"};
-    }
-    return success();
-}
-
 // Só as faixas nos slots: regravar o valor nas outras marcaria o projeto como alterado.
 tracktion::Track::Array tracksPlayingSlots(tracktion::Edit& edit)
 {
@@ -108,15 +77,7 @@ Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& f
     auto slotTracks = tracksPlayingSlots(edit);
     const tracktion::Renderer::ScopedClipSlotDisabler slotsDisabled(edit, slotTracks);
 
-    updateAutomationStreams(edit);  // uma mudança de andamento há pouco ainda não chegou ao cache
-    syncCabinets(edit);             // IR trocado por undo ou projeto aberto entra antes do render
-    for (auto* track : tracktion::getAllTracks(edit)) {
-        for (auto* plugin : track->pluginList) {
-            if (auto* instrument = dynamic_cast<InstrumentPlugin*>(plugin)) {
-                instrument->waitLoaded();  // amostras ainda na thread de carga sairiam mudas no arquivo
-            }
-        }
-    }
+    prepareRender(edit);
     context.takeWarning();
     // Roda na thread do loop de mensagens, via DawUIBehaviour::runTaskWithProgressBar.
     const auto rendered = tracktion::Renderer::renderToFile(task, parameters);
@@ -128,6 +89,50 @@ Status render(EngineContext& context, tracktion::Edit& edit, const juce::File& f
     return Error{warning.empty() ? "não foi possível exportar (há áudio na timeline?)" : warning};
 }
 }  // namespace
+
+// Com um arquivo ausente ou incompleto o render do Tracktion pode esperar por ele para sempre,
+// travando a thread de mensagens (que é quem dispara a geração do proxy).
+Status checkAudioFilesReady(tracktion::Edit& edit)
+{
+    juce::String missing;
+    bool preparing = false;
+    const auto check = [&missing, &preparing](tracktion::Clip& clip) {
+        if (auto* audio = dynamic_cast<tracktion::AudioClipBase*>(&clip)) {
+            if (!audio->getOriginalFile().existsAsFile()) {
+                missing = audio->getName();
+            } else if (!preparePlaybackFile(*audio)) {
+                preparing = true;
+            }
+        }
+    };
+    for (auto* track : tracktion::getAudioTracks(edit)) {
+        for (auto* clip : track->getClips()) {
+            check(*clip);
+        }
+        // Os slots não soam no arquivo, mas os nós deles também são esperados pelo render.
+        forEachSlotClip(*track, [&check](tracktion::Clip& clip, int) { check(clip); });
+    }
+    if (missing.isNotEmpty()) {
+        return Error{"áudio ausente no clipe: " + toUtf8(missing)};
+    }
+    if (preparing) {
+        return Error{"áudio ainda sendo preparado, tente de novo"};
+    }
+    return success();
+}
+
+void prepareRender(tracktion::Edit& edit)
+{
+    updateAutomationStreams(edit);  // uma mudança de andamento há pouco ainda não chegou ao cache
+    syncCabinets(edit);             // IR trocado por undo ou projeto aberto entra antes do render
+    for (auto* track : tracktion::getAllTracks(edit)) {
+        for (auto* plugin : track->pluginList) {
+            if (auto* instrument = dynamic_cast<InstrumentPlugin*>(plugin)) {
+                instrument->waitLoaded();  // amostras ainda na thread de carga sairiam mudas no arquivo
+            }
+        }
+    }
+}
 
 Status TracktionExporter::exportWav(const std::filesystem::path& path)
 {

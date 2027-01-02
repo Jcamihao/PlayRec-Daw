@@ -29,6 +29,10 @@ public:
     virtual Status stopTrack(Id track) = 0;
     virtual Status stopAll() = 0;
     virtual Status setQuantisation(Quantisation quantisation) = 0;
+    // "Ir para a próxima cena ao disparar" (vale para o app): depois de launchScene, a escolhida é a seguinte.
+    virtual void setAdvanceOnLaunch(bool advance) = 0;
+    virtual int selectedScene() const = 0;  // a última disparada, ou a seguinte com o avanço ligado
+    virtual Status launchSelectedScene() = 0;
 
     // Leituras para a tela. Sem projeto aberto devolvem erro.
     virtual Result<int> sceneCount() const = 0;

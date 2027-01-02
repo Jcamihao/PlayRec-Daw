@@ -224,6 +224,28 @@ Status TracktionProject::save()
     });
 }
 
+Status TracktionProject::saveCopy(const std::filesystem::path& path)
+{
+    const auto file = toJuceFile(path);
+    return context_.withEdit([this, &file](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
+        if (file == context_.file() || file.exists()) {
+            return Error{"a cópia não pode substituir um arquivo"};
+        }
+        if (!file.getParentDirectory().createDirectory().wasOk()) {
+            return Error{"não foi possível criar a pasta das cópias"};
+        }
+        edit.flushState();
+        auto state = edit.state.createCopy();
+        absolutizeReferences(state, context_.file().getParentDirectory());
+        setFlat(state);  // aberta, a cópia não recolhe arquivos para a pasta das cópias
+        return writeXml(state, file);
+    });
+}
+
 std::vector<std::string> TracktionProject::takeSaveWarnings()
 {
     return std::exchange(warnings_, {});

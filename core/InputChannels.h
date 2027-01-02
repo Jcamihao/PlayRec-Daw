@@ -19,6 +19,7 @@ struct InputChannel {
     std::string key;    // o que ITracks::setInput guarda
     std::string label;  // chave e, entre parênteses, o nome que o driver informa
     InputChoice choice;
+    std::string driver;  // o nome que o driver dá ao canal (mono); vazio no par
 };
 
 inline std::string inputKey(InputChoice choice)
@@ -37,7 +38,8 @@ inline std::vector<InputChannel> inputChannelsOf(const std::vector<std::string>&
     const int count = static_cast<int>(names.size());
     const auto add = [&out](InputChoice choice, const std::string& driver) {
         const auto key = inputKey(choice);
-        out.push_back({key, driver.empty() || driver == key ? key : key + " (" + driver + ")", choice});
+        out.push_back({key, driver.empty() || driver == key ? key : key + " (" + driver + ")", choice,
+                       choice.stereo ? std::string{} : driver});
     };
     for (int i = 0; i < count; ++i) {
         add({i, false}, names[static_cast<std::size_t>(i)]);

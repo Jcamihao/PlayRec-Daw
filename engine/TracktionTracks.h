@@ -10,6 +10,7 @@ public:
     explicit TracktionTracks(EngineContext& context) : context_(context) {}
 
     Result<Id> add(TrackKind kind, const std::string& name) override;
+    Status addForInputs(const std::vector<ChannelTrack>& tracks) override;
     Status remove(Id track) override;
     Status removeAll(const std::vector<Id>& tracks) override;
     Status rename(Id track, const std::string& name) override;

@@ -1,9 +1,148 @@
 # Handoff
 
+## Estado atual: versão 0.2.0 (2027-01-01)
+
+- Publicada a partir de `master` (tag `v0.2.0`, Release no GitHub com instalador e manifesto assinado).
+- Todas as branches das seções abaixo já foram mergeadas em `develop` e `master` e apagadas. Os avisos "sem merge" nelas são históricos.
+- Branch de trabalho: nenhuma. Próxima tarefa abre `feat/` ou `fix/` a partir de `develop`.
+- Verificado antes de publicar: 46 testes puros; testes de console sem dispositivo de áudio (canais, exportar, instrumento, opções, projeto, timbres, midi, stems, edição com `--pausa 1`); build Release.
+- **Não verificado:** cliques no app, som, instalador dos stems com o Stem Fission (torch 2.11), controlador MIDI físico, mesa com 32 canais.
+- Pendências: teste do dono; cascata "Detalhar" (bateria com DrumSep aprovada no ouvido; voz e guitarra em avaliação; modelos com licença incerta, fora do app); desenho do modo de mapa; repositório público só de releases; timbre que quebra ao mover o projeto; certificado e licenças.
+
+## Janelas Separar Stems e Detalhar (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/tela-stems` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Worktree `/home/caminhao/coding/myDAW-efeitos`. Sem tag nem release.
+
+## Opções, fases 3 e 4 (2027-01-01, branch feat/opcoes-motor)
+
+Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono. Inclui `feat/janela-opcoes` (que já traz a exportação e o tema Mercúrio) e `fix/duplicar-no-menu`.
+
+- Funciona: grade "Acertar o MIDI ao gravar" (motor), "Seguir o andamento" (importação na timeline e botão no editor de clipe; SoundTouch que o Tracktion já compilava, sem dependência nova), quantização dos disparos em 2 e 4 compassos, "Ir para a próxima cena", mapa de teclas e MIDI com "Esperar passar pelo valor" (`core/Mapping.h`).
+- **Não há desenho do modo de mapa** (o que acende, como mostrar e apagar mapas): os botões "Mapear" continuam "em breve". O app só lê `mapas.txt`, ao lado do arquivo de preferências, no formato do console (`map add cc:1:7 volume:1`, `map save <arquivo>`). Alvos: play, stop, record, metronome, loop, stopall, nextscene, scene:N, clip:F:C, stoptrack:F, volume:F, pan:F, mute:F, solo:F, arm:F (posição, 1 = primeira).
+- A cena "escolhida" não aparece na tela (sem desenho); vale para o alvo `nextscene`.
+- A quantização dos disparos continua salva no projeto, como antes, embora a janela a mostre em "Gravação e clipes".
+- Com o áudio seguindo o andamento, o Tracktion prepara o arquivo esticado em segundo plano: exportar logo após mudar o andamento pode responder "áudio ainda sendo preparado, tente de novo".
+- Verificado: build Windows (ASIO) verde; testes de core; `tests/console/teste_opcoes.py` (a 60 BPM o clipe de 120 BPM dura o dobro e segue em 440 Hz), `teste_projeto`, `teste_exportar`, `teste_instrumento` e `teste_timbres`, todos sem dispositivo de áudio.
+- NÃO verificado: controlador MIDI físico, audição do áudio esticado, acerto do MIDI numa gravação real (só a função pura é testada), a janela aberta com os controles novos; `teste_midi`, `teste_stems` e `teste_edicao` não foram rodados.
+
+## Uma faixa por canal de entrada (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/faixa-por-canal` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Sem tag nem release.
+- Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
+
+### O que mudou
+
+- `ui/stems/StemsWindow` substitui o diálogo e a barra antigos (mockups `docs/design/mockups/Separar`, `FolhaStems`, `St*`, `Dt*`). Regras puras em `core/StemWindow.h`.
+- Modos: 4 (Stem Fission v1-Small, ver a seção abaixo; `htdemucs` como reserva) e 6 (`htdemucs_6s`). O de 12 fica desligado: o DeFormer pede mais de 22 GB de placa. `roformer_hybrid` continua só no console.
+- Faixas no grupo "Stems de <clipe>" no fim da lista, com cor e ícone por instrumento; arquivos `<clipe>_voz.wav`; um só passo de desfazer. Faixa com `dawStem` ganha "Detalhar" no menu.
+- Andamento no rodapé; gravar pausa o separador (arquivo `pausa` na pasta do job).
+- Detalhar: janela pronta, Separar desligado ("em breve"); não há modelo integrado.
+
+### Stem Fission (padrão do modo de 4 instrumentos)
+
+- `tools/stems/fission.py` usa a API do Stem Fission (commit `5f4ab8b`, v1-Small) com andamento real por trecho de 8 s. Modelo no separador e no console: `stem_fission`. Código e pesos MIT (também PupuM2D): `LICENSE-stem-fission.txt`, `LICENSE-PupuM2D.txt` e `AVISOS-DE-TERCEIROS.txt`.
+- A janela só o usa com placa de vídeo e com o pacote e os pesos presentes (`stems/python/Lib/site-packages/stem_fission` e `stems/modelos/fission`). Senão usa `htdemucs`, com aviso para reparar a separação (instalação antiga) ou a nota de que no processador ele é lento demais.
+- Processador: medido nesta máquina, 20 s de áudio levaram 146 s (placa: 27 s contando o carregamento). Por isso fica de fora.
+- Instalador (só variante NVIDIA): torch e torchaudio passaram de 2.8.0 para 2.11.0 (cu128), com torchcodec 1.0.0 e setuptools 81.0.0; os oito arquivos `.py` vêm do GitHub no commit fixado, com SHA-256; os pesos (1,8 GB) vêm com os outros modelos e ninguém apaga modelos já instalados. A variante de processador não mudou. Download estimado passou de 4,6 para cerca de 5,7 GB.
+- Testado com áudio gerado de 20 s no ambiente `C:\Users\johnm\dev\teste-deformer\venv` (torch 2.11): `stem_fission` na placa e no processador, `htdemucs` e `htdemucs_6s` na placa. A lista de pacotes passou em `pip install --dry-run --require-hashes`.
+- NÃO testado: o instalador em si (não foi rodado), o `setup` compilado, o Python embeddable com estas versões, o modo `roformer_hybrid` (só console) com torch 2.11, música de verdade pela janela.
+
+### Como verificar
+
+- `tests/stem_window_test.cpp`, `stem_job_test.cpp`, `edit_rules_test.cpp`, `tests/stems/teste_separar_stems.py` (separadores falsos).
+- Snapshot: `DAW_SNAPSHOT_SOMENTE=stems-` com `--snapshot <pasta> --sem-audio`.
+- Console, separador falso: `DAW_NO_AUDIO=1` e `python tests/console/teste_stems.py <daw_console> <pasta>`.
+- Verificado em 2027-01-01, já com a `develop` (Opções 3-4 e uma faixa por canal) mergeada na branch: build Release verde, testes puros verdes (inclusive `options_model_test`), `teste_separar_stems.py` verde, console 31 checagens sem falha, snapshots `stems-*` conferidos contra os mockups. Os testes de console das outras frentes (`teste_opcoes.py`, `teste_canais.py`) não foram rodados sobre esta junção.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: separação real (GPU ou processador) por esta janela, cliques no app aberto, som, pausa durante gravação real (no Windows usa `NtSuspendProcess`), memória da placa esgotada de verdade.
+- Sem suporte: download de modelo de dentro do app (a janela manda ao instalador dos stems), "Localizar arquivo" (o motor não religa o áudio de um clipe), atalhos de teclado além de Esc dentro da janela.
+- Os tempos previstos são os números do design, não medidos nesta placa; o tempo restante vem da velocidade real.
+- A janela é modal (escurece o fundo); o design a mostra solta sobre o app.
+
+- Botão "Criar faixas" em Opções > Áudio > Entradas em uso e item "Uma faixa por canal de entrada" no menu Faixa. Cria, num só desfazer, uma faixa de áudio por canal mono aberto ainda sem faixa, com a entrada escolhida e o nome dado nas Opções (ou o do driver). Não arma nem liga monitor. Canal desmarcado nas Opções fica de fora.
+- Regra em `core/ChannelTracks.h`; motor em `ITracks::addForInputs`; console `track canais`.
+- Sem placa de áudio, `DAW_SIM_INPUTS=32` finge 32 canais (até 256).
+- Correção: o menu de entrada da faixa na timeline cortava a lista (32 canais dão 49 linhas); agora rola. Mixer e Opções já rolavam.
+
+### Como verificar
+
+- `tests/channel_tracks_test.cpp` e `tests/console/teste_canais.py <daw_console.exe>`.
+- Verificado: build completo no Windows; `teste_canais`, `teste_projeto` e `teste_midi` sem falhas; snapshot `opcoes-audio` conferido. `teste_edicao` teve 1 falha em "undo do join" com a pausa padrão (limite já conhecido; não repetido com `--pausa 1`).
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: mesa real (X32), cliques no app aberto, rolagem do menu com o mouse.
+- No WASAPI o Windows pode expor menos canais que a mesa tem; para os 32, usar o driver ASIO da mesa.
+
+## Janela Opções, janela de atualização e tela de inicialização (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/janela-opcoes` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Já contém o merge de `feat/exportar-mercurio`. Sem tag nem release.
+- `feat/opcoes-motor` (fases 3 e 4, outro agente) parte desta branch.
+- Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
+
+### O que mudou
+
+- Opções (`ui/options/`): oito seções do design, abertas pelo menu Opções, Ctrl+, e Ajuda. Substitui Áudio e MIDI, o seletor de tema e o diálogo de atualização. Preferências em `core/Preferences.h`.
+- Cópia automática em `<pasta do projeto>/Cópias` (10 mais recentes); nunca grava por cima do projeto (`IProject::saveCopy`). Fade de 5 ms em áudio importado e gravado. Scan de plugins em segundo plano com Cancelar.
+- Atualização: janela `ui/update/UpdateWindow` (textos em `UpdateModel.h`), mesmo estado que a seção Sobre. Manifesto e assinatura inalterados.
+- Abertura: `ui/splash/`.
+
+### Como verificar
+
+- `tests/preferences_test.cpp`, `options_model_test.cpp`, `update_model_test.cpp`, `splash_model_test.cpp`.
+- Snapshot: `DAW_SNAPSHOT_SOMENTE=opcoes-`, `atualizacao-` ou `abertura-`.
+
+### "Em breve" (sem suporte no motor nesta branch)
+
+Saída principal (escolha de canais), pasta de Gravações, controles MIDI por porta, tocar pelo teclado do computador, mapeamento, esperar o valor, acertar o MIDI, seguir o andamento, próxima cena, tom, escala, fórmula de compasso, registros do app.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: nenhum clique ou tecla no app aberto; som de teste; scan real; download, instalação e reabertura reais; abertura real (o motor abre áudio, MIDI e lista de plugins de uma vez, então esses três sulcos fecham juntos; o sulco não gira enquanto o motor carrega).
+- A contagem de entrada vai até 2 compassos (o design prevê 4). Não há "Localizar" para plugin ausente. Entrada desmarcada só some da escolha da faixa.
+- Monitor e cor da faixa nova criam passos a mais no desfazer.
+- "App já aberto" não mudou: o app continua permitindo duas instâncias, então a abertura aparece de novo.
+
+## Exportar áudio e tema Mercúrio (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/exportar-mercurio` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Nada de tag nem release.
+- Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
+
+### O que mudou
+
+- Tema Prata passou a se chamar Mercúrio (mesmas cores). É o padrão; quem tinha "prata" salvo passa para "mercurio". O tema Espaço foi atualizado conforme o design.
+- Arquivo > Exportar áudio abre a janela nova (`ui/dialogs/ExportWindow.{h,cpp}`), igual aos mockups `docs/design/mockups/Exp*.dc.html` e à FolhaExportar: WAV, FLAC e MP3; profundidade ou qualidade; taxa; Master, uma por faixa, só marcadas ou uma faixa; projeto inteiro, loop ou trecho; fim dos efeitos (até 30 s); dither; mono; normalizar; Substituir; progresso com Cancelar; aviso de pico.
+- Regras puras em `core/AudioExport.h`; motor em `engine/ExportJob.cpp` e `engine/Mp3Writer.cpp` (Media Foundation, sem dependência nova). Os arquivos são escritos como provisórios na pasta de destino e trocados no fim.
+- Console: `export` ganhou opções (ver README); a forma antiga continua igual.
+
+### Como verificar
+
+- `tests/audio_export_test.cpp` (núcleo) e `tests/console/teste_exportar.py` (ponta a ponta, 0 falhas em 2027-01-01).
+- Snapshot: `DAW_SNAPSHOT_SOMENTE=exp-` com `--snapshot <pasta> --sem-audio`.
+- Mockups renderizados: `tools/mockserve/server.py` e `shim.html?board:ExpJanela`.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: a janela com cliques reais (exportar, cancelar, trocar pasta, Abrir pasta, Esc), som dos arquivos ouvido por alguém, disco cheio de verdade, projeto grande, plugins VST no export.
+- MP3 em mono vai até 128 kbps (limite do codificador do Windows); a janela mostra só essa qualidade em mono.
+- No trecho escolhido, um clipe que atravessa o fim continua tocando dentro da cauda. Clipes que começam depois do fim não entram.
+- Uma por faixa: sem os efeitos do Master e do grupo; mute e solo não contam.
+- A pasta padrão é `Exportações` (a do projeto); o mockup mostra "Exportados".
+
 ## Versão 0.1.1 preparada (2027-01-01)
 
 - 0.1.1 publicada a pedido do dono: merge em `master`, tag `v0.1.1` e Release pública no GitHub (Setup, `playrec-update.txt` e `.sig`). Inclui tema Prata, detecção de stems instalados e ícone na pasta do projeto (não conferido no Explorer).
-- A atualização de 0.1.0 para 0.1.1 pelo app ainda não foi confirmada pelo dono.
+- O dono confirmou em 2027-01-01 que a atualização automática de 0.1.0 para 0.1.1 pelo app funcionou.
 
 ## Repositório renomeado e tema Prata (2027-01-01)
 
