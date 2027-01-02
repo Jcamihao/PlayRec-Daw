@@ -15,9 +15,10 @@ struct Section {
     const char* id;
     const char* title;
 };
-inline constexpr std::array<Section, 8> sections{{{"audio", "Áudio"}, {"midi", "MIDI e teclado"},
+inline constexpr std::array<Section, 9> sections{{{"audio", "Áudio"}, {"midi", "MIDI e teclado"},
                                                   {"aparencia", "Aparência"}, {"gravacao", "Gravação e clipes"},
                                                   {"arquivos", "Arquivos"}, {"plugins", "Plugins VST"},
+                                                  {"modelos", "Modelos de IA"},
                                                   {"projeto", "Projeto"}, {"sobre", "Sobre"}}};
 
 inline int sectionIndex(const std::string& id)
@@ -128,6 +129,9 @@ struct Facts {
     UpdateFact update;
     bool copied = false, showLicences = false;
     bool playing = false;
+    // Modelos de IA (Separar Stems)
+    bool stemPython = false, stemInstaller = false, stemGpu = false;
+    bool stemFission = false, stemFour = false, stemSix = false, stemRoformer = false;
 };
 
 inline std::string comma(std::string text)
@@ -436,6 +440,33 @@ inline std::vector<Group> plugins(const Preferences& p, const Facts& f)
                      "Mostra só as janelas da faixa escolhida.")}}};
 }
 
+inline std::vector<Group> models(const Preferences& p, const Facts& f)
+{
+    const auto state = [](std::string id, std::string label, bool installed, std::string note) {
+        auto row = plain(RowType::info, std::move(id), std::move(label), std::move(note));
+        row.value = installed ? "Instalado" : "Falta instalar";
+        return row;
+    };
+    auto install = button("instalarstems", "Instalar ou reparar",
+                          f.stemInstaller ? "Abrir o assistente" : "Indisponível",
+                          f.stemInstaller ? "Baixa o Python e os modelos. Pede permissão de administrador."
+                                          : "O assistente vem com o instalador do PlayRec DAW.");
+    install.disabled = !f.stemInstaller;
+    auto mode = choice("modostems", "Modo ao abrir", {"4 instrumentos", "6 instrumentos"}, p.stemsMode == 4 ? 0 : 1);
+    auto device = choice("ondestems", "Onde processar", {"Placa de vídeo", "Processador"},
+                         f.stemGpu && !p.stemsCpu ? 0 : 1, f.stemGpu ? "" : "Não há placa NVIDIA neste computador.");
+    device.disabled = !f.stemGpu;
+    return {{"Instalação",
+             {state("python", "Python e bibliotecas", f.stemPython, "Fica ao lado do app; não mexe no Python do sistema."),
+              install}},
+            {"Modelos",
+             {state("mfission", "Stem Fission (4 instrumentos)", f.stemFission, "Só com placa NVIDIA."),
+              state("mfour", "htdemucs (4 instrumentos)", f.stemFour, "Reserva do modo de 4."),
+              state("msix", "htdemucs 6s (6 instrumentos)", f.stemSix, "Inclui guitarra e piano."),
+              state("mroformer", "Roformer híbrido", f.stemRoformer, "Usado só pelo console.")}},
+            {"Separar Stems", {mode, device}}};
+}
+
 inline std::vector<Group> project(const Facts& f)
 {
     const auto title = f.projectName.empty() ? std::string{"Nenhum projeto aberto"} : "Só em " + f.projectName;
@@ -566,8 +597,9 @@ inline std::vector<Group> buildSection(const std::string& section, const Prefere
     case 3: return detail::recording(preferences, facts);
     case 4: return detail::files(preferences, facts);
     case 5: return detail::plugins(preferences, facts);
-    case 6: return detail::project(facts);
-    case 7: return detail::about(preferences, facts);
+    case 6: return detail::models(preferences, facts);
+    case 7: return detail::project(facts);
+    case 8: return detail::about(preferences, facts);
     default: return detail::audio(facts);
     }
 }
