@@ -128,8 +128,8 @@ inline std::vector<MenuItem> menuFor(const MenuContext& c)
             }
             if (!c.stem.empty()) {
                 auto& detail = add(Action::detail, "Detalhar");
-                if (c.stem != "drums" && c.stem != "vocals") {
-                    off(detail, "só Bateria e Voz");
+                if (c.stem != "drums" && c.stem != "vocals" && c.stem != "guitar") {
+                    off(detail, "só Bateria, Voz e Guitarra");
                 }
             }
             add(Action::expand, c.expanded ? "Altura normal" : "Expandir").separated = true;

@@ -12,7 +12,8 @@
 #include <vector>
 
 namespace daw {
-enum class StemModel { roformerHybrid, htdemucs4, htdemucs6, fission };
+// Detalhar (drumSplit, vocalsSplit, guitarSplit): partes finas de uma faixa já separada, não um modelo de 4 ou 6.
+enum class StemModel { roformerHybrid, htdemucs4, htdemucs6, fission, drumSplit, vocalsSplit, guitarSplit };
 
 // Nomes usados no console e no separador (tools/stems/separar_stems.py).
 inline std::string stemModelName(StemModel model)
@@ -21,6 +22,9 @@ inline std::string stemModelName(StemModel model)
     case StemModel::htdemucs4: return "htdemucs";
     case StemModel::htdemucs6: return "htdemucs_6s";
     case StemModel::fission: return "stem_fission";
+    case StemModel::drumSplit: return "drumsep";
+    case StemModel::vocalsSplit: return "vocals_split";
+    case StemModel::guitarSplit: return "guitar_split";
     case StemModel::roformerHybrid: break;
     }
     return "roformer_hybrid";
@@ -32,6 +36,9 @@ inline std::optional<StemModel> stemModelFromName(std::string_view name)
     if (name == "htdemucs") return StemModel::htdemucs4;
     if (name == "htdemucs_6s") return StemModel::htdemucs6;
     if (name == "stem_fission") return StemModel::fission;
+    if (name == "drumsep") return StemModel::drumSplit;
+    if (name == "vocals_split") return StemModel::vocalsSplit;
+    if (name == "guitar_split") return StemModel::guitarSplit;
     return std::nullopt;
 }
 
@@ -40,6 +47,15 @@ inline std::vector<std::string> stemsOf(StemModel model)
 {
     if (model == StemModel::htdemucs6) {
         return {"drums", "bass", "vocals", "piano", "guitar", "other"};
+    }
+    if (model == StemModel::drumSplit) {
+        return {"kick", "snare", "toms", "hihat", "ride", "crash"};
+    }
+    if (model == StemModel::vocalsSplit) {
+        return {"lead", "back"};
+    }
+    if (model == StemModel::guitarSplit) {
+        return {"solo", "base"};
     }
     return {"drums", "bass", "vocals", "other"};
 }
@@ -54,6 +70,12 @@ inline constexpr StemLook kStemLooks[] = {
     {"drums", "Bateria", "bateria", 17},     {"bass", "Baixo", "baixo", 18},
     {"vocals", "Voz", "microfone-de-estudio", 24}, {"piano", "Piano", "piano", 22},
     {"guitar", "Guitarra", "guitarra", 11},  {"other", "Outros", "colcheias", 12},
+    // Detalhar: as peças da bateria, as partes da voz e da guitarra.
+    {"kick", "Bumbo", "bumbo", 17},          {"snare", "Caixa", "caixa", 17},
+    {"toms", "Tons e surdo", "tom", 17},     {"hihat", "Hi-hat", "chimbal", 17},
+    {"ride", "Condução", "prato-de-conducao", 17}, {"crash", "Crash", "prato-de-ataque", 17},
+    {"lead", "Principal", "microfone-de-estudio", 24}, {"back", "Back vocals", "coro", 24},
+    {"solo", "Solo", "guitarra", 11},        {"base", "Base", "guitarra", 11},
 };
 
 inline StemLook stemLook(std::string_view id)
