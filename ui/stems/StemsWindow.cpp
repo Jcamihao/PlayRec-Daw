@@ -198,8 +198,8 @@ void StemsWindow::timerCallback()
 
 StemsWindow::View StemsWindow::view() const
 {
-    // O motor tem uma separação por vez: o estado só vale para o clipe desta janela.
-    if (target_.clip != 0 && status_.clip != target_.clip) {
+    // O motor tem uma separação por vez: o Detalhar só mostra o estado do próprio clipe.
+    if (target_.kind != Kind::stems && status_.clip != target_.clip) {
         return View::setup;
     }
     switch (status_.state) {

@@ -31,6 +31,7 @@ int main()
         facts.stemPython = facts.stemInstaller = facts.stemGpu = facts.stemSix = true;
         models = buildSection("modelos", prefs, facts);
         assert(find(models, "msix")->value == "Instalado" && find(models, "mfission")->value == "Falta instalar");
+        assert(find(models, "mdrumsep") && find(models, "mvozes") && find(models, "mguitarra")->value == "Falta instalar");
         assert(!find(models, "instalarstems")->disabled && find(models, "ondestems")->selected == 0);
     }
     facts.drivers = {"ASIO", "WASAPI"};

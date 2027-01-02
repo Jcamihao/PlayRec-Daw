@@ -132,6 +132,7 @@ struct Facts {
     // Modelos de IA (Separar Stems)
     bool stemPython = false, stemInstaller = false, stemGpu = false;
     bool stemFission = false, stemFour = false, stemSix = false, stemRoformer = false;
+    bool stemDrumsep = false, stemVoices = false, stemGuitars = false;
 };
 
 inline std::string comma(std::string text)
@@ -463,7 +464,10 @@ inline std::vector<Group> models(const Preferences& p, const Facts& f)
              {state("mfission", "Stem Fission (4 instrumentos)", f.stemFission, "Só com placa NVIDIA."),
               state("mfour", "htdemucs (4 instrumentos)", f.stemFour, "Reserva do modo de 4."),
               state("msix", "htdemucs 6s (6 instrumentos)", f.stemSix, "Inclui guitarra e piano."),
-              state("mroformer", "Roformer híbrido", f.stemRoformer, "Usado só pelo console.")}},
+              state("mroformer", "Roformer híbrido", f.stemRoformer, "Usado só pelo console."),
+              state("mdrumsep", "DrumSep (Detalhar Bateria)", f.stemDrumsep, "Só uso não comercial."),
+              state("mvozes", "Karaoke RoFormer (Detalhar Voz)", f.stemVoices, "Licença GPL-3.0."),
+              state("mguitarra", "Mel-Band RoFormer (Detalhar Guitarra)", f.stemGuitars, "Licença OpenRAIL++.")}},
             {"Separar Stems", {mode, device}}};
 }
 
