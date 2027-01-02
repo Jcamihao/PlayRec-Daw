@@ -26,11 +26,19 @@ inline StemFailure stemFailureOf(std::string_view message)
     return StemFailure::other;
 }
 
+// O modo de 4 instrumentos usa o Stem Fission quando ele está instalado e a separação vai para a placa;
+// no processador ele é lento demais, e uma instalação antiga não o tem: nos dois casos, htdemucs.
+inline StemModel stemFourModel(bool gpu, bool fissionInstalled)
+{
+    return gpu && fissionInstalled ? StemModel::fission : StemModel::htdemucs4;
+}
+
 // Segundos previstos. Base do design: um áudio de 75 s na placa de vídeo ou no processador (estimativa).
 inline double stemEstimate(StemModel model, bool gpu, double audioSeconds)
 {
     const bool six = model == StemModel::htdemucs6;
-    const double base = gpu ? (six ? 24.0 : 14.0) : (six ? 150.0 : 85.0);
+    // Stem Fission v1-Small: medido na RTX 5060 (5 min de música em cerca de 80 s). Só roda na placa.
+    const double base = model == StemModel::fission ? 20.0 : gpu ? (six ? 24.0 : 14.0) : (six ? 150.0 : 85.0);
     return base * audioSeconds / 75.0;
 }
 

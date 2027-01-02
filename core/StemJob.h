@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace daw {
-enum class StemModel { roformerHybrid, htdemucs4, htdemucs6 };
+enum class StemModel { roformerHybrid, htdemucs4, htdemucs6, fission };
 
 // Nomes usados no console e no separador (tools/stems/separar_stems.py).
 inline std::string stemModelName(StemModel model)
@@ -20,6 +20,7 @@ inline std::string stemModelName(StemModel model)
     switch (model) {
     case StemModel::htdemucs4: return "htdemucs";
     case StemModel::htdemucs6: return "htdemucs_6s";
+    case StemModel::fission: return "stem_fission";
     case StemModel::roformerHybrid: break;
     }
     return "roformer_hybrid";
@@ -30,6 +31,7 @@ inline std::optional<StemModel> stemModelFromName(std::string_view name)
     if (name == "roformer_hybrid") return StemModel::roformerHybrid;
     if (name == "htdemucs") return StemModel::htdemucs4;
     if (name == "htdemucs_6s") return StemModel::htdemucs6;
+    if (name == "stem_fission") return StemModel::fission;
     return std::nullopt;
 }
 

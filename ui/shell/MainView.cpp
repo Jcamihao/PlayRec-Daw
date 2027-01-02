@@ -1754,6 +1754,7 @@ void MainView::applyPreview(Preview preview)
         case Preview::stemsJanela: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::twelveOff); break;
         case Preview::stemsQuatro: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::four); break;
         case Preview::stemsSemModelo: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::noModel); break;
+        case Preview::stemsSemFission: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::noFission); break;
         case Preview::stemsGravando: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::recording); break;
         case Preview::stemsSeparando: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::running); break;
         case Preview::stemsPausa: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::paused); break;

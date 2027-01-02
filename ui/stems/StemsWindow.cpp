@@ -194,7 +194,7 @@ StemsWindow::View StemsWindow::view() const
 
 StemModel StemsWindow::model() const
 {
-    return mode_ == 4 ? StemModel::htdemucs4 : StemModel::htdemucs6;
+    return mode_ == 4 ? stemFourModel(gpu_, installed(StemModel::fission)) : StemModel::htdemucs6;
 }
 
 std::vector<std::string> StemsWindow::ids() const
@@ -225,7 +225,7 @@ std::vector<std::string> StemsWindow::marked() const
 bool StemsWindow::installed(StemModel model) const
 {
     if (backend_ == nullptr) {
-        return !forcedMissing_;
+        return !forcedMissing_ && !(forcedNoFission_ && model == StemModel::fission);
     }
     return backend_->stems().installed(model);
 }
@@ -357,7 +357,7 @@ void StemsWindow::refresh()
             primary = utf8("Separar no processador");
             mainAct_ = [this] {
                 gpu_ = false;
-                mode_ = status_.options.model == StemModel::htdemucs4 ? 4 : 6;
+                mode_ = status_.options.model == StemModel::htdemucs6 ? 6 : 4;
                 status_ = StemStatus{};
                 start(false);
             };
@@ -375,8 +375,9 @@ void StemsWindow::refresh()
             }
             primary = "Tentar de novo";
             mainAct_ = [this] {
-                mode_ = status_.options.model == StemModel::htdemucs4 ? 4 : 6;
+                mode_ = status_.options.model == StemModel::htdemucs6 ? 6 : 4;
                 const bool gpu = status_.options.gpu;
+                gpu_ = gpu;  // o modelo de 4 depende de onde roda
                 status_ = StemStatus{};
                 start(gpu);
             };
@@ -575,7 +576,7 @@ int StemsWindow::setupContent(juce::Graphics& g)
             wrapped(g, utf8(m.detail), off ? 11.0f : 12.0f, 400, "texto-apoio", card.getX() + 11, card.getY() + 30, cardW - 22);
             juce::String status = "Desligado";
             if (!off) {
-                const auto which = m.mode == 4 ? StemModel::htdemucs4 : StemModel::htdemucs6;
+                const auto which = m.mode == 4 ? stemFourModel(gpu_, installed(StemModel::fission)) : StemModel::htdemucs6;
                 status = installed(which)
                              ? text(stemTimeText(stemEstimate(which, gpu_, target_.source.seconds))).replace("cerca", "Cerca")
                              : utf8("Falta instalar");
@@ -588,6 +589,27 @@ int StemsWindow::setupContent(juce::Graphics& g)
             line(g, status, 12.0f, 600, "texto-apoio", {card.getX() + 11, card.getBottom() - 22, cardW - 22, 16});
         }
         y += cardH + kGap;
+    }
+
+    // Instalação de antes do Stem Fission (ou pela metade): separa com o htdemucs e diz como atualizar.
+    if (stems && present && mode_ == 4 && gpu_ && hasGpu_ && !installed(StemModel::fission)) {
+        const auto installer = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                                   .getSiblingFile("instalador/PlayRecStems.exe");
+        const bool canOpen = installer.existsAsFile();
+        const auto text4 = utf8("Stem Fission não instalado: os 4 instrumentos saem pelo htdemucs, com qualidade menor. "
+                                "Para atualizar, use \"Instalar ou reparar separação de stems\".");
+        g.setFont(fonts::text(13.0f, 500));
+        juce::Graphics::ScopedSaveState state(g);
+        const int used = wrapped(g, text4, 13.0f, 500, "texto", kSide + 12, y + 10, width - 24);
+        const int h = used + 20 + (canOpen ? 24 : 0);
+        g.setColour(token("borda"));
+        g.drawRoundedRectangle(juce::Rectangle<int>{kSide, y, width, h}.toFloat().reduced(0.5f), 2.0f, 1.0f);
+        if (canOpen) {
+            const juce::Rectangle<int> link{kSide + 12, y + used + 14, 150, 20};
+            line(g, "Abrir o instalador", 13.0f, 700, "texto", link);
+            hits_.push_back({link, [installer] { installer.startAsProcess(); }});
+        }
+        y += h + kGap;
     }
 
     if (!present) {
@@ -691,10 +713,13 @@ int StemsWindow::setupContent(juce::Graphics& g)
                   again();
               });
     const auto time = text(stemTimeText(stemEstimate(model(), gpu_, target_.source.seconds)));
+    const auto slow = mode_ == 4 && !gpu_ && installed(StemModel::fission)
+                          ? utf8(" No processador usa o htdemucs: o Stem Fission seria lento demais.")
+                          : juce::String{};
     const auto where = gpu_ ? utf8("Placa de vídeo NVIDIA. ") + time.replace("cerca", "Cerca") + "."
                             : (hasGpu_ ? time.replace("cerca", "Cerca") : utf8("Sem placa de vídeo NVIDIA. ") + time.replace("cerca", "Cerca"))
                                   + utf8(", e o app fica mais pesado.");
-    segmented("Onde rodar", where, "Placa de vídeo", "Processador", gpu_ ? 0 : 1, [this, again](int i) {
+    segmented("Onde rodar", where + slow, "Placa de vídeo", "Processador", gpu_ ? 0 : 1, [this, again](int i) {
         gpu_ = i == 0;
         again();
     });
@@ -882,6 +907,10 @@ void StemsWindow::applyPreview(Preview preview)
         gpu_ = false;
         break;
     case Preview::noModel: forcedMissing_ = true; break;
+    case Preview::noFission:
+        mode_ = 4;
+        forcedNoFission_ = true;
+        break;
     case Preview::recording: recording_ = true; break;
     case Preview::running:
     case Preview::paused:

@@ -76,6 +76,12 @@ def main():
         check(code == 0 and sorted(os.listdir(saida)) == ["bass.wav", "drums.wav", "other.wav", "vocals.wav"],
               "htdemucs entrega 4 arquivos")
 
+        # 2bb. stem_fission (padrão do modo de 4 instrumentos)
+        saida = os.path.join(tmp, "s2bb")
+        code, ev = executar(base_args(saida, entrada, ["--model", "stem_fission", "--separador-fission", FALSO]))
+        check(code == 0 and sorted(os.listdir(saida)) == ["bass.wav", "drums.wav", "other.wav", "vocals.wav"],
+              "stem_fission entrega 4 arquivos")
+
         # 2c. arquivo "pausa" (gravando) segura o separador; tirar o arquivo retoma
         saida = os.path.join(tmp, "s2c")
         os.makedirs(saida)

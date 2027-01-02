@@ -209,7 +209,7 @@ std::vector<Shot> shotList()
     shots.push_back({"espaco", 1024, 600, Preview::exportDone, "exp-pronto-1024x600"});
     // Separar Stems e Detalhar (mockups St*, Dt* e FolhaStems)
     const std::vector<std::pair<Preview, juce::String>> stems{
-        {Preview::stemsJanela, "janela"},   {Preview::stemsQuatro, "quatro"},     {Preview::stemsSemModelo, "sem-modelo"},
+        {Preview::stemsJanela, "janela"},   {Preview::stemsQuatro, "quatro"},     {Preview::stemsSemModelo, "sem-modelo"}, {Preview::stemsSemFission, "sem-fission"},
         {Preview::stemsGravando, "gravando"}, {Preview::stemsSeparando, "separando"}, {Preview::stemsPausa, "pausa"},
         {Preview::stemsPronto, "pronto"},   {Preview::stemsMemoria, "memoria"},   {Preview::stemsDisco, "disco"},
         {Preview::stemsAudio, "audio"},     {Preview::stemsBateria, "bateria"},   {Preview::stemsVoz, "voz"},

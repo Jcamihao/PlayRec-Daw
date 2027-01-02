@@ -28,10 +28,19 @@ Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao 
 ### O que mudou
 
 - `ui/stems/StemsWindow` substitui o diálogo e a barra antigos (mockups `docs/design/mockups/Separar`, `FolhaStems`, `St*`, `Dt*`). Regras puras em `core/StemWindow.h`.
-- Modos: 4 (`htdemucs`, novo no `separar_stems.py`) e 6 (`htdemucs_6s`). O de 12 fica desligado: o DeFormer pede mais de 22 GB de placa. `roformer_hybrid` continua só no console.
+- Modos: 4 (Stem Fission v1-Small, ver a seção abaixo; `htdemucs` como reserva) e 6 (`htdemucs_6s`). O de 12 fica desligado: o DeFormer pede mais de 22 GB de placa. `roformer_hybrid` continua só no console.
 - Faixas no grupo "Stems de <clipe>" no fim da lista, com cor e ícone por instrumento; arquivos `<clipe>_voz.wav`; um só passo de desfazer. Faixa com `dawStem` ganha "Detalhar" no menu.
 - Andamento no rodapé; gravar pausa o separador (arquivo `pausa` na pasta do job).
 - Detalhar: janela pronta, Separar desligado ("em breve"); não há modelo integrado.
+
+### Stem Fission (padrão do modo de 4 instrumentos)
+
+- `tools/stems/fission.py` usa a API do Stem Fission (commit `5f4ab8b`, v1-Small) com andamento real por trecho de 8 s. Modelo no separador e no console: `stem_fission`. Código e pesos MIT (também PupuM2D): `LICENSE-stem-fission.txt`, `LICENSE-PupuM2D.txt` e `AVISOS-DE-TERCEIROS.txt`.
+- A janela só o usa com placa de vídeo e com o pacote e os pesos presentes (`stems/python/Lib/site-packages/stem_fission` e `stems/modelos/fission`). Senão usa `htdemucs`, com aviso para reparar a separação (instalação antiga) ou a nota de que no processador ele é lento demais.
+- Processador: medido nesta máquina, 20 s de áudio levaram 146 s (placa: 27 s contando o carregamento). Por isso fica de fora.
+- Instalador (só variante NVIDIA): torch e torchaudio passaram de 2.8.0 para 2.11.0 (cu128), com torchcodec 1.0.0 e setuptools 81.0.0; os oito arquivos `.py` vêm do GitHub no commit fixado, com SHA-256; os pesos (1,8 GB) vêm com os outros modelos e ninguém apaga modelos já instalados. A variante de processador não mudou. Download estimado passou de 4,6 para cerca de 5,7 GB.
+- Testado com áudio gerado de 20 s no ambiente `C:\Users\johnm\dev\teste-deformer\venv` (torch 2.11): `stem_fission` na placa e no processador, `htdemucs` e `htdemucs_6s` na placa. A lista de pacotes passou em `pip install --dry-run --require-hashes`.
+- NÃO testado: o instalador em si (não foi rodado), o `setup` compilado, o Python embeddable com estas versões, o modo `roformer_hybrid` (só console) com torch 2.11, música de verdade pela janela.
 
 ### Como verificar
 

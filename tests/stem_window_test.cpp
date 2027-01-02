@@ -46,6 +46,12 @@ int main()
     check(stemGroupName("ensaio") == "Stems de ensaio", "nome do grupo");
     check(stemsOf(StemModel::htdemucs4).size() == 4 && stemsOf(StemModel::htdemucs6).size() == 6, "stems por modo");
     check(stemModelFromName("htdemucs") == StemModel::htdemucs4, "modelo de 4");
+    check(stemModelFromName(stemModelName(StemModel::fission)) == StemModel::fission, "nome do Stem Fission");
+    check(stemsOf(StemModel::fission).size() == 4, "Stem Fission separa 4");
+    check(stemFourModel(true, true) == StemModel::fission, "placa e Fission instalado: Fission");
+    check(stemFourModel(true, false) == StemModel::htdemucs4, "instalação antiga: htdemucs");
+    check(stemFourModel(false, true) == StemModel::htdemucs4, "processador: htdemucs");
+    check(stemEstimate(StemModel::fission, true, 300.0) == 80.0, "5 min em 80 s na placa");
 
     std::printf("%s (%d falhas)\n", failures == 0 ? "ok" : "erro", failures);
     return failures == 0 ? 0 : 1;

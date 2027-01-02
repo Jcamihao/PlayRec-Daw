@@ -17,6 +17,8 @@ Baixados pelo usuário durante a instalação opcional dos stems (não distribu�
 - demucs (código MIT). PESOS do htdemucs e do htdemucs_6s: licença não clara; o htdemucs_6s provavelmente é
   CC-BY-NC (uso não comercial)
 - Mel-Band RoFormer (KimberleyJSN): o card indica MIT
+- Stem Fission v1-Small (Meta Platforms, Inc.), código e pesos: MIT (licencas\Stem-Fission.txt). Os pesos do
+  codificador derivam do PupuM2D: MIT (licencas\PupuM2D.txt). Só na variante NVIDIA
 
 A CONFERIR ANTES DE DISTRIBUIR
 1. JUCE e Tracktion Engine: comprar licença comercial ou publicar o código-fonte do app sob GPLv3/AGPLv3.

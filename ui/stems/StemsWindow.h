@@ -32,7 +32,7 @@ public:
     };
 
     // Estados do snapshot (mockups St* e Dt*).
-    enum class Preview { twelveOff, four, noModel, recording, running, paused, done, memory, disk, audio };
+    enum class Preview { twelveOff, four, noModel, noFission, recording, running, paused, done, memory, disk, audio };
 
     // backend nulo: só o desenho (snapshot).
     StemsWindow(Backend* backend, Target target);
@@ -84,6 +84,7 @@ private:
     bool recording_ = false;
     bool forced_ = false;  // snapshot: não lê o motor
     bool forcedMissing_ = false;
+    bool forcedNoFission_ = false;
     juce::String error_;
     juce::Rectangle<int> bar_;  // barra de progresso, em coordenadas do corpo
     std::vector<Hit> hits_;     // cliques do corpo

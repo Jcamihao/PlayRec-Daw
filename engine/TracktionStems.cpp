@@ -315,6 +315,12 @@ Result<StemSource> TracktionStems::inspect(Id clipId) const
 bool TracktionStems::installed(StemModel model) const
 {
     const auto app = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+    if (model == StemModel::fission) {  // só pelo instalador: o pacote e os dois pesos
+        const auto weights = app.getChildFile("stems/modelos/fission");
+        return app.getChildFile("stems/python/Lib/site-packages/stem_fission/pipeline.py").existsAsFile()
+               && weights.getChildFile("stem-fission-v1-Small-encoder-da2aaa09.pt").existsAsFile()
+               && weights.getChildFile("stem-fission-v1-Small-separator-967e9642.pt").existsAsFile();
+    }
     // Instalado junto do app, ou já baixado pelo demucs no perfil (desenvolvimento).
     const auto name = checkpointOf(model);
     return app.getChildFile("stems/modelos/torch/hub/checkpoints").getChildFile(name).existsAsFile()
