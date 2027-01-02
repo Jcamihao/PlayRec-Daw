@@ -39,6 +39,16 @@ def text(command):
     return "\n".join(run(command))
 
 
+def export(name):
+    """O Tracktion prepara o áudio esticado em segundo plano: espera ficar pronto."""
+    for _ in range(100):
+        _, status = run(f'export "{work}/{name}"', must=False, status=True)
+        if status == "ok" or "preparado" not in status:
+            break
+        time.sleep(0.2)
+    check(f"exporta {name}", status == "ok")
+
+
 def sound(name):
     """Duração audível (s) e frequência (Hz) do WAV exportado, pelos cruzamentos de zero."""
     with wave.open(f"{here}/{name}", "rb") as w:
@@ -46,7 +56,8 @@ def sound(name):
         raw = w.readframes(w.getnframes())
     step = channels * width
     data = [int.from_bytes(raw[i:i + width], "little", signed=True) for i in range(0, len(raw), step)]
-    loud = [i for i, v in enumerate(data) if abs(v) > max(map(abs, data)) * 0.1]
+    threshold = max(map(abs, data)) * 0.1
+    loud = [i for i, v in enumerate(data) if abs(v) > threshold]
     seconds = (loud[-1] - loud[0]) / rate
     middle = data[loud[0] + rate // 4: loud[-1] - rate // 4]
     crossings = sum(1 for a, b in zip(middle, middle[1:]) if a < 0 <= b)
@@ -61,9 +72,9 @@ track = run("track add audio Voz")[-1].split()[-1]
 run("clip follow import on")
 clip = run(f'clip import {track} "{work}/tom.wav" 0')[-1].split()[-1]
 check("importado já segue o andamento", text(f"clip info {clip}").endswith("segue 1"))
-run(f'export "{work}/a120.wav"')
+export("a120.wav")
 run("tempo 60")
-run(f'export "{work}/a60.wav"')
+export("a60.wav")
 (s1, f1), (s2, f2) = sound("a120.wav"), sound("a60.wav")
 print(f"      120 BPM: {s1:.2f} s {f1:.0f} Hz; 60 BPM: {s2:.2f} s {f2:.0f} Hz")
 check("a 60 BPM dura o dobro", abs(s2 - 2 * s1) < 0.3)
