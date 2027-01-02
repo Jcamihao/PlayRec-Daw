@@ -100,6 +100,19 @@ Result<Id> joinMidi(EngineContext& context, tracktion::Edit& edit, tracktion::Au
     }
     return idOf(created.get(), "não foi possível criar o clipe consolidado");
 }
+
+// Estica com o SoundTouch que o Tracktion já compila: o arquivo passa a valer N tempos no andamento atual.
+void followTempo(tracktion::Edit& edit, tracktion::AudioClipBase& clip, bool follows)
+{
+    if (follows) {
+        const auto info = tracktion::AudioFile(edit.engine, clip.getCurrentSourceFile()).getInfo();
+        auto loop = clip.getLoopInfo();
+        loop.setNumBeats(info.getLengthInSeconds() * edit.tempoSequence.getTempo(0)->getBpm() / 60.0);
+        clip.setLoopInfo(loop);
+        clip.setTimeStretchMode(tracktion::TimeStretcher::soundtouchBetter);
+    }
+    clip.setAutoTempo(follows);
+}
 }  // namespace
 
 Result<Id> TracktionClips::importAudio(Id trackId, const std::filesystem::path& path, Beats at)
@@ -125,6 +138,9 @@ Result<Id> TracktionClips::importAudio(Id trackId, const std::filesystem::path& 
         context_.beginChange(edit);
         const auto clip = track.value()->insertWaveClip(file.getFileNameWithoutExtension(), file,
                                                         {{start, end}, {}}, false);
+        if (clip != nullptr && importFollows_) {
+            followTempo(edit, *clip, true);
+        }
         if (clip != nullptr && context_.edgeFade()) {
             fadeEdges(*clip);
         }
@@ -382,6 +398,7 @@ Result<ClipDetail> TracktionClips::detail(Id clipId) const
             out.gainDb = audio->getGainDB();
             out.fadeIn = audio->getFadeIn().inSeconds();
             out.fadeOut = audio->getFadeOut().inSeconds();
+            out.followsTempo = audio->getAutoTempo();
             const auto source = audio->getCurrentSourceFile();
             out.file = toUtf8(source.getFullPathName());
             const auto info = tracktion::AudioFile(edit.engine, source).getInfo();
@@ -390,6 +407,24 @@ Result<ClipDetail> TracktionClips::detail(Id clipId) const
             out.channels = info.numChannels;
         }
         return out;
+    });
+}
+
+Status TracktionClips::setFollowsTempo(Id clipId, bool follows)
+{
+    return context_.withEdit([this, clipId, follows](tracktion::Edit& edit) -> Status {
+        auto* audio = dynamic_cast<tracktion::AudioClipBase*>(findClip(edit, clipId));
+        if (audio == nullptr) {
+            return Error{"clipe de áudio não encontrado"};
+        }
+        if (audio->getClipSlot() != nullptr) {
+            return Error{"clipe da Session sempre segue o andamento"};
+        }
+        if (audio->getAutoTempo() != follows) {
+            context_.beginChange(edit);
+            followTempo(edit, *audio, follows);
+        }
+        return success();
     });
 }
 

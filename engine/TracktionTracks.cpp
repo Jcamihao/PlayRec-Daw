@@ -87,6 +87,33 @@ Result<Id> TracktionTracks::add(TrackKind kind, const std::string& name)
     });
 }
 
+Status TracktionTracks::addForInputs(const std::vector<ChannelTrack>& tracks)
+{
+    return context_.withEdit([this, &tracks](tracktion::Edit& edit) -> Status {
+        const auto idle = checkNotRecording(edit);
+        if (!idle.ok()) {
+            return idle;
+        }
+        context_.beginChange(edit);
+        auto& undo = edit.getUndoManager();
+        for (const auto& wanted : tracks) {
+            const auto track = edit.insertNewAudioTrack(tracktion::TrackInsertPoint::getEndOfTracks(edit), nullptr);
+            if (track == nullptr) {
+                return Error{"não foi possível criar todas as faixas (limite atingido?)"};
+            }
+            track->getClipSlotList();  // ver add()
+            track->setName(toJuceString(wanted.name));
+            track->state.setProperty(inputProperty, toJuceString(wanted.input), &undo);
+            if (wanted.colour) {
+                writeColour(track->state, wanted.colour, undo);
+            }
+            ensureMonitorPlugin(edit, *track, &undo);  // o monitor continua off
+        }
+        context_.notifyListeners();
+        return success();
+    });
+}
+
 Status TracktionTracks::remove(Id id)
 {
     return withAnyTrack(context_, id, [this](tracktion::Edit& edit, tracktion::Track& track) -> Status {

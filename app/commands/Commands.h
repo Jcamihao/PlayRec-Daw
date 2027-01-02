@@ -25,13 +25,14 @@ class ITakes;
 class ITimbres;
 class ITracks;
 class ITransport;
+class MapRouter;
 
 void registerProjectCommands(CommandRegistry& registry, IProject& project);
 void registerTransportCommands(CommandRegistry& registry, ITransport& transport);
 void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
 void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
 void registerAudioCommands(CommandRegistry& registry, IAudioSetup& audio);  // drivers, driver, buffer, rate, latency
-void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
+void registerTrackCommands(CommandRegistry& registry, ITracks& tracks, const IDevices& devices);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
 void registerAutomationCommands(CommandRegistry& registry, IAutomation& automation);  // "auto ls|sel|pts|add|mv|rm"
 void registerLevelCommands(CommandRegistry& registry, ILevels& levels, ITracks& tracks);  // "level ls|reset"
@@ -50,4 +51,5 @@ void registerEffectCommands(CommandRegistry& registry, IEffects& effects);  // "
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport);  // inclui "stop"
 void registerTimbreCommands(CommandRegistry& registry, ITimbres& timbres);  // "timbre ls|show|apply|save|..."
 void registerExportCommands(CommandRegistry& registry, IExporter& exporter, ITracks& tracks);
+void registerMappingCommands(CommandRegistry& registry, MapRouter& router, ITransport& transport);  // "map|midi|key|recq"
 }  // namespace daw

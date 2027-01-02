@@ -12,10 +12,18 @@
 #include <vector>
 
 namespace daw {
+struct ChannelTrack {
+    std::string name;
+    std::string input;  // chave de core/InputChannels.h
+    std::optional<Colour> colour{};
+};
+
 class ITracks {
 public:
     virtual ~ITracks() = default;
     virtual Result<Id> add(TrackKind kind, const std::string& name) = 0;
+    // Faixas de áudio já com nome e entrada, todas num só desfazer; nem armadas nem com monitor.
+    virtual Status addForInputs(const std::vector<ChannelTrack>& tracks) = 0;
     virtual Status remove(Id track) = 0;
     // Todas num só desfazer; id que sai junto com o grupo dele não é erro.
     virtual Status removeAll(const std::vector<Id>& tracks) = 0;

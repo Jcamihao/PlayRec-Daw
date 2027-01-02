@@ -45,6 +45,8 @@ tracktion::LaunchQType toTracktion(Quantisation quantisation)
     switch (quantisation) {
         case Quantisation::beat: return tracktion::LaunchQType::quarter;
         case Quantisation::bar: return tracktion::LaunchQType::bar;
+        case Quantisation::twoBars: return tracktion::LaunchQType::twoBars;
+        case Quantisation::fourBars: return tracktion::LaunchQType::fourBars;
         case Quantisation::none: break;
     }
     return tracktion::LaunchQType::none;
@@ -88,6 +90,8 @@ Quantisation fromTracktion(tracktion::LaunchQType type)
     switch (type) {
         case tracktion::LaunchQType::quarter: return Quantisation::beat;
         case tracktion::LaunchQType::bar: return Quantisation::bar;
+        case tracktion::LaunchQType::twoBars: return Quantisation::twoBars;
+        case tracktion::LaunchQType::fourBars: return Quantisation::fourBars;
         default: break;
     }
     return Quantisation::none;
@@ -222,7 +226,11 @@ Status TracktionSession::launchScene(int scene)
             queueOnTrack(*track, clip, at);  // slot vazio para a faixa, como no Ableton
             launched = launched || clip != nullptr;
         }
-        return launched ? startTransport(context_, edit) : success();
+        const auto status = launched ? startTransport(context_, edit) : success();
+        if (status.ok()) {
+            selected_ = advance_ ? std::min(scene + 1, edit.getSceneList().getNumScenes() - 1) : scene;
+        }
+        return status;
     });
 }
 

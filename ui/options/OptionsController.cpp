@@ -1,6 +1,8 @@
 #include "ui/options/OptionsController.h"
 
+#include "core/ChannelTracks.h"
 #include "engine/Backend.h"
+#include "ui/options/Behaviour.h"
 #include "ui/options/PreferencesStore.h"
 #include "ui/shell/ProjectsFolder.h"
 #include "ui/theme/ThemeStore.h"
@@ -191,9 +193,13 @@ void OptionsController::refresh()
         facts_.missingDevice = status.output.empty() ? wantedOutput_ : std::string{};
         facts_.testing = backend_.preview().playing();
         facts_.inputs.clear();
-        for (const auto& channel : backend_.devices().inputChannels()) {
+        const auto channels = backend_.devices().inputChannels();
+        for (const auto& channel : channels) {
             facts_.inputs.push_back({channel.label, inputName(prefs, channel.key), !inputHidden(prefs, channel.key)});
         }
+        const auto tracks = backend_.tracks().list();
+        facts_.channelsWithoutTrack =
+            tracks.ok() ? static_cast<int>(daw::tracksForChannels(channels, tracks.value(), prefs).size()) : -1;
         auto& store = ThemeStore::instance();
         facts_.animations = store.animationsChosen();
         facts_.followWindows = prefs.followWindows;
@@ -341,6 +347,10 @@ void OptionsController::act(const Row& row, int arg, const juce::String& text)
                 }
             });
         }
+    } else if (id == "faixasCanais") {
+        const auto colour = newTrackColour();
+        const auto created = daw::createChannelTracks(backend_.devices(), backend_.tracks(), preferences(), colour);
+        host_.report(created.ok() ? daw::Status{std::monostate{}} : daw::Status{created.error()});
     } else if (id == "porta") {
         host_.report(row.on ? backend_.devices().disableMidiInput(row.label)
                             : backend_.devices().enableMidiInput(row.label));
@@ -364,6 +374,17 @@ void OptionsController::act(const Row& row, int arg, const juce::String& text)
         backend_.devices().setRecordBits(preferences().recordBits);
     } else if (id == "contagem") {
         host_.report(backend_.transport().setCountIn(static_cast<daw::CountIn>(arg)));
+    } else if (id == "pegada") {
+        set(&Preferences::pickupWait, on);
+    } else if (id == "quantiza") {
+        set(&Preferences::recordQuantise, recordQuantiseChoices[static_cast<std::size_t>(arg)]);
+        backend_.transport().setRecordQuantise(preferences().recordQuantise);
+    } else if (id == "segueand") {
+        set(&Preferences::followTempo, on);
+        backend_.clips().setImportFollowsTempo(on);
+    } else if (id == "proxcena") {
+        set(&Preferences::advanceScene, on);
+        backend_.session().setAdvanceOnLaunch(on);
     } else if (id == "monitor") {
         set(&Preferences::newTrackMonitor, arg);
     } else if (id == "armaum") {

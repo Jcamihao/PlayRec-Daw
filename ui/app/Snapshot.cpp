@@ -75,6 +75,7 @@ options::Facts demoFacts(const std::string& state)
     f.buffer = 256;
     f.driverPanel = true;
     f.inputs = {{"Entrada 1", "Voz", true}, {"Entrada 2", "Guitarra", true}, {"Entrada 1+2", "Estéreo", false}};
+    f.channelsWithoutTrack = 2;
     f.midi = {{"Teclado USB", true}, {"Pads USB", false}};
     f.countIn = 1;
     f.quantisation = 2;

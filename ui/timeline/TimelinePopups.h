@@ -21,6 +21,9 @@ public:
     };
 
     MenuPanel(std::vector<Item> items, float width = 262.0f);
+    // Mais alto que maxHeight (32 canais de entrada): encolhe e passa a rolar, em vez de sair cortado.
+    void fit(int maxHeight);
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
     void paint(juce::Graphics& g) override;
     void mouseMove(const juce::MouseEvent& e) override;
     void mouseExit(const juce::MouseEvent& e) override;
@@ -33,6 +36,7 @@ private:
     std::vector<Item> items_;
     int hover_ = -1;
     float width_;
+    float scroll_ = 0.0f;  // pixels rolados
 };
 
 // Seletor do mockup (300 px): paleta do tema (paleta-1 a paleta-24), recentes, cor livre

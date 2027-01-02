@@ -76,6 +76,8 @@ juce::String quantiseText(Quantisation quantisation)
     switch (quantisation) {
         case Quantisation::none: return "Nenhuma";
         case Quantisation::beat: return "1 tempo";
+        case Quantisation::twoBars: return "2 compassos";
+        case Quantisation::fourBars: return "4 compassos";
         case Quantisation::bar: break;
     }
     return "1 compasso";

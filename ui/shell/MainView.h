@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Id.h"
+#include "core/PortMapTargets.h"
 #include "core/TrackKind.h"
 #include "ui/dialogs/Dialogs.h"
 #include "ui/options/OptionsModel.h"
@@ -131,6 +132,7 @@ private:
     void requestNew();
     void newProject();
     void addTrack(daw::TrackKind kind);
+    void addChannelTracks();  // uma faixa por canal de entrada ainda sem faixa
     void requestOpen();
     void chooseOpenPath();
     // Sem título abre "salvar como" (assíncrono); "then" só roda se gravou.
@@ -189,12 +191,16 @@ private:
     void saveTimbre(const std::optional<std::pair<std::string, Id>>& then = std::nullopt);
     void saveTimbreOf(Id track, const std::optional<std::pair<std::string, Id>>& then = std::nullopt);
     void askDeleteTimbre(const std::string& id);
+    void startMapping();
     juce::String trackNameOf(Id track) const;
     void closeModal();
     void applyTimbrePreview(Preview preview);  // cenas timbre-* do snapshot (navegador e diálogos)
 
     Backend& backend_;
     InstrumentController instrumentController_{backend_};
+    // Mapa de controles MIDI e teclas (mapas.txt ao lado das preferências).
+    std::unique_ptr<PortMapTargets> mapTargets_;
+    std::unique_ptr<MapRouter> mapRouter_;
     std::unique_ptr<Updates> updates_;
     std::unique_ptr<OptionsController> options_;
     std::unique_ptr<UpdateWindow> updateWindow_;

@@ -5,4 +5,9 @@
 
 namespace daw {
 using Status = Result<std::monostate>;
+
+inline Status success()
+{
+    return Status{std::monostate{}};
+}
 }  // namespace daw

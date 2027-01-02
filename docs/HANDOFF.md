@@ -5,6 +5,24 @@
 ### Branch de trabalho
 
 - Branch: `feat/tela-stems` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Worktree `/home/caminhao/coding/myDAW-efeitos`. Sem tag nem release.
+
+## Opções, fases 3 e 4 (2027-01-01, branch feat/opcoes-motor)
+
+Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono. Inclui `feat/janela-opcoes` (que já traz a exportação e o tema Mercúrio) e `fix/duplicar-no-menu`.
+
+- Funciona: grade "Acertar o MIDI ao gravar" (motor), "Seguir o andamento" (importação na timeline e botão no editor de clipe; SoundTouch que o Tracktion já compilava, sem dependência nova), quantização dos disparos em 2 e 4 compassos, "Ir para a próxima cena", mapa de teclas e MIDI com "Esperar passar pelo valor" (`core/Mapping.h`).
+- **Não há desenho do modo de mapa** (o que acende, como mostrar e apagar mapas): os botões "Mapear" continuam "em breve". O app só lê `mapas.txt`, ao lado do arquivo de preferências, no formato do console (`map add cc:1:7 volume:1`, `map save <arquivo>`). Alvos: play, stop, record, metronome, loop, stopall, nextscene, scene:N, clip:F:C, stoptrack:F, volume:F, pan:F, mute:F, solo:F, arm:F (posição, 1 = primeira).
+- A cena "escolhida" não aparece na tela (sem desenho); vale para o alvo `nextscene`.
+- A quantização dos disparos continua salva no projeto, como antes, embora a janela a mostre em "Gravação e clipes".
+- Com o áudio seguindo o andamento, o Tracktion prepara o arquivo esticado em segundo plano: exportar logo após mudar o andamento pode responder "áudio ainda sendo preparado, tente de novo".
+- Verificado: build Windows (ASIO) verde; testes de core; `tests/console/teste_opcoes.py` (a 60 BPM o clipe de 120 BPM dura o dobro e segue em 440 Hz), `teste_projeto`, `teste_exportar`, `teste_instrumento` e `teste_timbres`, todos sem dispositivo de áudio.
+- NÃO verificado: controlador MIDI físico, audição do áudio esticado, acerto do MIDI numa gravação real (só a função pura é testada), a janela aberta com os controles novos; `teste_midi`, `teste_stems` e `teste_edicao` não foram rodados.
+
+## Uma faixa por canal de entrada (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/faixa-por-canal` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Sem tag nem release.
 - Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
 
 ### O que mudou
@@ -26,6 +44,21 @@
 - Sem suporte: download de modelo de dentro do app (a janela manda ao instalador dos stems), "Localizar arquivo" (o motor não religa o áudio de um clipe), atalhos de teclado além de Esc dentro da janela.
 - Os tempos previstos são os números do design, não medidos nesta placa; o tempo restante vem da velocidade real.
 - A janela é modal (escurece o fundo); o design a mostra solta sobre o app.
+
+- Botão "Criar faixas" em Opções > Áudio > Entradas em uso e item "Uma faixa por canal de entrada" no menu Faixa. Cria, num só desfazer, uma faixa de áudio por canal mono aberto ainda sem faixa, com a entrada escolhida e o nome dado nas Opções (ou o do driver). Não arma nem liga monitor. Canal desmarcado nas Opções fica de fora.
+- Regra em `core/ChannelTracks.h`; motor em `ITracks::addForInputs`; console `track canais`.
+- Sem placa de áudio, `DAW_SIM_INPUTS=32` finge 32 canais (até 256).
+- Correção: o menu de entrada da faixa na timeline cortava a lista (32 canais dão 49 linhas); agora rola. Mixer e Opções já rolavam.
+
+### Como verificar
+
+- `tests/channel_tracks_test.cpp` e `tests/console/teste_canais.py <daw_console.exe>`.
+- Verificado: build completo no Windows; `teste_canais`, `teste_projeto` e `teste_midi` sem falhas; snapshot `opcoes-audio` conferido. `teste_edicao` teve 1 falha em "undo do join" com a pausa padrão (limite já conhecido; não repetido com `--pausa 1`).
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: mesa real (X32), cliques no app aberto, rolagem do menu com o mouse.
+- No WASAPI o Windows pode expor menos canais que a mesa tem; para os 32, usar o driver ASIO da mesa.
 
 ## Janela Opções, janela de atualização e tela de inicialização (2027-01-01)
 

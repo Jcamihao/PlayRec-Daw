@@ -24,6 +24,8 @@ public:
     virtual Status setLoopEnabled(bool enabled) = 0;
     virtual Status setMetronome(bool enabled) = 0;
     virtual Status setCountIn(CountIn countIn) = 0;
+    // "Acertar o MIDI ao gravar": 0 desliga; 4, 8, 16 ou 32 levam o começo das notas à figura. Vale para o app.
+    virtual void setRecordQuantise(int division) = 0;
 
     // Leituras para a interface (estado atual do transporte e das opções).
     virtual Result<TransportState> state() const = 0;

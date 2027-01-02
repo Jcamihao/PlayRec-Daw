@@ -50,10 +50,8 @@ int main()
     assert(warningFor("midi", facts).empty());
     assert(find(buildSection("gravacao", prefs, facts), "formato")->disabled);
 
-    // Fases 3 e 4: sempre desligadas, com "em breve".
-    const std::pair<const char*, const char*> later[]{{"midi", "mapmidi"},     {"midi", "mapteclas"},
-                                                      {"midi", "pegada"},      {"gravacao", "quantiza"},
-                                                      {"gravacao", "segueand"}, {"gravacao", "proxcena"}};
+    // Sem desenho do modo de mapa: desligados, com "em breve".
+    const std::pair<const char*, const char*> later[]{{"midi", "mapmidi"}, {"midi", "mapteclas"}};
     for (const auto& [section, id] : later) {
         const auto groups = buildSection(section, prefs, facts);
         assert(find(groups, id)->soon && find(groups, id)->disabled);

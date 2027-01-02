@@ -170,7 +170,14 @@ tracktion::InputDeviceInstance* waveInputFor(tracktion::Engine& engine, const In
 std::vector<std::string> inputChannelNames(tracktion::Engine& engine)
 {
     std::vector<std::string> names;
-    if (auto* device = engine.getDeviceManager().deviceManager.getCurrentAudioDevice()) {
+    auto* device = engine.getDeviceManager().deviceManager.getCurrentAudioDevice();
+    if (device == nullptr) {
+        // Testes sem placa (--sem-audio): DAW_SIM_INPUTS=32 finge uma mesa de 32 canais.
+        const int simulated = juce::SystemStats::getEnvironmentVariable("DAW_SIM_INPUTS", {}).getIntValue();
+        for (int i = 1; i <= std::min(simulated, 256); ++i) {
+            names.push_back("Simulado " + std::to_string(i));
+        }
+    } else {
         const auto all = device->getInputChannelNames();
         const auto active = device->getActiveInputChannels();  // o áudio só traz os canais abertos
         for (int i = 0; i < all.size(); ++i) {
