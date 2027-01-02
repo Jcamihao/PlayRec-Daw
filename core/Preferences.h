@@ -27,6 +27,7 @@ struct Preferences {
     std::string inputNames;
     std::string hiddenInputs;
     int stemsMode = 6;  // Separar Stems: último modo usado (4 ou 6)
+    bool stemsCpu = false;  // Separar Stems no processador mesmo com placa
     // Gravação e clipes
     int recordBits = 24;       // 16, 24 ou 32 (ponto flutuante)
     int newTrackMonitor = 0;   // 0 = off, 1 = auto, 2 = on (MonitorMode)
@@ -100,6 +101,7 @@ inline const std::vector<PreferenceField>& preferenceFields()
         {"formatoBits", &P::recordBits, 16, 32, recordBitChoices.data(), recordBitChoices.size()},
         {"monitorFaixaNova", &P::newTrackMonitor, 0, 2},
         {"modoStems", &P::stemsMode, 4, 6},
+        {"stemsProcessador", &P::stemsCpu},
         {"armarUma", &P::armExclusive},
         {"soloUma", &P::soloExclusive},
         {"fadeBordas", &P::edgeFade},

@@ -42,6 +42,7 @@ public:
     void preview(const std::string& section, options::Facts facts);
 
 private:
+    void readModels();
     void reload();   // listas caras (dispositivos, plugins)
     void refresh();  // o que muda sozinho, e a tela
     void act(const options::Row& row, int arg, const juce::String& text);

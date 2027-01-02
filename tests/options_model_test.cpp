@@ -24,6 +24,15 @@ int main()
 {
     Preferences prefs;
     Facts facts;
+    {
+        auto models = buildSection("modelos", prefs, facts);
+        assert(find(models, "python")->value == "Falta instalar");
+        assert(find(models, "instalarstems")->disabled && find(models, "ondestems")->disabled);
+        facts.stemPython = facts.stemInstaller = facts.stemGpu = facts.stemSix = true;
+        models = buildSection("modelos", prefs, facts);
+        assert(find(models, "msix")->value == "Instalado" && find(models, "mfission")->value == "Falta instalar");
+        assert(!find(models, "instalarstems")->disabled && find(models, "ondestems")->selected == 0);
+    }
     facts.drivers = {"ASIO", "WASAPI"};
     facts.driver = 0;
     facts.outputs = {"UMC2"};
@@ -79,7 +88,7 @@ int main()
     app.update.message = "rede indisponível";
     assert(detail::updateCard(app).value == "Sem conexão com a internet");
 
-    assert(sectionIndex("sobre") == 7 && sectionIndex("nada") == 0);
+    assert(sectionIndex("sobre") == 8 && sectionIndex("nada") == 0);
     for (const auto& section : sections) {
         assert(!buildSection(section.id, prefs, facts).empty());
     }
