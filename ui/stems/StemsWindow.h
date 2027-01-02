@@ -20,7 +20,7 @@ namespace daw::ui {
 // Só mostram: o trabalho roda no motor, e fechar a janela não o interrompe.
 class StemsWindow : public juce::Component, private juce::Timer {
 public:
-    enum class Kind { stems, drums, voice };
+    enum class Kind { stems, drums, voice, guitar };
 
     struct Target {
         Kind kind = Kind::stems;

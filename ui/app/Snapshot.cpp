@@ -213,7 +213,7 @@ std::vector<Shot> shotList()
         {Preview::stemsGravando, "gravando"}, {Preview::stemsSeparando, "separando"}, {Preview::stemsPausa, "pausa"},
         {Preview::stemsPronto, "pronto"},   {Preview::stemsMemoria, "memoria"},   {Preview::stemsDisco, "disco"},
         {Preview::stemsAudio, "audio"},     {Preview::stemsBateria, "bateria"},   {Preview::stemsVoz, "voz"},
-        {Preview::stemsRodape, "rodape"}};
+        {Preview::stemsGuitarra, "guitarra"}, {Preview::stemsRodape, "rodape"}};
     for (const auto& [preview, name] : stems) {
         shots.push_back({"espaco", 1920, 1080, preview, "stems-" + name});
     }

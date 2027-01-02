@@ -1242,7 +1242,9 @@ void MainView::openDetail(Id track)
     std::optional<Id> group;
     for (const auto& info : tracks.value()) {
         if (info.id == track) {
-            target.kind = info.stem == "vocals" ? StemsWindow::Kind::voice : StemsWindow::Kind::drums;
+            target.kind = info.stem == "vocals" ? StemsWindow::Kind::voice
+                          : info.stem == "guitar" ? StemsWindow::Kind::guitar
+                                                  : StemsWindow::Kind::drums;
             target.source.name = info.name;
             group = info.group;
         }
@@ -1349,7 +1351,10 @@ void MainView::showStemsExample(StemsWindow::Kind kind, std::optional<StemsWindo
 {
     StemsWindow::Target target;
     target.kind = kind;
-    target.source.name = kind == StemsWindow::Kind::drums ? "Bateria" : kind == StemsWindow::Kind::voice ? "Voz" : "ensaio";
+    target.source.name = kind == StemsWindow::Kind::drums   ? "Bateria"
+                         : kind == StemsWindow::Kind::voice ? "Voz"
+                         : kind == StemsWindow::Kind::guitar ? "Guitarra"
+                                                             : "ensaio";
     target.source.file = "ensaio.wav";
     target.source.seconds = 75.0;
     target.source.sampleRate = 48000;
@@ -1764,6 +1769,7 @@ void MainView::applyPreview(Preview preview)
         case Preview::stemsAudio: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::audio); break;
         case Preview::stemsBateria: showStemsExample(StemsWindow::Kind::drums, std::nullopt); break;
         case Preview::stemsVoz: showStemsExample(StemsWindow::Kind::voice, std::nullopt); break;
+        case Preview::stemsGuitarra: showStemsExample(StemsWindow::Kind::guitar, std::nullopt); break;
         case Preview::stemsRodape: footer_.setJob("Separando ensaio", 42); break;
         case Preview::exportSetup: showExportExample(ExportWindow::Preview::setup); break;
         case Preview::exportOrigin: showExportExample(ExportWindow::Preview::originList); break;
