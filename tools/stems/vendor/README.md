@@ -19,10 +19,9 @@ Patches applied for Apple Silicon (MPS) inference:
 
 - `models/bs_roformer/bs_roformer.py`: cópia de Music-Source-Separation-Training
   (MIT), commit f5e7ad6a1caadba7bdc3a5187d1f2d2e364b0fcf, sem alteração (voz split, BS-RoFormer).
-- `models/bs_roformer/attend.py`: trocado pelo do mesmo MSST (o bs_roformer.py importa
-  `rotate_queries_and_keys` e `run_in_slices`, que a versão antiga não tinha). A classe `Attend` usada pelo
-  mel-band continua com a mesma lógica. Resultado do guitar_split depois da troca: SDR solo 36,18 dB
-  (antes 36,19 dB).
+- `models/bs_roformer/attend.py`: o arquivo de antes mais `SLICE_POSITIONS`, `rotate_queries_and_keys` e
+  `run_in_slices`, copiados do mesmo commit do MSST (o bs_roformer.py os importa). A classe `Attend`, usada
+  pelo mel-band (voz do roformer_hybrid e guitar_split), não mudou.
 - `models/mdx23c/model.py` (+ `__init__.py`): cópia de mdxnet-infer 0.1.0 (MIT,
   `LICENSE-mdxnet-infer.txt`), só sem o import de `MDX23CConfig`: recebe um objeto com .audio/.model/.training.
 - O mel-band vendorizado acima (`mel_band_roformer.py`) serve o guitar_split; os parâmetros estão em detalhar.py,
