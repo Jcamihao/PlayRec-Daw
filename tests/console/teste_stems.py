@@ -121,23 +121,45 @@ check(console.run("track ls") + console.run("clip ls") == before, "segundo undo 
 console.run("redo")
 
 # 1b. Detalhar: as peças entram logo abaixo da origem, sem grupo novo; a origem fica muda; um undo volta tudo
-console = Console(exe)
-project, clip = setup(console, "detalhar")
-antes = console.run("track ls")
-console.run(f"stems sep {clip} model=drumsep")
-result = finished(console)
+det = Console(exe)
+_, parte = setup(det, "detalhar")
+antes = det.run("track ls")
+det.run(f"stems sep {parte} model=drumsep")
+result = finished(det)
 check(result.startswith("pronto"), "detalhar termina: " + result)
-linhas = console.run("track ls")
+linhas = det.run("track ls")
 pos = next(i for i, l in enumerate(linhas) if "Guitarra" in l)
 abaixo = linhas[pos + 1:pos + 7]
 pecas = ["Bumbo", "Caixa", "Tons e surdo", "Hi-hat", "Condução", "Crash"]
 check(all(any(p in l for l in abaixo) for p in pecas), "peças logo abaixo da origem: " + "\n".join(linhas))
 check("Stems de" not in "\n".join(linhas), "Detalhar não cria grupo")
 check(" mute" in linhas[pos], "origem fica muda")
-console.run("undo")
-check(console.run("track ls") == antes, "um undo volta as faixas e o mute")
-console.run("redo")
-console.close()
+det.run("undo")
+check(det.run("track ls") == antes, "um undo volta as faixas e o mute")
+det.run("redo")
+det.close()
+
+# 1c. Detalhar um stem que está num grupo: as partes entram no mesmo grupo, logo abaixo dele, sem grupo aninhado
+det = Console(exe)
+_, mix = setup(det, "detalhar no grupo")
+det.run(f"stems sep {mix} model=htdemucs_6s keep=guitar,piano")
+finished(det)
+antes = det.run("track ls")
+stem = next(l.split()[1] for l in det.run("clip ls") if '_guitarra"' in l)
+det.run(f"stems sep {stem} model=guitar_split")
+result = finished(det)
+check(result.startswith("pronto"), "detalhar no grupo termina: " + result)
+linhas = det.run("track ls")
+texto = "\n".join(linhas)
+pos = next(i for i, l in enumerate(linhas) if l.startswith(" ") and '"Guitarra"' in l)
+recuo = len(linhas[pos]) - len(linhas[pos].lstrip())
+check([l.split('"')[1] for l in linhas[pos + 1:pos + 3]] == ["Solo", "Base"]
+      and all(len(l) - len(l.lstrip()) == recuo for l in linhas[pos + 1:pos + 3]), "partes no grupo da origem: " + texto)
+check(sum(" group " in l for l in linhas) == 1, "sem grupo novo: " + texto)
+check(" mute" in linhas[pos], "stem de origem fica mudo")
+det.run("undo")
+check(det.run("track ls") == antes, "um undo volta o Detalhar no grupo")
+det.close()
 
 # 2. mute=off e erros de uso
 line = console.run(f"stems sep {clip} keep=guitar", must=False, status=True)[1]
