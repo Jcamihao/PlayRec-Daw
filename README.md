@@ -9,6 +9,11 @@ DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `Pla
 - **Atualização:** o app procura versão nova na última Release do GitHub e só instala manifesto assinado (detalhes em `docs/HANDOFF.md`).
 - **Antes de distribuir:** conferir `tools/installer/AVISOS-DE-TERCEIROS.txt` (licenças) e assinar com certificado.
 
+## Novidades da 0.3.0
+
+- **Detalhar** (menu da faixa de stem): bateria em 6 peças, voz em principal e back, guitarra em base e solo. Precisa reparar a separação de stems; os modelos têm licença restrita (ver `tools/installer/AVISOS-DE-TERCEIROS.txt`).
+- Timbre salvo não depende mais da pasta do projeto.
+
 ## Novidades da 0.2.1
 
 - **Opções > Modelos de IA:** estado do Python e dos modelos, botão para instalar ou reparar a separação de stems e ajustes do Separar Stems.

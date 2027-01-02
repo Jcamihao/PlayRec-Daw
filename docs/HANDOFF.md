@@ -1,5 +1,10 @@
 # Handoff
 
+## 0.3.0 em `develop`: instalador só local, NÃO publicada (2027-01-02)
+
+- Detalhar (cascata) e timbre portátil. Instalador em `C:\Users\johnm\dev\myDAW\build\installer\PlayRecDAW-Setup-0.3.0.exe`.
+- Falta o dono testar instalado (Detalhar nos três casos, som). Só depois: merge em `master`, tag e release, a pedido.
+
 ## Versão 0.2.1 publicada: Opções > Modelos de IA (2027-01-01)
 
 - Nova seção na janela Opções: estado do Python e de cada modelo, botão que abre o assistente `instalador\PlayRecStems.exe` (o mesmo do menu Iniciar) e os ajustes "Modo ao abrir" e "Onde processar".
