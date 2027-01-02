@@ -1,2 +1,2 @@
-Nova seção Modelos de IA nas Opções: mostra o Python e os modelos instalados e abre o assistente para instalar ou reparar.
-Escolha ali o modo padrão do Separar Stems e se ele roda na placa de vídeo ou no processador.
+Detalhar: separa a bateria em bumbo, caixa, tons, hi-hat, condução e crash; a voz em principal e back; a guitarra em base e solo. Para usar, repare a separação de stems (cerca de 1 GB a mais; modelos só para uso não comercial ou com licença restrita).
+Timbres salvos agora levam os próprios arquivos. Salve de novo os que foram criados antes.
