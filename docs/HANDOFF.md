@@ -1,5 +1,12 @@
 # Handoff
 
+## Depois da 0.2.0: Opções > Modelos de IA (em `develop`, ainda sem release)
+
+- Nova seção na janela Opções: estado do Python e de cada modelo, botão que abre o assistente `instalador\PlayRecStems.exe` (o mesmo do menu Iniciar) e os ajustes "Modo ao abrir" e "Onde processar".
+- Não há desenho no design para essa seção; foi montada com as linhas das outras.
+- Verificado: testes, build e snapshots `opcoes-*`. Não verificado: o clique no botão num app instalado e a instalação em si.
+- `kSectionIcons` (OptionsView.cpp) precisa de um ícone por seção; há `static_assert`.
+
 ## Estado atual: versão 0.2.0 (2027-01-01)
 
 - Publicada a partir de `master` (tag `v0.2.0`, Release no GitHub com instalador e manifesto assinado).
