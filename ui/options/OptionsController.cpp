@@ -148,6 +148,9 @@ void OptionsController::reload()
         facts_.driverPanel = setup.value().hasControlPanel;
         facts_.separateInput = setup.value().driver != daw::DriverKind::Asio;
     }
+    if (section_ == "modelos") {
+        readModels();
+    }
     // known() e blocked() copiam as listas do motor: só na seção que as mostra.
     facts_.pluginFolders.clear();
     facts_.blocked.clear();
@@ -175,6 +178,18 @@ void OptionsController::reload()
             facts_.blocked.push_back(textOf(file));
         }
     }
+}
+
+void OptionsController::readModels()
+{
+    const auto app = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+    facts_.stemPython = app.getChildFile("stems/python/python.exe").existsAsFile();
+    facts_.stemInstaller = app.getChildFile("instalador/PlayRecStems.exe").existsAsFile();
+    facts_.stemGpu = juce::File{"C:\\Windows\\System32\\nvcuda.dll"}.existsAsFile();
+    facts_.stemFission = backend_.stems().installed(StemModel::fission);
+    facts_.stemFour = backend_.stems().installed(StemModel::htdemucs4);
+    facts_.stemSix = backend_.stems().installed(StemModel::htdemucs6);
+    facts_.stemRoformer = backend_.stems().installed(StemModel::roformerHybrid);
 }
 
 void OptionsController::refresh()
@@ -241,6 +256,9 @@ void OptionsController::tick()
         reload();
     }
     wasScanning_ = scanning;
+    if (section_ == "modelos") {
+        readModels();  // o assistente instala por fora, com o app aberto
+    }
     refresh();
 }
 
@@ -448,6 +466,14 @@ void OptionsController::act(const Row& row, int arg, const juce::String& text)
         if (const auto tempo = daw::Bpm::from(std::round(facts_.bpm) + arg)) {
             host_.report(backend_.transport().setTempo(*tempo));
         }
+    } else if (id == "instalarstems") {
+        juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+            .getSiblingFile("instalador/PlayRecStems.exe")
+            .startAsProcess();
+    } else if (id == "modostems") {
+        set(&Preferences::stemsMode, arg == 0 ? 4 : 6);
+    } else if (id == "ondestems") {
+        set(&Preferences::stemsCpu, arg == 1);
     } else if (id == "marca") {
         copyData();
     } else if (id == "veratual") {

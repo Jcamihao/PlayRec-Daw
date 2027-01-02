@@ -51,8 +51,10 @@ const char* const kSectionIcons[] = {
     "M2.5 8a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0M6.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0",
     "M1.8 12.8V3.3h4.4l1.5 1.9h6.5v7.6z",
     "M5.5 2v3M10.5 2v3M3.7 5h8.6v3.2a4.3 4.3 0 0 1-8.6 0zM8 12.5V14.5",
+    "M4.5 4.5h7v7h-7zM6.5 1.8v2.7M9.5 1.8v2.7M6.5 11.5v2.7M9.5 11.5v2.7M1.8 6.5h2.7M1.8 9.5h2.7M11.5 6.5h2.7M11.5 9.5h2.7",
     "M3.5 1.8h6l3 3v9.4h-9zM6 8h4M6 10.7h4",
     "M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0M8 7.3v3.5M8 5v0.1"};
+static_assert(std::size(kSectionIcons) == options::sections.size(), "um ícone por seção");
 
 void strokeSvg(juce::Graphics& g, const char* data, juce::Rectangle<float> area, float viewBox, float width,
                juce::Colour colour)

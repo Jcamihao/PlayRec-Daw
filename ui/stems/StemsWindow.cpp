@@ -134,7 +134,7 @@ StemsWindow::StemsWindow(Backend* backend, Target target)
 {
     mode_ = preferences().stemsMode == 4 ? 4 : 6;
     hasGpu_ = juce::File{"C:\\Windows\\System32\\nvcuda.dll"}.existsAsFile();
-    gpu_ = hasGpu_;
+    gpu_ = hasGpu_ && !preferences().stemsCpu;
     setSize(target_.kind == Kind::stems ? kWide : kNarrow, 400);
     setWantsKeyboardFocus(false);
     viewport_.setViewedComponent(body_.get(), false);

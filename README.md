@@ -9,6 +9,10 @@ DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `Pla
 - **Atualização:** o app procura versão nova na última Release do GitHub e só instala manifesto assinado (detalhes em `docs/HANDOFF.md`).
 - **Antes de distribuir:** conferir `tools/installer/AVISOS-DE-TERCEIROS.txt` (licenças) e assinar com certificado.
 
+## Novidades da 0.2.1
+
+- **Opções > Modelos de IA:** estado do Python e dos modelos, botão para instalar ou reparar a separação de stems e ajustes do Separar Stems.
+
 ## Novidades da 0.2.0
 
 - **Opções** (`Ctrl+,`): áudio, MIDI, aparência, gravação e clipes, arquivos, plugins, projeto e sobre. Por padrão o app procura plugins, reabre o último projeto, verifica atualização e faz cópia automática; tudo se desliga ali.
