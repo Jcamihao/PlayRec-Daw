@@ -1,3 +1,7 @@
-Tema Prata, o novo padrão.
-O instalador reconhece a separação de stems já instalada e não a baixa de novo.
-A pasta de cada projeto salvo mostra o ícone do app.
+Nova janela Opções (Ctrl+,), com áudio, MIDI, aparência, gravação, arquivos, plugins, projeto e sobre.
+Exportar áudio em WAV, FLAC ou MP3: música toda ou trecho, master ou uma faixa por arquivo.
+Telas novas de inicialização, atualização e separação de stems.
+Separação em 4 instrumentos com o Stem Fission (repare a separação pelo instalador para usar).
+Botão para criar uma faixa por canal de entrada e Duplicar faixa no menu.
+Áudio seguindo o andamento, acerto do MIDI ao gravar e quantização dos disparos.
+O tema Prata passa a se chamar Mercúrio.
