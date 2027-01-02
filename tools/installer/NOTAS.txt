@@ -1,7 +1,2 @@
-Nova janela Opções (Ctrl+,), com áudio, MIDI, aparência, gravação, arquivos, plugins, projeto e sobre.
-Exportar áudio em WAV, FLAC ou MP3: música toda ou trecho, master ou uma faixa por arquivo.
-Telas novas de inicialização, atualização e separação de stems.
-Separação em 4 instrumentos com o Stem Fission (repare a separação pelo instalador para usar).
-Botão para criar uma faixa por canal de entrada e Duplicar faixa no menu.
-Áudio seguindo o andamento, acerto do MIDI ao gravar e quantização dos disparos.
-O tema Prata passa a se chamar Mercúrio.
+Nova seção Modelos de IA nas Opções: mostra o Python e os modelos instalados e abre o assistente para instalar ou reparar.
+Escolha ali o modo padrão do Separar Stems e se ele roda na placa de vídeo ou no processador.
