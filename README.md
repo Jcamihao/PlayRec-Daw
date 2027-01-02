@@ -9,6 +9,15 @@ DAW em C++ (Tracktion Engine + JUCE), Windows com WASAPI. O app gráfico é `Pla
 - **Atualização:** o app procura versão nova na última Release do GitHub e só instala manifesto assinado (detalhes em `docs/HANDOFF.md`).
 - **Antes de distribuir:** conferir `tools/installer/AVISOS-DE-TERCEIROS.txt` (licenças) e assinar com certificado.
 
+## Novidades da 0.2.0
+
+- **Opções** (`Ctrl+,`): áudio, MIDI, aparência, gravação e clipes, arquivos, plugins, projeto e sobre. Por padrão o app procura plugins, reabre o último projeto, verifica atualização e faz cópia automática; tudo se desliga ali.
+- **Arquivo > Exportar áudio:** WAV, FLAC ou MP3; música toda ou trecho; master ou uma faixa por arquivo.
+- **Separar Stems:** 4 instrumentos com o Stem Fission (reserva `htdemucs`) ou 6 com o `htdemucs_6s`.
+- **Uma faixa por canal de entrada**, **Duplicar faixa** no menu, telas novas de inicialização e atualização.
+- Áudio seguindo o andamento, acerto do MIDI ao gravar, quantização dos disparos e "ir para a próxima cena".
+- Mapeamento de MIDI e teclas só por arquivo `mapas.txt` (a tela ainda não foi desenhada).
+
 ## Requisitos
 
 - Windows 10/11
@@ -291,7 +300,7 @@ Build: o target `PlayRecDAW` sai em `build\Release\PlayRecDAW.exe` (ou `build\Pl
 
 Modo snapshot (sem abrir a janela): `PlayRecDAW.exe --snapshot <pasta> --sem-audio` grava os PNGs de todas as cenas (temas, tamanhos, diálogos e telas) e sai com código 0. `--sem-audio` (ou `DAW_NO_AUDIO=1`, que também vale no `daw_console`) não abre nenhum dispositivo. `DAW_SNAPSHOT_SOMENTE=<prefixo>` roda só parte das cenas (algumas dependem do estado deixado pelas anteriores) e `DAW_SNAPSHOT_NAM=<modelo.nam>` gera as cenas do amp com modelo.
 
-Temas: espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `espaco`.
+Temas: mercurio, espaco, realeza, marinho, royal (JSON embutido em `assets/temas`). A troca é imediata e a escolha fica salva entre execuções. O padrão na primeira execução é `mercurio`.
 
 Atalhos: ver [Atalhos do app](#atalhos-do-app).
 

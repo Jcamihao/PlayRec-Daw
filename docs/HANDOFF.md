@@ -1,5 +1,14 @@
 # Handoff
 
+## Estado atual: versão 0.2.0 (2027-01-01)
+
+- Publicada a partir de `master` (tag `v0.2.0`, Release no GitHub com instalador e manifesto assinado).
+- Todas as branches das seções abaixo já foram mergeadas em `develop` e `master` e apagadas. Os avisos "sem merge" nelas são históricos.
+- Branch de trabalho: nenhuma. Próxima tarefa abre `feat/` ou `fix/` a partir de `develop`.
+- Verificado antes de publicar: 46 testes puros; testes de console sem dispositivo de áudio (canais, exportar, instrumento, opções, projeto, timbres, midi, stems, edição com `--pausa 1`); build Release.
+- **Não verificado:** cliques no app, som, instalador dos stems com o Stem Fission (torch 2.11), controlador MIDI físico, mesa com 32 canais.
+- Pendências: teste do dono; cascata "Detalhar" (bateria com DrumSep aprovada no ouvido; voz e guitarra em avaliação; modelos com licença incerta, fora do app); desenho do modo de mapa; repositório público só de releases; timbre que quebra ao mover o projeto; certificado e licenças.
+
 ## Janelas Separar Stems e Detalhar (2027-01-01)
 
 ### Branch de trabalho
