@@ -6,6 +6,8 @@ Modelos:
   roformer_hybrid (padrão do console): voz pelo Mel-Band RoFormer (roformer.py); bateria, baixo e outros pelo htdemucs.
   htdemucs: 4 stems (bateria, baixo, voz, outros) só pelo htdemucs.
   htdemucs_6s: 6 stems pelo htdemucs_6s (inclui guitarra e piano).
+  drumsep, vocals_split, guitar_split (Detalhar): partes finas de uma faixa já separada (detalhar.py);
+    bateria -> kick, snare, toms, hihat, ride, crash; voz -> lead, back; guitarra -> solo, base.
 
 Protocolo: uma linha JSON por evento na saída padrão:
   {"type":"progress","pct":0-100,"message":"..."}
@@ -39,7 +41,12 @@ STEMS_POR_MODELO = {
     "roformer_hybrid": ["vocals", "drums", "bass", "other"],
     "htdemucs": ["vocals", "drums", "bass", "other"],
     "htdemucs_6s": ["vocals", "drums", "bass", "other", "guitar", "piano"],
+    "drumsep": ["kick", "snare", "toms", "hihat", "ride", "crash"],
+    "vocals_split": ["lead", "back"],
+    "guitar_split": ["solo", "base"],
 }
+# Detalhar: partes finas de uma faixa já separada (detalhar.py, pesos em stems/modelos/detalhe).
+DETALHE_MODELOS = ("drumsep", "vocals_split", "guitar_split")
 CKPT_NOME = "MelBandRoformer.ckpt"
 CKPT_TAMANHO_MB = 913
 # Modelos baixados pelo instalador, ao lado do app.
@@ -69,9 +76,14 @@ def faltando(modulos):
 
 
 def checar_dependencias(modelo):
-    precisa = ["numpy", "torch", "torchaudio", "stem_fission" if modelo == "stem_fission" else "demucs"]
-    if modelo == "roformer_hybrid":
-        precisa += ["einops", "beartype", "rotary_embedding_torch", "packaging"]
+    if modelo in DETALHE_MODELOS:
+        precisa = ["numpy", "torch", "torchaudio"]
+        if modelo != "drumsep":
+            precisa += ["einops", "beartype", "rotary_embedding_torch", "packaging"]
+    else:
+        precisa = ["numpy", "torch", "torchaudio", "stem_fission" if modelo == "stem_fission" else "demucs"]
+        if modelo == "roformer_hybrid":
+            precisa += ["einops", "beartype", "rotary_embedding_torch", "packaging"]
     falta = faltando(precisa)
     if falta:
         emit(type="error", message="dependências ausentes: " + ", ".join(falta)
@@ -203,6 +215,8 @@ def main():
     ap.add_argument("--pasta-fission", default=os.path.join(MODELOS_INSTALADOS, "fission"))
     ap.add_argument("--separador-fission", default=os.path.join(HERE, "fission.py"), help=argparse.SUPPRESS)
     ap.add_argument("--separador-voz", default=os.path.join(HERE, "roformer.py"), help=argparse.SUPPRESS)
+    ap.add_argument("--separador-detalhe", default=os.path.join(HERE, "detalhar.py"), help=argparse.SUPPRESS)
+    ap.add_argument("--pasta-detalhe", default=os.path.join(MODELOS_INSTALADOS, "detalhe"))
     ap.add_argument("--sem-verificacao", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     job = matar_filhos_junto()  # noqa: F841 (manter a referência)
@@ -257,6 +271,13 @@ def main():
                   args.out, lambda p: escala(p, 0, 100))
             for nome in escolhidos:
                 origem[nome] = os.path.join(pasta_fis, nome + ".wav")
+        elif args.model in DETALHE_MODELOS:
+            pasta_det = os.path.join(temp, args.model)
+            rodar([args.separador_detalhe, "--input", args.input, "--out", pasta_det, "--model", args.model,
+                   "--weights-dir", args.pasta_detalhe, "--device", args.device, "--only", ",".join(escolhidos)],
+                  args.out, lambda p: escala(p, 0, 100))
+            for nome in escolhidos:
+                origem[nome] = os.path.join(pasta_det, nome + ".wav")
         else:
             pasta_6 = os.path.join(temp, args.model)
             rodar([args.separador_demucs, "--input", args.input, "--out", pasta_6, "--model", args.model,

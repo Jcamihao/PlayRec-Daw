@@ -125,8 +125,8 @@ begin
   MarcaStems.Caption := 'Instalar a separação de stems (baixa da internet durante a instalação)';
   MarcaStems.OnClick := @AtualizarRadios;
 
-  RadioCuda := Radio(24, 'Placa NVIDIA (CUDA): baixa cerca de 5,7 GB, ocupa cerca de 10 GB');
-  RadioCpu := Radio(46, 'Só processador (mais lento): baixa cerca de 1,4 GB, ocupa cerca de 3 GB');
+  RadioCuda := Radio(24, 'Placa NVIDIA (CUDA): baixa cerca de 6,7 GB, ocupa cerca de 11 GB');
+  RadioCpu := Radio(46, 'Só processador (mais lento): baixa cerca de 2,4 GB, ocupa cerca de 4 GB');
   SituacaoPython := Texto(76, 52, '');
 
   if TemNvidia then Detectada := 'placa NVIDIA' else Detectada := 'nenhuma placa NVIDIA';

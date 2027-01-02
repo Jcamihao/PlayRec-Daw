@@ -62,6 +62,20 @@ void testOptions()
     check(!daw::checkedOptions(wrong).ok(), "guitarra não existe no roformer_hybrid");
     check(daw::stemModelFromName("htdemucs_6s") == daw::StemModel::htdemucs6, "nome do modelo 6s");
     check(!daw::stemModelFromName("outro").has_value(), "modelo desconhecido recusado");
+    check(daw::stemModelFromName("drumsep") == daw::StemModel::drumSplit, "nome do drumsep");
+    check(daw::stemModelFromName("vocals_split") == daw::StemModel::vocalsSplit, "nome do vocals_split");
+    check(daw::stemModelFromName("guitar_split") == daw::StemModel::guitarSplit, "nome do guitar_split");
+    daw::StemOptions kit;
+    kit.model = daw::StemModel::drumSplit;
+    kit.keep = {"hihat", "kick"};
+    const auto kitOrdered = daw::checkedOptions(kit);
+    check(kitOrdered.ok() && kitOrdered.value().keep == std::vector<std::string>({"kick", "hihat"}),
+          "peças da bateria saem na ordem do modelo");
+    daw::StemOptions wrongPart;
+    wrongPart.model = daw::StemModel::guitarSplit;
+    wrongPart.keep = {"kick"};
+    check(!daw::checkedOptions(wrongPart).ok(), "peça da bateria não existe na guitarra");
+    check(daw::stemLook("hihat").name == "Hi-hat" && daw::stemLook("solo").palette == 11, "visual das partes");
     check(daw::deviceFor(true) == "auto" && daw::deviceFor(false) == "cpu", "GPU liga auto, desligado força cpu");
     check(all.muteOriginal, "mutar a original é o padrão");
 }

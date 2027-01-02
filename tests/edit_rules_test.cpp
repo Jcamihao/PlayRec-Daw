@@ -54,7 +54,9 @@ int main()
     stem.stem = "drums";
     check(find(menuFor(stem), Action::detail)->enabled, "Detalhar na bateria");
     stem.stem = "bass";
-    check(find(menuFor(stem), Action::detail)->note == "só Bateria e Voz", "Detalhar apagado no baixo");
+    check(find(menuFor(stem), Action::detail)->note == "só Bateria, Voz e Guitarra", "Detalhar apagado no baixo");
+    stem.stem = "guitar";
+    check(find(menuFor(stem), Action::detail)->enabled, "Detalhar na guitarra");
     MenuContext clips;
     clips.kind = MenuCase::clips;
     clips.count = 3;

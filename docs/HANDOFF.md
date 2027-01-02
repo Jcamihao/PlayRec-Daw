@@ -16,6 +16,45 @@
 - **Não verificado:** cliques no app, som, instalador dos stems com o Stem Fission (torch 2.11), controlador MIDI físico, mesa com 32 canais.
 - Pendências: teste do dono; cascata "Detalhar" (bateria com DrumSep aprovada no ouvido; voz e guitarra em avaliação; modelos com licença incerta, fora do app); desenho do modo de mapa; repositório público só de releases; timbre que quebra ao mover o projeto; certificado e licenças.
 
+## Detalhar: cascata de separação (branch feat/detalhar)
+
+### Branch de trabalho
+
+- Branch atual: `feat/detalhar` (tipo feat, base `develop`). Implementada e revisada (2027-01-01), **não enviada ao remoto, sem merge em `develop`**.
+- Contrato da fase: `.superpowers/sdd/detalhar/contrato.md` (arquivo não commitado).
+
+### O que faz
+
+- Sobre uma faixa já separada, cria peças finas logo abaixo dela, no grupo dela se houver, silencia a original e tudo fica num só desfazer.
+- Bateria (`drumsep`, MDX23C): kick, snare, toms, hihat, ride, crash.
+- Voz (`vocals_split`, BS-RoFormer karaoke anvuew): lead (saída do modelo) e back (entrada menos lead).
+- Guitarra (`guitar_split`, Mel-Band RoFormer listra92): solo (saída Lead) e base (entrada menos solo).
+- Código: `tools/stems/detalhar.py` (chamado por `separar_stems.py`, protocolo igual ao do `fission.py`); modelos vendorizados em `tools/stems/vendor/models` (MDX23C de mdxnet-infer, MIT; BS-RoFormer do MSST, MIT). `core/StemJob.h` e `core/StemWindow.h` têm os modelos, nomes, peças, estimativa. Motor em `engine/TracktionStems.cpp` (`apply`, `installed`). Janela em `ui/stems/StemsWindow.cpp` (kind `guitar` novo).
+- Pesos: `tools/stems/baixar_modelos.py --detalhe` grava `stems/modelos/detalhe/` (drumsep.ckpt, voz.ckpt, guitarra.ckpt) com SHA-256 fixado. O instalador (`instalar-stems.ps1`) passa a chamar com `--detalhe`. Nenhum peso no repositório.
+- Licenças: DrumSep (licença desconhecida, só uso não comercial), voz anvuew (GPL-3.0), guitarra listra92 (OpenRAIL++). Registrado em `AVISOS-DE-TERCEIROS.txt` e `vendor/README.md`.
+
+### Verificado (2027-01-01, revisão)
+
+- Build Windows Release do clone `C:\Users\johnm\dev\myDAW`: verde.
+- Testes C++ puros: 46 de 46. `tests/stems/teste_separar_stems.py`: todos passam.
+- Console sem áudio (`tests/console/teste_stems.py`, separador falso): 41 checagens, 0 falhas, incluindo o Detalhar solto e dentro de um grupo (sem grupo aninhado, um desfazer).
+- Snapshots `stems-*` e `opcoes-modelos` gerados; bateria, voz, guitarra e Modelos de IA conferidos no olho.
+- `detalhar.py` na GPU sobre a música Aleluia (48 kHz, 262 s): cada saída com 48 kHz e o mesmo número de amostras da entrada. SDR contra a referência (dB): kick 57,9; snare 56,2; toms 56,6; hihat 33,0; ride 34,9; crash 45,7; lead 38,2; back 36,3; solo 36,4; base 39,7.
+- `roformer_hybrid` (voz pelo console): saída idêntica amostra a amostra antes e depois da mudança em `attend.py` (trecho de 40 s).
+- A memória de vídeo não cresce com a duração: só o trecho em processamento vai para a placa.
+
+### Não verificado
+
+- Cliques no app, som, Detalhar pelo app com os modelos reais.
+- Instalador dos stems e `build-setup.ps1` (não rodados; só leitura e teste isolado da expressão PowerShell corrigida).
+- Detalhar no processador e em placa com pouca memória.
+- Escuta: DrumSep já aprovado pelo dono; voz e guitarra em avaliação.
+
+### Onde parou / próximo passo
+
+1. Teste do dono no app (ouvir voz e guitarra).
+2. Se aprovado: merge `--no-ff` em `develop` e apagar a branch. Licenças DrumSep (não comercial) e GPL-3.0 continuam a decidir antes de distribuir.
+
 ## Janelas Separar Stems e Detalhar (2027-01-01)
 
 ### Branch de trabalho
@@ -47,7 +86,7 @@ Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao 
 - Modos: 4 (Stem Fission v1-Small, ver a seção abaixo; `htdemucs` como reserva) e 6 (`htdemucs_6s`). O de 12 fica desligado: o DeFormer pede mais de 22 GB de placa. `roformer_hybrid` continua só no console.
 - Faixas no grupo "Stems de <clipe>" no fim da lista, com cor e ícone por instrumento; arquivos `<clipe>_voz.wav`; um só passo de desfazer. Faixa com `dawStem` ganha "Detalhar" no menu.
 - Andamento no rodapé; gravar pausa o separador (arquivo `pausa` na pasta do job).
-- Detalhar: janela pronta, Separar desligado ("em breve"); não há modelo integrado.
+- Detalhar: agora faz a separação (ver a seção "Detalhar: cascata" abaixo). O "em breve" saiu.
 
 ### Stem Fission (padrão do modo de 4 instrumentos)
 

@@ -1193,6 +1193,21 @@ Tint tintOfTrack(const std::vector<TrackInfo>& tracks, Id track)
     }
     return tintOfToken("faixa", 1);
 }
+
+// A janela de um trabalho em andamento ou com falha: a do Detalhar quando o modelo é de uma parte.
+StemsWindow::Kind kindOf(StemModel model)
+{
+    switch (model) {
+    case StemModel::drumSplit: return StemsWindow::Kind::drums;
+    case StemModel::vocalsSplit: return StemsWindow::Kind::voice;
+    case StemModel::guitarSplit: return StemsWindow::Kind::guitar;
+    case StemModel::roformerHybrid:
+    case StemModel::htdemucs4:
+    case StemModel::htdemucs6:
+    case StemModel::fission: break;
+    }
+    return StemsWindow::Kind::stems;
+}
 }  // namespace
 
 void MainView::openStems(Id clip)
@@ -1217,6 +1232,12 @@ void MainView::openStems(Id clip)
         reportStatus(daw::Error{source.error().message});
         return;
     }
+    if (status.state == StemState::running) {
+        target.kind = kindOf(status.options.model);
+        if (target.kind != StemsWindow::Kind::stems) {
+            target.source.name = status.options.name;
+        }
+    }
     const auto clips = backend_.clips().list();
     const auto tracks = backend_.tracks().list();
     if (clips.ok() && tracks.ok()) {
@@ -1233,6 +1254,13 @@ void MainView::openStems(Id clip)
 
 void MainView::openDetail(Id track)
 {
+    // Como no Separar: uma de cada vez, e o resultado já visto é descartado ao abrir de novo.
+    const auto status = backend_.stems().status();
+    if (status.state == StemState::running) {
+        openStems(status.clip);
+        return;
+    }
+    backend_.stems().dismiss();
     const auto tracks = backend_.tracks().list();
     const auto clips = backend_.clips().list();
     if (!tracks.ok() || !clips.ok()) {
@@ -1242,7 +1270,9 @@ void MainView::openDetail(Id track)
     std::optional<Id> group;
     for (const auto& info : tracks.value()) {
         if (info.id == track) {
-            target.kind = info.stem == "vocals" ? StemsWindow::Kind::voice : StemsWindow::Kind::drums;
+            target.kind = info.stem == "vocals" ? StemsWindow::Kind::voice
+                          : info.stem == "guitar" ? StemsWindow::Kind::guitar
+                                                  : StemsWindow::Kind::drums;
             target.source.name = info.name;
             group = info.group;
         }
@@ -1321,7 +1351,11 @@ void MainView::stemsTick()
             central_.timeline().refresh();
         };
         toast_.show(juce::String{count} + (count == 1 ? " faixa criada" : " faixas criadas"),
-                    "No grupo " + group + juce::String::fromUTF8(". O original ficou mudo."), "Desfazer", "Ctrl+Z", false);
+                    (kindOf(status.options.model) == StemsWindow::Kind::stems
+                         ? "No grupo " + group
+                         : "Logo abaixo de " + juce::String::fromUTF8(status.options.name.c_str()))
+                        + juce::String::fromUTF8(". O original ficou mudo."),
+                    "Desfazer", "Ctrl+Z", false);
         backend_.stems().dismiss();
     } else if (status.state == StemState::failed) {
         toast_.onAction = [this] { reopenStemsFailure(); };
@@ -1340,6 +1374,10 @@ void MainView::reopenStemsFailure()
     if (const auto source = backend_.stems().inspect(status.clip); source.ok()) {
         target.source = source.value();
     }
+    target.kind = kindOf(status.options.model);
+    if (target.kind != StemsWindow::Kind::stems) {
+        target.source.name = status.options.name;
+    }
     target.wave = token("faixa-1");
     showStems(std::make_unique<StemsWindow>(&backend_, std::move(target)));
 }
@@ -1349,7 +1387,10 @@ void MainView::showStemsExample(StemsWindow::Kind kind, std::optional<StemsWindo
 {
     StemsWindow::Target target;
     target.kind = kind;
-    target.source.name = kind == StemsWindow::Kind::drums ? "Bateria" : kind == StemsWindow::Kind::voice ? "Voz" : "ensaio";
+    target.source.name = kind == StemsWindow::Kind::drums   ? "Bateria"
+                         : kind == StemsWindow::Kind::voice ? "Voz"
+                         : kind == StemsWindow::Kind::guitar ? "Guitarra"
+                                                             : "ensaio";
     target.source.file = "ensaio.wav";
     target.source.seconds = 75.0;
     target.source.sampleRate = 48000;
@@ -1764,6 +1805,7 @@ void MainView::applyPreview(Preview preview)
         case Preview::stemsAudio: showStemsExample(StemsWindow::Kind::stems, StemsWindow::Preview::audio); break;
         case Preview::stemsBateria: showStemsExample(StemsWindow::Kind::drums, std::nullopt); break;
         case Preview::stemsVoz: showStemsExample(StemsWindow::Kind::voice, std::nullopt); break;
+        case Preview::stemsGuitarra: showStemsExample(StemsWindow::Kind::guitar, std::nullopt); break;
         case Preview::stemsRodape: footer_.setJob("Separando ensaio", 42); break;
         case Preview::exportSetup: showExportExample(ExportWindow::Preview::setup); break;
         case Preview::exportOrigin: showExportExample(ExportWindow::Preview::originList); break;
