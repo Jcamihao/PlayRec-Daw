@@ -207,6 +207,21 @@ std::vector<Shot> shotList()
     }
     shots.push_back({"espaco", 1024, 600, Preview::exportSetup, "exp-janela-1024x600"});
     shots.push_back({"espaco", 1024, 600, Preview::exportDone, "exp-pronto-1024x600"});
+    // Separar Stems e Detalhar (mockups St*, Dt* e FolhaStems)
+    const std::vector<std::pair<Preview, juce::String>> stems{
+        {Preview::stemsJanela, "janela"},   {Preview::stemsQuatro, "quatro"},     {Preview::stemsSemModelo, "sem-modelo"}, {Preview::stemsSemFission, "sem-fission"},
+        {Preview::stemsGravando, "gravando"}, {Preview::stemsSeparando, "separando"}, {Preview::stemsPausa, "pausa"},
+        {Preview::stemsPronto, "pronto"},   {Preview::stemsMemoria, "memoria"},   {Preview::stemsDisco, "disco"},
+        {Preview::stemsAudio, "audio"},     {Preview::stemsBateria, "bateria"},   {Preview::stemsVoz, "voz"},
+        {Preview::stemsRodape, "rodape"}};
+    for (const auto& [preview, name] : stems) {
+        shots.push_back({"espaco", 1920, 1080, preview, "stems-" + name});
+    }
+    for (const auto* theme : {"mercurio", "realeza", "marinho", "royal"}) {
+        shots.push_back({theme, 1920, 1080, Preview::stemsJanela, juce::String{"stems-janela-"} + theme});
+    }
+    shots.push_back({"espaco", 1024, 600, Preview::stemsJanela, "stems-janela-1024x600"});
+    shots.push_back({"espaco", 1024, 600, Preview::stemsSeparando, "stems-separando-1024x600"});
     // barra de menus e transporte: o quadro principal a 1920x1032 (área útil) e nas larguras em que a barra aperta
     for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1920, 1032}, {1280, 720}, {1024, 600}}) {
         const auto size = juce::String{width} + "x" + juce::String{height};

@@ -14,7 +14,6 @@
 #include "engine/Backend.h"
 #include "ui/theme/Fonts.h"
 #include "ui/theme/ThemeStore.h"
-#include "ui/stems/StemsDialog.h"
 #include "ui/timeline/TimelineBody.h"
 #include "ui/timeline/TimelineDraw.h"
 #include "ui/timeline/TimelinePopups.h"
@@ -137,8 +136,6 @@ TimelineView::TimelineView(Backend& backend) : backend_(backend), body_(std::mak
     headerW_ = headerPref_;
     edge_ = std::make_unique<HeaderEdge>(*this);
     addAndMakeVisible(*edge_);  // por cima da viewport: é ela que recebe o arrasto
-    stemsBar_ = std::make_unique<ui::StemsBar>(backend_);
-    addChildComponent(*stemsBar_);  // nasce escondida; a própria barra se mostra
 }
 
 TimelineView::~TimelineView()
@@ -910,11 +907,6 @@ void TimelineView::resized()
     body_->setSize(viewport_.getMaximumVisibleWidth(), std::max(viewport_.getHeight(), height));
     edge_->setBounds(juce::Rectangle<int>{juce::roundToInt(headerX()) - 3, 0, 6, getHeight()});
     placeNotice();
-    if (stemsBar_ != nullptr) {
-        stemsBar_->setBounds(juce::Rectangle<int>{getWidth() - ui::StemsBar::kWidth - 16,
-                                                  getHeight() - bottom - ui::StemsBar::kHeight - 16, ui::StemsBar::kWidth,
-                                                  ui::StemsBar::kHeight});
-    }
 }
 
 void TimelineView::setHeaderWidth(float width, bool persist)
@@ -1973,23 +1965,6 @@ void TimelineView::setDropTrack(std::optional<Id> track)
         dropTrack_ = track;
         body_->repaint();
     }
-}
-
-void TimelineView::openStemsDialog(Id clip)
-{
-    auto dialog = std::make_unique<ui::StemsDialog>(backend_, clip);
-    auto* raw = dialog.get();
-    dialog->setSize(320, dialog->getHeight());
-    juce::Component::SafePointer<juce::Component> safe{raw};
-    juce::Component::SafePointer<TimelineView> self{this};
-    dialog->onDone = [self, safe] {
-        juce::MessageManager::callAsync([self, safe] {
-            if (self != nullptr && safe != nullptr) {
-                self->closeOverlay(safe.getComponent());
-            }
-        });
-    };
-    showOverlay(std::move(dialog), {80, 60});
 }
 
 juce::String TimelineView::clipName(Id clip) const

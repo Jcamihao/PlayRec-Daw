@@ -1,5 +1,11 @@
 # Handoff
 
+## Janelas Separar Stems e Detalhar (2027-01-01)
+
+### Branch de trabalho
+
+- Branch: `feat/tela-stems` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta a conferência do agente principal e o teste do dono. Worktree `/home/caminhao/coding/myDAW-efeitos`. Sem tag nem release.
+
 ## Opções, fases 3 e 4 (2027-01-01, branch feat/opcoes-motor)
 
 Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono. Inclui `feat/janela-opcoes` (que já traz a exportação e o tema Mercúrio) e `fix/duplicar-no-menu`.
@@ -20,6 +26,35 @@ Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao 
 - Regras de git: `master` é produção; `develop` é teste; tarefa nova em `feat/` ou `fix/` a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch é apagada; `master` só a pedido explícito do dono; nunca `--force`, amend ou reset.
 
 ### O que mudou
+
+- `ui/stems/StemsWindow` substitui o diálogo e a barra antigos (mockups `docs/design/mockups/Separar`, `FolhaStems`, `St*`, `Dt*`). Regras puras em `core/StemWindow.h`.
+- Modos: 4 (Stem Fission v1-Small, ver a seção abaixo; `htdemucs` como reserva) e 6 (`htdemucs_6s`). O de 12 fica desligado: o DeFormer pede mais de 22 GB de placa. `roformer_hybrid` continua só no console.
+- Faixas no grupo "Stems de <clipe>" no fim da lista, com cor e ícone por instrumento; arquivos `<clipe>_voz.wav`; um só passo de desfazer. Faixa com `dawStem` ganha "Detalhar" no menu.
+- Andamento no rodapé; gravar pausa o separador (arquivo `pausa` na pasta do job).
+- Detalhar: janela pronta, Separar desligado ("em breve"); não há modelo integrado.
+
+### Stem Fission (padrão do modo de 4 instrumentos)
+
+- `tools/stems/fission.py` usa a API do Stem Fission (commit `5f4ab8b`, v1-Small) com andamento real por trecho de 8 s. Modelo no separador e no console: `stem_fission`. Código e pesos MIT (também PupuM2D): `LICENSE-stem-fission.txt`, `LICENSE-PupuM2D.txt` e `AVISOS-DE-TERCEIROS.txt`.
+- A janela só o usa com placa de vídeo e com o pacote e os pesos presentes (`stems/python/Lib/site-packages/stem_fission` e `stems/modelos/fission`). Senão usa `htdemucs`, com aviso para reparar a separação (instalação antiga) ou a nota de que no processador ele é lento demais.
+- Processador: medido nesta máquina, 20 s de áudio levaram 146 s (placa: 27 s contando o carregamento). Por isso fica de fora.
+- Instalador (só variante NVIDIA): torch e torchaudio passaram de 2.8.0 para 2.11.0 (cu128), com torchcodec 1.0.0 e setuptools 81.0.0; os oito arquivos `.py` vêm do GitHub no commit fixado, com SHA-256; os pesos (1,8 GB) vêm com os outros modelos e ninguém apaga modelos já instalados. A variante de processador não mudou. Download estimado passou de 4,6 para cerca de 5,7 GB.
+- Testado com áudio gerado de 20 s no ambiente `C:\Users\johnm\dev\teste-deformer\venv` (torch 2.11): `stem_fission` na placa e no processador, `htdemucs` e `htdemucs_6s` na placa. A lista de pacotes passou em `pip install --dry-run --require-hashes`.
+- NÃO testado: o instalador em si (não foi rodado), o `setup` compilado, o Python embeddable com estas versões, o modo `roformer_hybrid` (só console) com torch 2.11, música de verdade pela janela.
+
+### Como verificar
+
+- `tests/stem_window_test.cpp`, `stem_job_test.cpp`, `edit_rules_test.cpp`, `tests/stems/teste_separar_stems.py` (separadores falsos).
+- Snapshot: `DAW_SNAPSHOT_SOMENTE=stems-` com `--snapshot <pasta> --sem-audio`.
+- Console, separador falso: `DAW_NO_AUDIO=1` e `python tests/console/teste_stems.py <daw_console> <pasta>`.
+- Verificado em 2027-01-01, já com a `develop` (Opções 3-4 e uma faixa por canal) mergeada na branch: build Release verde, testes puros verdes (inclusive `options_model_test`), `teste_separar_stems.py` verde, console 31 checagens sem falha, snapshots `stems-*` conferidos contra os mockups. Os testes de console das outras frentes (`teste_opcoes.py`, `teste_canais.py`) não foram rodados sobre esta junção.
+
+### Limites e o que não foi verificado
+
+- NÃO verificado: separação real (GPU ou processador) por esta janela, cliques no app aberto, som, pausa durante gravação real (no Windows usa `NtSuspendProcess`), memória da placa esgotada de verdade.
+- Sem suporte: download de modelo de dentro do app (a janela manda ao instalador dos stems), "Localizar arquivo" (o motor não religa o áudio de um clipe), atalhos de teclado além de Esc dentro da janela.
+- Os tempos previstos são os números do design, não medidos nesta placa; o tempo restante vem da velocidade real.
+- A janela é modal (escurece o fundo); o design a mostra solta sobre o app.
 
 - Botão "Criar faixas" em Opções > Áudio > Entradas em uso e item "Uma faixa por canal de entrada" no menu Faixa. Cria, num só desfazer, uma faixa de áudio por canal mono aberto ainda sem faixa, com a entrada escolhida e o nome dado nas Opções (ou o do driver). Não arma nem liga monitor. Canal desmarcado nas Opções fica de fora.
 - Regra em `core/ChannelTracks.h`; motor em `ITracks::addForInputs`; console `track canais`.

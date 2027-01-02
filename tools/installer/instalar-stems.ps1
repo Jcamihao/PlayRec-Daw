@@ -15,7 +15,20 @@ $PythonSha = '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3'
 $PipUrl = 'https://files.pythonhosted.org/packages/py3/p/pip/pip-26.3.1-py3-none-any.whl'
 $PipSha = '5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb'
 # Soma dos pacotes fixados em requisitos-*.txt (só para a barra de progresso).
-$TotalBibliotecas = @{ cpu = 278234275; cuda = 3500466152 }
+$TotalBibliotecas = @{ cpu = 278234275; cuda = 2795847012 }
+# Stem Fission (MIT), só na variante NVIDIA: no processador ele leva umas 7 vezes a duração da música. São só
+# arquivos .py, postos direto no site-packages, num commit fixado. Os pesos vêm com os outros modelos.
+$FissionUrl = 'https://raw.githubusercontent.com/facebookresearch/stem-fission/5f4ab8b5a12427bba01634497e80f1692f2d6693/stem_fission'
+$FissionArquivos = @{
+    '__init__.py' = 'cd416cd3dd4f046e6616263407039b139479e17e9f7bb6af80351a0e5676a4f0'
+    'audio.py' = 'aba30f36379e131be09ada2b5dae9d85885c19df6e0f0b300d49a348a5391570'
+    'cli.py' = 'ff8531485f7befb8231ca5067c7cacd5e9eb626a244ac0392054a1d60a02fe33'
+    'encoder.py' = '9dbe421fa4adadbb5c1b7cd230f6c32e6c2af261f9680dc56a96a5ad257e76d7'
+    'models.py' = 'a24b31002c5857f79eb8e47c5994fdd7cebeadf1903cf8ac1769062755edae1f'
+    'pipeline.py' = '2eedfe38cd29da87448e970d40180fa9e5ef46a22374b098722d244ef87353b7'
+    'rotary.py' = '62655ae8da4182f32fe0d2afa0948fa0a39cc2b1758cd8713e8d4d1b0672c629'
+    'separator.py' = '4f894dd25bfeb61a6c8ce7125ae02e6bc62507a344d07dead671b611737158c9'
+}
 
 $stems = Join-Path $App 'stems'
 $python = Join-Path $stems 'python'
@@ -130,7 +143,7 @@ try {
     Anotar "PlayRec DAW, separação de stems ($Variante), $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 
     $precisa = 4GB
-    if ($Variante -eq 'cuda') { $precisa = 14GB }
+    if ($Variante -eq 'cuda') { $precisa = 15GB }
     $disco = New-Object System.IO.DriveInfo ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($App)))
     if ($disco.AvailableFreeSpace -lt $precisa) { throw "espaço insuficiente: são necessários $($precisa / 1GB) GB livres em $($disco.Name)" }
 
@@ -186,11 +199,19 @@ try {
         return $false
     }
 
+    if ($Variante -eq 'cuda') {
+        $fission = Join-Path $pacotes 'stem_fission'
+        New-Item -ItemType Directory -Force -Path $fission | Out-Null
+        foreach ($nome in $FissionArquivos.Keys) { Baixar "$FissionUrl/$nome" (Join-Path $fission $nome) $FissionArquivos[$nome] }
+        ConferirCancelamento
+    }
+
     if (-not $SemModelos) {
         Etapa 4 'Baixando modelos de IA'
         $script = Join-Path $App 'tools\stems\baixar_modelos.py'
         $destino = Join-Path $stems 'modelos'
-        Rodar $exe "-X utf8 -u -B `"$script`" --destino `"$destino`"" {
+        $extra = if ($Variante -eq 'cuda') { ' --fission' } else { '' }
+        Rodar $exe "-X utf8 -u -B `"$script`" --destino `"$destino`"$extra" {
             param($linha)
             if ($linha.StartsWith('@@')) { Emitir $linha; return $true }
             return $false

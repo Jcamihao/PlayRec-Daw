@@ -29,6 +29,15 @@ void FooterBar::refresh(const Panel& panel)
     repaint();
 }
 
+void FooterBar::setJob(const juce::String& label, int percent)
+{
+    if (label != jobLabel_ || percent != jobPercent_) {
+        jobLabel_ = label;
+        jobPercent_ = percent;
+        repaint();
+    }
+}
+
 void FooterBar::readSelection()
 {
     title_ = "Nada selecionado";
@@ -259,6 +268,25 @@ void FooterBar::paint(juce::Graphics& g)
                  juce::Justification::centredLeft);
     }
 
+    // separação de stems: rótulo, barra de 64 px e porcentagem; o clique reabre a janela
+    jobArea_ = {};
+    if (jobLabel_.isNotEmpty()) {
+        const float labelW = font.getStringWidthFloat(jobLabel_);
+        jobArea_ = row.removeFromRight(8.0f + labelW + 8.0f + 64.0f + 8.0f + 30.0f + 8.0f);
+        row.removeFromRight(kGap);
+        g.setColour(token("controle"));
+        g.fillRoundedRectangle(jobArea_, 1.0f);
+        auto inner = jobArea_.reduced(8.0f, 0.0f);
+        drawText(g, jobLabel_, inner.removeFromLeft(labelW + 1.0f), font, token("texto"), juce::Justification::centredLeft);
+        inner.removeFromLeft(7.0f);
+        const auto track = inner.removeFromLeft(64.0f).withSizeKeepingCentre(64.0f, 6.0f);
+        g.setColour(token("campo"));
+        g.fillRoundedRectangle(track, 2.0f);
+        g.setColour(token("visor-texto"));
+        g.fillRoundedRectangle(track.withWidth(64.0f * static_cast<float>(jobPercent_) / 100.0f), 2.0f);
+        drawText(g, juce::String{jobPercent_} + "%", inner, font, token("texto"), juce::Justification::centredRight);
+    }
+
     g.setColour(token("campo"));
     g.fillRoundedRectangle(row, 1.0f);
     auto status = row.reduced(9.0f, 0.0f);
@@ -282,6 +310,7 @@ void FooterBar::mouseDown(const juce::MouseEvent& e)
             action();
         }
     };
+    run(jobArea_, onJob);
     run(clipArea_, onClip);
     run(pluginsArea_, onPlugins);
     run(mixerArea_, onMixer);

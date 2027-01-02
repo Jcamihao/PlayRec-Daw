@@ -34,6 +34,10 @@ public:
     void refresh(const Panel& panel);
     void setDemoDevice(const juce::String& device) { demoDevice_ = device; }  // só para o snapshot
 
+    // andamento da separação de stems ("Separando ensaio"); rótulo vazio = nada
+    void setJob(const juce::String& label, int percent);
+
+    std::function<void()> onJob;
     std::function<void()> onClip;
     std::function<void()> onPlugins;
     std::function<void()> onMixer;
@@ -71,6 +75,8 @@ private:
     std::optional<Tint> trackTint_;
     std::vector<Mini> minis_;
     ClipDrawing clip_;
-    juce::Rectangle<float> deviceArea_, clipArea_, pluginsArea_, mixerArea_, fullArea_;
+    juce::String jobLabel_;
+    int jobPercent_ = 0;
+    juce::Rectangle<float> jobArea_, deviceArea_, clipArea_, pluginsArea_, mixerArea_, fullArea_;
 };
 }  // namespace daw::ui

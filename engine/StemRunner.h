@@ -32,7 +32,8 @@ struct StemRunResult {
 // progress e finished rodam fora da thread de áudio; finished é entregue na thread de mensagens.
 class StemRunner : private juce::Thread {
 public:
-    using Progress = std::function<void(double fraction, std::string message)>;
+    // saved: stem que o separador acabou de gravar (vazio nos avisos de andamento).
+    using Progress = std::function<void(double fraction, std::string message, std::string saved)>;
     using Finished = std::function<void(StemRunResult result)>;
 
     StemRunner(StemRunRequest request, Progress progress, Finished finished);
@@ -57,5 +58,6 @@ private:
     std::mutex mutex_;
     std::unique_ptr<juce::ChildProcess> child_;  // só durante a execução; guardado por mutex_
     std::atomic<bool> cancelRequested_{false};
+    double fraction_ = 0.0;  // só da thread do runner
 };
 }  // namespace daw
