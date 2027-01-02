@@ -286,7 +286,7 @@ inline std::vector<Group> audio(const Facts& f)
     return {device, inputs, speed};
 }
 
-inline std::vector<Group> midi(const Facts& f)
+inline std::vector<Group> midi(const Facts& f, bool pickupWait)
 {
     Group ports{"Portas MIDI", {}};
     if (f.midi.empty()) {
@@ -306,9 +306,8 @@ inline std::vector<Group> midi(const Facts& f)
                           "Fecha esta janela e acende o que pode ser mapeado.")),
               soon(button("mapmidi", "Controles MIDI", "Mapear",
                           "Mexa no botão do teclado e clique no controle da tela.")),
-              soon(choice("pegada", "Ao mexer num controle mapeado",
-                          {"Pular para o valor", "Esperar passar pelo valor"}, 1,
-                          "Esperar evita salto no volume quando o botão está em outra posição."))}}};
+              choice("pegada", "Ao mexer num controle mapeado", {"Pular para o valor", "Esperar passar pelo valor"},
+                     pickupWait ? 1 : 0, "Esperar evita salto no volume quando o botão está em outra posição.")}}};
 }
 
 inline std::vector<Group> looks(const Preferences& p, const Facts& f)
@@ -337,19 +336,26 @@ inline std::vector<Group> recording(const Preferences& p, const Facts& f)
     monitor.type = RowType::toggle;
     // O motor conta 0, 1 ou 2 compassos; 4 ainda não existe.
     auto count = choice("contagem", "Contagem de entrada", {"Desligada", "1 compasso", "2 compassos"}, f.countIn);
-    auto launch = choice("disparo", "Quantização dos disparos", {"Nenhuma", "1 tempo", "1 compasso"}, f.quantisation);
+    auto launch = choice("disparo", "Quantização dos disparos",
+                         {"Nenhuma", "1 tempo", "1 compasso", "2 compassos", "4 compassos"}, f.quantisation);
     launch.disabled = f.quantisation < 0;
+    int quantised = 0;
+    for (std::size_t i = 0; i < recordQuantiseChoices.size(); ++i) {
+        if (recordQuantiseChoices[i] == p.recordQuantise) {
+            quantised = static_cast<int>(i);
+        }
+    }
     return {{"Gravar",
              {format, count,
-              soon(choice("quantiza", "Acertar o MIDI ao gravar", {"Desligado", "1/4", "1/8", "1/16", "1/32"}, 0)),
+              choice("quantiza", "Acertar o MIDI ao gravar", {"Desligado", "1/4", "1/8", "1/16", "1/32"}, quantised),
               monitor, toggle("armaum", "Armar uma faixa por vez", p.armExclusive, "Ctrl+clique arma mais de uma."),
               toggle("soloum", "Solo em uma faixa por vez", p.soloExclusive,
                      "Ctrl+clique põe solo em mais de uma.")}},
             {"Clipes de áudio",
-             {soon(toggle("segueand", "Seguir o andamento", false,
-                          "Vale para o áudio que você importar daqui em diante.")),
+             {toggle("segueand", "Seguir o andamento", p.followTempo,
+                     "Vale para o áudio que você importar daqui em diante."),
               toggle("fade", "Fade curto nas bordas", p.edgeFade, "Tira o estalo no começo e no fim do clipe.")}},
-            {"Session", {launch, soon(toggle("proxcena", "Ir para a próxima cena ao disparar", false))}}};
+            {"Session", {launch, toggle("proxcena", "Ir para a próxima cena ao disparar", p.advanceScene)}}};
 }
 
 inline std::vector<Group> files(const Preferences& p, const Facts& f)
@@ -543,7 +549,7 @@ inline std::vector<Group> about(const Preferences& p, const Facts& f)
 inline std::vector<Group> buildSection(const std::string& section, const Preferences& preferences, const Facts& facts)
 {
     switch (sectionIndex(section)) {
-    case 1: return detail::midi(facts);
+    case 1: return detail::midi(facts, preferences.pickupWait);
     case 2: return detail::looks(preferences, facts);
     case 3: return detail::recording(preferences, facts);
     case 4: return detail::files(preferences, facts);

@@ -23,6 +23,7 @@ public:
     Status setLoopEnabled(bool enabled) override;
     Status setMetronome(bool enabled) override;
     Status setCountIn(CountIn countIn) override;
+    void setRecordQuantise(int division) override;
 
     Result<TransportState> state() const override;
     Result<Bpm> tempo() const override;

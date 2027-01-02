@@ -1,6 +1,7 @@
 #include "app/CommandRegistry.h"
 #include "app/ConsoleInput.h"
 #include "app/commands/Commands.h"
+#include "core/PortMapTargets.h"
 #include "engine/Backend.h"
 #include "engine/PluginScan.h"
 
@@ -21,6 +22,9 @@ int main(int argc, char* argv[])
 
     daw::Backend backend{commandLine != "--sem-audio"};  // testes: nenhum dispositivo de áudio
     daw::CommandRegistry registry;
+    daw::PortMapTargets mapTargets{backend.transport(), backend.tracks(), backend.mixer(), backend.session()};
+    daw::MapRouter router{mapTargets};
+    backend.devices().setMidiListener([&router](const daw::MidiEvent& event) { router.midi(event); });
     daw::registerProjectCommands(registry, backend.project());
     daw::registerTransportCommands(registry, backend.transport());
     daw::registerHistoryCommands(registry, backend.history());
@@ -45,9 +49,11 @@ int main(int argc, char* argv[])
     daw::registerTimbreCommands(registry, backend.timbres());
     daw::registerSessionCommands(registry, backend.session(), backend.transport());
     daw::registerExportCommands(registry, backend.exporter(), backend.tracks());
+    daw::registerMappingCommands(registry, router, backend.transport());
 
     std::cout << "DAW: help lista os comandos" << std::endl;
     registry.run(backend.eventLoop());
+    backend.devices().setMidiListener({});
     // Fim da entrada (inclusive Ctrl+Z+Enter no Windows) e quit! saem sem salvar.
     if (backend.project().hasUnsavedChanges()) {
         std::cerr << "aviso: alterações não salvas foram descartadas" << std::endl;

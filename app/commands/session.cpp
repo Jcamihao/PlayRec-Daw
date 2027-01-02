@@ -13,7 +13,7 @@ const std::string importUsage = "slot import <faixa> <cena> <arquivo>";
 const std::string launchClipUsage = "launch clip <faixa> <cena>";
 const std::string launchSceneUsage = "launch scene <cena>";
 const std::string stopUsage = "stop | stop track <faixa> | stop all";
-const std::string quantizeUsage = "quantize none|beat|bar";
+const std::string quantizeUsage = "quantize none|beat|bar|2bar|4bar | scene next on|off | launch next";
 
 Status printCreated(const Result<Id>& created)
 {
@@ -88,19 +88,43 @@ void addQuantizeCommand(CommandRegistry& registry, ISession& session)
             if (args[0] == "bar") {
                 return session.setQuantisation(Quantisation::bar);
             }
+            if (args[0] == "2bar") {
+                return session.setQuantisation(Quantisation::twoBars);
+            }
+            if (args[0] == "4bar") {
+                return session.setQuantisation(Quantisation::fourBars);
+            }
         }
         return usageError(quantizeUsage);
     });
+}
+Status advanceScene(ISession& session, const Arguments& args)
+{
+    const auto on = args.size() == 1 ? parseSwitch(args[0]) : std::nullopt;
+    if (!on) {
+        return usageError("scene next on|off");
+    }
+    session.setAdvanceOnLaunch(*on);
+    return success();
+}
+
+Status launchNext(ISession& session, const Arguments& args)
+{
+    const auto status = args.empty() ? session.launchSelectedScene() : usageError("launch next");
+    if (status.ok()) {
+        std::cout << "cena escolhida " << session.selectedScene() << '\n';
+    }
+    return status;
 }
 }  // namespace
 
 void registerSessionCommands(CommandRegistry& registry, ISession& session, ITransport& transport)
 {
-    addSubcommands<ISession>(registry, "scene", sceneUsage, session, {{"count", ensureScenes}});
+    addSubcommands<ISession>(registry, "scene", sceneUsage, session, {{"count", ensureScenes}, {"next", advanceScene}});
     addSubcommands<ISession>(registry, "slot", midiUsage + " | " + importUsage, session,
                              {{"midi", addMidiClip}, {"import", importClip}});
     addSubcommands<ISession>(registry, "launch", launchClipUsage + " | " + launchSceneUsage, session,
-                             {{"clip", launchClip}, {"scene", launchScene}});
+                             {{"clip", launchClip}, {"scene", launchScene}, {"next", launchNext}});
     addStopCommand(registry, session, transport);
     addQuantizeCommand(registry, session);
 }

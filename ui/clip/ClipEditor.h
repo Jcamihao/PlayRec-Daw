@@ -49,7 +49,7 @@ private:
     enum class Act {
         none, header, start, end, size, duplicate, loop, key, scale,
         transpose, octave, half, twice, legato, reverse, velLow, velHigh, snapTo, strength, snapNotes,
-        gain, fadeIn, fadeOut, showFile,
+        gain, fadeIn, fadeOut, showFile, follow,
         select, pencil, fold, highlight, grid, vary, varyBy, rampFrom, rampTo,
         ruler, roll, lane, fadeInHandle, fadeOutHandle
     };

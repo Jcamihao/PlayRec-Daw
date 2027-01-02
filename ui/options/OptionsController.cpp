@@ -364,6 +364,17 @@ void OptionsController::act(const Row& row, int arg, const juce::String& text)
         backend_.devices().setRecordBits(preferences().recordBits);
     } else if (id == "contagem") {
         host_.report(backend_.transport().setCountIn(static_cast<daw::CountIn>(arg)));
+    } else if (id == "pegada") {
+        set(&Preferences::pickupWait, on);
+    } else if (id == "quantiza") {
+        set(&Preferences::recordQuantise, recordQuantiseChoices[static_cast<std::size_t>(arg)]);
+        backend_.transport().setRecordQuantise(preferences().recordQuantise);
+    } else if (id == "segueand") {
+        set(&Preferences::followTempo, on);
+        backend_.clips().setImportFollowsTempo(on);
+    } else if (id == "proxcena") {
+        set(&Preferences::advanceScene, on);
+        backend_.session().setAdvanceOnLaunch(on);
     } else if (id == "monitor") {
         set(&Preferences::newTrackMonitor, arg);
     } else if (id == "armaum") {

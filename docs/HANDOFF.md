@@ -1,5 +1,17 @@
 # Handoff
 
+## Opções, fases 3 e 4 (2027-01-01, branch feat/opcoes-motor)
+
+Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao remoto, **sem merge em `develop`**: falta o teste do dono. Inclui `feat/janela-opcoes` (que já traz a exportação e o tema Mercúrio) e `fix/duplicar-no-menu`.
+
+- Funciona: grade "Acertar o MIDI ao gravar" (motor), "Seguir o andamento" (importação na timeline e botão no editor de clipe; SoundTouch que o Tracktion já compilava, sem dependência nova), quantização dos disparos em 2 e 4 compassos, "Ir para a próxima cena", mapa de teclas e MIDI com "Esperar passar pelo valor" (`core/Mapping.h`).
+- **Não há desenho do modo de mapa** (o que acende, como mostrar e apagar mapas): os botões "Mapear" continuam "em breve". O app só lê `mapas.txt`, ao lado do arquivo de preferências, no formato do console (`map add cc:1:7 volume:1`, `map save <arquivo>`). Alvos: play, stop, record, metronome, loop, stopall, nextscene, scene:N, clip:F:C, stoptrack:F, volume:F, pan:F, mute:F, solo:F, arm:F (posição, 1 = primeira).
+- A cena "escolhida" não aparece na tela (sem desenho); vale para o alvo `nextscene`.
+- A quantização dos disparos continua salva no projeto, como antes, embora a janela a mostre em "Gravação e clipes".
+- Com o áudio seguindo o andamento, o Tracktion prepara o arquivo esticado em segundo plano: exportar logo após mudar o andamento pode responder "áudio ainda sendo preparado, tente de novo".
+- Verificado: build Windows (ASIO) verde; testes de core; `tests/console/teste_opcoes.py` (a 60 BPM o clipe de 120 BPM dura o dobro e segue em 440 Hz), `teste_projeto`, `teste_exportar`, `teste_instrumento` e `teste_timbres`, todos sem dispositivo de áudio.
+- NÃO verificado: controlador MIDI físico, audição do áudio esticado, acerto do MIDI numa gravação real (só a função pura é testada), a janela aberta com os controles novos; `teste_midi`, `teste_stems` e `teste_edicao` não foram rodados.
+
 ## Janela Opções, janela de atualização e tela de inicialização (2027-01-01)
 
 ### Branch de trabalho

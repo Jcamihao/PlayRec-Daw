@@ -54,6 +54,11 @@ struct Preferences {
     std::string reopenProject;      // projeto a reabrir depois de instalar
     std::string installedVersion;   // novidades guardadas da versão que o usuário instalou
     std::string installedNotes;     // uma por linha
+    // Controles e MIDI gravado
+    bool pickupWait = true;      // controle mapeado: esperar passar pelo valor
+    int recordQuantise = 0;      // acertar o MIDI ao gravar: 0 = desligado; 4, 8, 16 ou 32
+    bool followTempo = true;     // áudio importado segue o andamento
+    bool advanceScene = false;   // ir para a próxima cena ao disparar
 };
 
 struct NumberRange {
@@ -63,6 +68,7 @@ inline constexpr NumberRange interfaceScaleRange{80, 150, 10};
 inline constexpr NumberRange gridStrengthRange{40, 100, 10};
 inline constexpr std::array<int, 3> recordBitChoices{16, 24, 32};
 inline constexpr std::array<int, 4> autosaveChoices{0, 5, 10, 30};
+inline constexpr std::array<int, 5> recordQuantiseChoices{0, 4, 8, 16, 32};
 
 inline int stepped(NumberRange range, int value, int steps)
 {
@@ -111,6 +117,10 @@ inline const std::vector<PreferenceField>& preferenceFields()
         {"reabrirProjeto", &P::reopenProject},
         {"versaoInstalada", &P::installedVersion},
         {"notasInstaladas", &P::installedNotes},
+        {"pegada", &P::pickupWait},
+        {"acertarMidi", &P::recordQuantise, 0, 32, recordQuantiseChoices.data(), recordQuantiseChoices.size()},
+        {"seguirAndamento", &P::followTempo},
+        {"proximaCena", &P::advanceScene},
     };
     return fields;
 }

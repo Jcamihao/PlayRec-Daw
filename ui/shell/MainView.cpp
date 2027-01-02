@@ -312,6 +312,7 @@ MainView::MainView(Backend& backend) : backend_(backend)
 
 MainView::~MainView()
 {
+    backend_.devices().setMidiListener({});
     stopTimer();
     meterTimer_.stopTimer();
     backend_.project().removeListener(*this);
@@ -709,7 +710,8 @@ void MainView::openQuantiseMenu()
     }
     juce::PopupMenu menu;
     menu.setLookAndFeel(&lookAndFeel_);
-    for (const auto value : {Quantisation::none, Quantisation::beat, Quantisation::bar}) {
+    for (const auto value : {Quantisation::none, Quantisation::beat, Quantisation::bar, Quantisation::twoBars,
+                             Quantisation::fourBars}) {
         menu.addItem(static_cast<int>(value) + 1, quantisationLabel(value), true, value == current.value());
     }
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(bar_.quantiseButton()),
@@ -811,6 +813,11 @@ bool MainView::keyPressed(const juce::KeyPress& key)
         return true;
     }
     if (!modifiers.isCtrlDown()) {
+        // tecla que nenhum atalho usou: vai para o mapa (mapas.txt), se houver
+        const auto name = key.getTextDescription().removeCharacters(" ").toLowerCase().toStdString();
+        if (mapRouter_ != nullptr) {
+            reportStatus(mapRouter_->key(name));
+        }
         return false;
     }
     const auto letter = juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode()));

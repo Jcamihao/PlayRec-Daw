@@ -4,6 +4,7 @@
 #include "engine/Backend.h"
 #include "ui/options/OptionsController.h"
 #include "ui/options/PreferencesStore.h"
+#include "ui/theme/ThemeStore.h"
 #include "ui/update/UpdateWindow.h"
 #include "ui/update/Updates.h"
 
@@ -202,6 +203,10 @@ void MainView::startUp(bool openedFile)
     juce::Desktop::getInstance().setGlobalScaleFactor(static_cast<float>(prefs.interfaceScale) / 100.0f);
     backend_.clips().setEdgeFade(prefs.edgeFade);
     backend_.devices().setRecordBits(prefs.recordBits);
+    backend_.transport().setRecordQuantise(prefs.recordQuantise);
+    backend_.clips().setImportFollowsTempo(prefs.followTempo);
+    backend_.session().setAdvanceOnLaunch(prefs.advanceScene);
+    startMapping();
     // Depois de instalar uma atualização volta o mesmo projeto.
     const auto reopen = prefs.reopenProject;
     if (!reopen.empty()) {
@@ -225,6 +230,20 @@ void MainView::startUp(bool openedFile)
     if (prefs.checkUpdatesOnStart && juce::String{prefs.lastUpdateCheck} != today()) {
         checkForUpdates(false);
     }
+}
+
+// Sem desenho do modo de mapa: o mapa vem de mapas.txt (mesmo formato do comando "map save" do console).
+void MainView::startMapping()
+{
+    mapTargets_ = std::make_unique<PortMapTargets>(backend_.transport(), backend_.tracks(), backend_.mixer(),
+                                                   backend_.session());
+    mapRouter_ = std::make_unique<MapRouter>(*mapTargets_);
+    const auto file = ThemeStore::instance().settings().getFile().getSiblingFile("mapas.txt");
+    mapRouter_->load(file.loadFileAsString().toStdString());
+    backend_.devices().setMidiListener([this](const MidiEvent& event) {
+        mapRouter_->setPickup(preferences().pickupWait);
+        reportStatus(mapRouter_->midi(event));
+    });
 }
 
 void MainView::autosave()

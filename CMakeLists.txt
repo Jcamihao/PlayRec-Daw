@@ -131,7 +131,8 @@ add_executable(daw_console
     app/commands/takes.cpp
     app/commands/timbres.cpp
     app/commands/tracks.cpp
-    app/commands/transport.cpp)
+    app/commands/transport.cpp
+    app/commands/mapping.cpp)
 target_link_libraries(daw_console PRIVATE daw_engine nam_core)
 
 # Interface gráfica PlayRec DAW (ui/): camada de apresentação, só usa core/ e o Backend.

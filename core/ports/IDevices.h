@@ -3,8 +3,10 @@
 #include "core/DeviceInfo.h"
 #include "core/DeviceStatus.h"
 #include "core/InputChannels.h"
+#include "core/MidiEvent.h"
 #include "core/Result.h"
 #include "core/Status.h"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -22,5 +24,7 @@ public:
     virtual Status disableMidiInput(const std::string& name) = 0;
     // 16, 24 ou 32 (ponto flutuante); vale para as próximas gravações.
     virtual void setRecordBits(int bits) = 0;
+    // CC e notas das portas ativas, entregues na thread de mensagens (mapa de controles). Vazio desliga.
+    virtual void setMidiListener(std::function<void(const MidiEvent&)> listener) = 0;
 };
 }  // namespace daw
