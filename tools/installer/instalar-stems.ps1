@@ -210,7 +210,7 @@ try {
         Etapa 4 'Baixando modelos de IA'
         $script = Join-Path $App 'tools\stems\baixar_modelos.py'
         $destino = Join-Path $stems 'modelos'
-        $extra = if ($Variante -eq 'cuda') { ' --fission' } else { '' }
+        $extra = (if ($Variante -eq 'cuda') { ' --fission' } else { '' }) + ' --detalhe'
         Rodar $exe "-X utf8 -u -B `"$script`" --destino `"$destino`"$extra" {
             param($linha)
             if ($linha.StartsWith('@@')) { Emitir $linha; return $true }
