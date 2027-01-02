@@ -120,6 +120,25 @@ console.run("undo")
 check(console.run("track ls") + console.run("clip ls") == before, "segundo undo igual")
 console.run("redo")
 
+# 1b. Detalhar: as peças entram logo abaixo da origem, sem grupo novo; a origem fica muda; um undo volta tudo
+console = Console(exe)
+project, clip = setup(console, "detalhar")
+antes = console.run("track ls")
+console.run(f"stems sep {clip} model=drumsep")
+result = finished(console)
+check(result.startswith("pronto"), "detalhar termina: " + result)
+linhas = console.run("track ls")
+pos = next(i for i, l in enumerate(linhas) if "Guitarra" in l)
+abaixo = linhas[pos + 1:pos + 7]
+pecas = ["Bumbo", "Caixa", "Tons e surdo", "Hi-hat", "Condução", "Crash"]
+check(all(any(p in l for l in abaixo) for p in pecas), "peças logo abaixo da origem: " + "\n".join(linhas))
+check("Stems de" not in "\n".join(linhas), "Detalhar não cria grupo")
+check(" mute" in linhas[pos], "origem fica muda")
+console.run("undo")
+check(console.run("track ls") == antes, "um undo volta as faixas e o mute")
+console.run("redo")
+console.close()
+
 # 2. mute=off e erros de uso
 line = console.run(f"stems sep {clip} keep=guitar", must=False, status=True)[1]
 check(line.startswith("erro:"), "guitarra não existe no roformer_hybrid")
