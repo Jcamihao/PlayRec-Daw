@@ -17,6 +17,7 @@
 ### Como verificar
 
 - `tests/channel_tracks_test.cpp` e `tests/console/teste_canais.py <daw_console.exe>`.
+- Verificado: build completo no Windows; `teste_canais`, `teste_projeto` e `teste_midi` sem falhas; snapshot `opcoes-audio` conferido. `teste_edicao` teve 1 falha em "undo do join" com a pausa padrão (limite já conhecido; não repetido com `--pausa 1`).
 
 ### Limites e o que não foi verificado
 
