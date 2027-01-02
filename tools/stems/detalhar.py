@@ -122,7 +122,8 @@ def carregar(modelo, caminho, device):
 
 def separar(modelo, mix, parte, device, progresso):
     """Trechos com sobreposição e janela de fade (o mesmo esquema do demix do MSST e do mdxnet-infer).
-    mix: tensor (2, n) no dispositivo. Devolve (saídas, 2, n)."""
+    mix: tensor (2, n) na RAM; só o trecho em processamento vai para o dispositivo, então a memória de vídeo
+    não cresce com a duração do áudio. Devolve (saídas, 2, n) na RAM."""
     import torch
     import torch.nn.functional as F
 
@@ -135,11 +136,12 @@ def separar(modelo, mix, parte, device, progresso):
     total = mix.shape[-1]
 
     fade = chunk // 10
-    janela = torch.ones(chunk, device=device)
-    janela[:fade] = torch.linspace(0, 1, fade, device=device)
-    janela[-fade:] = torch.linspace(1, 0, fade, device=device)
-    acumulado = torch.zeros((len(parte["saidas"]), 2, total), device=device)
-    peso = torch.zeros(total, device=device)
+    # O fade não chega a zero: na guitarra (sem sobreposição) zero apagaria uma amostra a cada emenda de trecho.
+    janela = torch.ones(chunk)
+    janela[:fade] = torch.linspace(0, 1, fade).clamp(min=1e-3)
+    janela[-fade:] = torch.linspace(1, 0, fade).clamp(min=1e-3)
+    acumulado = torch.zeros((len(parte["saidas"]), 2, total))
+    peso = torch.zeros(total)
 
     trechos = len(range(0, total, passo))
     feitos = 0
@@ -151,10 +153,10 @@ def separar(modelo, mix, parte, device, progresso):
             trecho = mix[:, inicio:inicio + chunk]
             tam = trecho.shape[-1]
             trecho = F.pad(trecho, (0, chunk - tam), mode="reflect" if tam > chunk // 2 else "constant")
-            saida = modelo(trecho.unsqueeze(0))
+            saida = modelo(trecho.unsqueeze(0).to(device))
             if saida.dim() == 3:
                 saida = saida.unsqueeze(1)
-            saida = saida[0].float()
+            saida = saida[0].float().cpu()
             pos += passo
             janela_trecho = janela[:tam].clone()
             if inicio == 0:
@@ -173,9 +175,18 @@ def separar(modelo, mix, parte, device, progresso):
 
 
 def reamostrar(tensor, de, para):
+    if de == para:
+        return tensor
     import torchaudio
 
     return torchaudio.functional.resample(tensor, de, para)
+
+
+def ajustar(tensor, amostras):
+    """Corta ou completa com silêncio: a ida e volta da reamostragem pode sobrar uma amostra."""
+    import torch.nn.functional as F
+
+    return F.pad(tensor[..., :amostras], (0, max(0, amostras - tensor.shape[-1])))
 
 
 def main():
@@ -212,9 +223,8 @@ def main():
         audio = np.repeat(audio, 2, axis=0)
     elif audio.shape[0] > 2:
         audio = audio[:2]
-    mix = torch.from_numpy(np.ascontiguousarray(audio)).to(device)
-    if sr != TAXA:
-        mix = reamostrar(mix, sr, TAXA)
+    original = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32))
+    mix = reamostrar(original, sr, TAXA)
 
     ultimo = [-1]
 
@@ -229,16 +239,16 @@ def main():
     if torch.isnan(est).any():
         fail("a separação gerou áudio inválido")
 
-    resultado = {nome: est[i] for i, (_, nome) in enumerate(parte["saidas"])}
+    # De volta à taxa e ao número de amostras da entrada. O resto é tirado do áudio original, então a soma das
+    # duas partes reconstrói a faixa de origem (inclusive o que está acima de 22 kHz).
+    amostras = original.shape[-1]
+    resultado = {nome: ajustar(reamostrar(est[i], TAXA, sr), amostras) for i, (_, nome) in enumerate(parte["saidas"])}
     for nome, origem in parte["restos"]:
-        resultado[nome] = mix - resultado[origem]
+        resultado[nome] = original - resultado[origem]
 
     os.makedirs(args.out, exist_ok=True)
     for nome in pedidos:
-        dado = resultado[nome]
-        if sr != TAXA:
-            dado = reamostrar(dado, TAXA, sr)
-        save_wav_f32(os.path.join(args.out, nome + ".wav"), dado.cpu().numpy(), sr)
+        save_wav_f32(os.path.join(args.out, nome + ".wav"), resultado[nome].numpy(), sr)
         emit(type="stem", name=nome)
     emit(type="done", stems=pedidos, out_dir=args.out)
 

@@ -77,7 +77,7 @@ def faltando(modulos):
 
 def checar_dependencias(modelo):
     if modelo in DETALHE_MODELOS:
-        precisa = ["numpy", "torch"]
+        precisa = ["numpy", "torch", "torchaudio"]
         if modelo != "drumsep":
             precisa += ["einops", "beartype", "rotary_embedding_torch", "packaging"]
     else:
