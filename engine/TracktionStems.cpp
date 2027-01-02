@@ -87,6 +87,21 @@ juce::String checkpointOf(StemModel model)
 {
     return model == StemModel::htdemucs6 ? "5c90dfd2-34c22ccb.th" : "955717e8-8726e21a.th";
 }
+
+// Peso de cada parte do Detalhar, em stems/modelos/detalhe (baixar_modelos.py --detalhe). Vazio = não é parte.
+juce::String detailWeightOf(StemModel model)
+{
+    switch (model) {
+    case StemModel::drumSplit: return "drumsep.ckpt";
+    case StemModel::vocalsSplit: return "voz.ckpt";
+    case StemModel::guitarSplit: return "guitarra.ckpt";
+    case StemModel::roformerHybrid:
+    case StemModel::htdemucs4:
+    case StemModel::htdemucs6:
+    case StemModel::fission: break;
+    }
+    return {};
+}
 }  // namespace
 
 TracktionStems::TracktionStems(EngineContext& context) : context_(context)
@@ -315,6 +330,17 @@ Result<StemSource> TracktionStems::inspect(Id clipId) const
 bool TracktionStems::installed(StemModel model) const
 {
     const auto app = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+    if (detailWeightOf(model).isNotEmpty()) {  // Detalhar: o peso da parte e o detalhar.py (junto do separador)
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto weight = app.getChildFile("stems/modelos/detalhe").getChildFile(detailWeightOf(model));
+        const auto configured = script_.empty()
+                                    ? juce::File{}
+                                    : juce::File::getCurrentWorkingDirectory()
+                                          .getChildFile(juce::String::fromUTF8(script_.c_str()))
+                                          .getSiblingFile("detalhar.py");
+        return weight.existsAsFile()
+               && (app.getChildFile("tools/stems/detalhar.py").existsAsFile() || configured.existsAsFile());
+    }
     if (model == StemModel::fission) {  // só pelo instalador: o pacote e os dois pesos
         const auto weights = app.getChildFile("stems/modelos/fission");
         return app.getChildFile("stems/python/Lib/site-packages/stem_fission/pipeline.py").existsAsFile()
@@ -538,17 +564,35 @@ Result<Id> TracktionStems::apply(Id clipId, const StemOptions& options, const st
             writeColour(track.state, Colour::from(colour), *undo);
             track.state.setProperty(juce::Identifier{"dawIcon"}, toJuceString(std::string{icon}), undo);
         };
-        auto group = edit.insertNewFolderTrack(tracktion::TrackInsertPoint::getEndOfTracks(edit), nullptr, true);
-        if (group == nullptr) {
-            return rollback("não foi possível criar o grupo");
+        // Separar: grupo novo no fim. Detalhar: sem grupo novo; as faixas entram logo abaixo da original,
+        // no grupo dela (se houver).
+        const bool detail = detailWeightOf(options.model).isNotEmpty();
+        juce::ReferenceCountedObjectPtr<tracktion::FolderTrack> group;
+        tracktion::Track* parent = nullptr;
+        if (detail) {
+            parent = original->getParentTrack();
+        } else {
+            group = edit.insertNewFolderTrack(tracktion::TrackInsertPoint::getEndOfTracks(edit), nullptr, true);
+            if (group == nullptr) {
+                return rollback("não foi possível criar o grupo");
+            }
+            group->setName(toJuceString(stemGroupName(source)));
+            writeColour(group->state, Colour::from(options.groupColour), *undo);
+            parent = group.get();
         }
-        group->setName(toJuceString(stemGroupName(source)));
-        writeColour(group->state, Colour::from(options.groupColour), *undo);
-        int index = 0;
+        int index = detail ? siblingsOf(edit, parent).indexOf(original) + 1 : 0;
+        // Id que o resultado informa: o grupo; no Detalhar sem grupo, a primeira faixa criada.
+        bool reportedSet = group != nullptr || (detail && parent != nullptr);
+        auto reported = group != nullptr ? group->itemID
+                                         : parent != nullptr ? parent->itemID : tracktion::EditItemID{};
         for (const auto& stem : stems) {
             auto track = edit.insertNewAudioTrack(tracktion::TrackInsertPoint::getEndOfTracks(edit), nullptr);
             if (track == nullptr) {
                 return rollback("não foi possível criar a faixa do stem " + stem);
+            }
+            if (!reportedSet) {
+                reported = track->itemID;
+                reportedSet = true;
             }
             const auto info = stemLook(stem);
             track->setName(toJuceString(std::string{info.name}));
@@ -557,7 +601,7 @@ Result<Id> TracktionStems::apply(Id clipId, const StemOptions& options, const st
             track->state.setProperty(juce::Identifier{"dawStem"}, toJuceString(stem), undo);
             track->getClipSlotList();
             ensureMonitorPlugin(edit, *track, undo);
-            placeTrack(edit, *track, group.get(), index++);
+            placeTrack(edit, *track, parent, index++);
             const auto name = stemFileName(source, stem);
             const auto file = folder.getChildFile(safeFolderName(toJuceString(name)) + ".wav");
             const auto clip = track->insertWaveClip(toJuceString(name), file, position, false);
@@ -573,7 +617,7 @@ Result<Id> TracktionStems::apply(Id clipId, const StemOptions& options, const st
         if (options.muteOriginal) {
             original->state.setProperty(juce::Identifier{"mute"}, true, undo);
         }
-        return Id{group->itemID.getRawID()};
+        return Id{reported.getRawID()};
     });
 }
 }  // namespace daw

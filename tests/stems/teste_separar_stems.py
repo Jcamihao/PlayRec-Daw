@@ -82,6 +82,22 @@ def main():
         check(code == 0 and sorted(os.listdir(saida)) == ["bass.wav", "drums.wav", "other.wav", "vocals.wav"],
               "stem_fission entrega 4 arquivos")
 
+        # 2bc. Detalhar: cada parte fina entrega os próprios stems (separador falso)
+        esperados = {"drumsep": ["crash.wav", "hihat.wav", "kick.wav", "ride.wav", "snare.wav", "toms.wav"],
+                     "vocals_split": ["back.wav", "lead.wav"], "guitar_split": ["base.wav", "solo.wav"]}
+        for modelo, esperado in esperados.items():
+            saida = os.path.join(tmp, "det-" + modelo)
+            code, ev = executar(["--input", entrada, "--out", saida, "--sem-verificacao",
+                                 "--separador-detalhe", FALSO, "--pasta-detalhe", saida, "--model", modelo])
+            nomes = sorted(os.listdir(saida)) if os.path.isdir(saida) else []
+            check(code == 0 and nomes == esperado, modelo + " entrega os stems da parte")
+            check(any(e.get("type") == "done" for e in ev), modelo + " termina com done")
+        # 2bd. Detalhar recusa stem de outra parte
+        code, ev = executar(["--input", entrada, "--out", os.path.join(tmp, "det-x"), "--sem-verificacao",
+                             "--separador-detalhe", FALSO, "--pasta-detalhe", tmp, "--model", "guitar_split",
+                             "--stems", "kick"])
+        check(code == 1 and any(e.get("type") == "error" for e in ev), "guitar_split recusa kick")
+
         # 2c. arquivo "pausa" (gravando) segura o separador; tirar o arquivo retoma
         saida = os.path.join(tmp, "s2c")
         os.makedirs(saida)

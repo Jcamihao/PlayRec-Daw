@@ -190,6 +190,9 @@ void OptionsController::readModels()
     facts_.stemFour = backend_.stems().installed(StemModel::htdemucs4);
     facts_.stemSix = backend_.stems().installed(StemModel::htdemucs6);
     facts_.stemRoformer = backend_.stems().installed(StemModel::roformerHybrid);
+    facts_.stemDrumsep = backend_.stems().installed(StemModel::drumSplit);
+    facts_.stemVoices = backend_.stems().installed(StemModel::vocalsSplit);
+    facts_.stemGuitars = backend_.stems().installed(StemModel::guitarSplit);
 }
 
 void OptionsController::refresh()

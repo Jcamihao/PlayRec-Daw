@@ -38,7 +38,17 @@ inline double stemEstimate(StemModel model, bool gpu, double audioSeconds)
 {
     const bool six = model == StemModel::htdemucs6;
     // Stem Fission v1-Small: medido na RTX 5060 (5 min de música em cerca de 80 s). Só roda na placa.
-    const double base = model == StemModel::fission ? 20.0 : gpu ? (six ? 24.0 : 14.0) : (six ? 150.0 : 85.0);
+    double base = model == StemModel::fission ? 20.0 : gpu ? (six ? 24.0 : 14.0) : (six ? 150.0 : 85.0);
+    // Detalhar, para 75 s de áudio: drumsep 12 s, voz 18 s, guitarra 10 s na placa; no processador, 8 vezes mais.
+    switch (model) {
+    case StemModel::drumSplit: base = gpu ? 12.0 : 96.0; break;
+    case StemModel::vocalsSplit: base = gpu ? 18.0 : 144.0; break;
+    case StemModel::guitarSplit: base = gpu ? 10.0 : 80.0; break;
+    case StemModel::roformerHybrid:
+    case StemModel::htdemucs4:
+    case StemModel::htdemucs6:
+    case StemModel::fission: break;
+    }
     return base * audioSeconds / 75.0;
 }
 

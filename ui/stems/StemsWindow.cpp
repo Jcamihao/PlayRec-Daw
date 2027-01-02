@@ -23,15 +23,34 @@ constexpr int kGap = 14;
 juce::String utf8(const char* text) { return juce::String::fromUTF8(text); }
 juce::String text(std::string_view value) { return juce::String::fromUTF8(value.data(), static_cast<int>(value.size())); }
 
-struct Part {
-    const char* id;
-    const char* name;
-    const char* icon;
-};
-constexpr Part kDrums[] = {{"kick", "Bumbo", "bumbo"},           {"snare", "Caixa", "caixa"},
-                           {"toms", "Tons e surdo", "tom"},      {"hihat", "Hi-hat", "chimbal"},
-                           {"ride", "Condução", "prato-de-conducao"}, {"crash", "Crash", "prato-de-ataque"}};
-constexpr Part kVoice[] = {{"lead", "Principal", "microfone-de-estudio"}, {"back", "Back vocals", "coro"}};
+// Detalhar: tamanho do download (MB) e licença de cada peso (AVISOS-DE-TERCEIROS.txt).
+double detailMegabytes(StemModel model)
+{
+    switch (model) {
+    case StemModel::drumSplit: return 438.0;
+    case StemModel::vocalsSplit: return 204.0;
+    case StemModel::guitarSplit: return 337.0;
+    case StemModel::roformerHybrid:
+    case StemModel::htdemucs4:
+    case StemModel::htdemucs6:
+    case StemModel::fission: break;
+    }
+    return 0.0;
+}
+
+const char* detailLicence(StemModel model)
+{
+    switch (model) {
+    case StemModel::vocalsSplit: return "GPL-3.0";
+    case StemModel::guitarSplit: return "OpenRAIL++";
+    case StemModel::drumSplit:
+    case StemModel::roformerHybrid:
+    case StemModel::htdemucs4:
+    case StemModel::htdemucs6:
+    case StemModel::fission: break;
+    }
+    return "Só uso não comercial";
+}
 
 void line(juce::Graphics& g, const juce::String& value, float px, int weight, const char* colour,
           juce::Rectangle<int> area, juce::Justification justification = juce::Justification::centredLeft)
@@ -179,7 +198,8 @@ void StemsWindow::timerCallback()
 
 StemsWindow::View StemsWindow::view() const
 {
-    if (target_.kind != Kind::stems) {
+    // O motor tem uma separação por vez: o Detalhar só mostra o estado do próprio clipe.
+    if (target_.kind != Kind::stems && status_.clip != target_.clip) {
         return View::setup;
     }
     switch (status_.state) {
@@ -194,20 +214,18 @@ StemsWindow::View StemsWindow::view() const
 
 StemModel StemsWindow::model() const
 {
+    switch (target_.kind) {
+    case Kind::drums: return StemModel::drumSplit;
+    case Kind::voice: return StemModel::vocalsSplit;
+    case Kind::guitar: return StemModel::guitarSplit;
+    case Kind::stems: break;
+    }
     return mode_ == 4 ? stemFourModel(gpu_, installed(StemModel::fission)) : StemModel::htdemucs6;
 }
 
 std::vector<std::string> StemsWindow::ids() const
 {
-    std::vector<std::string> out;
-    if (target_.kind == Kind::drums) {
-        for (const auto& part : kDrums) out.emplace_back(part.id);
-    } else if (target_.kind == Kind::voice) {
-        for (const auto& part : kVoice) out.emplace_back(part.id);
-    } else {
-        out = stemsOf(view() == View::setup ? model() : status_.options.model);
-    }
-    return out;
+    return stemsOf(view() == View::setup ? model() : status_.options.model);
 }
 
 std::vector<std::string> StemsWindow::marked() const
@@ -232,9 +250,6 @@ bool StemsWindow::installed(StemModel model) const
 
 juce::String StemsWindow::blocked() const
 {
-    if (target_.kind != Kind::stems) {
-        return utf8("Em breve: o app ainda não tem um modelo para isso.");
-    }
     if (recording_) {
         return utf8("Você está gravando. Pare a gravação para separar.");
     }
@@ -245,6 +260,7 @@ juce::String StemsWindow::title() const
 {
     if (target_.kind == Kind::drums) return "Detalhar Bateria";
     if (target_.kind == Kind::voice) return "Detalhar Voz";
+    if (target_.kind == Kind::guitar) return "Detalhar Guitarra";
     return "Separar Stems";
 }
 
@@ -253,7 +269,7 @@ juce::String StemsWindow::footerText() const
     if (view() == View::running) {
         return utf8("Pode fechar esta janela. A separação continua.");
     }
-    if (view() != View::setup || target_.kind != Kind::stems || !installed(model())) {
+    if (view() != View::setup || !installed(model())) {
         return {};
     }
     return text(stemSummary(static_cast<int>(marked().size()), skip_, stemEstimate(model(), gpu_, target_.source.seconds)));
@@ -276,7 +292,7 @@ void StemsWindow::start(bool gpu)
     }
     const auto started = backend_->stems().start(target_.clip, options);
     error_ = started.ok() ? juce::String{} : text(started.error().message);
-    if (started.ok()) {
+    if (started.ok() && target_.kind == Kind::stems) {  // o modo de 4 ou 6 é só da janela Separar
         PreferencesStore::instance().update([this](Preferences& p) { p.stemsMode = mode_; });
     }
     viewport_.setViewPosition(0, 0);
@@ -312,7 +328,7 @@ void StemsWindow::refresh()
     case View::setup:
         left = "Cancelar";
         leftAct_ = close;
-        if (target_.kind == Kind::stems && !installed(model())) {
+        if (!installed(model())) {
             const auto installer = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
                                        .getSiblingFile("instalador/PlayRecStems.exe");
             if (installer.existsAsFile()) {
@@ -527,7 +543,7 @@ int StemsWindow::setupContent(juce::Graphics& g)
 {
     const int width = body_->getWidth() > 0 ? body_->getWidth() - 2 * kSide : getWidth() - 2 - 2 * kSide;
     const bool stems = target_.kind == Kind::stems;
-    const bool present = !stems || installed(model());
+    const bool present = installed(model());
     const auto again = [this] {
         error_.clear();
         refresh();
@@ -618,8 +634,9 @@ int StemsWindow::setupContent(juce::Graphics& g)
         line(g, "Falta instalar o modelo", 15.0f, 700, "texto", {panel.getX() + 16, y + 14, width - 32, 20});
         wrapped(g, utf8("Instala uma vez só, pelo instalador dos stems. Depois funciona sem internet, e o áudio nunca sai do computador."),
                 13.0f, 400, "texto-apoio", panel.getX() + 16, y + 38, width - 32);
-        const juce::String facts[][2] = {{"Download", text(stemSizeText(mode_ == 4 ? 84.0 : 55.0))},
-                                         {utf8("Licença"), utf8("Só uso não comercial")},
+        const double megabytes = stems ? (mode_ == 4 ? 84.0 : 55.0) : detailMegabytes(model());
+        const juce::String facts[][2] = {{"Download", text(stemSizeText(megabytes))},
+                                         {utf8("Licença"), utf8(stems ? "Só uso não comercial" : detailLicence(model()))},
                                          {"Pasta", utf8("stems\\modelos, ao lado do app")}};
         int row = y + 82;
         for (const auto& fact : facts) {
@@ -634,8 +651,11 @@ int StemsWindow::setupContent(juce::Graphics& g)
     const int cols = stems ? 3 : 2;
     const int chosen = static_cast<int>(marked().size());
     const int total = static_cast<int>(list.size());
-    heading(g, stems ? "Instrumentos que viram faixa" : utf8(target_.kind == Kind::voice ? "Partes da voz" : "Peças da bateria"), y,
-            width - 118);
+    const char* heading_text = stems                         ? "Instrumentos que viram faixa"
+                               : target_.kind == Kind::drums ? "Peças da bateria"
+                               : target_.kind == Kind::voice ? "Partes da voz"
+                                                             : "Partes da guitarra";
+    heading(g, utf8(heading_text), y, width - 118);
     const juce::Rectangle<int> all{kSide + width - 104, y, 104, 24};
     check(g, {all.getX() + 4, y + 4, 16, 16}, chosen == total, chosen > 0 && chosen < total);
     line(g, "Marcar todos", 12.0f, 600, "texto", {all.getX() + 27, y, 77, 24});
@@ -649,21 +669,10 @@ int StemsWindow::setupContent(juce::Graphics& g)
     for (int i = 0; i < total; ++i) {
         const auto& id = list[static_cast<std::size_t>(i)];
         const juce::Rectangle<int> cell{kSide + (i % cols) * (cellW + 8), y + (i / cols) * 30, cellW, 28};
-        std::string_view name, icon;
-        int palette = 0;
-        if (stems) {
-            const auto look = stemLook(id);
-            name = look.name;
-            icon = look.icon;
-            palette = look.palette;
-        } else {
-            for (const auto& part : kDrums) {
-                if (id == part.id) { name = part.name; icon = part.icon; palette = stemLook("drums").palette; }
-            }
-            for (const auto& part : kVoice) {
-                if (id == part.id) { name = part.name; icon = part.icon; palette = stemLook("vocals").palette; }
-            }
-        }
+        const auto look = stemLook(id);
+        const std::string_view name = look.name;
+        const std::string_view icon = look.icon;
+        const int palette = look.palette;
         check(g, {cell.getX() + 4, cell.getY() + 6, 16, 16}, off_.count(id) == 0);
         badge(g, {cell.getX() + 28, cell.getY() + 4, 24, 20}, palette, icon);
         line(g, text(name), 13.0f, 500, "texto", cell.withTrimmedLeft(60));
@@ -713,7 +722,7 @@ int StemsWindow::setupContent(juce::Graphics& g)
                   again();
               });
     const auto time = text(stemTimeText(stemEstimate(model(), gpu_, target_.source.seconds)));
-    const auto slow = mode_ == 4 && !gpu_ && installed(StemModel::fission)
+    const auto slow = stems && mode_ == 4 && !gpu_ && installed(StemModel::fission)
                           ? utf8(" No processador usa o htdemucs: o Stem Fission seria lento demais.")
                           : juce::String{};
     const auto where = gpu_ ? utf8("Placa de vídeo NVIDIA. ") + time.replace("cerca", "Cerca") + "."
@@ -826,7 +835,9 @@ int StemsWindow::endContent(juce::Graphics& g)
     if (!failed) {
         const int count = static_cast<int>(status_.created.size());
         heading_ = juce::String{count} + (count == 1 ? " faixa criada" : " faixas criadas");
-        body = "No grupo " + text(stemGroupName(status_.options.name)) + utf8(". O áudio original ficou mudo.");
+        body = target_.kind == Kind::stems
+                   ? "No grupo " + text(stemGroupName(status_.options.name)) + utf8(". O áudio original ficou mudo.")
+                   : "Logo abaixo de " + text(target_.source.name) + utf8(". O áudio original ficou mudo.");
     } else {
         const auto none = utf8("Nenhuma faixa foi criada, e o projeto está como antes.");
         switch (status_.failure) {
@@ -894,8 +905,9 @@ void StemsWindow::applyPreview(Preview preview)
     forced_ = true;
     mode_ = 6;
     status_ = StemStatus{};
-    status_.options.model = StemModel::htdemucs6;
-    status_.options.keep = stemsOf(StemModel::htdemucs6);
+    const bool detail = target_.kind != Kind::stems;
+    status_.options.model = detail ? model() : StemModel::htdemucs6;
+    status_.options.keep = stemsOf(status_.options.model);
     status_.options.name = "ensaio";
     status_.options.skipSilent = true;
     gpu_ = hasGpu_ = true;
@@ -922,8 +934,8 @@ void StemsWindow::applyPreview(Preview preview)
         break;
     case Preview::done:
         status_.state = StemState::done;
-        status_.created = {"drums", "bass", "vocals", "piano", "guitar"};
-        status_.silent = {"other"};
+        status_.created = detail ? stemsOf(model()) : std::vector<std::string>{"drums", "bass", "vocals", "piano", "guitar"};
+        if (!detail) status_.silent = {"other"};
         break;
     case Preview::memory:
     case Preview::disk:

@@ -9,6 +9,7 @@ Incluídos no programa
 - NeuralAmpModelerCore: MIT. Eigen: MPL2. nlohmann/json: MIT
 - Fontes IBM Plex Sans, Doto e Archivo: SIL Open Font License 1.1
 - Separação de stems: código de Stem-Machine, Music-Source-Separation-Training e BS-RoFormer: MIT
+- Detalhar: código do mdxnet-infer (MIT, copiado em tools/stems/vendor)
 - Microsoft Visual C++ Runtime: redistribuível oficial da Microsoft
 
 Baixados pelo usuário durante a instalação opcional dos stems (não distribuídos neste instalador)
@@ -19,6 +20,8 @@ Baixados pelo usuário durante a instalação opcional dos stems (não distribu�
 - Mel-Band RoFormer (KimberleyJSN): o card indica MIT
 - Stem Fission v1-Small (Meta Platforms, Inc.), código e pesos: MIT (licencas\Stem-Fission.txt). Os pesos do
   codificador derivam do PupuM2D: MIT (licencas\PupuM2D.txt). Só na variante NVIDIA
+- Detalhar (baixado com --detalhe): DrumSep (aufr33/jarredou, MDX23C): licença desconhecida, só uso não comercial;
+  voz karaoke_bs_roformer (anvuew): GPL-3.0; guitarra model_mel_band_roformer (listra92): OpenRAIL++
 
 A CONFERIR ANTES DE DISTRIBUIR
 1. JUCE e Tracktion Engine: comprar licença comercial ou publicar o código-fonte do app sob GPLv3/AGPLv3.

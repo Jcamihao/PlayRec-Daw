@@ -47,22 +47,23 @@ if (-not $SemBuild) {
 if (-not (Test-Path $exe)) { throw "não achei $exe" }
 
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-foreach ($pasta in 'tools\stems\vendor\models\bs_roformer', 'instalador', 'licencas') {
+foreach ($pasta in 'tools\stems\vendor\models\bs_roformer', 'tools\stems\vendor\models\mdx23c', 'instalador', 'licencas') {
     New-Item -ItemType Directory -Force -Path (Join-Path $stage $pasta) | Out-Null
 }
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 function Copiar($origem, $destino) { Copy-Item -LiteralPath (Join-Path $raiz $origem) -Destination (Join-Path $stage $destino) }
 
 Copy-Item $exe (Join-Path $stage 'PlayRecDAW.exe')
-foreach ($f in 'separar_stems.py', 'separate.py', 'roformer.py', 'fission.py', 'wav_io.py', 'baixar_modelos.py', 'LICENSE-stem-machine.txt', 'LICENSE-stem-fission.txt', 'LICENSE-PupuM2D.txt') {
+foreach ($f in 'separar_stems.py', 'separate.py', 'roformer.py', 'fission.py', 'detalhar.py', 'wav_io.py', 'baixar_modelos.py', 'LICENSE-stem-machine.txt', 'LICENSE-stem-fission.txt', 'LICENSE-PupuM2D.txt') {
     Copiar "tools\stems\$f" 'tools\stems'
 }
-foreach ($f in 'README.md', 'mel_bank_44100_2048_60.npy', 'LICENSE-BS-RoFormer.txt', 'LICENSE-Music-Source-Separation-Training.txt') {
+foreach ($f in 'README.md', 'mel_bank_44100_2048_60.npy', 'LICENSE-BS-RoFormer.txt', 'LICENSE-Music-Source-Separation-Training.txt', 'LICENSE-mdxnet-infer.txt') {
     Copiar "tools\stems\vendor\$f" 'tools\stems\vendor'
 }
-foreach ($f in '__init__.py', 'attend.py', 'mel_band_roformer.py') {
+foreach ($f in '__init__.py', 'attend.py', 'mel_band_roformer.py', 'bs_roformer.py') {
     Copiar "tools\stems\vendor\models\bs_roformer\$f" 'tools\stems\vendor\models\bs_roformer'
 }
+foreach ($f in '__init__.py', 'model.py') { Copiar "tools\stems\vendor\models\mdx23c\$f" 'tools\stems\vendor\models\mdx23c' }
 foreach ($f in 'instalar-stems.ps1', 'requisitos-cpu.txt', 'requisitos-cuda.txt') { Copiar "tools\installer\$f" 'instalador' }
 
 $licencas = @{
@@ -75,6 +76,7 @@ $licencas = @{
     'tools\stems\LICENSE-stem-fission.txt'                              = 'Stem-Fission.txt'
     'tools\stems\LICENSE-PupuM2D.txt'                                   = 'PupuM2D.txt'
     'tools\stems\vendor\LICENSE-BS-RoFormer.txt'                        = 'BS-RoFormer.txt'
+    'tools\stems\vendor\LICENSE-mdxnet-infer.txt'                       = 'mdxnet-infer.txt'
     'tools\stems\vendor\LICENSE-Music-Source-Separation-Training.txt'   = 'Music-Source-Separation-Training.txt'
     'assets\fonts\OFL-Archivo.txt'                                       = 'OFL-Archivo.txt'
     'assets\fonts\OFL-Doto.txt'                                          = 'OFL-Doto.txt'

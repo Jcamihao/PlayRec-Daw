@@ -143,7 +143,7 @@ Rodar `daw_console`. Aspas em nomes e caminhos com espaço. Cada comando respond
 | `sampler zone <sampler> <arquivo> <nota baixa> <nota raiz> <nota alta>` | Adiciona zona (arquivo de áudio tocado naquela faixa de notas). Drum rack: baixa = raiz = alta, uma zona por pad. Até 64 zonas |
 | `sampler rm <sampler> <zona>` | Apaga a zona |
 | `sampler ls <sampler>` | Lista as zonas |
-| `stems sep <clipe> [model=roformer_hybrid ou htdemucs_6s] [keep=vocals,drums,...] [mute=on ou off] [gpu=on ou off]` | Separa o clipe de áudio em stems (roda em segundo plano). Cria grupo com uma faixa por stem |
+| `stems sep <clipe> [model=roformer_hybrid, htdemucs_6s, drumsep, vocals_split ou guitar_split] [keep=vocals,drums,...] [mute=on ou off] [gpu=on ou off]` | Separa o clipe de áudio em stems (roda em segundo plano). Cria grupo com uma faixa por stem. `drumsep` (bateria em peças), `vocals_split` (principal e back) e `guitar_split` (solo e base) são o Detalhar: as faixas entram logo abaixo da original, sem grupo novo |
 | `stems status` | Andamento e resultado da separação |
 | `stems cancel` | Cancela a separação em andamento |
 | `stems config [python=<caminho>] [script=<caminho de tools/stems/separar_stems.py>]` | Python e script usados pelo separador |

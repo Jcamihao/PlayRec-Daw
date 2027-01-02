@@ -142,8 +142,8 @@ try {
     Remove-Item -LiteralPath $cancelar, $registro, $marca -Force -ErrorAction SilentlyContinue
     Anotar "PlayRec DAW, separação de stems ($Variante), $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 
-    $precisa = 4GB
-    if ($Variante -eq 'cuda') { $precisa = 15GB }
+    $precisa = 5GB
+    if ($Variante -eq 'cuda') { $precisa = 16GB }
     $disco = New-Object System.IO.DriveInfo ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($App)))
     if ($disco.AvailableFreeSpace -lt $precisa) { throw "espaço insuficiente: são necessários $($precisa / 1GB) GB livres em $($disco.Name)" }
 
@@ -210,7 +210,7 @@ try {
         Etapa 4 'Baixando modelos de IA'
         $script = Join-Path $App 'tools\stems\baixar_modelos.py'
         $destino = Join-Path $stems 'modelos'
-        $extra = if ($Variante -eq 'cuda') { ' --fission' } else { '' }
+        $extra = if ($Variante -eq 'cuda') { ' --fission --detalhe' } else { ' --detalhe' }
         Rodar $exe "-X utf8 -u -B `"$script`" --destino `"$destino`"$extra" {
             param($linha)
             if ($linha.StartsWith('@@')) { Emitir $linha; return $true }

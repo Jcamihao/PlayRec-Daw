@@ -52,6 +52,10 @@ int main()
     check(stemFourModel(true, false) == StemModel::htdemucs4, "instalação antiga: htdemucs");
     check(stemFourModel(false, true) == StemModel::htdemucs4, "processador: htdemucs");
     check(stemEstimate(StemModel::fission, true, 300.0) == 80.0, "5 min em 80 s na placa");
+    check(stemEstimate(StemModel::drumSplit, true, 75.0) == 12.0, "drumsep 12 s na placa");
+    check(stemEstimate(StemModel::vocalsSplit, false, 75.0) == 144.0, "voz 144 s no processador");
+    check(stemEstimate(StemModel::guitarSplit, true, 150.0) == 20.0, "guitarra proporcional ao áudio");
+    check(stemsOf(StemModel::drumSplit).size() == 6 && stemsOf(StemModel::vocalsSplit).size() == 2, "partes por modelo");
 
     std::printf("%s (%d falhas)\n", failures == 0 ? "ok" : "erro", failures);
     return failures == 0 ? 0 : 1;
