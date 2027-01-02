@@ -46,6 +46,8 @@ Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao 
 
 - `tests/stem_window_test.cpp`, `stem_job_test.cpp`, `edit_rules_test.cpp`, `tests/stems/teste_separar_stems.py` (separadores falsos).
 - Snapshot: `DAW_SNAPSHOT_SOMENTE=stems-` com `--snapshot <pasta> --sem-audio`.
+- Console, separador falso: `DAW_NO_AUDIO=1` e `python tests/console/teste_stems.py <daw_console> <pasta>`.
+- Verificado em 2027-01-01, já com a `develop` (Opções 3-4 e uma faixa por canal) mergeada na branch: build Release verde, testes puros verdes (inclusive `options_model_test`), `teste_separar_stems.py` verde, console 31 checagens sem falha, snapshots `stems-*` conferidos contra os mockups. Os testes de console das outras frentes (`teste_opcoes.py`, `teste_canais.py`) não foram rodados sobre esta junção.
 
 ### Limites e o que não foi verificado
 
