@@ -253,7 +253,8 @@ Estrutura (subpastas só existem quando há o que guardar):
 - Console: `saveas x.qualquer` agora grava `x/x.prc` e imprime `aviso:` para cada arquivo ausente.
 - Verificado (console sem áudio, build Windows): `teste_projeto.py` (24 checagens: salvar, mover e renomear a pasta, reabrir, exportar igual), `teste_stems`, `teste_instrumento`, `teste_midi`, `teste_timbres`, `teste_edicao` (com `--pausa 1`; com a pausa padrão "undo do join" falha às vezes, limite já conhecido), `fx_redo_test`, `tests/project_layout_test.cpp`.
 - NÃO verificado: nada no app aberto (diálogos, "Salvando o projeto", pasta padrão do Exportar, navegador); gravação real indo para `Gravações`; `.nam` (só IR foi testado); disco cheio (a falha foi simulada com uma pasta impossível de criar); VST3 não é copiado.
-- Limites: caminho absoluto escrito dentro de um `.sfz` não fica portátil (o app avisa); timbre salvo depois do projeto aponta para as cópias dentro da pasta do projeto, então mover o projeto quebra o timbre.
+- Limites: caminho absoluto escrito dentro de um `.sfz` não fica portátil (o app avisa).
+- Timbre salvo depois do projeto: os arquivos que estão na pasta do projeto são copiados para `Timbres/arquivos/<id>`, que não é apagada junto com o timbre. Timbres salvos antes disso continuam apontando para o projeto: salve de novo.
 
 ## Agulha, menus, BPM, editor de clipe e pastas de plugins (2026-12-31, fim do dia)
 

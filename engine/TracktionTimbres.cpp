@@ -3,6 +3,7 @@
 #include "engine/EffectPlugins.h"
 #include "engine/EngineContext.h"
 #include "engine/InstrumentPlugin.h"
+#include "engine/ProjectFiles.h"
 #include "engine/Tracks.h"
 
 #include <algorithm>
@@ -166,6 +167,11 @@ void fingerprint(const juce::ValueTree& tree, juce::String& out)
         if (ignored.contains(key.toString()) || (key == tracktion::IDs::enabled && static_cast<bool>(tree[key]))) {
             continue;
         }
+        // Arquivo conta pelo nome e tamanho: o mesmo arquivo na biblioteca e no projeto soa igual.
+        if (juce::File::isAbsolutePath(value) && juce::File(value).existsAsFile()) {
+            const juce::File file(value);
+            value = file.getFileName() + ":" + juce::String(file.getSize());
+        }
         if (value.isNotEmpty() && value.containsOnly("0123456789.-+eE") && value.containsAnyOf("0123456789")) {
             value = juce::String::formatted("%.6g", value.getDoubleValue());
         }
@@ -283,6 +289,25 @@ juce::ValueTree treeOf(const std::string& name, const std::string& group, bool f
         tree.appendChild(liveState(*plugin), nullptr);
     }
     return tree;
+}
+
+// O que está na pasta do projeto vai junto para a biblioteca (Timbres/arquivos/<id>): senão, mover ou apagar
+// o projeto quebraria o timbre. Essas cópias não são apagadas: uma faixa pode estar usando.
+Status keepFiles(tracktion::Edit& edit, const std::string& id, juce::ValueTree tree)
+{
+    if (!isStructured(edit.state) || !edit.editFileRetriever) {
+        return success();
+    }
+    const auto project = edit.editFileRetriever().getParentDirectory();
+    Collected copied;
+    const auto status = collectFiles(tree, folder().getChildFile("arquivos").getChildFile(toJuceString(id)), {}, {},
+                                     copied, project);
+    if (!status.ok()) {
+        copied.rollback();
+        return status;
+    }
+    applyMoved(tree, copied);
+    return success();
 }
 
 // Cadeia igual à salva? Num timbre sem instrumento, o instrumento da faixa não conta.
@@ -443,7 +468,11 @@ Result<std::string> TracktionTimbres::save(Id id, const std::string& name, const
         if (timbre.empty()) {
             timbre = toUtf8(juce::Uuid().toString());
         }
-        if (const auto written = writeTimbre(timbre, treeOf(*clean, group, favorite, chain)); !written.ok()) {
+        const auto tree = treeOf(*clean, group, favorite, chain);
+        if (const auto kept = keepFiles(edit, timbre, tree); !kept.ok()) {
+            return kept.error();
+        }
+        if (const auto written = writeTimbre(timbre, tree); !written.ok()) {
             return written.error();
         }
         context_.beginChange(edit);
@@ -466,8 +495,11 @@ Status TracktionTimbres::update(Id id)
         if (chain.empty() || chain.size() > static_cast<std::size_t>(maxPlugins)) {
             return Error{"a faixa não tem plugins"};
         }
-        return writeTimbre(stored->info.id,
-                           treeOf(stored->info.name, stored->info.group, stored->info.favorite, chain));
+        const auto tree = treeOf(stored->info.name, stored->info.group, stored->info.favorite, chain);
+        if (const auto kept = keepFiles(edit, stored->info.id, tree); !kept.ok()) {
+            return kept;
+        }
+        return writeTimbre(stored->info.id, tree);
     });
     if (status.ok()) {
         context_.notifyListeners();
