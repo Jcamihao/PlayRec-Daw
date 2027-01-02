@@ -173,6 +173,21 @@ MenuPanel::MenuPanel(std::vector<Item> items, float width) : items_(std::move(it
     setSize(static_cast<int>(width_), static_cast<int>(12.0f + static_cast<float>(items_.size()) * 34.0f - 2.0f));
 }
 
+void MenuPanel::fit(int maxHeight)
+{
+    if (getHeight() > maxHeight) {
+        setSize(getWidth(), maxHeight);
+    }
+}
+
+void MenuPanel::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    const float max = std::max(0.0f, 10.0f + static_cast<float>(items_.size()) * 34.0f - static_cast<float>(getHeight()));
+    scroll_ = juce::jlimit(0.0f, max, scroll_ - wheel.deltaY * 220.0f);
+    hover_ = itemAt(e.position);
+    repaint();
+}
+
 void MenuPanel::paint(juce::Graphics& g)
 {
     const auto box = getLocalBounds().toFloat();
@@ -180,9 +195,15 @@ void MenuPanel::paint(juce::Graphics& g)
     g.fillRoundedRectangle(box, 5.0f);
     g.setColour(token("controle-ativo"));
     g.drawRoundedRectangle(box.reduced(0.5f), 5.0f, 1.0f);
+    const float total = 10.0f + static_cast<float>(items_.size()) * 34.0f;
+    if (total > box.getHeight()) {  // barra de rolagem
+        g.fillRoundedRectangle(box.getRight() - 5.0f, scroll_ / total * box.getHeight(), 3.0f,
+                               box.getHeight() / total * box.getHeight(), 1.5f);
+    }
+    g.reduceClipRegion(getLocalBounds().reduced(0, 6));
     for (std::size_t index = 0; index < items_.size(); ++index) {
         const auto& item = items_[index];
-        const juce::Rectangle<float> area{6.0f, 6.0f + static_cast<float>(index) * 34.0f, width_ - 12.0f, 32.0f};
+        const juce::Rectangle<float> area{6.0f, 6.0f + static_cast<float>(index) * 34.0f - scroll_, width_ - 12.0f, 32.0f};
         if (static_cast<int>(index) == hover_ && item.enabled) {
             g.setColour(token("controle-ativo"));
             g.fillRoundedRectangle(area, 3.0f);
@@ -199,7 +220,7 @@ void MenuPanel::paint(juce::Graphics& g)
 int MenuPanel::itemAt(juce::Point<float> at) const
 {
     for (std::size_t index = 0; index < items_.size(); ++index) {
-        const juce::Rectangle<float> area{6.0f, 6.0f + static_cast<float>(index) * 34.0f, width_ - 12.0f, 32.0f};
+        const juce::Rectangle<float> area{6.0f, 6.0f + static_cast<float>(index) * 34.0f - scroll_, width_ - 12.0f, 32.0f};
         if (area.contains(at)) {
             return static_cast<int>(index);
         }

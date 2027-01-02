@@ -131,6 +131,7 @@ private:
     void requestNew();
     void newProject();
     void addTrack(daw::TrackKind kind);
+    void addChannelTracks();  // uma faixa por canal de entrada ainda sem faixa
     void requestOpen();
     void chooseOpenPath();
     // Sem título abre "salvar como" (assíncrono); "then" só roda se gravou.

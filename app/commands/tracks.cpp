@@ -1,6 +1,7 @@
 #include "app/Arguments.h"
 #include "app/CommandRegistry.h"
 #include "app/commands/Commands.h"
+#include "core/ChannelTracks.h"
 #include "core/TrackIcon.h"
 #include "core/ports/ITracks.h"
 
@@ -15,6 +16,7 @@ const std::string moveUsage = "track move <id> <posição, 0 = primeira>";
 const std::string armUsage = "track arm <id> on|off";
 const std::string inputUsage = "track in <id> <nome da entrada> | track in <id> padrao";
 const std::string listUsage = "track ls";
+const std::string channelsUsage = "track canais [\"Entrada N=nome\"...]";
 const std::string monitorUsage = "track monitor <id> off|auto|on";
 const std::string iconUsage = "track icon <id> <nome>|none";
 
@@ -30,6 +32,25 @@ Status addTrack(ITracks& tracks, const Arguments& args)
         return added.error();
     }
     std::cout << "faixa " << added.value() << '\n';
+    return Status{std::monostate{}};
+}
+
+// Uma faixa por canal de entrada sem faixa. Os argumentos fazem o papel dos nomes das Opções.
+Status addChannelTracks(ITracks& tracks, const IDevices& devices, const Arguments& args)
+{
+    Preferences names;
+    for (const auto& arg : args) {
+        const auto equals = arg.find('=');
+        if (equals == std::string::npos) {
+            return usageError(channelsUsage);
+        }
+        setInputName(names, arg.substr(0, equals), arg.substr(equals + 1));
+    }
+    const auto created = createChannelTracks(devices, tracks, names);
+    if (!created.ok()) {
+        return created.error();
+    }
+    std::cout << "faixas criadas: " << created.value() << '\n';
     return Status{std::monostate{}};
 }
 
@@ -199,11 +220,14 @@ Subcommand findSubcommand(const std::string& name)
 }
 }  // namespace
 
-void registerTrackCommands(CommandRegistry& registry, ITracks& tracks)
+void registerTrackCommands(CommandRegistry& registry, ITracks& tracks, const IDevices& devices)
 {
     const auto help = addUsage + " | " + removeUsage + " | " + renameUsage + " | " + moveUsage + " | " + armUsage
-                      + " | " + inputUsage + " | " + monitorUsage + " | " + iconUsage + " | " + listUsage;
-    registry.add("track", help, [&tracks, help](const Arguments& args) {
+                      + " | " + inputUsage + " | " + monitorUsage + " | " + iconUsage + " | " + listUsage + " | " + channelsUsage;
+    registry.add("track", help, [&tracks, &devices, help](const Arguments& args) {
+        if (!args.empty() && args[0] == "canais") {
+            return addChannelTracks(tracks, devices, Arguments(args.begin() + 1, args.end()));
+        }
         const auto subcommand = args.empty() ? nullptr : findSubcommand(args[0]);
         if (subcommand == nullptr) {
             return usageError(help);

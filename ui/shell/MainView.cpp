@@ -1,3 +1,4 @@
+#include "core/ChannelTracks.h"
 #include "core/PluginFolders.h"
 #include "ui/shell/MainView.h"
 #include "ui/options/Behaviour.h"
@@ -1003,6 +1004,13 @@ void MainView::addTrack(daw::TrackKind kind)
     timelineView_ = true;
     refresh();
     central_.timeline().addTrack(kind);
+}
+
+void MainView::addChannelTracks()
+{
+    const auto created = daw::createChannelTracks(backend_.devices(), backend_.tracks(), preferences(), newTrackColour());
+    reportStatus(created.ok() ? daw::Status{std::monostate{}} : daw::Status{created.error()});
+    refresh();
 }
 
 void MainView::requestOpen()

@@ -32,7 +32,7 @@ void registerTransportCommands(CommandRegistry& registry, ITransport& transport)
 void registerHistoryCommands(CommandRegistry& registry, IHistory& history);
 void registerDeviceCommands(CommandRegistry& registry, IDevices& devices);
 void registerAudioCommands(CommandRegistry& registry, IAudioSetup& audio);  // drivers, driver, buffer, rate, latency
-void registerTrackCommands(CommandRegistry& registry, ITracks& tracks);
+void registerTrackCommands(CommandRegistry& registry, ITracks& tracks, const IDevices& devices);
 void registerMixerCommands(CommandRegistry& registry, IMixer& mixer);
 void registerAutomationCommands(CommandRegistry& registry, IAutomation& automation);  // "auto ls|sel|pts|add|mv|rm"
 void registerLevelCommands(CommandRegistry& registry, ILevels& levels, ITracks& tracks);  // "level ls|reset"

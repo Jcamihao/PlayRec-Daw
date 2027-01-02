@@ -56,6 +56,7 @@ std::vector<AppMenuRow> MainView::menuRows(int menu)
         case 2:
             return {{utf8("Faixa de áudio"), "Ctrl+T", when(open, [this] { addTrack(daw::TrackKind::audio); })},
                     {"Faixa MIDI", "Ctrl+Shift+T", when(open, [this] { addTrack(daw::TrackKind::midi); })},
+                    {"Uma faixa por canal de entrada", {}, when(open && !recording, [this] { addChannelTracks(); })},
                     {"Agrupar faixas", "Ctrl+G", when(open, press('G', ctrl)), false, true},
                     {"Desagrupar", "Ctrl+Shift+G", when(open, press('G', ctrlShift))},
                     {utf8("Importar áudio"), {}, when(open && timelineView_, [this] { central_.timeline().importAudio(); })}};
