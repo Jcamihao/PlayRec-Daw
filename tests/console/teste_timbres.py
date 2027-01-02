@@ -203,6 +203,24 @@ for name, text in (("0" * 32, "lixo"), ("1" * 32, "<TIMBRE version='1' name='x' 
         f.write(text)
 check(len([l for l in run("timbre ls") if not l.startswith(" ")]) == count, "arquivo inválido entrou na lista")
 
+# timbre salvo depois do projeto não pode depender da pasta dele
+moved_ir = wav("sala.wav", 500)
+run(f'new! "{os.path.join(work, "rascunho.tracktionedit")}"')
+run(f'saveas "{os.path.join(work, "Show")}"')
+track = last_id(run("track add audio Voz"))
+run(f"fx add {track} ir")
+run(f'fx ir {effect_id(track, 0)} "{moved_ir}"')
+run("save")
+portable = last_id(run(f'timbre save {track} "Portátil" Outros'))
+check(not header(track).endswith("alterado"), f"portátil recém-salvo: {header(track)}")
+run(f'new! "{os.path.join(work, "depois.tracktionedit")}"')
+os.rename(os.path.join(work, "Show"), os.path.join(work, "Show movido"))
+os.remove(moved_ir)
+track = last_id(run("track add audio Voz"))
+run(f"timbre apply {portable} {track}")
+check(not any("sem-arquivo" in l for l in chain(track)), f"timbre perdeu o arquivo: {chain(track)}")
+check(run(f"fx ir {effect_id(track, 0)}")[1] == "estado carregado", "IR do timbre não carregou")
+
 check(console.close(), "console não fechou")
 for failure in failures:
     print("FALHOU:", failure)

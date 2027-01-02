@@ -31,7 +31,8 @@ struct Collected {
 
 // Copia para root o que o estado (referências absolutas) usa de fora. O que está sob uma das preserve
 // mantém o caminho relativo. mirror: pasta copiada inteira (rascunho: nem gravação solta se perde).
+// only: se dado, copia só o que está dentro dessa pasta.
 Status collectFiles(const juce::ValueTree& state, const juce::File& root, const juce::Array<juce::File>& preserve,
-                    const juce::File& mirror, Collected& out);
+                    const juce::File& mirror, Collected& out, const juce::File& only = {});
 void applyMoved(juce::ValueTree state, const Collected& collected);
 }  // namespace daw

@@ -236,7 +236,7 @@ void Collected::rollback()
 }
 
 Status collectFiles(const juce::ValueTree& state, const juce::File& root, const juce::Array<juce::File>& preserve,
-                    const juce::File& mirror, Collected& out)
+                    const juce::File& mirror, Collected& out, const juce::File& only)
 {
     if (mirror.isDirectory()) {
         for (const auto& source : mirror.findChildFiles(juce::File::findFiles, true)) {
@@ -257,7 +257,7 @@ Status collectFiles(const juce::ValueTree& state, const juce::File& root, const 
             return;
         }
         const juce::File source(value);
-        if (source.isAChildOf(root)) {
+        if (source.isAChildOf(root) || (only != juce::File{} && !source.isAChildOf(only))) {
             return;
         }
         if (!source.existsAsFile()) {
