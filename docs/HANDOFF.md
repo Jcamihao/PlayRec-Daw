@@ -16,6 +16,47 @@
 - **Não verificado:** cliques no app, som, instalador dos stems com o Stem Fission (torch 2.11), controlador MIDI físico, mesa com 32 canais.
 - Pendências: teste do dono; cascata "Detalhar" (bateria com DrumSep aprovada no ouvido; voz e guitarra em avaliação; modelos com licença incerta, fora do app); desenho do modo de mapa; repositório público só de releases; timbre que quebra ao mover o projeto; certificado e licenças.
 
+## Detalhar: cascata de separação (branch feat/detalhar)
+
+### Branch de trabalho
+
+- Branch atual: `feat/detalhar` (tipo feat, base `develop`). Commits locais (Python e C++), **não enviada ao remoto, sem merge em `develop`**: falta o build Windows (ver "Onde parou").
+- Contrato da fase: `.superpowers/sdd/detalhar/contrato.md` (arquivo não commitado).
+
+### O que faz
+
+- Sobre uma faixa já separada, cria peças finas logo abaixo dela, no grupo dela se houver, silencia a original e tudo fica num só desfazer.
+- Bateria (`drumsep`, MDX23C): kick, snare, toms, hihat, ride, crash.
+- Voz (`vocals_split`, BS-RoFormer karaoke anvuew): lead (saída do modelo) e back (entrada menos lead).
+- Guitarra (`guitar_split`, Mel-Band RoFormer listra92): solo (saída Lead) e base (entrada menos solo).
+- Código: `tools/stems/detalhar.py` (chamado por `separar_stems.py`, protocolo igual ao do `fission.py`); modelos vendorizados em `tools/stems/vendor/models` (MDX23C de mdxnet-infer, MIT; BS-RoFormer do MSST, MIT). `core/StemJob.h` e `core/StemWindow.h` têm os modelos, nomes, peças, estimativa. Motor em `engine/TracktionStems.cpp` (`apply`, `installed`). Janela em `ui/stems/StemsWindow.cpp` (kind `guitar` novo).
+- Pesos: `tools/stems/baixar_modelos.py --detalhe` grava `stems/modelos/detalhe/` (drumsep.ckpt, voz.ckpt, guitarra.ckpt) com SHA-256 fixado. O instalador (`instalar-stems.ps1`) passa a chamar com `--detalhe`. Nenhum peso no repositório.
+- Licenças: DrumSep (licença desconhecida, só uso não comercial), voz anvuew (GPL-3.0), guitarra listra92 (OpenRAIL++). Registrado em `AVISOS-DE-TERCEIROS.txt` e `vendor/README.md`.
+
+### Verificado
+
+- SDR contra a referência da música de teste (Aleluia, GPU, comparação em 44,1 kHz ou na taxa da referência), limiar 25 dB: kick 56,0; snare 54,4; toms 55,3; hihat 31,1; ride 33,2; crash 44,8; lead 38,0; back 36,4; solo 36,2; base 39,2.
+- O orquestrador `separar_stems.py` com os três modelos e pesos de teste (ponta a ponta, sem o app): código 0, peças certas.
+- Testes Python `tests/stems/teste_separar_stems.py`: todos passam (com as três partes no separador falso).
+- Testes C++ puros: 45 de 46 compilam e passam com `-Werror`. `channel_tracks_test` já falhava antes (`missing-field-initializers`), não foi mexido; sem `-Werror` passa.
+- Download dos três pesos com as URLs e SHA-256 de `baixar_modelos.py`: tamanhos e hashes conferem.
+- Ajuste no BS-RoFormer: `vendor/models/bs_roformer/attend.py` trocado pelo do MSST (o `bs_roformer.py` precisa de `rotate_queries_and_keys`). A guitarra mudou de 36,19 para 36,18 dB.
+
+### Não verificado
+
+- **Build Windows**: não feito. O checkout `C:\Users\johnm\dev\myDAW` está em `master` com todos os arquivos em CRLF (diferença só de fim de linha, com stash do dono). O `git switch` exigido para o build reescreveria esses arquivos, então não foi feito. Decisão do dono.
+- Compilação de `engine/`, `ui/` e `app/` (precisa de JUCE e Tracktion, sem X11/ALSA no WSL).
+- Console sem áudio (`DAW_NO_AUDIO=1`) com o separador falso, incluindo a seção 1b de `tests/console/teste_stems.py` (Detalhar: peças abaixo da origem, sem grupo, um desfazer).
+- Snapshots (`stems-guitarra`, `stems-bateria`, `stems-voz`): não gerados.
+- Escuta: DrumSep já aprovado no ouvido pelo dono; voz e guitarra ainda em avaliação.
+- Referência: a pasta "2 - bateria em pecas" tem cabeçalho de 48 kHz, mas o conteúdo está em 44,1 kHz (o mdxnet-infer grava com a taxa errada). Por isso o SDR da bateria foi medido em 44,1 kHz.
+
+### Onde parou / próximo passo
+
+1. Decidir com o dono como fazer o build Windows (ex.: ele guarda o EOL do checkout, ou autorizo `git switch` em cima do stash).
+2. Rodar `build-final.bat` com o bundle `feat/detalhar`, depois o teste de console (DAW_NO_AUDIO=1) e os snapshots.
+3. Se tudo verde: merge `--no-ff` em `develop`, apagar a branch. Sem push de merge para `master` sem pedido.
+
 ## Janelas Separar Stems e Detalhar (2027-01-01)
 
 ### Branch de trabalho
@@ -47,7 +88,7 @@ Branch de trabalho: `feat/opcoes-motor` (tipo feat, base `develop`), enviada ao 
 - Modos: 4 (Stem Fission v1-Small, ver a seção abaixo; `htdemucs` como reserva) e 6 (`htdemucs_6s`). O de 12 fica desligado: o DeFormer pede mais de 22 GB de placa. `roformer_hybrid` continua só no console.
 - Faixas no grupo "Stems de <clipe>" no fim da lista, com cor e ícone por instrumento; arquivos `<clipe>_voz.wav`; um só passo de desfazer. Faixa com `dawStem` ganha "Detalhar" no menu.
 - Andamento no rodapé; gravar pausa o separador (arquivo `pausa` na pasta do job).
-- Detalhar: janela pronta, Separar desligado ("em breve"); não há modelo integrado.
+- Detalhar: agora faz a separação (ver a seção "Detalhar: cascata" abaixo). O "em breve" saiu.
 
 ### Stem Fission (padrão do modo de 4 instrumentos)
 
